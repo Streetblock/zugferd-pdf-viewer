@@ -1,0 +1,203 @@
+# Vollständige technische ZUGFeRD-Prüfung
+
+Stand 5. Dezember 2026. `test/ferd-regression` baut auf
+[`feat/local-pdf-inspection` bei `a3d83b2`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/a3d83b2d084626feb3ad84bb5069bfb421860b2a)
+auf. Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2
+im Profil EN16931.
+
+## Aktueller Stand
+
+| Prüfbereich | Implementiert | Lücke für eine Bestätigung |
+| --- | --- | --- |
+| Erkennung und XML | Der Viewer extrahiert die Originalbytes aus einem eindeutigen Rechnungsanhang. BASIC, EN16931 und EXTENDED durchlaufen XSD und Schematron mit dem Regelpaket `ZF_250` aus Mustang 2.26.0. Im Abgleich mit den FeRD-2.5.2-Originalregeln stimmen die Ergebnisse in 112 XML-Fällen überein. | Der Bericht benötigt eine belegte Zuordnung zum tatsächlichen Regelstand. Mehrere FeRD-Ausgaben teilen sich XML- und XMP-Kennungen. |
+| Hybrid-Einbettung | Der Viewer untersucht Dateiverweise, Zuordnung im Katalog, MIME-Typ, XMP und Profilkennung. Die XMP-Basisprüfung erkennt die ältere ZUGFeRD-Kennzeichnung und XRechnung 3.0 CII. | Versions- und profilabhängige Anforderungen an Namen, Zuordnung, `AFRelationship`, Zusatzanlagen und das XMP-Erweiterungsschema sind nur teilweise geprüft. |
+| PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
+| Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
+
+[XML-Profilregister](../src/xml-validator/profiles.mjs) ·
+[Herkunft der XML-Regeln](../rules/en16931/PROVENANCE.md) ·
+[Hybridprüfung im PDF-Zweig](https://github.com/Streetblock/zugferd-pdf-viewer/blob/a3d83b2d084626feb3ad84bb5069bfb421860b2a/src/pdf-validation.mjs#L69-L158) ·
+[PDF/A-Bericht im PDF-Zweig](https://github.com/Streetblock/zugferd-pdf-viewer/blob/a3d83b2d084626feb3ad84bb5069bfb421860b2a/src/pdfa-validation.mjs#L228-L255)
+
+### Muster und Regelabgleich
+
+- Das deutsche **FNFE-MPE-Beispielpaket 2.5.2** enthält 61 PDFs und 61 separat
+  gelieferte XML-Dateien. Alle Rechnungsanhänge lassen sich extrahieren. Die
+  XMLs der 53 Muster für BASIC, EN16931 und EXTENDED bestehen die Prüfung.
+  In 51 dieser PDFs fehlen die Factur-X-Rechnungsfelder im XMP. Die übrigen
+  zwei verwenden `EN16931` statt `EN 16931`. Zwei EN16931-Paare unterscheiden
+  sich zwischen eingebetteter und separat gelieferter XML, bei der
+  Betriebskostenabrechnung auch inhaltlich. Das Archiv liefert damit
+  Extraktions- und XML-Referenzen sowie definierte Metadatenfehler.
+  [FNFE-MPE „Complete EXAMPLES DE“](https://fnfe-mpe.org/factur-x/factur-x_en/)
+- Das **FeRD/AWV-Musterarchiv 2.6.0** vom 02.12.2026 enthält 57 Fälle, davon
+  3 BASIC, 26 EN16931 und 28 EXTENDED. Extraktion, XML und XMP-Basisprüfung
+  bestehen bei allen 57. Alle deklarieren PDF/A-3u und verwenden
+  `/AFRelationship /Data`. PDF/A-Vollprüfung und Einbettungsbefund bleiben
+  im Viewer offen.
+  [FeRD-Musterseite](https://www.ferd-net.de/faqs/zugferd-beispielrechnungen)
+- Im **XML-Abgleich** mit `xmllint` und Saxon HE auf den offiziellen
+  FeRD-2.5.2-Artefakten stimmen XSD-Ergebnis, Gesamtentscheidung, Regel-IDs
+  und Schweregrade mit dem Viewer überein. Geprüft wurden 53 separate XMLs
+  aus 2.5.2, 57 aus dem 2.6.0-Musterarchiv und zwei synthetische Fehlerfälle.
+  [Offizielles FeRD-Paket 2.5.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+
+Die [Testanleitung](../README.md#ferd-regression-mit-originalmustern) zeigt
+beide reproduzierbaren Musterläufe. Die unveränderten Originalarchive und
+das Inventar des vollständigen Regelpakets liegen in `../Referenzen/FeRD/`
+neben dem Viewer-Repo.
+
+### PDF.js-Fork
+
+Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
+Build von `e46f3a6`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
+Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
+Schritt setzt darauf mit einem vollständigen PDF/A-Bericht von veraPDF auf.
+[Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/invoice-pdf-inspection) ·
+[Build-Manifest](../vendor/pdfjs/manifest.json)
+
+## Ziel und Bedeutung der Bestätigung
+
+> Technisch gültige ZUGFeRD-E-Rechnung · geprüft gegen ZUGFeRD 2.5.2, Profil EN16931.
+> Die angezeigten Daten stammen aus dem eingebetteten XML. Bitte gleichen Sie
+> das PDF-Sichtbild mit diesen Daten ab.
+
+Der Status setzt eine abgeschlossene XML-, Einbettungs- und PDF/A-Prüfung des
+ursprünglichen Belegs voraus. Der Prüfbericht nennt die **geprüfte** Ausgabe
+und das Profil. Eine im Dokument erklärte oder belegte konkrete Ausgabe kann
+zusätzlich angegeben werden. Die Sichtkontrolle bleibt beim Nutzer.
+
+Für den deutschen B2B-Einsatz sind MINIMUM und BASIC-WL vom E-Rechnungsstatus
+ausgenommen. Bei einem Hybridbeleg ist der strukturierte Teil für die
+Umsatzsteuer maßgeblich. Technische Abweichungen des Containers, ein
+Geschäftsregelfehler im XML und ein Fehler bei umsatzsteuerlichen Pflichtangaben
+haben unterschiedliche Folgen. Der Viewer gibt den technischen Befund aus.
+Die UStG-Pflichtangaben werden bei technischen Vollständigkeitsprüfungen anhand
+der KoSIT-/FeRD-Zuordnung berücksichtigt. Tatsächlicher Umsatz, zutreffende
+Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
+
+[FeRD-FAQ](https://www.ferd-net.de/standards/zugferd-faq) ·
+[BMF-FAQ 7 und 12a](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html) ·
+[BMF-Schreiben 15.10.2026, Rn. 8–9 und 22–23](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2026-10-15-obligatorische-elektronische-rechnung.html) ·
+[KoSIT-/FeRD-Zuordnung](https://xeinkauf.de/xrechnung/ustg/)
+
+## Roadmap zur ersten Freigabe
+
+| Schritt | Ergebnis | Stand |
+| --- | --- | --- |
+| 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
+| 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
+| 3. PDF/A | Lokaler veraPDF-Prüflauf mit verlässlichem Bericht | Als Nächstes |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
+| 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
+| 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
+
+### 1. Testgrundlage auf dem PDF-Zweig schaffen
+
+`npm test` prüft die Baseline und die XMP-Korrekturen. `npm run test:ferd`
+und `npm run test:ferd:252` lesen die lokalen, per SHA-256 festgelegten ZIPs
+und prüfen Extraktion, XML und bekannte Containerbefunde sowie gezielte
+Negativfälle. Ein separater Chromium-Lauf der Basis `a3d83b2` ist im README
+dokumentiert.
+
+### 2. FeRD-Regelstand verbindlich festlegen
+
+Das vollständige deutsche Paket 2.5.2 / Factur-X 1.09.2 vom 04.08.2026 ist
+die erste Prüfgrundlage. Die Originale für XSD, Schematron, Codelisten und
+Hybridregeln sind lokal mit ihren Prüfsummen erfasst. Anlage 3.d, Regel
+`BR-HYBRID-02`, nennt PDF/A-3a, 3b und 3u sowie PDF/A-4f als Option.
+Das Musterarchiv 2.6.0 ergänzt die Regression. Eine Bestätigung gegen 2.6.0
+setzt dessen eigenes vollständiges Regelpaket voraus.
+[Offizielles FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) ·
+[FeRD-Nutzungsrechte](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
+
+### 3. Lokalen PDF/A-Prüfdienst einbinden
+
+- Einen eigenen lokalen Vollprüfungsmodus in `server.mjs` vorbereiten.
+  Die vorhandene Loopback-Anbindung dient als Grundlage. Der bestehende
+  Mustang-Referenzmodus dient dem Vergleich.
+- Eine veraPDF-Version festlegen und auf das unveränderte Original-PDF
+  anwenden. Zielprofil ausdrücklich angeben und Profil, vollständigen Prüfbefund und
+  SHA-256 des PDFs auswerten. Die bestehenden PDF.js-Prüfungen liefern
+  zusätzliche Fundstellen.
+- Mit PDF/A-3u beginnen. Für die vier vorgesehenen PDF/A-Stufen positive
+  und negative Referenzdateien in die Abnahme aufnehmen. Einen fehlenden
+  Validator, Timeout und einen unvollständigen Bericht gezielt testen.
+
+**Abnahme.** Der Dienst akzeptiert einen eindeutigen strukturierten
+veraPDF-Befund für das erwartete Profil und die geprüfte Eingabe. Ein
+Exitcode `0` allein setzt keinen Erfolgsstatus. Bei fehlendem Nachweis
+bleibt die Prüfung offen.
+[veraPDF-Berichtsformat](https://docs.verapdf.org/cli/validation/) ·
+[veraPDF-Testkorpus](https://github.com/veraPDF/veraPDF-corpus)
+
+### 4. XML und Einbettung zuerst für EN16931 abschließen
+
+- In `tools/build-validator.mjs` und `src/xml-validator/` das
+  verifizierte FeRD-Profil mit XSD, Schematron, Codelisten und
+  einschlägigen Zusatzregeln einbinden. Technisch überprüfbare
+  UStG-Pflichtangaben anhand der KoSIT-/FeRD-Zuordnung berücksichtigen.
+  Die Vergleichstests prüfen identische Originalbytes im Viewer und
+  durch einen separaten Lauf der offiziellen FeRD-Artefakte.
+- In `src/pdf-validation.mjs` die eindeutige Bindung des
+  Rechnungsanhangs vervollständigen. Prüfen, ob Dateiname, MIME,
+  PDF-Dateiverweise, Katalogzuordnung, Namensbaum, `AFRelationship`
+  und XMP nach gewählter Ausgabe und Profil zusammenpassen.
+- Die Befunde zur deutschen Belegung `Alternative` in § 6.2.2 und der
+  Warnstufe von `BR-HYBRID-11` in Anlage 3.d nachvollziehbar umsetzen.
+  Für die Factur-X-XMP-URI § 6.3.1 und das mitgelieferte Muster mit
+  `BR-HYBRID-04` abgleichen. Abweichende Fundstellen in der Regelzuordnung
+  dokumentieren. Eine vollständige positive Hybrid-Referenz und isolierte
+  Negativfälle für beide Regeln aufnehmen.
+- Wiederverwendete XML- oder XMP-Kennungen als solche behandeln.
+  Der Bericht nennt die geprüfte Ausgabe und das Profil. Eine genaue
+  Ausgabe des Eingabedokuments wird nur bei belegbarer Kennung angezeigt.
+
+**Abnahme.** Gültige EN16931-Muster sowie gezielte Fälle mit fehlenden
+Pflichtangaben, inkonsistenten Summen, falschem XMP-Profil, fehlender
+Anhangszuordnung und mehrdeutigen XML-Anhängen liefern die vorgesehenen
+Befunde. Ein zulässiger Begleitanhang bleibt als solcher erkennbar. Bei
+Abweichungen zwischen den Werkzeugen entscheidet die einschlägige Regel der
+FeRD-Ausgabe. [KoSIT-/FeRD-Zuordnung](https://xeinkauf.de/xrechnung/ustg/) ·
+[FeRD-FAQ zur Einbettung](https://www.ferd-net.de/standards/zugferd-faq)
+
+### 5. Erste technische Bestätigung im Viewer freigeben
+
+- In `src/validation.js` und `app.js` die Bestätigung an vollständige
+  Ergebnisse für XML, Einbettung und PDF/A binden. Beide SHA-256-Werte
+  beziehen sich auf das Original-PDF und exakt die XML-Bytes, die
+  angezeigt und exportiert werden. Der JSON-Bericht nennt Regelpaket,
+  Engine, Profil, Regel-IDs, Schweregrade und Fundstellen.
+- Im Browser die Zustände „Technisch gültig“, „Technischer Fehler“ und
+  „Prüfung offen“ abnehmen. Regelwarnungen behalten die Originalschwere.
+  Ein offener oder fehlender Pflichtprüfschritt verhindert die Bestätigung.
+- PDF-Sichtbild und XML-Daten für den manuellen Abgleich bereitstellen.
+  Parteien, Rechnungsdaten, Positionen, Steueraufschlüsselung, Summen
+  und offener Betrag kommen aus dem XML.
+- Für die lokale Nutzung die extern geladenen UI-Ressourcen überprüfen
+  und die für den Prüfablauf benötigten Dateien lokal ausliefern. Den
+  vollständigen Ablauf im Browser bei gesperrtem externem Netz testen.
+
+**Abnahme.** Ein Ende-zu-Ende-Test lädt einen vollständig gültigen
+EN16931-Beleg, sieht den positiven Status mit Ausgabe und Profil und lädt
+denselben XML-Anhang und den Bericht herunter. Je ein Negativfall für XML,
+Einbettung und PDF/A bleibt ohne Bestätigung. Dasselbe gilt für
+nicht unterstützte Ausgaben, fehlende Prüfberichte und verspätete
+Antworten zu zuvor ausgewählten Dateien. XML- und PDF/A-Befund bleiben
+auch bei abweichenden Ergebnissen einsehbar.
+
+### 6. Den Prüfumfang ausbauen
+
+- BASIC und EXTENDED nacheinander durch denselben Prüflauf bringen.
+  Pro Profil eine eigene Positiv- und Negativmatrix abnehmen und
+  komplexe Positionen, Anzahlungen und Korrekturen in der Anzeige prüfen.
+- Ältere in Deutschland gebräuchliche ZUGFeRD-Ausgaben ab 2.0.1 mit
+  belastbaren Referenzen erfassen. Das Hybrid-Referenzprofil XRECHNUNG
+  separat abnehmen. Den Umfang je offizieller Ausgabe und Profil ausweisen.
+- Die bestehende XRechnung-Prüfung in CII in den Regressionstests
+  abdecken. UBL als eigenen Ausbau nach den ZUGFeRD-Profilen bearbeiten.
+
+**Abnahme je Erweiterung.** Die Referenzmatrix deckt jede freigegebene
+Kombination aus Ausgabe, Profil und PDF/A-Stufe ab. Die Prüfung erhält
+eigene Positivfälle und eindeutige negative Fälle für XML, Einbettung und
+Container. Die technische Bestätigung weist genau diese Kombination aus.

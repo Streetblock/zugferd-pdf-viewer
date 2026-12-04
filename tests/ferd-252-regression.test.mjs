@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { sha256 } from '../src/pdf-validation.mjs';
+import { loadFerd252Samples } from './ferd-samples.mjs';
+import { assertValidXml, checkStatus, createHarness } from './ferd-test-harness.mjs';
+
+const archivePath = process.env.FERD_SAMPLES_252_ZIP
+    ? resolve(process.env.FERD_SAMPLES_252_ZIP)
+    : fileURLToPath(new URL('../../Referenzen/FeRD/Beispiele-ZUGFeRD-2.5.2-FNFE.zip', import.meta.url));
+
+const supportedProfiles = new Set(['BASIC', 'EN16931', 'EXTENDED']);
+const isOldXRechnung = name => name.includes('/XRECHNUNG_Betriebskostenabrechnung/');
+
+function assertXmlResult(report, { name, profile }) {
+    if (supportedProfiles.has(profile)) {
+        assertValidXml(report, profile);
+    } else if (profile === 'XRECHNUNG' && !isOldXRechnung(name)) {
+        // The pinned KoSIT configuration treats excess BT-41 values as an error.
+        assert.equal(report.profile, 'XRechnung 3.0 (CII)');
+        assert.equal(report.xsd.status, 'valid');
+        assert.equal(report.status, 'invalid');
+        assert.ok(report.issues.some(issue => issue.rule === 'CII-SR-465' && issue.severity === 'error'));
+    } else {
+        assert.equal(report.status, 'unsupported');
+        assert.ok(report.issues.some(issue => issue.rule === 'PROFILE-UNSUPPORTED'));
+    }
+}
+
+test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
+    const { archiveSha256, pdfs, xmls } = await loadFerd252Samples(archivePath);
+    const harness = await createHarness(t);
+    t.diagnostic(`${pdfs.length} hybrid PDFs and ${xmls.length} standalone XML files; ZIP SHA-256 ${archiveSha256}`);
+
+    // At least one publisher sample has different invoice data in the PDF and XML files.
+    // In a PDF the extracted attachment is the input, regardless of the adjacent XML.
+    for (const sample of xmls) {
+        await t.test(sample.name, async () => {
+            const report = await harness.validateXml(sample.bytes);
+            assertXmlResult(report, sample);
+            assert.equal(report.sourceSha256, await sha256(sample.bytes));
+        });
+    }
+
+    for (const sample of pdfs) {
+        await t.test(sample.name, async () => {
+            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes);
+            assertXmlResult(xmlReport, sample);
+            if (sample.profile === 'XRECHNUNG' && !isOldXRechnung(sample.name)) {
+                assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
+                assert.equal(summary.status, 'fail');
+            }
+        });
+    }
+});

@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { sha256 } from '../src/pdf-validation.mjs';
+import { ferdNegativeCases } from './ferd-negative-cases.mjs';
+import { loadFerdSamples } from './ferd-samples.mjs';
+import { assertValidXml, checkStatus, createHarness } from './ferd-test-harness.mjs';
+
+const archivePath = process.env.FERD_SAMPLES_ZIP
+    ? resolve(process.env.FERD_SAMPLES_ZIP)
+    : fileURLToPath(new URL('../../Referenzen/FeRD/Beispiele-ZUGFeRD-2.6.0-2026-12-02.zip', import.meta.url));
+
+const comparableXml = content => content.replaceAll('\r\n', '\n');
+
+test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
+    const { archiveSha256, pdfs, xmls } = await loadFerdSamples(archivePath);
+    const harness = await createHarness(t);
+    const runtime = JSON.parse(await readFile(new URL('../vendor/pdfjs/manifest.json', import.meta.url), 'utf8'));
+    t.diagnostic(`Node ${process.version}; PDF.js ${runtime.commit}`);
+    t.diagnostic(`${pdfs.length} hybrid PDFs and ${xmls.length} standalone XML files; ZIP SHA-256 ${archiveSha256}`);
+
+    // The distributed XML uses CRLF, and two files have identical content.
+    // Compare normalized content as a multiset; validate and hash the original bytes.
+    const unmatchedXml = new Map();
+    for (const { name, bytes, profile } of xmls) {
+        const key = comparableXml(harness.decodeXml(bytes));
+        unmatchedXml.set(key, (unmatchedXml.get(key) ?? 0) + 1);
+        await t.test(name, async () => {
+            const report = await harness.validateXml(bytes);
+            assertValidXml(report, profile);
+            assert.equal(report.sourceSha256, await sha256(bytes));
+        });
+    }
+
+    for (const { name, bytes, profile } of pdfs) {
+        await t.test(name, async () => {
+            const { content, pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes);
+            assertValidXml(xmlReport, profile);
+            assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
+            assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
+            assert.equal(pdfReport.pdfA.profile, '3u');
+            assert.equal(pdfReport.pdfA.status, 'partial');
+            assert.equal(summary.status, 'unknown', 'Partial PDF checks must not certify the invoice');
+
+            const key = comparableXml(content);
+            const remaining = unmatchedXml.get(key) ?? 0;
+            assert.ok(remaining > 0, 'Embedded XML has no matching standalone XML in the archive');
+            unmatchedXml.set(key, remaining - 1);
+        });
+    }
+    assert.ok([...unmatchedXml.values()].every(count => count === 0), 'Some standalone XML files were not matched');
+});
+
+test('Targeted XML, PDF/A and hybrid failures', async t => {
+    const harness = await createHarness(t);
+    for (const { name, bytes, expected, extractionError } of await ferdNegativeCases()) {
+        await t.test(name, async () => {
+            if (extractionError) {
+                await assert.rejects(harness.extract(bytes), extractionError);
+                return;
+            }
+            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes);
+            const { xml, pdfA, embedding, metadata, xmlRule, pdfRule, hybridRule } = expected;
+            assert.equal(xmlReport.status, xml);
+            assert.equal(pdfReport.pdfA.status, pdfA);
+            assert.equal(checkStatus(pdfReport, 'embedding'), embedding);
+            assert.equal(checkStatus(pdfReport, 'metadata'), metadata);
+            assert.equal(summary.status, 'fail');
+
+            if (xmlRule) assert.ok(xmlReport.issues.some(issue => issue.rule === xmlRule && issue.severity === 'error'), xmlRule);
+            if (pdfRule) assert.ok(pdfReport.pdfA.rules.some(rule => rule.id === pdfRule && rule.status === 'fail'), pdfRule);
+            if (hybridRule) assert.ok(pdfReport.issues.some(issue => issue.rule === hybridRule && issue.severity === 'error'), hybridRule);
+        });
+    }
+});

@@ -135,6 +135,77 @@ mit LF verbundenen SEF-Prüfsummen; die einzelnen Prüfsummen stehen in den Stuf
 
 ## Bauen und testen
 
+### FeRD-Regression mit Originalmustern
+
+Den Lauf aus dem Viewer-Repo mit Node.js 22.22.3 oder neuer starten.
+
+```sh
+npm ci
+npm run test:ferd
+```
+
+Der Test liest das unveränderte ZIP `Beispiele-ZUGFeRD-2.6.0-2026-12-02.zip`
+aus `../Referenzen/FeRD/`. Bei einer anderen Ablage setzt
+`FERD_SAMPLES_ZIP` den Dateipfad. Der Lauf prüft die fest hinterlegte
+Archive-SHA-256 vor dem Lesen der ZIP-Einträge. Nach `npm ci` läuft der
+Test offline und liest die Muster direkt aus dem ZIP. Ein fehlendes oder
+abweichendes Archiv führt zu einem Fehler. [Offizieller FeRD/AWV-Download](https://awv-git.de/api/v4/projects/16/packages/generic/beispiele/Beispiele_ZUGFeRD_2_6_0_02_12_2026/beispiele-Beispiele_ZUGFeRD_2_6_0_02_12_2026.zip)
+
+- Je 57 Hybrid-PDFs und separate Rechnungs-XMLs durchlaufen den vorhandenen
+  XML-Prüfkern. Die Fälle verteilen sich auf 3 BASIC, 26 EN16931 und
+  28 EXTENDED. Der Abgleich berücksichtigt unterschiedliche Zeilenenden
+  und doppelt vorkommende Inhalte. Validierung und Prüfsummen verwenden
+  jeweils die unveränderten Originalbytes.
+- Für die 57 PDF/A-3u-Muster werden bestandene XML-Prüfung und
+  XMP-Basisprüfung sowie ein offener PDF/A- und Einbettungsbefund erwartet.
+  Der Gesamtstatus bleibt offen. Die Erwartung dokumentiert den heutigen
+  Prüfumfang des Viewers mit dem vorhandenen XML-Regelstand.
+- Sechs synthetische Negativfälle prüfen fehlende Rechnungsnummer, falsche
+  Rechnungssumme, fehlende Schrifteinbettung, falschen MIME-Typ, XMP-
+  Profilwiderspruch und mehrdeutige Rechnungsanhänge. Sie prüfen den
+  Fehlerbefund und, soweit nach der Extraktion verfügbar, die Ergebnisse
+  der anderen Schichten.
+
+```sh
+npm run test:ferd:252
+```
+
+Dieser Lauf verwendet `../Referenzen/FeRD/Beispiele-ZUGFeRD-2.5.2-FNFE.zip`
+oder den in `FERD_SAMPLES_252_ZIP` gesetzten Pfad. Er prüft je 61
+Rechnungs-PDFs und separat gelieferte XML-Dateien. Das ZIP ist bei FNFE-MPE
+unter „Complete EXAMPLES DE“ erhältlich. [FNFE-MPE-Downloadseite](https://fnfe-mpe.org/factur-x/factur-x_en/)
+
+Die eingebetteten Originaldaten und die separat gelieferten Dateien werden einzeln geprüft,
+da sich einige Paare im Archiv unterscheiden. Die 53 Beispiele pro Dateityp
+für BASIC, EN16931 und EXTENDED müssen die XML-Prüfung bestehen. Bei 51 dieser
+PDFs fehlen die Factur-X-Rechnungsfelder im XMP. In den übrigen zwei steht
+`EN16931` statt des vorgeschriebenen Werts `EN 16931`. Der Test erwartet
+die entsprechenden Metadatenbefunde. Die MINIMUM- und BASIC-WL-Beispiele
+sowie XRechnung 2.1 sind außerhalb der
+XML-Regelpakete des Viewers. Die drei XRechnung-3.0-Beispiele pro Dateityp
+müssen nach der festgelegten KoSIT-Konfiguration vom 31.08.2026
+`CII-SR-465` als Fehler melden.
+
+Der [Stand der Vollprüfung und die Prioritäten](docs/zugferd-vollpruefung.md)
+dokumentieren den Abgleich mit den offiziellen Regeln und die noch offenen
+Prüfschritte.
+
+Die Baseline des PDF-Zweigs läuft zusätzlich mit `npm test`. Der bestehende
+Browser-Test prüft die synthetischen PDF-Fixtures in Chromium.
+
+```sh
+npm run test:pdf-browser -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE"
+```
+
+`PDFJS_CHECKOUT` bezeichnet einen Checkout des in
+[`vendor/pdfjs/manifest.json`](vendor/pdfjs/manifest.json) festgelegten Forks
+mit installiertem Puppeteer. Alternativ genügt ein Verzeichnis mit
+`node_modules/puppeteer`. Der Browser-Test nutzt die im Viewer enthaltenen
+PDF.js-Dateien. Der Lauf wurde mit Node.js 24.22.3, Chromium 158.0.8127.36
+und Puppeteer 25.10.0 auf Basis von `a3d83b2` geprüft.
+
+### Build und Standardtests
+
 ```powershell
 npm run build
 npm test
@@ -223,6 +294,13 @@ die gültige Beispieldatei und der absichtliche BT-10-Negativfall geprüft.
 
 ## Herkunft und Lizenzen
 
+Für den Ausbau zur Vollprüfung ist ZUGFeRD 2.5.2 / Factur-X 1.09.2
+vom 4. August 2026 als Zielregelstand festgelegt. Das deutsche Original
+`Factur-X-1.09.2-Zugferd-2.5.2-2026-08-04-FINAL-DE.zip` liegt mit
+Regeldatei-Prüfsummen unter `../Referenzen/FeRD/`. SHA-256 des ZIPs ist
+`c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43`.
+[Offizielle FeRD-Spezifikation und Paketbeschreibung](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+
 Siehe die Regelherkunft für [EN16931](rules/en16931/PROVENANCE.md),
 [BASIC](rules/basic/PROVENANCE.md), [EXTENDED](rules/extended/PROVENANCE.md),
 [XRechnung](rules/xrechnung/PROVENANCE.md) und
@@ -236,17 +314,18 @@ gelten auch bei einer späteren eigenständigen Bibliotheksauslieferung.
 - [BMF-FAQ](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
 - [FeRD: Profile](https://www.ferd-net.de/standards/zugferd-faq)
 
-Als Nächstes: UBL Invoice/CreditNote, XRechnung Extension/CVD, Worker-Ausführung und
-eine Java-freie PDF/A-Engine mit nachgewiesenem Prüfumfang. Metadaten allein
-dürfen keine PDF/A-Konformität bestätigen.
+Der nächste Schritt zur vollständigen ZUGFeRD-Prüfung ist eine lokale
+veraPDF-Anbindung. Die weiteren Schritte stehen in der
+[Roadmap](docs/zugferd-vollpruefung.md).
 
 ## Lokaler PDF.js-Fork: experimentelle PDF-Basisprüfungen
 
-Branch: `feat/local-pdf-inspection`. Der PDF.js-CDN-Verweis wurde durch einen
-mitgelieferten API-/Worker-Build unter `vendor/pdfjs/` ersetzt. Herkunft, Fork-
-Commit, SHA-256-Dateihashes und Buildvariante stehen in `manifest.json`;
-Apache-Lizenz und Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build
-wird für Browser und Node verwendet. Keine neue npm-Abhängigkeit wurde ergänzt.
+Der Viewer verwendet einen mitgelieferten API-/Worker-Build aus dem
+[PDF.js-Fork von Streetblock](https://github.com/Streetblock/pdf.js).
+Herkunft, Fork-Commit, SHA-256-Dateihashes und Buildvariante stehen in
+[`vendor/pdfjs/manifest.json`](vendor/pdfjs/manifest.json). Apache-Lizenz und
+Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build wird für Browser
+und Node verwendet.
 Tailwind und die Google-Icon-Schrift werden weiterhin extern geladen; der
 PDF-/XML-Prüfpfad benötigt sie nicht. Browser-Tests blockieren externe Anfragen.
 
@@ -258,9 +337,10 @@ Die drei getrennten Prüfzeilen bedeuten:
   zum Abbruch. Source/Data-Beziehungen und Parser-Reparaturen bleiben offen.
 - **Metadaten (Basisprüfungen):** wohlgeformtes XMP ohne DTD/Entitäten, PDF/A-3-
   Kennung sowie Dateiname/Profil im Abgleich mit dem tatsächlichen XML. Erkannt
-  werden Factur-X-1.0- und ZUGFeRD-2-Namensräume; unbekannte Formatversionen,
-  XRechnung-XMP und andere Varianten bleiben offen. Die genaue ZUGFeRD-
-  Unterversion lässt sich daraus nicht zuverlässig bestimmen.
+  werden Factur-X-1.0- und ältere ZUGFeRD-Namensräume sowie XRechnung 3.0 CII
+  mit Factur-X-Namensraum, Version `3.0` und `xrechnung.xml`. Unbekannte
+  Varianten bleiben offen. Mehrere ZUGFeRD-Ausgaben verwenden dieselben
+  Kennungen.
 - **PDF/A-3-Konformität:** Die Dateiregeln prüfen Header an Byte 0,
   Binärkommentar, Datei-ID, den verbotenen Trailer-Eintrag /Encrypt und zusätzliche
   Daten nach dem letzten erkennbaren EOF. Der Bericht enthält die Regelnummern

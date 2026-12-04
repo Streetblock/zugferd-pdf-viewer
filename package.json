@@ -8,6 +8,8 @@
     "dev:reference": "node server.mjs --reference",
     "test:reference": "node --test tests/reference.test.mjs",
     "test:kosit": "node --test tests/kosit-reference.test.mjs",
+    "test:ferd": "node --test tests/ferd-regression.test.mjs",
+    "test:ferd:252": "node --test tests/ferd-252-regression.test.mjs",
     "reference": "node tools/reference.mjs",
     "vendor:pdfjs": "node tools/vendor-pdfjs.mjs",
     "test:pdf-browser": "node tools/test-pdf-browser.mjs"
@@ -18,7 +20,8 @@
   "devDependencies": {
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
-    "xslt3": "2.7.0"
+    "xslt3": "2.7.0",
+    "yauzl": "3.4.0"
   },
   "dependencies": {
     "libxml2-wasm": "0.7.2",
