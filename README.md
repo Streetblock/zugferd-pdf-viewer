@@ -204,6 +204,30 @@ mit installiertem Puppeteer. Alternativ genügt ein Verzeichnis mit
 PDF.js-Dateien. Der Lauf wurde mit Node.js 24.22.3, Chromium 158.0.8127.36
 und Puppeteer 25.10.0 auf Basis von `a3d83b2` geprüft.
 
+### PDF/A-3u mit veraPDF abgleichen
+
+Der optionale Entwicklertest nutzt dieselbe Chromium- und Puppeteer-Einrichtung
+wie der Browser-Test. Zusätzlich benötigt er das lokale FeRD/AWV-ZIP und die
+veraPDF-CLI 1.30.2 mit Java. `VERAPDF` enthält den Pfad zur Kommandozeile.
+[veraPDF-Releases](https://software.verapdf.org/rel/1.30/) ·
+[Installationsanleitung](https://docs.verapdf.org/install/)
+
+```sh
+node tools/prepare-pdfa-3u-reference.mjs
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
+  .test-artifacts/pdfa-3u-reference "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-3u-comparison.json
+```
+
+Der erste Befehl erzeugt acht Test-PDFs aus zwei unveränderten FeRD-Mustern und
+gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
+[Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
+die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
+Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
+Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
+Im Fall `cid-no-mapping.pdf` meldet veraPDF die fehlende Unicode-Zuordnung.
+Der Viewer meldet dafür derzeit eine offene PDF/A-Prüfung.
+
 ### Build und Standardtests
 
 ```powershell
@@ -346,6 +370,8 @@ Die drei getrennten Prüfzeilen bedeuten:
   Binärkommentar, Datei-ID, den verbotenen Trailer-Eintrag /Encrypt und zusätzliche
   Daten nach dem letzten erkennbaren EOF. Der Bericht enthält die Regelnummern
   6.1.2-1, 6.1.2-2 und 6.1.3-1 bis 6.1.3-3 mit Fundstelle und Status.
+  Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
+  die PDF/A-Teilnummer und die deklarierte Stufe mit dem gewählten Prüfprofil.
   Hinzu kommt der einzelne Zeilenumbruch nach dem klassischen xref-Schlüsselwort
   ([6.1.4-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-614-2)).
   Die Strukturprüfungen untersuchen startxref, Tabelleneinträge,

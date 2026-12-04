@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { loadFerdSamples } from '../tests/ferd-samples.mjs';
+import { makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
+
+const archive = process.env.FERD_SAMPLES_ZIP
+    ?? new URL('../../Referenzen/FeRD/Beispiele-ZUGFeRD-2.6.0-2026-12-02.zip', import.meta.url);
+const output = new URL('../.test-artifacts/pdfa-3u-reference/', import.meta.url);
+const { pdfs } = await loadFerdSamples(archive);
+const invoice = await readFile(new URL('../tests/fixtures/invoice.xml', import.meta.url), 'utf8');
+
+function fromArchive(name) {
+    const sample = pdfs.find(pdf => pdf.name === name);
+    assert.ok(sample, `FeRD-Muster fehlt: ${name}`);
+    return sample.bytes;
+}
+
+function replaceBytes(bytes, original, replacement) {
+    assert.equal(original.length, replacement.length, 'Die PDF-Byteoffsets müssen identisch bleiben.');
+    const offset = bytes.indexOf(original);
+    assert.ok(offset !== -1 && bytes.indexOf(original, offset + 1) === -1, `Eindeutige PDF-Zeichenfolge erwartet: ${original}`);
+    const changed = Buffer.from(bytes);
+    changed.write(replacement, offset, 'ascii');
+    return changed;
+}
+
+const basic = fromArchive('BASIC/B01_Einfach/BASIC_Einfach_fx.pdf');
+const en16931 = fromArchive('EN_16931/E26_Bruttopreisrechnung_Hotel/E26_01_Bruttopreisrechnung Hotel _fx.pdf');
+const levelB = 'pdfaid:conformance="B"';
+const levelU = 'pdfaid:conformance="U"';
+const part3 = 'pdfaid:part="3"';
+const identification = `${part3} ${levelU}`;
+const toUnicode = '/ToUnicode 15 0 R';
+const cid = replaceBytes(makePdfaFontFixture(invoice, { font: 'cid' }), levelB, levelU);
+
+const cases = {
+    'basic-3u.pdf': basic,
+    'en16931-3u.pdf': en16931,
+    'missing-identification.pdf': replaceBytes(basic, identification, ' '.repeat(identification.length)),
+    'wrong-part.pdf': replaceBytes(basic, part3, 'pdfaid:part="2"'),
+    'lower-level.pdf': replaceBytes(basic, levelU, levelB),
+    'unembedded-font.pdf': replaceBytes(makePdfaFontFixture(invoice), levelB, levelU),
+    'cid-3u.pdf': cid,
+    'cid-no-mapping.pdf': replaceBytes(cid, toUnicode, ' '.repeat(toUnicode.length)),
+};
+
+await mkdir(output, { recursive: true });
+for (const [name, bytes] of Object.entries(cases)) await writeFile(new URL(name, output), bytes);

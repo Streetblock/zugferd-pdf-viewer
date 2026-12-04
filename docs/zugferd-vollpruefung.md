@@ -91,7 +91,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | --- | --- | --- |
 | 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
-| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | Als Nächstes |
+| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der 3u-Referenzlauf und drei XMP-Identifikationsregeln sind umgesetzt. |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
@@ -116,6 +116,32 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 [FeRD-Nutzungsrechte](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
 
 ### 3. PDF/A-Prüfung im Browser ausbauen
+
+Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
+acht Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+`6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
+für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
+die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
+
+Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
+Der Viewer gibt derzeit 57 davon als eigene Befunde aus. Dieser Abgleich
+zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
+jeweiligen Ausnahmen sind separat zu prüfen.
+
+| Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
+| --- | ---: | ---: |
+| Dateistruktur (6.1) | 27 | 6 |
+| Grafik, Farben und Schriften (6.2) | 58 | 12 |
+| Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
+| Aktionen (6.5) | 4 | 4 |
+| Metadaten (6.6) | 33 | 24 |
+| Eingebettete Dateien (6.8) | 4 | 4 |
+| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
+
+Als Nächstes die Unicode-Zuordnung tatsächlich verwendeter Zeichen nach
+`6.2.11.7.2-1` umsetzen. Das synthetische CID-PDF im Referenzlauf isoliert diese
+Lücke mit und ohne Zuordnung. Danach folgen weitere Metadatenregeln und die
+Katalog- und Seitenregeln aus 6.10 und 6.11.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

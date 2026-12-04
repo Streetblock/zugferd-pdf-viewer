@@ -1,0 +1,62 @@
+{
+  "profile": "3u",
+  "veraPdfVersion": "1.30.2",
+  "cases": [
+    {
+      "file": "basic-3u.pdf",
+      "sha256": "fd858b046c6679dfe6765e5fc69c7c5b3a6b39bd8e63e8eaa21e5bc08c18d434",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass" }
+    },
+    {
+      "file": "en16931-3u.pdf",
+      "sha256": "32a61fb1b93186621fec01c2865d5222c8b654c87142762e53ff980979f1e1f5",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass" }
+    },
+    {
+      "file": "missing-identification.pdf",
+      "sha256": "4de8e78be6470c1671677b125263ca70a32178efacb068d78ea0fb316faba6bf",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-1"],
+      "rules": { "6.6.4-1": "fail", "6.6.4-2": "not-applicable", "6.6.4-3": "not-applicable" }
+    },
+    {
+      "file": "wrong-part.pdf",
+      "sha256": "81083abb88848caed9287817e9f94da38c0aea4e871c849749e6b17b4dfa5f63",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-2"],
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "fail", "6.6.4-3": "pass" }
+    },
+    {
+      "file": "lower-level.pdf",
+      "sha256": "40a44116f00020acac5517c969b3e9f021858ffe2bdc1910ccc7c7ee28327e1a",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-3"],
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "fail" }
+    },
+    {
+      "file": "unembedded-font.pdf",
+      "sha256": "2f3147d2ae57d96519f63196a4dfb9fba9f44ca3596bfaf88fef73457730f3ce",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.4.1-1"],
+      "rules": { "6.2.11.4.1-1": "fail" }
+    },
+    {
+      "file": "cid-3u.pdf",
+      "sha256": "6a5e7476a9f80173b3b7f2f2be307cc01aef265f056578835ff7a14539c1e1a0",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-1": "pass" }
+    },
+    {
+      "file": "cid-no-mapping.pdf",
+      "sha256": "4000dcb26676ae92c80ce03847d04bcbaf0df404489728eabd5ffa52de926f1d",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-1": "pass" }
+    }
+  ]
+}

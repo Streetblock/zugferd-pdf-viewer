@@ -12,7 +12,8 @@
     "test:ferd:252": "node --test tests/ferd-252-regression.test.mjs",
     "reference": "node tools/reference.mjs",
     "vendor:pdfjs": "node tools/vendor-pdfjs.mjs",
-    "test:pdf-browser": "node tools/test-pdf-browser.mjs"
+    "test:pdf-browser": "node tools/test-pdf-browser.mjs",
+    "test:pdfa-reference": "node tools/test-pdfa-reference.mjs"
   },
   "engines": {
     "node": ">=22.22.3"
