@@ -9,7 +9,10 @@ const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 const PDFA = 'http://www.aiim.org/pdfa/ns/id/';
 const FX = 'urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#';
-const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
+// Factur-X 1.09.2 § 6.3.2 and the namespace previously accepted by the viewer.
+const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:1p0#';
+const ZF_HISTORICAL = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
+const XRECHNUNG_30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
 const check = (id, status, title, detail) => ({ id, status, title, detail });
 function values(doc, ns, name) {
     const found = [];
@@ -102,6 +105,8 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         ?.getElementsByTagNameNS('urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100', 'GuidelineSpecifiedDocumentContextParameter')[0]
         ?.getElementsByTagNameNS('urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100', 'ID')[0]?.textContent.trim() || '';
     report.profile = profileOf(profileId);
+    const isXRechnung = profileId === XRECHNUNG_30;
+    if (isXRechnung && filename !== 'xrechnung.xml') add('embedding', 'PDF-INVOICE-FILENAME', 'Im Referenzprofil XRECHNUNG muss der Rechnungsanhang xrechnung.xml heißen.');
     if (!meta?.bytes) add('metadata', 'XMP-MISSING', 'Keine lesbaren XMP-Metadaten vorhanden.', evidence.issues.some(i => i.path.startsWith('/Metadata')) ? 'warning' : 'error');
     else {
         report.metadata.sourceSha256 = await sha256(meta.bytes);
@@ -118,18 +123,22 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             report.metadata.part = one(PDFA, 'part');
             report.metadata.conformance = one(PDFA, 'conformance');
             if (report.metadata.part !== '3' || !['A', 'B', 'U'].includes(report.metadata.conformance)) add('metadata', 'XMP-PDFA-ID', 'Die XMP-Kennung bezeichnet kein PDF/A-3a, PDF/A-3b oder PDF/A-3u.');
-            const namespaces = [FX, ZF].filter(ns => ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel'].some(key => values(xmp, ns, key).length));
+            const namespaces = [FX, ZF, ZF_HISTORICAL].filter(ns => ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel'].some(key => values(xmp, ns, key).length));
             if (namespaces.length !== 1) add('metadata', 'XMP-FORMAT', 'Keine eindeutigen unterstützten Factur-X-/ZUGFeRD-2-Metadaten erkannt.', 'warning');
             else {
                 const ns = namespaces[0];
                 report.metadata.namespace = ns;
                 for (const key of ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel']) report.metadata[key] = one(ns, key);
+                if (isXRechnung && ns !== FX) add('metadata', 'XMP-FORMAT', 'Das Referenzprofil XRECHNUNG erfordert den Factur-X-XMP-Namensraum.');
                 if (report.metadata.DocumentType !== 'INVOICE') add('metadata', 'XMP-DOCUMENT-TYPE', 'Die XMP-Metadaten bezeichnen keine Rechnung (INVOICE).');
                 if (report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
-                const expected = { 'MINIMUM': 'MINIMUM', 'BASIC-WL': 'BASIC WL', 'BASIC': 'BASIC', 'EN 16931': 'EN 16931', 'EXTENDED': 'EXTENDED' }[report.profile];
+                const expected = isXRechnung ? 'XRECHNUNG' : {
+                    'MINIMUM': 'MINIMUM', 'BASIC-WL': 'BASIC WL', 'BASIC': 'BASIC', 'EN 16931': 'EN 16931', 'EXTENDED': 'EXTENDED',
+                }[report.profile];
                 if (!expected) add('metadata', 'XMP-PROFILE-UNSUPPORTED', 'Der XMP-Profilabgleich wird für dieses XML-Profil noch nicht unterstützt.', 'warning');
-                else if (report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', 'XMP-Profil und tatsächliche XML-Profilkennung widersprechen sich.');
-                if (!(ns === FX ? ['1.0'] : ['2p0', '2.0']).includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese XMP-Formatversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
+                else if (report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', `Der XMP-Profilwert entspricht nicht dem für dieses XML-Profil vorgeschriebenen Wert „${expected}“.`);
+                const versions = ns !== FX ? ['2p0', '2.0'] : [isXRechnung ? '3.0' : '1.0'];
+                if (!versions.includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese XMP-Formatversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
             }
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
-import { makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
@@ -137,4 +137,77 @@ test('XMP element notation and duplicate fields are handled without first-value 
     assert.equal(status(await extractInvoice(makePdf(xml, { xmp: elements }), adapter), 'metadata'), 'pass');
     const duplicate = xmpFor().replace('/></rdf:RDF>', '><fx:Version>1.0</fx:Version></rdf:Description></rdf:RDF>');
     assert.equal(status(await extractInvoice(makePdf(xml, { xmp: duplicate }), adapter), 'metadata'), 'fail');
+});
+
+function renameInvoiceAttachment(pdf, filename) {
+    return appendPdfRevision(pdf, [
+        [4, `<< /Type /Filespec /F (${filename}) /UF (${filename}) /AFRelationship /Alternative /EF << /F 5 0 R /UF 5 0 R >> >>`],
+        [7, `<< /Names [(${filename}) 4 0 R] >>`],
+    ]);
+}
+
+for (const namespaceVersion of ['1p0', '2p0']) test(`Legacy ZUGFeRD XMP namespace ${namespaceVersion} is recognized`, async () => {
+    const namespace = `urn:zugferd:pdfa:CrossIndustryDocument:invoice:${namespaceVersion}#`;
+    const xmp = xmpFor()
+        .replaceAll('urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#', namespace)
+        .replace('Factur-X PDF/A Extension Schema', 'ZUGFeRD PDFA Extension Schema')
+        .replace('>fx<', '>zf<')
+        .replace('xmlns:fx=', 'xmlns:zf=')
+        .replaceAll(' fx:', ' zf:')
+        .replace('zf:Version="1.0"', 'zf:Version="2p0"')
+        .replace('factur-x.xml', 'zugferd-invoice.xml');
+    const input = renameInvoiceAttachment(makePdf(xml, { xmp }), 'zugferd-invoice.xml');
+    const data = await extractInvoice(input, adapter);
+    assert.equal(data.filename, 'zugferd-invoice.xml');
+    assert.equal(data.pdfReport.metadata.namespace, namespace);
+    assert.equal(data.pdfReport.metadata.Version, '2p0');
+    assert.equal(status(data, 'metadata'), 'pass');
+    assert.equal(status(data, 'pdf'), 'unknown');
+});
+
+test('XRechnung 3.0 hybrid metadata matches the embedded invoice', async t => {
+    const source = await readFile(new URL('fixtures/invoice-xrechnung.xml', import.meta.url), 'utf8');
+    const xmp = xmpFor('XRECHNUNG')
+        .replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="xrechnung.xml"')
+        .replace('fx:Version="1.0"', 'fx:Version="3.0"');
+    const make = metadata => makePdf(source, { xmp: metadata, mime: 'text#2fxml' });
+
+    await t.test('official XRechnung metadata values and filename', async () => {
+        const data = await extractInvoice(renameInvoiceAttachment(make(xmp), 'xrechnung.xml'), adapter);
+        assert.equal(data.filename, 'xrechnung.xml');
+        assert.equal(data.content, source);
+        assert.equal(data.pdfReport.profile, 'XRechnung 3.0 (CII)');
+        assert.equal(data.pdfReport.metadata.Version, '3.0');
+        assert.equal(data.pdfReport.metadata.ConformanceLevel, 'XRECHNUNG');
+        assert.equal(status(data, 'embedding'), 'pass');
+        assert.equal(status(data, 'metadata'), 'pass');
+        assert.equal(status(data, 'pdf'), 'unknown');
+    });
+
+    await t.test('metadata declares a different invoice profile', async () => {
+        const input = renameInvoiceAttachment(make(xmp.replace('fx:ConformanceLevel="XRECHNUNG"', 'fx:ConformanceLevel="EN 16931"')), 'xrechnung.xml');
+        const data = await extractInvoice(input, adapter);
+        assert.equal(status(data, 'metadata'), 'fail');
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-PROFILE'));
+    });
+
+    await t.test('metadata names a different attachment', async () => {
+        const input = renameInvoiceAttachment(make(xmp.replace('fx:DocumentFileName="xrechnung.xml"', 'fx:DocumentFileName="factur-x.xml"')), 'xrechnung.xml');
+        const data = await extractInvoice(input, adapter);
+        assert.equal(status(data, 'metadata'), 'fail');
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-FILENAME'));
+    });
+
+    await t.test('matching but nonconforming attachment names still fail', async () => {
+        const data = await extractInvoice(make(xmp.replace('fx:DocumentFileName="xrechnung.xml"', 'fx:DocumentFileName="factur-x.xml"')), adapter);
+        assert.equal(status(data, 'embedding'), 'fail');
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'));
+    });
+
+    await t.test('generic Factur-X version is not a verified XRechnung version', async () => {
+        const input = renameInvoiceAttachment(make(xmp.replace('fx:Version="3.0"', 'fx:Version="1.0"')), 'xrechnung.xml');
+        const data = await extractInvoice(input, adapter);
+        assert.equal(status(data, 'metadata'), 'unknown');
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-VERSION'));
+    });
 });
