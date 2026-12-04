@@ -3,6 +3,7 @@ const XML = 'http://www.w3.org/XML/1998/namespace';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 const XMP_META = 'adobe:ns:meta/';
 const PDFA = 'http://www.aiim.org/pdfa/ns/';
+const ID = PDFA + 'id/';
 const EXT = PDFA + 'extension/';
 const SCHEMA = PDFA + 'schema#';
 const PROPERTY = PDFA + 'property#';
@@ -13,7 +14,9 @@ const VALUE = '6.6.2.3.1-2';
 const UNDEFINED_FIELDS = '6.6.2.3.2-1';
 const schemaRule = number => '6.6.2.3.3-' + number;
 const extensionRules = [UNDEFINED_FIELDS, ...Array.from({ length: 18 }, (_, index) => schemaRule(index + 1))];
-const ruleIds = [DECLARATION, VALUE, ...extensionRules];
+const identificationRules = ['6.6.4-1', '6.6.4-2', '6.6.4-3'];
+const ruleIds = [DECLARATION, VALUE, ...extensionRules, ...identificationRules];
+const targetLevels = { '3a': ['A'], '3u': ['A', 'U'], '3b': ['A', 'U', 'B'] };
 const rank = { 'not-applicable': 0, pass: 1, unknown: 2, fail: 3 };
 const MAX_ITEMS = 4096;
 
@@ -29,7 +32,7 @@ const builtInTypes = new Set((
 // Common predefined properties from XMP 2005 and the PDF/A identification schema.
 // An unlisted property in a standard namespace is not decided by this subset.
 const predefined = new Map([
-    [PDFA + 'id/', { part: 'Integer', conformance: 'Text', amd: 'Text', corr: 'Text' }],
+    [ID, { part: 'Integer', conformance: 'Text', amd: 'Text', corr: 'Text' }],
     ['http://ns.adobe.com/pdf/1.3/', { Keywords: 'Text', PDFVersion: 'Text', Producer: 'AgentName' }],
     ['http://ns.adobe.com/xap/1.0/', {
         Advisory: 'Bag Text', BaseURL: 'URL', CreateDate: 'Date', CreatorTool: 'AgentName',
@@ -392,7 +395,36 @@ class XmpInspection {
             status === 'pass' ? 'The property value type was checked.' : 'This property value form could not be fully inspected.');
     }
 
-    inspect(doc) {
+    identification(values, profile) {
+        const path = '/Metadata/rdf:RDF';
+        if (!profile) {
+            this.unknown(identificationRules, path, 'No supported PDF/A target profile was selected.');
+            return;
+        }
+        const fields = values.filter(([node]) => node.namespaceURI === ID);
+        this.note('6.6.4-1', fields.length ? 'pass' : 'fail', fields[0]?.[1] || path,
+            fields.length ? 'The PDF/A identification schema is present.' : 'The PDF/A identification schema is missing.');
+        if (!fields.length) return;
+
+        for (const [id, name, matches, detail] of [
+            ['6.6.4-2', 'part', value => /^[+-]?\d+$/.test(value) && Number(value) === 3,
+                'The identification part must be 3.'],
+            ['6.6.4-3', 'conformance', value => targetLevels[profile].includes(value),
+                `The declared conformance level must be compatible with PDF/A-${profile}.`],
+        ]) {
+            const matchingFields = fields.filter(([node]) => node.localName === name);
+            const [node, location = `${path}/pdfaid:${name}`] = matchingFields[0] || [];
+            const value = node && shape(node);
+            if (matchingFields.length > 1 || value?.kind === 'opaque') {
+                this.unknown([id], location, 'The identification property is ambiguous or uses an unsupported RDF form.');
+                continue;
+            }
+            const valid = value?.kind === 'text' && matches(value.value.trim());
+            this.note(id, valid ? 'pass' : 'fail', location, detail);
+        }
+    }
+
+    inspect(doc, profile) {
         const root = doc?.documentElement;
         const roots = is(root, RDF, 'RDF') ? [root] : is(root, XMP_META, 'xmpmeta') || is(root, XMP_META, 'xapmeta')
             ? children(root).filter(child => is(child, RDF, 'RDF')) : [];
@@ -402,12 +434,14 @@ class XmpInspection {
         }
         const values = [];
         const subjects = new Set();
+        let readableIdentification = true;
         for (const [index, description] of children(roots[0]).entries()) {
             const path = '/Metadata/rdf:RDF/Description[' + (index + 1) + ']';
             if (!this.take(path)) return;
             if (!is(description, RDF, 'Description') ||
                 ['nodeID', 'ID'].some(key => description.hasAttributeNS(RDF, key))) {
                 this.complete = false;
+                readableIdentification = false;
                 this.unknown(ruleIds, path, 'This top-level RDF form is outside the supported scope.');
                 continue;
             }
@@ -420,9 +454,10 @@ class XmpInspection {
             }
         }
         if (subjects.size > 1) {
-            this.unknown([DECLARATION, VALUE], '/Metadata/rdf:RDF', 'Property and schema declarations span several RDF subjects.');
+            this.unknown([DECLARATION, VALUE, ...identificationRules], '/Metadata/rdf:RDF', 'Property and schema declarations span several RDF subjects.');
             return;
         }
+        if (readableIdentification) this.identification(values, profile);
         for (const [node, location] of values) this.metadataProperty(node, location);
     }
 
@@ -436,8 +471,8 @@ class XmpInspection {
     }
 }
 
-export function inspectPdfAXmp(doc) {
+export function inspectPdfAXmp(doc, profile) {
     const inspection = new XmpInspection();
-    inspection.inspect(doc);
+    inspection.inspect(doc, profile);
     return inspection.finish();
 }

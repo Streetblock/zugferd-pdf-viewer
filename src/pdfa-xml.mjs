@@ -50,13 +50,13 @@ function xmlElement(node, lib) {
     };
 }
 
-export async function inspectXmpBytes(bytes) {
+export async function inspectXmpBytes(bytes, profile) {
     const xml = decodeXml(bytes);
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XMP mit DTD oder Entitäten wird nicht verarbeitet.');
     if (typeof DOMParser === 'function') {
         const doc = new DOMParser().parseFromString(xml, 'application/xml');
         if (doc.querySelector('parsererror')) throw new Error('XMP ist nicht wohlgeformt.');
-        return inspectPdfAXmp(doc);
+        return inspectPdfAXmp(doc, profile);
     }
 
     const lib = await import('libxml2-wasm');
@@ -66,7 +66,7 @@ export async function inspectXmpBytes(bytes) {
     });
     try {
         if (doc.dtd || doc.warnings?.length) throw new Error('XMP ist nicht sicher als XML lesbar.');
-        return inspectPdfAXmp({ documentElement: doc.root && xmlElement(doc.root, lib) });
+        return inspectPdfAXmp({ documentElement: doc.root && xmlElement(doc.root, lib) }, profile);
     } finally {
         doc.dispose();
     }

@@ -49,6 +49,33 @@ test('EOF allows one logical EOL and unknown trailer evidence stays open', async
     assert.equal(brokenRevision.rules.find(result => result.id === '6.1.3-3').status, 'unknown');
 });
 
+test('PDF/A identification checks the declared part and target level', async t => {
+    const xmp = xmpFor();
+    const changedLevel = level => xmp.replace('pdfaid:conformance="B"', `pdfaid:conformance="${level}"`);
+    const scenarios = [
+        ['declared 3u meets target 3u', changedLevel('U'), '3u', ['pass', 'pass', 'pass']],
+        ['declared 3a meets the 3u identification rule', changedLevel('A'), '3u', ['pass', 'pass', 'pass']],
+        ['declared 3b is insufficient for target 3u', xmp, '3u', ['pass', 'pass', 'fail']],
+        ['declared 3b meets its own target', xmp, '3b', ['pass', 'pass', 'pass']],
+        ['declared 3u is insufficient for target 3a', changedLevel('U'), '3a', ['pass', 'pass', 'fail']],
+        ['wrong part', changedLevel('U').replace('pdfaid:part="3"', 'pdfaid:part="2"'), '3u', ['pass', 'fail', 'pass']],
+        ['namespace alone is insufficient', xmp.replace(' pdfaid:part="3" pdfaid:conformance="B"', ''),
+            '3u', ['fail', 'not-applicable', 'not-applicable']],
+        ['missing level with a part', xmp.replace(' pdfaid:conformance="B"', ''), '3u', ['pass', 'pass', 'fail']],
+        ['duplicate level remains open', changedLevel('U').replace('/></rdf:RDF>', '><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF>'),
+            '3u', ['pass', 'pass', 'unknown']],
+        ['unreadable XMP remains open', '<broken>', '3u', ['unknown', 'unknown', 'unknown']],
+    ];
+    for (const [name, metadata, profile, expected] of scenarios) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(makePdf(xml, { xmp: metadata }), { profile });
+            const identification = report.rules.filter(result => result.id.startsWith('6.6.4-'));
+            assert.deepEqual(identification.map(result => result.status), expected);
+            assert.equal(report.status, expected.includes('fail') ? 'invalid' : 'partial');
+        });
+    }
+});
+
 test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async () => {
     const manifest = JSON.parse(await readFile(new URL('../vendor/pdfjs/manifest.json', import.meta.url)));
     assert.match(manifest.commit, /^[a-f0-9]{40}$/);

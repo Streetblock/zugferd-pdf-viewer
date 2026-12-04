@@ -74,6 +74,9 @@ const transparencyRules = [
     { id: 'PDF-TRANSPARENCY-STATE', specification: PDF_SPEC, clause: '8.4.5, 11.6.4', label: 'Deckkraft und weitere Transparenzparameter' },
 ];
 const xmpRules = [
+    { id: '6.6.4-1', clause: '6.6.4', label: 'PDF/A-Identifikationsschema in den Dokumentmetadaten' },
+    { id: '6.6.4-2', clause: '6.6.4', label: 'PDF/A-Teilnummer passend zum Prüfprofil' },
+    { id: '6.6.4-3', clause: '6.6.4', label: 'PDF/A-Konformitätsstufe passend zum Prüfprofil' },
     { id: '6.6.2.3.1-1', clause: '6.6.2.3.1', label: 'Definition der verwendeten XMP-Eigenschaften' },
     { id: '6.6.2.3.1-2', clause: '6.6.2.3.1', label: 'Wertetypen verwendeter XMP-Eigenschaften' },
     { id: '6.6.2.3.2-1', clause: '6.6.2.3.2', label: 'Zulässige Felder der XMP-Erweiterungsdefinitionen' },
@@ -258,7 +261,7 @@ export function assessPdfAFile(bytes, { inspection, xmpDocument, profile = '3b' 
     checkInput(bytes, profile);
     return buildReport(profile, [...inspectFileHeader(bytes), inspectEof(bytes)], {
         inspection,
-        xmpInspection: inspectPdfAXmp(xmpDocument),
+        xmpInspection: inspectPdfAXmp(xmpDocument, profile),
     });
 }
 
@@ -281,7 +284,7 @@ export async function validatePdfA(bytes, { profile = '3b' } = {}) {
         }
         try {
             const { metadata } = await pdf.getEmbeddedFileInspection({ metadataOnly: true });
-            if (metadata?.bytes) xmpInspection = await inspectXmpBytes(metadata.bytes);
+            if (metadata?.bytes) xmpInspection = await inspectXmpBytes(metadata.bytes, profile);
         } catch {
             // Missing or unreadable XMP leaves its extension rules open.
         }
