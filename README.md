@@ -314,9 +314,10 @@ gelten auch bei einer späteren eigenständigen Bibliotheksauslieferung.
 - [BMF-FAQ](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
 - [FeRD: Profile](https://www.ferd-net.de/standards/zugferd-faq)
 
-Der nächste Schritt zur vollständigen ZUGFeRD-Prüfung ist eine lokale
-veraPDF-Anbindung. Die weiteren Schritte stehen in der
-[Roadmap](docs/zugferd-vollpruefung.md).
+Der nächste Schritt zur vollständigen ZUGFeRD-Prüfung ist der Ausbau der
+PDF/A-Prüfung im Browser. veraPDF dient als optionales Vergleichswerkzeug
+für die Entwicklung. Die weiteren Schritte stehen in der
+[Roadmap](docs/zugferd-vollpruefung.md#3-pdfa-prüfung-im-browser-ausbauen).
 
 ## Lokaler PDF.js-Fork: experimentelle PDF-Basisprüfungen
 

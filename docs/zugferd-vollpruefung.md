@@ -52,7 +52,8 @@ neben dem Viewer-Repo.
 Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
 Build von `e46f3a6`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
 Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
-Schritt setzt darauf mit einem vollständigen PDF/A-Bericht von veraPDF auf.
+Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
+liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
 [Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/invoice-pdf-inspection) ·
 [Build-Manifest](../vendor/pdfjs/manifest.json)
 
@@ -66,6 +67,9 @@ Der Status setzt eine abgeschlossene XML-, Einbettungs- und PDF/A-Prüfung des
 ursprünglichen Belegs voraus. Der Prüfbericht nennt die **geprüfte** Ausgabe
 und das Profil. Eine im Dokument erklärte oder belegte konkrete Ausgabe kann
 zusätzlich angegeben werden. Die Sichtkontrolle bleibt beim Nutzer.
+Der Viewer verarbeitet Rechnungsdateien im Browser. Eine vollständige
+Bestätigung setzt voraus, dass die erforderlichen Prüfungen dort für die
+betreffende Datei ausgeführt werden können.
 
 Für den deutschen B2B-Einsatz sind MINIMUM und BASIC-WL vom E-Rechnungsstatus
 ausgenommen. Bei einem Hybridbeleg ist der strukturierte Teil für die
@@ -87,7 +91,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | --- | --- | --- |
 | 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
-| 3. PDF/A | Lokaler veraPDF-Prüflauf mit verlässlichem Bericht | Als Nächstes |
+| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | Als Nächstes |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
@@ -111,23 +115,26 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 [Offizielles FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) ·
 [FeRD-Nutzungsrechte](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
 
-### 3. Lokalen PDF/A-Prüfdienst einbinden
+### 3. PDF/A-Prüfung im Browser ausbauen
 
-- Einen eigenen lokalen Vollprüfungsmodus in `server.mjs` vorbereiten.
-  Die vorhandene Loopback-Anbindung dient als Grundlage. Der bestehende
-  Mustang-Referenzmodus dient dem Vergleich.
-- Eine veraPDF-Version festlegen und auf das unveränderte Original-PDF
-  anwenden. Zielprofil ausdrücklich angeben und Profil, vollständigen Prüfbefund und
-  SHA-256 des PDFs auswerten. Die bestehenden PDF.js-Prüfungen liefern
-  zusätzliche Fundstellen.
-- Mit PDF/A-3u beginnen. Für die vier vorgesehenen PDF/A-Stufen positive
-  und negative Referenzdateien in die Abnahme aufnehmen. Einen fehlenden
-  Validator, Timeout und einen unvollständigen Bericht gezielt testen.
+- Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
+  Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.
+  Pro Regel den Umsetzungsstand und zugehörige Positiv- und Negativfälle
+  dokumentieren. Weitere Stufen jeweils anhand ihrer eigenen Regeln abnehmen.
+- In einem optionalen Entwicklertest dieselben Test-PDFs im Browser und mit
+  einer festgelegten veraPDF-CLI-Version prüfen. Für die Vergleichsbefunde
+  PDF/A-Stufe, Prüfsummen, Regelkennungen und Fundstellen festhalten.
+  Abweichungen anhand der einschlägigen ISO-Regeln untersuchen.
+- Fehlende Browserprüfungen priorisieren und anhand gezielter Fälle
+  ergänzen. Für jede hochgeladene Datei muss der Viewer den Befund selbst
+  ermitteln. Bei nicht unterstützten PDF-Konstruktionen oder überschrittenen
+  Inspektionsgrenzen bleibt der betroffene Prüfschritt offen.
 
-**Abnahme.** Der Dienst akzeptiert einen eindeutigen strukturierten
-veraPDF-Befund für das erwartete Profil und die geprüfte Eingabe. Ein
-Exitcode `0` allein setzt keinen Erfolgsstatus. Bei fehlendem Nachweis
-bleibt die Prüfung offen.
+**Abnahme.** Der Browser kann eine PDF/A-Stufe für das Original-PDF
+bestätigen, sobald die Abdeckung aller anwendbaren Regeln belegt ist und
+alle erforderlichen Prüfungen für die Datei abgeschlossen sind. Der
+Vergleichskorpus dient als Regressionstest. Der Prüfpfad läuft vollständig
+im Browser.
 [veraPDF-Berichtsformat](https://docs.verapdf.org/cli/validation/) ·
 [veraPDF-Testkorpus](https://github.com/veraPDF/veraPDF-corpus)
 
