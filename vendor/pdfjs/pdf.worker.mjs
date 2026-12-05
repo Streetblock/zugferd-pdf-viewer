@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.183
- * pdfjsBuild = 873e1d00b
+ * pdfjsVersion = 6.4.185
+ * pdfjsBuild = 2de0738d6
  */
 /******/ var __webpack_modules__ = ({
 
@@ -65821,7 +65821,10 @@ function inspectPdfAStreamBounds(bytes, {
     const valid = length === measured || separator === 2 && length === measured + 1;
     note(STREAM_LENGTH, valid ? "pass" : "fail", valid ? "Declared length matches the encoded bytes." : `Declared /Length ${length} does not match the ${Math.max(0, measured)} encoded bytes before endstream.`);
   }
-  return findings;
+  return {
+    findings,
+    endObject: marker === null ? null : skipWhite(bytes, marker + ENDSTREAM.length, boundary)
+  };
 }
 
 ;// ./src/core/pdfa_stream_rules.js
@@ -65972,8 +65975,9 @@ const MAX_DICTIONARY_BYTES = 64 * 1024;
 const MAX_SECTIONS = 128;
 const MAX_ENTRIES = 100_000;
 const MAX_OBJECT_STREAMS = 512;
+const OBJECT_BOUNDARIES = "6.1.9-1";
 const STREAM_IDS = ["6.1.7.1-1", "6.1.7.1-2", "6.1.7.1-3", "6.1.7.2-1"];
-const pdfa_xref_inspection_IDS = ["6.1.4-2", "PDF-XREF-TARGET", "PDF-XREF-TABLE", "PDF-XREF-STREAM", "PDF-XREF-ENTRY", "PDF-XREF-PREV", "PDF-OBJECT-STREAM", ...HEX_STRING_RULES, ...STREAM_IDS];
+const pdfa_xref_inspection_IDS = ["6.1.4-2", "PDF-XREF-TARGET", "PDF-XREF-TABLE", "PDF-XREF-STREAM", "PDF-XREF-ENTRY", "PDF-XREF-PREV", "PDF-OBJECT-STREAM", OBJECT_BOUNDARIES, ...HEX_STRING_RULES, ...STREAM_IDS];
 const pdfa_xref_inspection_RANK = {
   "not-applicable": 0,
   pass: 1,
@@ -65988,11 +65992,15 @@ function objectHeader(bytes, offset) {
   const lexer = new Lexer(new Stream(bytes, offset, end - offset));
   try {
     const number = lexer.getObj();
+    const numberEnd = lexer.stream.pos - 1;
     const generation = lexer.getObj();
+    const generationEnd = lexer.stream.pos - 1;
     if (Number.isSafeInteger(number) && number > 0 && Number.isInteger(generation) && generation >= 0 && generation <= 65535 && isCmd(lexer.getObj(), "obj") && lexer.currentChar !== -1) {
       return {
         number,
         generation,
+        numberEnd,
+        generationEnd,
         end: lexer.stream.pos - 1
       };
     }
@@ -66242,19 +66250,67 @@ class PdfAXRefInspection {
       offset
     };
   }
-  observeNonDictionaryHex(start, limit) {
-    const lexer = new Lexer(new Stream(this.bytes, start, limit - start), null, token => this.observeHexString(token));
+  nonStreamEnd(start, limit, boundary, observeHex) {
+    const lexer = new Lexer(new Stream(this.bytes, start, limit - start), null, observeHex ? token => this.observeHexString(token) : null);
+    const ends = [];
     try {
       for (let token; (token = lexer.getObj()) !== EOF;) {
         if (isCmd(token, "endobj")) {
-          return;
+          const end = lexer.stream.pos - Number(lexer.currentChar !== -1);
+          const marker = end - 6;
+          if (!ends.length && hasToken(this.bytes, marker, "endobj") && skipWhite(this.bytes, end, boundary) === boundary) {
+            return marker;
+          }
+          break;
         }
         if (isCmd(token, "stream") || isCmd(token, "obj")) {
           break;
         }
+        if (isCmd(token, "[")) {
+          ends.push("]");
+        } else if (isCmd(token, "<<")) {
+          ends.push(">>");
+        } else if ((isCmd(token, "]") || isCmd(token, ">>")) && ends.pop() !== token.cmd) {
+          break;
+        }
       }
     } catch {}
-    this.unknownHex(start, "The end of the PDF object could not be established for hexadecimal string inspection.");
+    if (observeHex) {
+      this.unknownHex(start, "The end of the PDF object could not be established for hexadecimal string inspection.");
+    }
+    return null;
+  }
+  inspectBoundaryHeader(offset, {
+    numberEnd,
+    generationEnd,
+    end
+  }) {
+    const {
+      bytes
+    } = this;
+    if (bytes[offset - 1] !== 10 && bytes[offset - 1] !== 13) {
+      this.note(OBJECT_BOUNDARIES, "fail", offset, "The object number must immediately follow an end-of-line marker.");
+    }
+    if (!isWhite(bytes[numberEnd]) || skipWhite(bytes, numberEnd, generationEnd) !== numberEnd + 1) {
+      this.note(OBJECT_BOUNDARIES, "fail", numberEnd, "One PDF whitespace byte must separate the object number and generation number.");
+    }
+    if (!isWhite(bytes[generationEnd]) || generationEnd + 1 !== end - 3) {
+      this.note(OBJECT_BOUNDARIES, "fail", generationEnd, "One PDF whitespace byte must separate the generation number and obj keyword.");
+    }
+    if (!eolSize(bytes, end)) {
+      this.note(OBJECT_BOUNDARIES, "fail", end, "The obj keyword must be followed immediately by an end-of-line marker.");
+    }
+  }
+  inspectBoundaryEnd(offset, marker) {
+    if (marker === null) {
+      this.note(OBJECT_BOUNDARIES, "unknown", offset, "The closing endobj token could not be established.");
+    } else if (this.bytes[marker - 1] !== 10 && this.bytes[marker - 1] !== 13) {
+      this.note(OBJECT_BOUNDARIES, "fail", marker, "The endobj keyword must immediately follow an end-of-line marker.");
+    } else if (!eolSize(this.bytes, marker + 6)) {
+      this.note(OBJECT_BOUNDARIES, "fail", marker + 6, "The endobj keyword must be followed immediately by an end-of-line marker.");
+    } else {
+      this.note(OBJECT_BOUNDARIES, "pass", offset, "Indirect object opening and closing checked.");
+    }
   }
   async xrefStream(offset, dict, streamOffset) {
     const id = "PDF-XREF-STREAM";
@@ -66408,7 +66464,7 @@ class PdfAXRefInspection {
       this.note(id, valid ? "pass" : "fail", row.location, valid ? "Uncompressed offsets point to matching indirect object headers." : `Entry ${number} ${row.generation} points to byte ${row.offset} without a matching indirect object header.`);
     }
   }
-  inspectStreams(latest, revisions, complete) {
+  inspectObjects(latest, revisions, complete) {
     const {
       bytes,
       objectHeaders
@@ -66424,12 +66480,13 @@ class PdfAXRefInspection {
     };
     const unknown = (offset, detail) => {
       this.unknownHex(offset, detail);
+      this.note(OBJECT_BOUNDARIES, "unknown", offset, detail);
       for (const id of STREAM_IDS) {
         this.note(id, "unknown", offset, detail);
       }
     };
     if (!complete) {
-      unknown(null, "The active stream inventory could not be established from the revision chain.");
+      unknown(null, "The active object inventory could not be established from the revision chain.");
     }
     for (const row of latest.values()) {
       if (row.type === 1) {
@@ -66459,6 +66516,7 @@ class PdfAXRefInspection {
         unknown(offset, "The indirect object boundary could not be established.");
         continue;
       }
+      this.inspectBoundaryHeader(offset, header);
       const dictLimit = Math.min(boundary, header.end + MAX_DICTIONARY_BYTES);
       const start = skipWhite(bytes, header.end, dictLimit);
       if (start >= dictLimit) {
@@ -66466,7 +66524,7 @@ class PdfAXRefInspection {
         continue;
       }
       if (bytes[start] !== 60 || bytes[start + 1] !== 60) {
-        this.observeNonDictionaryHex(start, dictLimit);
+        this.inspectBoundaryEnd(offset, this.nonStreamEnd(start, dictLimit, boundary, true));
         continue;
       }
       const parsed = parseDictionary(bytes, header.end, boundary, token => this.observeHexString(token));
@@ -66475,6 +66533,7 @@ class PdfAXRefInspection {
         continue;
       }
       if (parsed.streamOffset === null) {
+        this.inspectBoundaryEnd(offset, this.nonStreamEnd(start, dictLimit, boundary, false));
         continue;
       }
       this.counts.inspectedStreams++;
@@ -66483,13 +66542,18 @@ class PdfAXRefInspection {
         streamOffset
       } = parsed;
       const length = resolve(dict.getRaw("Length"));
-      for (const finding of [...inspectPdfAStreamBounds(bytes, {
+      const {
+        findings,
+        endObject
+      } = inspectPdfAStreamBounds(bytes, {
         streamOffset,
         boundary,
         xrefOffset,
         length,
         unreadable
-      }), ...inspectPdfAStreamFilters(dict, resolve, unreadable)]) {
+      });
+      this.inspectBoundaryEnd(offset, endObject);
+      for (const finding of [...findings, ...inspectPdfAStreamFilters(dict, resolve, unreadable)]) {
         this.note(finding.id, finding.status, streamOffset, finding.detail);
       }
     }
@@ -66668,7 +66732,7 @@ class PdfAXRefInspection {
       }
     }
     const headerStatus = this.checks.get("PDF-XREF-ENTRY")?.status;
-    this.inspectStreams(latest, revisions, effectiveComplete && headerStatus === "pass");
+    this.inspectObjects(latest, revisions, effectiveComplete && headerStatus === "pass");
   }
   async inspect(offset) {
     const id = "PDF-XREF-PREV",
@@ -70741,6 +70805,426 @@ async function inspectPdfAGraphics(xref, trusted) {
   };
 }
 
+;// ./src/core/pdfa_name_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const PDF_A_NAME_RULE = "6.1.8-1";
+const pdfa_name_inspection_MAX_DEPTH = 64;
+const pdfa_name_inspection_MAX_VISITS = 65_536;
+const MAX_REFS = 32_768;
+const pdfa_name_inspection_MAX_XREF_SLOTS = 262_144;
+const MAX_NAME_BYTES = 65_536;
+const pdfa_name_inspection_RANK = {
+  "not-applicable": 0,
+  pass: 1,
+  unknown: 2,
+  fail: 3
+};
+const UTF8 = new TextDecoder("utf-8", {
+  fatal: true
+});
+const pdfa_name_inspection_absent = value => value === undefined || value === null;
+function nameFinding(status, location, detail) {
+  return {
+    id: PDF_A_NAME_RULE,
+    status,
+    location,
+    detail
+  };
+}
+class NameInspection {
+  constructor(xref) {
+    this.xref = xref;
+    this.result = nameFinding("not-applicable", "", "No applicable PDF name found.");
+    this.remaining = pdfa_name_inspection_MAX_VISITS;
+    this.objects = new Set();
+    this.fonts = new Set();
+    this.descriptors = new Set();
+    this.resourcesSeen = new Set();
+    this.patternsSeen = new Set();
+    this.colorSpaces = new Set();
+    this.structRoots = new Set();
+    this.structItems = new Set();
+    this.counts = {
+      fontNames: 0,
+      colorantNames: 0,
+      structureNames: 0
+    };
+  }
+  note(status, path, detail) {
+    if (pdfa_name_inspection_RANK[status] > pdfa_name_inspection_RANK[this.result.status]) {
+      this.result = nameFinding(status, path, detail);
+    }
+  }
+  take(path, depth) {
+    if (this.remaining > 0 && depth <= pdfa_name_inspection_MAX_DEPTH) {
+      this.remaining--;
+      return true;
+    }
+    this.note("unknown", path, "The PDF name inspection limit was reached.");
+    return false;
+  }
+  resolve(raw, path) {
+    const value = pdfa_object_inspection_resolve(this.xref, raw);
+    if (value === UNREADABLE || value instanceof Ref) {
+      this.note("unknown", path, "The PDF object could not be resolved.");
+      return undefined;
+    }
+    return value;
+  }
+  occurrence(value, path, kind) {
+    if (pdfa_name_inspection_absent(value)) {
+      return;
+    }
+    if (!(value instanceof Name)) {
+      this.note("unknown", path, "The expected PDF name could not be identified.");
+      return;
+    }
+    this.counts[kind]++;
+    const {
+      name
+    } = value;
+    if (name.length > MAX_NAME_BYTES) {
+      this.note("unknown", path, "The PDF name byte limit was reached.");
+      return;
+    }
+    const bytes = new Uint8Array(name.length);
+    for (let i = 0; i < name.length; i++) {
+      const byte = name.charCodeAt(i);
+      if (byte > 255) {
+        this.note("unknown", path, "The source bytes of a PDF name are unavailable.");
+        return;
+      }
+      bytes[i] = byte;
+    }
+    try {
+      UTF8.decode(bytes);
+      this.note("pass", path, "Applicable PDF names are valid UTF-8.");
+    } catch {
+      this.note("fail", path, "The PDF name byte sequence is not valid UTF-8.");
+    }
+  }
+  field(owner, key, path, kind) {
+    const location = `${path}/${key}`;
+    this.occurrence(this.resolve(owner.getRaw(key), location), location, kind);
+  }
+  objectDictionary(raw, path) {
+    const value = this.resolve(raw, path);
+    if (value instanceof Dict) {
+      return value;
+    }
+    if (!pdfa_name_inspection_absent(value)) {
+      this.note("unknown", path, "The expected PDF dictionary could not be inspected.");
+    }
+    return null;
+  }
+  fontDescriptor(raw, path) {
+    const descriptor = this.objectDictionary(raw, path);
+    if (descriptor && !this.descriptors.has(descriptor)) {
+      this.descriptors.add(descriptor);
+      this.field(descriptor, "FontName", path, "fontNames");
+    }
+  }
+  font(raw, path, depth) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    const font = this.objectDictionary(raw, path);
+    if (!font || this.fonts.has(font)) {
+      return;
+    }
+    this.fonts.add(font);
+    this.field(font, "BaseFont", path, "fontNames");
+    this.fontDescriptor(font.getRaw("FontDescriptor"), `${path}/FontDescriptor`);
+    const descendants = this.resolve(font.getRaw("DescendantFonts"), `${path}/DescendantFonts`);
+    if (Array.isArray(descendants)) {
+      for (let i = 0; i < descendants.length && this.take(path, depth); i++) {
+        this.font(descendants[i], `${path}/DescendantFonts[${i}]`, depth + 1);
+      }
+    } else if (!pdfa_name_inspection_absent(descendants)) {
+      this.note("unknown", path, "The descendant fonts could not be inspected.");
+    }
+    if (isName(this.resolve(font.getRaw("Subtype"), `${path}/Subtype`), "Type3")) {
+      this.resources(font.getRaw("Resources"), `${path}/Resources`, depth + 1);
+    }
+  }
+  resources(raw, path, depth) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    const resources = this.objectDictionary(raw, path);
+    if (!resources || this.resourcesSeen.has(resources)) {
+      return;
+    }
+    this.resourcesSeen.add(resources);
+    for (const [role, inspect] of [["Font", this.font], ["ColorSpace", this.colorSpace], ["Shading", this.shading], ["Pattern", this.pattern]]) {
+      const location = `${path}/${role}`;
+      const entries = this.objectDictionary(resources.getRaw(role), location);
+      if (!entries) {
+        continue;
+      }
+      for (const [key, value] of entries.getRawEntries()) {
+        if (!this.take(path, depth)) {
+          break;
+        }
+        inspect.call(this, value, `${location}/${key.slice(0, 64)}`, depth + 1);
+      }
+    }
+  }
+  shading(raw, path, depth) {
+    const value = this.resolve(raw, path);
+    const dict = value instanceof BaseStream ? value.dict : value;
+    if (dict instanceof Dict) {
+      this.colorSpace(dict.getRaw("ColorSpace"), `${path}/ColorSpace`, depth + 1);
+    } else if (!pdfa_name_inspection_absent(dict)) {
+      this.note("unknown", path, "The shading color space could not be inspected.");
+    }
+  }
+  pattern(raw, path, depth) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    const value = this.resolve(raw, path);
+    const dict = value instanceof BaseStream ? value.dict : value;
+    if (!(dict instanceof Dict) || this.patternsSeen.has(dict)) {
+      return;
+    }
+    this.patternsSeen.add(dict);
+    const kind = this.resolve(dict.getRaw("PatternType"), `${path}/PatternType`);
+    if (kind === 1) {
+      this.resources(dict.getRaw("Resources"), `${path}/Resources`, depth + 1);
+    } else if (kind === 2) {
+      this.shading(dict.getRaw("Shading"), `${path}/Shading`, depth + 1);
+    }
+  }
+  nameArray(raw, path, depth) {
+    const names = this.resolve(raw, path);
+    if (!Array.isArray(names)) {
+      if (!pdfa_name_inspection_absent(names)) {
+        this.note("unknown", path, "The colorant names could not be inspected.");
+      }
+      return;
+    }
+    for (let i = 0; i < names.length && this.take(path, depth); i++) {
+      const location = `${path}[${i}]`;
+      this.occurrence(this.resolve(names[i], location), location, "colorantNames");
+    }
+  }
+  colorants(raw, path, depth, spaces = false) {
+    const dictionary = this.objectDictionary(raw, path);
+    if (!dictionary) {
+      return;
+    }
+    for (const [key, value] of dictionary.getRawEntries()) {
+      if (!this.take(path, depth)) {
+        break;
+      }
+      const location = `${path}/${key.slice(0, 64)}`;
+      this.occurrence(Name.get(key), location, "colorantNames");
+      if (spaces) {
+        this.colorSpace(value, location, depth + 1);
+      }
+    }
+  }
+  deviceAttributes(raw, path, depth) {
+    const attrs = this.objectDictionary(raw, path);
+    if (!attrs) {
+      return;
+    }
+    this.colorants(attrs.getRaw("Colorants"), `${path}/Colorants`, depth, true);
+    const process = this.objectDictionary(attrs.getRaw("Process"), `${path}/Process`);
+    if (process) {
+      this.colorSpace(process.getRaw("ColorSpace"), `${path}/Process/ColorSpace`, depth + 1);
+      this.nameArray(process.getRaw("Components"), `${path}/Process/Components`, depth);
+    }
+    const hints = this.objectDictionary(attrs.getRaw("MixingHints"), `${path}/MixingHints`);
+    if (hints) {
+      this.nameArray(hints.getRaw("PrintingOrder"), `${path}/MixingHints/PrintingOrder`, depth);
+      for (const key of ["Solidities", "DotGain"]) {
+        this.colorants(hints.getRaw(key), `${path}/MixingHints/${key}`, depth);
+      }
+    }
+  }
+  colorSpace(raw, path, depth = 0) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    const space = this.resolve(raw, path);
+    if (!Array.isArray(space) || this.colorSpaces.has(space)) {
+      return;
+    }
+    this.colorSpaces.add(space);
+    const kind = this.resolve(space[0], `${path}[0]`);
+    if (isName(kind, "Separation")) {
+      this.occurrence(this.resolve(space[1], `${path}[1]`), `${path}[1]`, "colorantNames");
+      this.colorSpace(space[2], `${path}[2]`, depth + 1);
+    } else if (isName(kind, "DeviceN")) {
+      this.nameArray(space[1], `${path}[1]`, depth);
+      this.colorSpace(space[2], `${path}[2]`, depth + 1);
+      this.deviceAttributes(space[4], `${path}[4]`, depth + 1);
+    } else if (isName(kind, "Indexed") || isName(kind, "I") || isName(kind, "Pattern")) {
+      this.colorSpace(space[1], `${path}[1]`, depth + 1);
+    } else if (isName(kind, "ICCBased")) {
+      const profile = this.resolve(space[1], `${path}[1]`);
+      if (profile instanceof BaseStream && profile.dict instanceof Dict) {
+        this.colorSpace(profile.dict.getRaw("Alternate"), `${path}[1]/Alternate`, depth + 1);
+      } else if (!pdfa_name_inspection_absent(profile)) {
+        this.note("unknown", path, "The ICCBased alternate color space could not be inspected.");
+      }
+    }
+  }
+  structRoot(raw, path, depth) {
+    const root = this.objectDictionary(raw, path);
+    if (!root || this.structRoots.has(root)) {
+      return;
+    }
+    this.structRoots.add(root);
+    const roles = this.objectDictionary(root.getRaw("RoleMap"), `${path}/RoleMap`);
+    if (roles) {
+      for (const [key, rawRole] of roles.getRawEntries()) {
+        if (!this.take(path, depth)) {
+          break;
+        }
+        const location = `${path}/RoleMap/${key.slice(0, 64)}`;
+        this.occurrence(Name.get(key), location, "structureNames");
+        this.occurrence(this.resolve(rawRole, location), location, "structureNames");
+      }
+    }
+    this.structItem(root.getRaw("K"), `${path}/K`, depth + 1);
+  }
+  structItem(raw, path, depth) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    const item = this.resolve(raw, path);
+    if (!Array.isArray(item) && !(item instanceof Dict) || this.structItems.has(item)) {
+      return;
+    }
+    this.structItems.add(item);
+    if (Array.isArray(item)) {
+      for (let i = 0; i < item.length && this.take(path, depth); i++) {
+        this.structItem(item[i], `${path}[${i}]`, depth + 1);
+      }
+      return;
+    }
+    const type = this.resolve(item.getRaw("Type"), `${path}/Type`);
+    if (type === null || !item.has("Type") || isName(type, "StructElem")) {
+      this.field(item, "S", path, "structureNames");
+      this.structItem(item.getRaw("K"), `${path}/K`, depth + 1);
+    }
+  }
+  dictionary(dict, stream, path, depth) {
+    const type = this.resolve(dict.getRaw("Type"), `${path}/Type`);
+    const subtype = this.resolve(dict.getRaw("Subtype"), `${path}/Subtype`);
+    const untyped = type === null || !dict.has("Type");
+    if (isName(type, "Font")) {
+      this.font(dict, path, depth + 1);
+    } else if (isName(type, "FontDescriptor")) {
+      this.fontDescriptor(dict, path);
+    } else if (isName(type, "StructElem")) {
+      this.structItem(dict, path, depth + 1);
+    } else if (isName(type, "StructTreeRoot")) {
+      this.structRoot(dict, path, depth + 1);
+    }
+    const page = isName(type, "Page") || isName(type, "Pages");
+    const form = stream && isName(subtype, "Form") && (untyped || isName(type, "XObject"));
+    if (isName(type, "Pattern")) {
+      this.pattern(dict, path, depth + 1);
+    }
+    if (page || form) {
+      this.resources(dict.getRaw("Resources"), `${path}/Resources`, depth + 1);
+    }
+    if (page || form) {
+      const group = this.objectDictionary(dict.getRaw("Group"), `${path}/Group`);
+      if (group && isName(this.resolve(group.getRaw("S"), `${path}/Group/S`), "Transparency")) {
+        this.colorSpace(group.getRaw("CS"), `${path}/Group/CS`, depth + 1);
+      }
+    }
+    const shading = isName(type, "Shading");
+    const image = stream && isName(subtype, "Image") && (untyped || isName(type, "XObject"));
+    if (shading || image) {
+      this.colorSpace(dict.getRaw("ColorSpace"), `${path}/ColorSpace`, depth + 1);
+    }
+    if (isName(type, "Catalog")) {
+      this.structRoot(dict.getRaw("StructTreeRoot"), `${path}/StructTreeRoot`, depth + 1);
+      const acroForm = this.objectDictionary(dict.getRaw("AcroForm"), `${path}/AcroForm`);
+      if (acroForm) {
+        this.resources(acroForm.getRaw("DR"), `${path}/AcroForm/DR`, depth + 1);
+      }
+    }
+  }
+  visit(raw, path, depth) {
+    if (!this.take(path, depth)) {
+      return;
+    }
+    if (this.objects.has(raw)) {
+      return;
+    }
+    const value = this.resolve(raw, path);
+    const stream = value instanceof BaseStream;
+    const object = stream ? value.dict : value;
+    if (!(object instanceof Dict) && !Array.isArray(object)) {
+      return;
+    }
+    this.objects.add(raw);
+    if (this.objects.has(object) && raw !== object) {
+      return;
+    }
+    this.objects.add(object);
+    const location = raw instanceof Ref ? `Objekt ${raw.num} ${raw.gen} R` : path;
+    if (object instanceof Dict) {
+      this.dictionary(object, stream, location, depth);
+    }
+    const entries = Array.isArray(object) ? object.entries() : object.getRawEntries();
+    for (const [key, item] of entries) {
+      if (this.remaining <= 0) {
+        this.note("unknown", location, "The PDF name inspection limit was reached.");
+        break;
+      }
+      const part = typeof key === "string" ? `/${key.slice(0, 64)}` : `[${key}]`;
+      this.visit(item, location + part, depth + 1);
+    }
+  }
+}
+function inspectPdfANames(xref, trusted) {
+  const inspection = new NameInspection(xref);
+  if (!trusted || xref.encrypt) {
+    inspection.note("unknown", "/Root", "The effective PDF objects could not be fully established.");
+  } else {
+    inspection.visit(xref.trailer.getRaw("Root"), "/Root", 0);
+    const inventory = xref.getActiveObjectRefsForInspection(pdfa_name_inspection_MAX_XREF_SLOTS, MAX_REFS);
+    if (!inventory.complete) {
+      inspection.note("unknown", "/Root", "The effective PDF object inventory exceeded its inspection limit.");
+    }
+    for (const ref of inventory.refs) {
+      if (inspection.remaining <= 0) {
+        inspection.note("unknown", "/Root", "The PDF name inspection limit was reached.");
+        break;
+      }
+      inspection.visit(ref, "/Root", 0);
+    }
+  }
+  return {
+    checks: [inspection.result],
+    counts: inspection.counts
+  };
+}
+
 ;// ./src/core/intersector.js
 
 class SingleIntersector {
@@ -73004,6 +73488,7 @@ class XRef {
 
 
 
+
 const LETTER_SIZE_MEDIABOX = [0, 0, 612, 792];
 const SIGNATURE_TAIL_CHUNK_SIZE = 65536;
 class Page {
@@ -73748,6 +74233,7 @@ class PDFDocument {
     });
     const document = inspectPdfADocument(this.xref, trusted);
     const content = inspectPdfAContent(this.xref, trusted);
+    const names = inspectPdfANames(this.xref, trusted);
     const metadata = inspectPdfAMetadata(this.xref, trusted);
     const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
     const fonts = await inspectPdfAFonts(this.xref, trusted);
@@ -73763,6 +74249,7 @@ class PDFDocument {
         xref,
         document,
         content,
+        names,
         metadata,
         embeddedFiles,
         fonts,
@@ -73811,6 +74298,7 @@ class PDFDocument {
       xref,
       document,
       content,
+      names,
       metadata,
       embeddedFiles,
       fonts,
@@ -78584,7 +79072,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.183";
+    const workerVersion = "6.4.185";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

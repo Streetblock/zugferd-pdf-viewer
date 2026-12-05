@@ -694,6 +694,132 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "not-applicable" }
+    },
+    {
+      "file": "object-tabs-formfeed-crlf.pdf",
+      "sha256": "172c86e4b550d9128a3b899406326e5500d5a35acaf35a3653b86d3e89b1d3a5",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.9-1": "pass" }
+    },
+    {
+      "file": "object-nul-lf-and-cr.pdf",
+      "sha256": "2cc0e6d8d592d5bbaba77cc3e50e623d75ab0868d621017929f409067386a7dd",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.9-1": "pass" }
+    },
+    {
+      "file": "object-two-first-separator-bytes.pdf",
+      "sha256": "95097771eb193fc642d52e1ce3f658a3b910c14398e98e1179eaa6cabda6cf5e",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-two-second-separator-bytes.pdf",
+      "sha256": "a0331269956574ef3d3c70715b71aec108b4a80b5b6a5a10bc11758a928ec3f8",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-missing-eol-before-number.pdf",
+      "sha256": "33fd78023e1fd813fd57716cf3e78dcbae4ce9737cdafcdc69043b321b70329b",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-missing-eol-after-obj.pdf",
+      "sha256": "8a444339a9e013199b8c12fb09d8918375f7bdea8c93afd12b4842de4ac1bee4",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-stream-missing-eol-before-endobj.pdf",
+      "sha256": "b862742c615501d0e90666050d27b6d3dbe3297d7391c9935e15b3bb0cf4bff5",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-literal-missing-eol-after-endobj.pdf",
+      "sha256": "6d3b4b403d38ffe332edcdd099c91577c67bbfa97ae34b626f7c745efd371c23",
+      "compliant": false,
+      "referenceFailures": ["6.1.9-1"],
+      "rules": { "6.1.9-1": "fail" }
+    },
+    {
+      "file": "object-fake-endobj-markers.pdf",
+      "sha256": "b0e7c4a7ce6ab0cd1f690b96d401a85d962cc827f314da238602b59901b2632e",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.9-1": "pass" }
+    },
+    {
+      "file": "object-superseded-wrapper.pdf",
+      "sha256": "12afc2c069f3771a365ef8d059b1939060892775cf21fc9ceab62031f141af12",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.9-1": "pass" }
+    },
+    {
+      "file": "name-separation-utf8-raw-and-escaped.pdf",
+      "sha256": "63d8c9363fc3c5aa93d14c26824caf4dd9ebea3788e7c196256cbae940969a25",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.8-1": "pass" }
+    },
+    {
+      "file": "name-separation-raw-invalid-byte.pdf",
+      "sha256": "2ed9066922b578bf3b127170dfeb3e6a26175bb5d9814e70dec4d13e13d07e76",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-separation-escaped-truncation.pdf",
+      "sha256": "c6128bcd55fbc1c64aa7edcaf216d315ea4a6af685526318e03cb8f3a5036f47",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-devicen-colorant.pdf",
+      "sha256": "76d5ce060424a21c644fc4ce978edaf082fa6be0860b2e4321129c7816f2c705",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-untyped-structure-element.pdf",
+      "sha256": "4a2c51efa35929c1486bb03a58f7322c9a739977b8d1f60c708c3b2819068c80",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-invalid-rolemap-key.pdf",
+      "sha256": "221a6ca6022ebe3623c6661e987d697ea9eee63f1af0396ea3775e5b0dd98fb1",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-invalid-rolemap-target.pdf",
+      "sha256": "d69c646a54e917cfae397d8699170c3c6905a7323cab5e580f20f8c60ee6459c",
+      "compliant": false,
+      "referenceFailures": ["6.1.8-1"],
+      "rules": { "6.1.8-1": "fail" }
+    },
+    {
+      "file": "name-unrelated-opaque-identifiers.pdf",
+      "sha256": "c8047c9352185ede9faa4ed47ef3baf07be130facc893de10a13b80909d3b9fc",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.8-1": "pass" }
     }
   ]
 }

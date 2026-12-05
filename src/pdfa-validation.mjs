@@ -9,6 +9,7 @@ const PDF_SPEC = 'ISO 32000-1:2008';
 const lexicalRules = [
     { id: '6.1.6-1', clause: '6.1.6', label: 'Gerade Zeichenanzahl in PDF-Hexadezimalstrings' },
     { id: '6.1.6-2', clause: '6.1.6', label: 'Hexadezimalziffern und zulässige PDF-Leerzeichen' },
+    { id: '6.1.8-1', clause: '6.1.8', label: 'UTF-8 in Schrift-, Farbmittel- und Strukturtypnamen' },
     { id: '6.1.10-1', clause: '6.1.10', label: 'Zulässige Filter in Inline-Bildern' },
 ];
 const xrefRules = [
@@ -18,6 +19,7 @@ const xrefRules = [
     { id: '6.1.7.1-2', clause: '6.1.7.1', label: 'Zeilenumbrüche an den PDF-Streamgrenzen' },
     { id: '6.1.7.1-3', clause: '6.1.7.1', label: 'Keine externen Datenquellen in PDF-Streams' },
     { id: '6.1.7.2-1', clause: '6.1.7.2', label: 'Zulässige PDF-Streamfilter und /Crypt-Parameter' },
+    { id: '6.1.9-1', clause: '6.1.9', label: 'Leerzeichen und Zeilenenden an indirekten PDF-Objekten' },
     { id: 'PDF-XREF-TARGET', specification: PDF_SPEC, clause: '7.5.5',
         label: 'startxref und Beginn des letzten Querverweisabschnitts' },
     { id: 'PDF-XREF-TABLE', specification: PDF_SPEC, clause: '7.5.4',
@@ -256,17 +258,17 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
     });
 }
 
-function lexicalChecks(xref, content) {
+function lexicalChecks(xref, content, names) {
     const checks = new Map();
     const rank = { 'not-applicable': 0, pass: 1, unknown: 2, fail: 3 };
-    for (const check of [...xref?.checks ?? [], ...content?.checks ?? []]) {
+    for (const check of [...xref?.checks ?? [], ...content?.checks ?? [], ...names?.checks ?? []]) {
         if (!checks.has(check.id) || rank[check.status] > rank[checks.get(check.id).status]) checks.set(check.id, check);
     }
     return { checks: [...checks.values()] };
 }
 
 function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSerialization = [], passwordRequired = false }) {
-    const { trailer, xref, document: documentInspection, content, embeddedFiles, fonts, colors, transparency, metadata } =
+    const { trailer, xref, document: documentInspection, content, names, embeddedFiles, fonts, colors, transparency, metadata } =
         inspection?.version === 1 ? inspection : {};
     const xmpPackets = { checks: [...inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true), ...xmpSerialization] };
     const rules = [
@@ -275,7 +277,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSeriali
         inspectEncryption(passwordRequired ? true : trailer?.hasEncrypt),
         fileRules[2],
         ...inspectChecks(xrefRules, xref, 'Querverweise'),
-        ...inspectChecks(lexicalRules, lexicalChecks(xref, content), 'PDF-Objekte und Inhaltsströme'),
+        ...inspectChecks(lexicalRules, lexicalChecks(xref, content, names), 'PDF-Objekte und Inhaltsströme'),
         ...inspectChecks(documentRules, documentInspection, 'Dokumentstruktur'),
         ...inspectChecks(embeddedFileRules, embeddedFiles, 'Eingebettete Dateien'),
         ...inspectChecks(fontRules, fonts, 'Schriften und Glyphen', profile),
@@ -293,6 +295,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSeriali
         ...(xref?.counts ? { structureCounts: xref.counts } : {}),
         ...(documentInspection?.counts ? { documentCounts: documentInspection.counts } : {}),
         ...(content?.counts ? { contentCounts: content.counts } : {}),
+        ...(names?.counts ? { nameCounts: names.counts } : {}),
         ...(embeddedFiles?.counts ? { embeddedFileCounts: embeddedFiles.counts } : {}),
         ...(fonts?.counts ? { fontCounts: fonts.counts } : {}),
         ...(colors?.counts ? { colorCounts: colors.counts } : {}),

@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 99 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 117 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -250,6 +250,8 @@ Sie umfassen indirektes `/Length`, komprimierte Nutzbytes und einen
 Querverweisstream ohne abschließenden Zeilenumbruch.
 18 weitere Fälle prüfen PDF-Hexadezimalstrings und Inline-Bildfilter in
 Dateiobjekten, Seiteninhalten, Form-XObjects und Anmerkungsdarstellungen.
+18 Fälle prüfen physische Objektgrenzen und PDF-Namen mit gültigen oder
+ungültigen UTF-8-Bytes in Separation, DeviceN und Strukturtypen.
 
 ### Build und Standardtests
 
@@ -433,6 +435,10 @@ Die drei getrennten Prüfzeilen bedeuten:
   Inline-Bilddictionaries, einschließlich der dort zulässigen Kurzformen.
   Bei nicht eindeutig bestimmbarem Ende eines Inline-Bilds bleibt die
   Prüfung des nachfolgenden Inhalts offen.
+  Regel `6.1.8-1` prüft die UTF-8-Bytefolgen in Schrift-, Farbmittel- und
+  Strukturtypnamen nach Auflösung von `#xx`. Regel `6.1.9-1` kontrolliert
+  Trennbytes und Zeilenenden unmittelbar am Anfang und Ende indirekter
+  PDF-Objekte anhand der ursprünglichen Bytes.
   Die Strukturprüfungen untersuchen startxref, Tabelleneinträge,
   Objekt-Offsets und Generationen, XRef-Streams, die Zuordnung komprimierter
   Objekte und die Verweise zwischen Revisionen. Diese Befunde tragen eigene

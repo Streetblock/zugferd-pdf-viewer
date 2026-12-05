@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-99 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+117 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -165,6 +165,33 @@ einigen Gegenproben akzeptierte. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen
 beide Hexadezimalregeln. In diesen Mustern gibt es keine Inline-Bilder.
 [veraPDF-Regeln für Hexadezimalstrings](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-616-1) ·
 [veraPDF-Regel für Inline-Bildfilter](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6110-1)
+
+Regel `6.1.9-1` kontrolliert die Trennbytes im Kopf und die Zeilenenden
+an den Grenzen indirekter PDF-Objekte. Zwischen den drei Teilen des
+Objektkopfs ist je ein PDF-Leerzeichenbyte erforderlich. An den vorgesehenen
+Zeilenenden sind LF, CR und CRLF zulässig. Der Worker prüft die aktiven
+unkomprimierten Objekte und die Querverweisstreams der Revisionskette.
+Bei eingebetteten `endobj`-Texten entscheidet der lexikalisch erkannte
+Abschluss beziehungsweise das verifizierte Streamende. Ein nicht
+eindeutig erkennbarer Abschluss lässt den Befund offen. In einer Gegenprobe
+akzeptierte veraPDF 1.30.2 einen Kommentar zwischen Objektnummer und
+Generation. Der Viewer verlangt dort das einzelne Trennbyte. Er prüft auch
+einen älteren Querverweisstream, wenn `/Prev` weiterhin darauf zeigt.
+[ISO 19005-3, § 6.1.9](https://cdn.standards.iteh.ai/samples/57229/c82288be2ba4477380a07c31c3818eef/ISO-19005-3-2012.pdf#page=13) ·
+[veraPDF-Regel für indirekte Objekte](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-619-1)
+
+Bei `6.1.8-1` validiert der Viewer die Bytefolgen von Schriftnamen,
+Farbmitteln in Separation und DeviceN sowie Strukturtypnamen. Der
+PDF-Parser löst zuvor die `#xx`-Escapes auf. Der Viewer interpretiert die
+so erhaltenen Bytes als UTF-8, einschließlich der Bytes in komprimierten
+PDF-Objekten. Die Rolle des jeweiligen Namens bestimmt seine Anwendbarkeit.
+Farbmittel in Inline-Bildern können über die Farbressourcen referenziert
+werden. Nicht auflösbare Verweise oder überschrittene Inspektionsgrenzen
+lassen den betroffenen Befund offen. In separaten Schriftnamen-Gegenproben
+meldet der Viewer ungültige Bytes, die veraPDF 1.30.2 akzeptiert hat.
+Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen beide Regeln.
+[ISO 32000-1, § 7.3.5](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=26) ·
+[veraPDF-Regel für UTF-8-Namen](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-618-1)
 
 Regel `6.6.2.1-1` prüft den Metadatenstrom im Dokumentkatalog sowie seine
 Einträge `/Type /Metadata` und `/Subtype /XML`. Ein unauflösbarer Verweis
@@ -241,13 +268,13 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 82 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 84 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 13 |
+| Dateistruktur (6.1) | 27 | 15 |
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
@@ -255,8 +282,8 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
-In Abschnitt 6.1 bleiben unter anderem Objektbegrenzungen und die
-UTF-8-Kodierung von Schrift-, Farbmittel- und Strukturtypnamen offen.
+In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
+Grenzwerte für Zahlen, Strings und Namen offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 

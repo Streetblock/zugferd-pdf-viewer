@@ -21,6 +21,7 @@ import {
 } from '../tests/pdfa-xmp-packet-cases.mjs';
 import { makePdfaStreamCases, makePdfaStreamReferenceCases } from '../tests/pdfa-stream-cases.mjs';
 import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from '../tests/pdfa-lexical-cases.mjs';
+import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -52,6 +53,7 @@ const xmpPacketCases = makePdfaXmpPacketReferenceCases(xml);
 const xmpSerializationCases = makePdfaXmpSerializationReferenceCases(xml);
 const streamCases = makePdfaStreamReferenceCases(xml);
 const lexicalCases = makePdfaLexicalReferenceCases(xml);
+const objectBoundaryNameCases = makePdfaObjectBoundaryNameReferenceCases(xml);
 const missingMetadata = metadataCases.find(({ file }) => file === 'metadata-catalog-missing.pdf');
 const forbiddenLayerState = optionalContentCases.find(({ file }) => file === 'optional-content-null-as.pdf');
 const missingLayerOrderGroup = layerOrderCases.find(({ file }) => file === 'optional-content-order-default-missing-group.pdf');
@@ -62,6 +64,8 @@ const wrongStreamLength = streamCases.find(({ file }) => file === 'stream-wrong-
 const forbiddenStreamFilter = streamCases.find(({ file }) => file === 'stream-unreferenced-with-unknown-filter.pdf');
 const oddHexString = lexicalCases.find(({ file }) => file === 'lexical-hex-content-stream.pdf');
 const forbiddenInlineFilter = lexicalCases.find(({ file }) => file === 'lexical-inline-crypt-identity.pdf');
+const badObjectBoundary = objectBoundaryNameCases.find(({ expect }) => expect['6.1.9-1'] === 'fail');
+const invalidName = objectBoundaryNameCases.find(({ expect }) => expect['6.1.8-1'] === 'fail');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -84,6 +88,8 @@ const cases = [
     [forbiddenStreamFilter.file, forbiddenStreamFilter.bytes, 'fail', 'pass', 'pass', '6.1.7.2-1'],
     [oddHexString.file, oddHexString.bytes, 'fail', 'pass', 'pass', '6.1.6-1'],
     [forbiddenInlineFilter.file, forbiddenInlineFilter.bytes, 'fail', 'pass', 'pass', '6.1.10-1'],
+    [badObjectBoundary.file, badObjectBoundary.bytes, 'fail', 'pass', 'pass', '6.1.9-1'],
+    [invalidName.file, invalidName.bytes, 'fail', 'pass', 'pass', '6.1.8-1'],
     ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
@@ -294,6 +300,8 @@ try {
         ...streamCases,
         ...makePdfaLexicalCases(xml),
         ...lexicalCases,
+        ...makePdfaObjectBoundaryNameCases(xml),
+        ...objectBoundaryNameCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
         ...makePdfaColorCases(xml),
