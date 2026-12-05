@@ -50,7 +50,7 @@ neben dem Viewer-Repo.
 ### PDF.js-Fork
 
 Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
-Build von `61d13946f`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
+Build von `241023df8`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
 Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
 Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
 liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
@@ -91,7 +91,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | --- | --- | --- |
 | 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
-| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf, die XMP-Identifikationsregeln und die erste Unicode-Prüfung sind umgesetzt. |
+| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-27 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+31 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -126,6 +126,13 @@ die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
 Identifikationsnamensraum. Das Standardpräfix `pdfaid` und Elemente im
 passenden Standardnamensraum bestehen den Abgleich. Bei mehrfach vorhandenen
 Eigenschaften bleibt der Präfixbefund offen.
+
+Die Regeln `6.10-1`, `6.10-2` und `6.11-1` prüfen unzulässige
+Katalog- und Seiteneinträge. Direkte und aufgelöste indirekte PDF-Nullwerte
+gelten als fehlender Eintrag. Bei unauflösbaren Verweisen bleibt der Befund
+offen. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen diese drei Regeln und
+die vier Präfixregeln im Viewer.
+[veraPDF-Regelreferenz für Katalog und Seiten](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-610-1)
 
 `6.2.11.7.2-1` prüft die Unicode-Zuordnung verwendeter Codes auch bei
 unsichtbarem Text für Level A und U. Der Worker liest in Identity-H/V-CMaps
@@ -151,7 +158,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 63 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 66 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -163,11 +170,11 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 28 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
-| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
+| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 3 |
 
-Als Nächstes folgen weitere Metadatenregeln und die Katalog- und Seitenregeln
-aus 6.10 und 6.11. Anschließend die offenen Unicode-Fälle für weitere
-Schriftkodierungen und geerbte CMaps mit Referenzen abdecken.
+Als Nächstes die Anforderungen an den XMP-Metadatenstrom aus 6.6.2.1
+und die Regeln für optionale Inhalte aus 6.9 abdecken. Weitere offene
+Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { loadFerdSamples } from '../tests/ferd-samples.mjs';
+import { makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaIdentificationPrefixCases } from '../tests/pdfa-identification-cases.mjs';
 import {
     makePdfaFontFixture,
@@ -47,6 +48,7 @@ const cases = {
     ...Object.fromEntries(makePdfaUnicodeRangeCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaUnicodeValueCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaIdentificationPrefixCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaDocumentReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
 };
 
 await mkdir(output, { recursive: true });

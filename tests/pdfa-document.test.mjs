@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
-import { makePdfaDocumentCases } from './pdfa-document-cases.mjs';
+import { makePdfaDocumentCases, makePdfaDocumentReferenceCases } from './pdfa-document-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
-test('PDF/A catalog, page tree, annotation, and action findings remain distinct from full conformity', async t => {
-    for (const { name, bytes, expect } of makePdfaDocumentCases(xml)) {
+test('PDF/A document findings remain distinct from full conformity', async t => {
+    for (const { name, bytes, expect, profile = '3b' } of [...makePdfaDocumentCases(xml), ...makePdfaDocumentReferenceCases(xml)]) {
         await t.test(name, async () => {
             const sourceSha256 = await sha256(bytes);
-            const report = await validatePdfA(bytes, { profile: '3b' });
+            const report = await validatePdfA(bytes, { profile });
             assert.equal(await sha256(bytes), sourceSha256);
             assert.equal(report.sourceSha256, sourceSha256);
             for (const [id, status] of Object.entries(expect)) {

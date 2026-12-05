@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { makePdf } from './pdf-fixtures.mjs';
+import { makePdf, xmpFor } from './pdf-fixtures.mjs';
 
 const goTo = '<< /S /GoTo /D [3 0 R /Fit] >>';
 const launch = '<< /S /Launch /F (x.exe) >>';
@@ -11,6 +11,7 @@ const resources = '/MediaBox [0 0 100 100] /Resources << >>';
 // Keep the existing invoice attachment and its metadata. Replace the catalog
 // and page objects through a real incremental update with its own xref.
 export function makePdfaDocumentFixture(xml, {
+    conformance = 'B',
     action = goTo,
     catalogType = 'Catalog',
     catalogExtra = '',
@@ -23,7 +24,8 @@ export function makePdfaDocumentFixture(xml, {
     annotations = '[10 0 R]',
     extraObjects = [],
 } = {}) {
-    let pdf = Buffer.from(makePdf(xml)).toString('latin1');
+    const xmp = xmpFor().replace('pdfaid:conformance="B"', `pdfaid:conformance="${conformance}"`);
+    let pdf = Buffer.from(makePdf(xml, { xmp })).toString('latin1');
     const footer = /\nstartxref\n(\d+)\n%%EOF\n$/.exec(pdf);
     assert.ok(footer, 'The base fixture must have a classic xref footer.');
     const previous = Number(footer[1]);
@@ -51,6 +53,22 @@ export function makePdfaDocumentFixture(xml, {
         + previous + ' >>\nstartxref\n' + xref + '\n%%EOF\n', 'latin1');
 }
 
+export function makePdfaDocumentReferenceCases(xml) {
+    const cases = [
+        ['catalog-controls-absent.pdf', {}, null],
+        ['catalog-alternate-presentations.pdf', { namesExtra: '/AlternatePresentations << /Names [] >>' }, '6.10-1'],
+        ['page-presentation-steps.pdf', { pageExtra: '/PresSteps << /Type /NavNode >>' }, '6.10-2'],
+        ['catalog-requirements.pdf', { catalogExtra: '/Requirements [<< /Type /Requirement /S /EnableJavaScripts >>]' }, '6.11-1'],
+    ];
+    return cases.map(([file, options, failure]) => ({
+        name: file,
+        file,
+        profile: '3u',
+        bytes: makePdfaDocumentFixture(xml, { ...options, conformance: 'U' }),
+        expect: Object.fromEntries(['6.10-1', '6.10-2', '6.11-1'].map(id => [id, id === failure ? 'fail' : 'pass'])),
+    }));
+}
+
 export function makePdfaDocumentCases(xml) {
     const cases = [
         ['nested page tree and GoTo on a printable link', {}, {
@@ -65,7 +83,7 @@ export function makePdfaDocumentCases(xml) {
             rootPages: '<< /Type /Pages /Count 2 /Kids [3 0 R 8 0 R 9 0 R] >>',
             innerPages: '<< /Type /Pages /Parent 2 0 R /Count 0 /Kids [17] >>',
             parent: '2 0 R',
-        }, { 'PDF-PAGE-TREE': 'fail' }],
+        }, { 'PDF-PAGE-TREE': 'fail', '6.10-2': 'unknown' }],
         ['page tree detects a cycle without relying on the reported count', {
             rootPages: '<< /Type /Pages /Count 2 /Kids [3 0 R 8 0 R 9 0 R] >>',
             innerPages: '<< /Type /Pages /Parent 2 0 R /Count 0 /Kids [8 0 R] >>',
@@ -128,6 +146,16 @@ export function makePdfaDocumentCases(xml) {
             action: '99 0 R',
             annotation: link.replace(goTo, launch),
         }, { '6.5.1-1': 'fail' }],
+        ['direct null controls count as absent', {
+            namesExtra: '/AlternatePresentations null', pageExtra: '/PresSteps null', catalogExtra: '/Requirements null',
+        }, { '6.10-1': 'pass', '6.10-2': 'pass', '6.11-1': 'pass' }],
+        ['resolved indirect null controls count as absent', {
+            namesExtra: '/AlternatePresentations 11 0 R', pageExtra: '/PresSteps 11 0 R', catalogExtra: '/Requirements 11 0 R',
+            extraObjects: [[11, 'null']],
+        }, { '6.10-1': 'pass', '6.10-2': 'pass', '6.11-1': 'pass' }],
+        ['unresolved control references leave their findings open', {
+            namesExtra: '/AlternatePresentations 91 0 R', pageExtra: '/PresSteps 92 0 R', catalogExtra: '/Requirements 93 0 R',
+        }, { '6.10-1': 'unknown', '6.10-2': 'unknown', '6.11-1': 'unknown' }],
     ];
     return cases.map(([name, options, expect]) => ({ name, bytes: makePdfaDocumentFixture(xml, options), expect }));
 }

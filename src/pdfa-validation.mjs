@@ -36,6 +36,9 @@ const documentRules = [
     { id: '6.5.1-2', clause: '6.5.1', label: 'Zulässige Namen für Navigationsaktionen' },
     { id: '6.5.2-1', clause: '6.5.2', label: 'Keine zusätzlichen Aktionen im Dokumentkatalog (/AA)' },
     { id: '6.5.2-2', clause: '6.5.2', label: 'Keine zusätzlichen Aktionen auf Seiten (/AA)' },
+    { id: '6.10-1', clause: '6.10', label: 'Keine alternativen Präsentationen im Namensverzeichnis (/AlternatePresentations)' },
+    { id: '6.10-2', clause: '6.10', label: 'Keine Präsentationsschritte auf Seiten (/PresSteps)' },
+    { id: '6.11-1', clause: '6.11', label: 'Keine zusätzlichen Dokumentanforderungen im Katalog (/Requirements)' },
 ];
 const embeddedFileRules = [
     { id: 'PDF-EMBEDDED-FILE', specification: PDF_SPEC, clause: '7.11.3, 7.11.4', label: 'Dateispezifikationen und eingebettete Streams' },

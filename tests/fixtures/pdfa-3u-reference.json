@@ -190,6 +190,34 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.6.4-4": "pass", "6.6.4-5": "pass", "6.6.4-6": "pass", "6.6.4-7": "pass" }
+    },
+    {
+      "file": "catalog-controls-absent.pdf",
+      "sha256": "f289ec9f96463432ab7120d981983e0f998776e3a0fad58e2a5346634c9eaa49",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.10-1": "pass", "6.10-2": "pass", "6.11-1": "pass" }
+    },
+    {
+      "file": "catalog-alternate-presentations.pdf",
+      "sha256": "f1ddd38c1a9979b63f6f7075a173eef8e4d0f1377e44ec0117c71e0474654879",
+      "compliant": false,
+      "referenceFailures": ["6.10-1"],
+      "rules": { "6.10-1": "fail", "6.10-2": "pass", "6.11-1": "pass" }
+    },
+    {
+      "file": "page-presentation-steps.pdf",
+      "sha256": "7196c3b026ff3842df6b8b2a2f46ed2cbb24ed06e60aad47e983fc98850df502",
+      "compliant": false,
+      "referenceFailures": ["6.10-2"],
+      "rules": { "6.10-1": "pass", "6.10-2": "fail", "6.11-1": "pass" }
+    },
+    {
+      "file": "catalog-requirements.pdf",
+      "sha256": "7ff78515863185a3b7bb8e4bd42ae6148839ce13a94fda11c35d2fa1d3696fd2",
+      "compliant": false,
+      "referenceFailures": ["6.11-1"],
+      "rules": { "6.10-1": "pass", "6.10-2": "pass", "6.11-1": "fail" }
     }
   ]
 }

@@ -9,7 +9,7 @@ import { createServer } from '../server.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
-import { makePdfaDocumentCases, makePdfaDocumentFixture } from '../tests/pdfa-document-cases.mjs';
+import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -33,6 +33,7 @@ const artifactDir = new URL('.test-artifacts/pdf-browser/', root);
 await mkdir(artifactDir, { recursive: true });
 const xml = await readFile(new URL('tests/fixtures/invoice.xml', root), 'utf8');
 const invalidXrefEol = Buffer.from(Buffer.from(makePdf(xml)).toString('latin1').replace('\nxref\n', '\nxref \n'), 'latin1');
+const catalogRequirements = makePdfaDocumentReferenceCases(xml).find(({ file }) => file === 'catalog-requirements.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -44,6 +45,7 @@ const cases = [
     ['document-objects.pdf', makePdfaDocumentFixture(xml), 'unknown', 'pass', 'pass'],
     ['forbidden-action.pdf', makePdfaDocumentFixture(xml, { action: '<< /S /Launch /F (x.exe) >>' }),
         'fail', 'pass', 'pass', '6.5.1-1'],
+    [catalogRequirements.file, catalogRequirements.bytes, 'fail', 'pass', 'pass', '6.11-1'],
     ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
