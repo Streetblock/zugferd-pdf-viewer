@@ -237,6 +237,18 @@ auch bei abweichenden Ergebnissen einsehbar.
 - Die bestehende XRechnung-Prüfung in CII in den Regressionstests
   abdecken. UBL als eigenen Ausbau nach den ZUGFeRD-Profilen bearbeiten.
 
+Der technische Anhang von März 2019 verwendet auf PDF-Seite 22 bei BASIC in
+BT-24 den Abschnitt `urn:cen.eu:EN16931:2017`. Die Musterrechnung
+`zugferd_2p0_BASIC_Einfach.pdf` desselben Pakets verwendet `urn:cen.eu:en16931:2017`
+und ihr XML besteht die heutige BASIC-Prüfung. Der synthetische Fall in
+`tests/profile-cases.mjs` erwartet für die Großschreibung `PROFILE-UNSUPPORTED`.
+Die Codeliste aus dem März-Paket führt außerdem die Mengeneinheit `43`.
+Die Vergleichsfälle in `tests/xml-cases.mjs` prüfen, dass der aktuelle
+EN16931-Regelstand `43` mit `FX-SCH-A-000613` beanstandet und `X43` akzeptiert.
+Die genaue Ausgabe eines Belegs braucht eigene Nachweise.
+[FeRD zu den Korrekturen in 2.0.1](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-201) ·
+[Historisches FeRD-Paket im WISAG-Archiv](https://rechnungseingang.wisag.de/dokumentenarchiv)
+
 **Abnahme je Erweiterung.** Die Referenzmatrix deckt jede freigegebene
 Kombination aus Ausgabe, Profil und PDF/A-Stufe ab. Die Prüfung erhält
 eigene Positivfälle und eindeutige negative Fälle für XML, Einbettung und

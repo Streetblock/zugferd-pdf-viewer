@@ -15,6 +15,19 @@ export const profileCases = ['basic', 'extended'].flatMap(profile => {
     ].map(c => ({ ...common, ...c }));
 });
 
+// FeRD's March 2019 technical appendix, PDF page 22, uppercases the EN16931
+// segment for BASIC. The sample invoice in the same archive uses lowercase.
+profileCases.push({
+    name: 'BASIC uppercase specification identifier from the March 2019 appendix',
+    fixture: 'invoice-basic.xml',
+    profile: 'BASIC',
+    edit: xml => xml.replace(base + '#compliant#urn:factur-x.eu:1p0:basic',
+        'urn:cen.eu:EN16931:2017#compliant#urn:zugferd.de:2p0:basic'),
+    status: 'unsupported',
+    rule: 'PROFILE-UNSUPPORTED',
+    reference: false,
+});
+
 // EXTENDED BrandName must not become valid by relabelling it as a narrower profile.
 for (const [profile, id] of [['BASIC', base + '#compliant#urn:factur-x.eu:1p0:basic'], ['EN16931', base]]) {
     profileCases.push({ name: 'extended field relabelled ' + profile, fixture: 'invoice-extended.xml', profile,
