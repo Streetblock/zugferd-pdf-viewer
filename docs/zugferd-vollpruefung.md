@@ -50,7 +50,7 @@ neben dem Viewer-Repo.
 ### PDF.js-Fork
 
 Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
-Build von `dbb8f8f9b`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
+Build von `61d13946f`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
 Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
 Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
 liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-dreizehn Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+21 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -129,24 +129,41 @@ Einzelzuordnungen und Bereichszuordnungen. Bei `bfrange` unterstützt er
 fortlaufende Ziele und Listen von Zielwerten. Alle 57 FeRD/AWV-Rechnungs-PDFs
 bestehen diese Regel im Viewer. Andere Schriftkodierungen, geerbte CMaps,
 überlappende Zuordnungen und Quellbereiche über eine Bytegrenze bleiben offen.
+`6.2.11.7.2-2` prüft U+0000, U+FEFF und U+FFFE in den Zielwerten verwendeter
+Zeichencodes, auch innerhalb einer mehrteiligen Unicode-Zeichenfolge. Die
+beiden Regeln stimmen bei den unterstützten Positiv- und Negativfällen mit
+veraPDF 1.30.2 überein. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen auch die
+Prüfung der Zielwerte. Bei Mehrdeutigkeiten wie überlappenden Bereichen
+oder einem Überlauf des letzten Zielbytes bleibt der Browserbefund offen.
+[ISO 32000-1, § 9.10.3](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=303) ·
+[veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-2)
+
+Für überlappende Zuordnungen beschreibt die in ISO 32000-1 referenzierte
+Adobe-CMap-Spezifikation den Vorrang der späteren Definition. In einer
+Gegenprobe mit zwei überlappenden sequenziellen `bfrange`-Einträgen
+wertete veraPDF 1.30.2 die erste Zuordnung aus. Der Unterschied kann
+den Befund zu unzulässigen Unicode-Zielwerten ändern. Die spätere
+Erweiterung muss diese Abweichung ausdrücklich abdecken.
+[Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 58 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 59 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 6 |
-| Grafik, Farben und Schriften (6.2) | 58 | 13 |
+| Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 24 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
 
-Als Nächstes `6.2.11.7.2-2` für unzulässige Unicode-Werte ergänzen. Danach folgen
-weitere Metadatenregeln und die Katalog- und Seitenregeln aus 6.10 und 6.11.
+Als Nächstes folgen weitere Metadatenregeln und die Katalog- und Seitenregeln
+aus 6.10 und 6.11. Anschließend die offenen Unicode-Fälle für weitere
+Schriftkodierungen und geerbte CMaps mit Referenzen abdecken.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

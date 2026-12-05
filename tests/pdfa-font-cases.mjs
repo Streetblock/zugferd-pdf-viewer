@@ -152,6 +152,29 @@ export function makePdfaUnicodeRangeCases(xml) {
     }));
 }
 
+export function makePdfaUnicodeValueCases(xml) {
+    const cases = [
+        ['used code maps to U+0000', 'cid-unicode-null.pdf', { unicodeMappings: [['0001', '0000']] }, 'fail'],
+        ['used code maps to U+FEFF', 'cid-unicode-bom.pdf', { unicodeMappings: [['0001', 'FEFF']] }, 'fail'],
+        ['used code maps to U+FFFE', 'cid-unicode-fffe.pdf', { unicodeMappings: [['0001', 'FFFE']] }, 'fail'],
+        ['used Unicode sequence contains U+FEFF', 'cid-unicode-mixed-value.pdf', { unicodeMappings: [['0001', '0041FEFF']] }, 'fail'],
+        ['unused code maps to U+0000', 'cid-unicode-unused-forbidden.pdf', { unicodeMappings: [['0001', '0041'], ['0002', '0000']] }, 'pass'],
+        ['used code maps to a valid supplementary code point', 'cid-unicode-supplementary.pdf', { unicodeMappings: [['0001', 'D83DDE00']] }, 'pass'],
+        ['sequential ToUnicode range increments to U+FEFF', 'cid-bfrange-sequential-forbidden.pdf', {
+            unicodeCMap: cidToUnicode('1 beginbfrange\n<0000> <0001> <FEFE>\nendbfrange'),
+        }, 'fail'],
+        ['ToUnicode range array maps a used code to U+FFFE', 'cid-bfrange-array-forbidden.pdf', {
+            unicodeCMap: cidToUnicode('1 beginbfrange\n<0000> <0001> [<0040> <FFFE>]\nendbfrange'),
+        }, 'fail'],
+    ];
+    return cases.map(([name, file, options, status]) => ({
+        name,
+        file,
+        bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', ...options }),
+        expect: { '6.2.11.7.2-1': 'pass', '6.2.11.7.2-2': status },
+    }));
+}
+
 export function makePdfaFontCases(xml) {
     const cases = [
         ['visible Standard 14 font still requires embedding', {}, { '6.2.11.4.1-1': 'fail' }],

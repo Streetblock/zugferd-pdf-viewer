@@ -56,7 +56,7 @@
       "sha256": "2c533ae522b85d933ca9fa1812d8b4469f03e5167b92bf3840c9b1637069fc35",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
     },
     {
       "file": "cid-missing-used-code.pdf",
@@ -91,7 +91,63 @@
       "sha256": "f3846af59bc99d7e5795c7cc85586710f7e3768ebbacd0d15d9edae64c1c9547",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cid-unicode-null.pdf",
+      "sha256": "667f9f9030163534966e4916953749c55c4cbbbc03cf76e419f26e5a6c24060b",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-unicode-bom.pdf",
+      "sha256": "45d5d24f86a3ac1419ff2ea915990c768bed5a491eab14d5a8f31a8864e9ac10",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-unicode-fffe.pdf",
+      "sha256": "3aa248e1b0778443b1d405149acb42c763675eb8d7987251c0d304c9ac56cbbd",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-unicode-mixed-value.pdf",
+      "sha256": "7ba5d7a454f727b52555f59ffb4ec4d4afd770d74b3fbf261f934df9a8437c1f",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-bfrange-sequential-forbidden.pdf",
+      "sha256": "253775bdfcc749dbf610bef31b5411a1b8f01a219b966d4509a0debe2d026580",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-bfrange-array-forbidden.pdf",
+      "sha256": "9c48ffd37523c0fbb07aa8351b0a86ec71b35e336f0cb18f225d9f82043545e6",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cid-unicode-supplementary.pdf",
+      "sha256": "f9648e786c77edaed8d82369184e7f8471e23245f40044d50601317f18841312",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cid-unicode-unused-forbidden.pdf",
+      "sha256": "d9dbf2643dea28385eca85b8a25430d908bb0da605e65756a59f9310e9bdea2f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

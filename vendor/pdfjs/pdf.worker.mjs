@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.174
- * pdfjsBuild = dbb8f8f9b
+ * pdfjsVersion = 6.4.175
+ * pdfjsBuild = 61d13946f
  */
 /******/ var __webpack_modules__ = ({
 
@@ -65581,11 +65581,15 @@ function readIdentityUnicodeMap(bytes) {
 
 
 
+
 const EMBEDDED = "6.2.11.4.1-1";
 const GLYPH = "6.2.11.4.1-2";
 const NOTDEF = "6.2.11.8-1";
 const UNICODE = "6.2.11.7.2-1";
-const pdfa_font_inspection_RULES = [EMBEDDED, GLYPH, NOTDEF, UNICODE];
+const UNICODE_VALUE = "6.2.11.7.2-2";
+const UNICODE_RULES = [UNICODE, UNICODE_VALUE];
+const FORBIDDEN_UNICODE_VALUES = ["\u0000", "\uFEFF", "\uFFFE"];
+const pdfa_font_inspection_RULES = [EMBEDDED, GLYPH, NOTDEF, ...UNICODE_RULES];
 const UNKNOWN = Symbol("unknown");
 const pdfa_font_inspection_RANK = {
   "not-applicable": 0,
@@ -66166,12 +66170,16 @@ class PdfAFontInspection {
     }
   }
   showUnicode(code, unicode, path) {
-    if (unicode?.map?.lookup(code) !== undefined) {
+    const mapped = unicode?.map?.lookup(code);
+    if (mapped !== undefined) {
       this.note(UNICODE, "pass", path, "The used source code has an explicit ToUnicode value.");
+      const forbidden = FORBIDDEN_UNICODE_VALUES.find(value => mapped.includes(value));
+      this.note(UNICODE_VALUE, forbidden === undefined ? "pass" : "fail", path, forbidden === undefined ? "The ToUnicode value of the used source code contains no forbidden code point." : `The ToUnicode value of the used source code contains U+${forbidden.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()}.`);
     } else if (unicode?.needsExplicitMap && (!unicode.map || unicode.map.contains(code))) {
       this.note(UNICODE, "fail", path, `Used source code <${code.toString(16).padStart(4, "0")}> has no ToUnicode value for this Adobe/Identity font.`);
+      this.note(UNICODE_VALUE, "pass", path, "The forbidden Unicode value check has no destination for this source code.");
     } else {
-      this.unknown(path, "No complete Unicode mapping could be verified for this used source code.", [UNICODE]);
+      this.unknown(path, "No complete Unicode mapping could be verified for this used source code.", UNICODE_RULES);
     }
   }
   async showType3(name, font, state, path, depth) {
@@ -66206,7 +66214,7 @@ class PdfAFontInspection {
       font,
       mode
     } = state;
-    const relevant = mode === 3 ? [NOTDEF, UNICODE] : pdfa_font_inspection_RULES;
+    const relevant = mode === 3 ? [NOTDEF, ...UNICODE_RULES] : pdfa_font_inspection_RULES;
     if (!(font instanceof Dict)) {
       this.unknown(path, "The font selected for shown text could not be resolved.", relevant);
       return;
@@ -66234,11 +66242,11 @@ class PdfAFontInspection {
       }
     }
     if (!(info.type instanceof Name) || composite && !info.identity) {
-      this.unknown(path, "This font's original character mapping is not supported.", visible ? [GLYPH, NOTDEF, UNICODE] : [NOTDEF, UNICODE]);
+      this.unknown(path, "This font's original character mapping is not supported.", visible ? [GLYPH, NOTDEF, ...UNICODE_RULES] : [NOTDEF, ...UNICODE_RULES]);
       return;
     }
     if (!composite) {
-      this.unknown(path, "Unicode mapping for this simple font is outside this inspection.", [UNICODE]);
+      this.unknown(path, "Unicode mapping for this simple font is outside this inspection.", UNICODE_RULES);
     }
     const width = composite ? 2 : 1;
     for (const text of strings) {
@@ -77162,7 +77170,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.174";
+    const workerVersion = "6.4.175";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

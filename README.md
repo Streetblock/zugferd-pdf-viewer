@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt dreizehn Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 21 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -229,7 +229,9 @@ Chromium und veraPDF melden denselben Regelfehler, wenn beim synthetischen
 CID-Font die Zuordnung für einen verwendeten Code oder die gesamte ToUnicode-CMap
 fehlt. Beim fehlenden, unbenutzten Code bestehen beide diese Regel. Drei
 weitere Fälle prüfen fortlaufende und einzeln aufgelistete Zielwerte in
-`bfrange` sowie einen verwendeten Code außerhalb der Zuordnung.
+`bfrange` sowie einen verwendeten Code außerhalb der Zuordnung. Acht Fälle
+prüfen erlaubte und unzulässige Unicode-Zielwerte in Einzel- und
+Bereichszuordnungen.
 
 ### Build und Standardtests
 
@@ -668,6 +670,9 @@ explizite ToUnicode-CMaps mit `codespacerange`, `bfchar` und `bfrange`. Fehlt be
 Adobe/Identity-Sammlung eine notwendige Zuordnung, meldet der Worker einen
 Fehler. Der Befund bleibt bei anderen Zeichenkodierungen, vererbten CMaps,
 überlappenden Zuordnungen oder Quellbereichen über eine Bytegrenze offen.
+`6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
+verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
+auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.
 [veraPDF-Regelreferenz](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 Die Farbfälle verwenden das RGB-Profil aus dem folgenden veraPDF-Beispiel.
 Sie prüfen unter anderem passende und fehlende Output Intents, Standardfarbräume,

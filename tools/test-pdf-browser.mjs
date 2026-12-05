@@ -50,6 +50,8 @@ const cases = [
     ['unembedded-font.pdf', makePdfaFontFixture(xml), 'fail', 'pass', 'pass', '6.2.11.4.1-1'],
     ['missing-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: null }),
         'fail', 'pass', 'pass', '6.2.11.7.2-1'],
+    ['forbidden-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: [['0001', 'FEFF']] }),
+        'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),

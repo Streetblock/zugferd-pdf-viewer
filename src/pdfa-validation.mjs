@@ -48,6 +48,7 @@ const fontRules = [
     { id: '6.2.11.4.1-1', clause: '6.2.11.4.1', label: 'Einbettung verwendeter Schriftprogramme' },
     { id: '6.2.11.4.1-2', clause: '6.2.11.4.1', label: 'Vorhandensein der verwendeten Glyphen im eingebetteten Schriftprogramm' },
     { id: '6.2.11.7.2-1', clause: '6.2.11.7.2', label: 'Unicode-Zuordnung verwendeter Zeichencodes', profiles: ['3a', '3u'] },
+    { id: '6.2.11.7.2-2', clause: '6.2.11.7.2', label: 'Zulässige Unicode-Zielwerte verwendeter Zeichencodes', profiles: ['3a', '3u'] },
     { id: '6.2.11.8-1', clause: '6.2.11.8', label: 'Keine Verwendung der Ersatzglyphe .notdef' },
 ];
 const colorRules = [
