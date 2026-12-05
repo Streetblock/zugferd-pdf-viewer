@@ -91,7 +91,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | --- | --- | --- |
 | 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
-| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf, drei XMP-Identifikationsregeln und die erste Unicode-Prüfung sind umgesetzt. |
+| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf, die XMP-Identifikationsregeln und die erste Unicode-Prüfung sind umgesetzt. |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
@@ -118,10 +118,14 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-21 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+27 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
+`6.6.4-4` bis `6.6.4-7` prüfen die Präfixe der vier Eigenschaften im
+Identifikationsnamensraum. Das Standardpräfix `pdfaid` und Elemente im
+passenden Standardnamensraum bestehen den Abgleich. Bei mehrfach vorhandenen
+Eigenschaften bleibt der Präfixbefund offen.
 
 `6.2.11.7.2-1` prüft die Unicode-Zuordnung verwendeter Codes auch bei
 unsichtbarem Text für Level A und U. Der Worker liest in Identity-H/V-CMaps
@@ -147,7 +151,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 59 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 63 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -157,7 +161,7 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
-| Metadaten (6.6) | 33 | 24 |
+| Metadaten (6.6) | 33 | 28 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
 

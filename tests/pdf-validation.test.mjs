@@ -6,6 +6,7 @@ import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
+import { makeAmbiguousPdfaIdentification, makePdfaIdentificationPrefixCases } from './pdfa-identification-cases.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
 dom.window.TextEncoder = TextEncoder;
@@ -69,11 +70,30 @@ test('PDF/A identification checks the declared part and target level', async t =
     for (const [name, metadata, profile, expected] of scenarios) {
         await t.test(name, async () => {
             const report = await validatePdfA(makePdf(xml, { xmp: metadata }), { profile });
-            const identification = report.rules.filter(result => result.id.startsWith('6.6.4-'));
+            const identification = report.rules.filter(result => /^6\.6\.4-[1-3]$/.test(result.id));
             assert.deepEqual(identification.map(result => result.status), expected);
             assert.equal(report.status, expected.includes('fail') ? 'invalid' : 'partial');
         });
     }
+});
+
+test('PDF/A identification checks the prefixes of namespaced XMP properties', async t => {
+    for (const { name, bytes, expect } of makePdfaIdentificationPrefixCases(xml)) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            const invoice = await extractInvoice(bytes, adapter);
+            for (const result of [report, invoice.pdfReport.pdfA]) {
+                for (const [id, expected] of Object.entries(expect)) {
+                    const finding = result.rules.find(rule => rule.id === id);
+                    assert.equal(finding?.status, expected, JSON.stringify(finding));
+                    if (expected === 'fail') assert.match(finding.location, /^\/Metadata\/rdf:RDF\//);
+                }
+                assert.equal(result.status, Object.values(expect).includes('fail') ? 'invalid' : 'partial');
+            }
+        });
+    }
+    const ambiguous = await validatePdfA(makeAmbiguousPdfaIdentification(xml), { profile: '3u' });
+    assert.equal(ambiguous.rules.find(rule => rule.id === '6.6.4-4')?.status, 'unknown');
 });
 
 test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async () => {

@@ -148,6 +148,48 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "pdfaid-part-attribute-alias.pdf",
+      "sha256": "bfeaa223d7b1bcb8100d6109938fa885a63de09bb06627fe80025403e6e99d07",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-4"],
+      "rules": { "6.6.4-4": "fail", "6.6.4-5": "pass", "6.6.4-6": "pass", "6.6.4-7": "pass" }
+    },
+    {
+      "file": "pdfaid-conformance-element-alias.pdf",
+      "sha256": "d0019eb1b996e7ce9d17e9baabcee0d16fdac7b1b010a363d714e20418974269",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-5"],
+      "rules": { "6.6.4-4": "pass", "6.6.4-5": "fail", "6.6.4-6": "pass", "6.6.4-7": "pass" }
+    },
+    {
+      "file": "pdfaid-amd-attribute-alias.pdf",
+      "sha256": "8b60f3e02c3265fa0c4ef449705088f4cbdcf88bb1b01cb4514e235049276252",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-6"],
+      "rules": { "6.6.4-4": "pass", "6.6.4-5": "pass", "6.6.4-6": "fail", "6.6.4-7": "pass" }
+    },
+    {
+      "file": "pdfaid-corr-element-alias.pdf",
+      "sha256": "ce72675a10795ac9972046d3507cc96058c84a7b55fedfae140452241d765127",
+      "compliant": false,
+      "referenceFailures": ["6.6.4-7"],
+      "rules": { "6.6.4-4": "pass", "6.6.4-5": "pass", "6.6.4-6": "pass", "6.6.4-7": "fail" }
+    },
+    {
+      "file": "pdfaid-canonical-optional.pdf",
+      "sha256": "7d9dcb039ff107931840d0a957bba9d110f843c1c68693d961eb9a4f1e229183",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.4-4": "pass", "6.6.4-5": "pass", "6.6.4-6": "pass", "6.6.4-7": "pass" }
+    },
+    {
+      "file": "pdfaid-default-namespace-child.pdf",
+      "sha256": "d22c4ab60467b5a4d13e6543fe7cf6ff33c887744d31bca646cf705be2744766",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.4-4": "pass", "6.6.4-5": "pass", "6.6.4-6": "pass", "6.6.4-7": "pass" }
     }
   ]
 }

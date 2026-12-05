@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 21 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 27 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -232,6 +232,8 @@ weitere Fälle prüfen fortlaufende und einzeln aufgelistete Zielwerte in
 `bfrange` sowie einen verwendeten Code außerhalb der Zuordnung. Acht Fälle
 prüfen erlaubte und unzulässige Unicode-Zielwerte in Einzel- und
 Bereichszuordnungen.
+Sechs weitere Fälle prüfen die Präfixe der PDF/A-Kennung einschließlich
+optionaler Angaben und eines Elements im Standardnamensraum.
 
 ### Build und Standardtests
 
@@ -388,6 +390,8 @@ Die drei getrennten Prüfzeilen bedeuten:
   6.1.2-1, 6.1.2-2 und 6.1.3-1 bis 6.1.3-3 mit Fundstelle und Status.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
   die PDF/A-Teilnummer und die deklarierte Stufe mit dem gewählten Prüfprofil.
+  Die Regeln 6.6.4-4 bis 6.6.4-7 prüfen das Präfix von `part`, `conformance`,
+  `amd` und `corr` im PDF/A-Identifikationsnamensraum.
   Hinzu kommt der einzelne Zeilenumbruch nach dem klassischen xref-Schlüsselwort
   ([6.1.4-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-614-2)).
   Die Strukturprüfungen untersuchen startxref, Tabelleneinträge,

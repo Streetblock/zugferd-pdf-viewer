@@ -14,7 +14,10 @@ const VALUE = '6.6.2.3.1-2';
 const UNDEFINED_FIELDS = '6.6.2.3.2-1';
 const schemaRule = number => '6.6.2.3.3-' + number;
 const extensionRules = [UNDEFINED_FIELDS, ...Array.from({ length: 18 }, (_, index) => schemaRule(index + 1))];
-const identificationRules = ['6.6.4-1', '6.6.4-2', '6.6.4-3'];
+const identificationPrefixRules = [
+    ['6.6.4-4', 'part'], ['6.6.4-5', 'conformance'], ['6.6.4-6', 'amd'], ['6.6.4-7', 'corr'],
+];
+const identificationRules = ['6.6.4-1', '6.6.4-2', '6.6.4-3', ...identificationPrefixRules.map(([id]) => id)];
 const ruleIds = [DECLARATION, VALUE, ...extensionRules, ...identificationRules];
 const targetLevels = { '3a': ['A'], '3u': ['A', 'U'], '3b': ['A', 'U', 'B'] };
 const rank = { 'not-applicable': 0, pass: 1, unknown: 2, fail: 3 };
@@ -405,6 +408,20 @@ class XmpInspection {
         this.note('6.6.4-1', fields.length ? 'pass' : 'fail', fields[0]?.[1] || path,
             fields.length ? 'The PDF/A identification schema is present.' : 'The PDF/A identification schema is missing.');
         if (!fields.length) return;
+
+        for (const [id, name] of identificationPrefixRules) {
+            const matches = fields.filter(([node]) => node.localName === name);
+            const [node, location = `${path}/pdfaid:${name}`] = matches[0] || [];
+            if (matches.length > 1) {
+                this.unknown([id], location, 'The identification property appears more than once.');
+                continue;
+            }
+            const prefix = node?.prefix;
+            const valid = prefix == null || prefix === 'pdfaid';
+            const detail = valid ? `Namespace prefix check for ${name} passed.`
+                : `${name} uses the namespace prefix ${prefix}. Expected pdfaid.`;
+            this.note(id, valid ? 'pass' : 'fail', location, detail);
+        }
 
         for (const [id, name, matches, detail] of [
             ['6.6.4-2', 'part', value => /^[+-]?\d+$/.test(value) && Number(value) === 3,
