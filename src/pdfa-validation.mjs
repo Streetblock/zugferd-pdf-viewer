@@ -47,6 +47,7 @@ const embeddedFileRules = [
 const fontRules = [
     { id: '6.2.11.4.1-1', clause: '6.2.11.4.1', label: 'Einbettung verwendeter Schriftprogramme' },
     { id: '6.2.11.4.1-2', clause: '6.2.11.4.1', label: 'Vorhandensein der verwendeten Glyphen im eingebetteten Schriftprogramm' },
+    { id: '6.2.11.7.2-1', clause: '6.2.11.7.2', label: 'Unicode-Zuordnung verwendeter Zeichencodes', profiles: ['3a', '3u'] },
     { id: '6.2.11.8-1', clause: '6.2.11.8', label: 'Keine Verwendung der Ersatzglyphe .notdef' },
 ];
 const colorRules = [
@@ -205,11 +206,12 @@ function inspectEncryption(hasEncrypt) {
             : 'Im letzten Trailer ist /Encrypt nicht vorhanden.');
 }
 
-function inspectChecks(definitions, inspection, defaultLocation) {
+function inspectChecks(definitions, inspection, defaultLocation, profile) {
     const checks = new Map(inspection?.checks?.map(check => [check.id, check]));
-    return definitions.map(({ id, specification = PDF_A_SPEC, clause, label }) => {
-        const evidence = checks.get(id);
-        const status = evidence?.status ?? 'unknown';
+    return definitions.map(({ id, specification = PDF_A_SPEC, clause, label, profiles }) => {
+        const applicable = !profiles || profiles.includes(profile);
+        const evidence = applicable ? checks.get(id) : undefined;
+        const status = evidence?.status ?? (!applicable && profile ? 'not-applicable' : 'unknown');
         const suffix = {
             pass: 'geprüft, kein Verstoß festgestellt',
             fail: 'Verstoß festgestellt',
@@ -236,7 +238,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, passwordRe
         ...inspectChecks(xrefRules, xref, 'Querverweise'),
         ...inspectChecks(documentRules, documentInspection, 'Dokumentstruktur'),
         ...inspectChecks(embeddedFileRules, embeddedFiles, 'Eingebettete Dateien'),
-        ...inspectChecks(fontRules, fonts, 'Schriften und Glyphen'),
+        ...inspectChecks(fontRules, fonts, 'Schriften und Glyphen', profile),
         ...inspectChecks(colorRules, colors, 'Farbräume und Ausgabeprofile'),
         ...inspectChecks(transparencyRules, transparency, 'Transparenz und Blend-Modi'),
         ...inspectChecks(xmpRules, xmpInspection, 'XMP-Metadaten'),

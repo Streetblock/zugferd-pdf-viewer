@@ -7,14 +7,14 @@
       "sha256": "fd858b046c6679dfe6765e5fc69c7c5b3a6b39bd8e63e8eaa21e5bc08c18d434",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass" }
     },
     {
       "file": "en16931-3u.pdf",
       "sha256": "32a61fb1b93186621fec01c2865d5222c8b654c87142762e53ff980979f1e1f5",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass" }
     },
     {
       "file": "missing-identification.pdf",
@@ -49,14 +49,28 @@
       "sha256": "6a5e7476a9f80173b3b7f2f2be307cc01aef265f056578835ff7a14539c1e1a0",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-1": "pass" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass" }
     },
     {
       "file": "cid-no-mapping.pdf",
-      "sha256": "4000dcb26676ae92c80ce03847d04bcbaf0df404489728eabd5ffa52de926f1d",
+      "sha256": "2c533ae522b85d933ca9fa1812d8b4469f03e5167b92bf3840c9b1637069fc35",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "pass" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail" }
+    },
+    {
+      "file": "cid-missing-used-code.pdf",
+      "sha256": "01c0054dcbc765520af3c3782c092539526be4e0c521b18a682d756ee0a48c77",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail" }
+    },
+    {
+      "file": "cid-missing-unused-code.pdf",
+      "sha256": "b3411b0b81739c9b6f42d7482a2f0b6a13d7f32ce8ae7a0b60510fefcf18262a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass" }
     }
   ]
 }

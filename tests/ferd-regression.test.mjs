@@ -42,6 +42,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
             assert.equal(pdfReport.pdfA.profile, '3u');
             assert.equal(pdfReport.pdfA.status, 'partial');
+            assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === '6.2.11.7.2-1')?.status, 'pass');
             assert.equal(summary.status, 'unknown', 'Partial PDF checks must not certify the invoice');
 
             const key = comparableXml(content);

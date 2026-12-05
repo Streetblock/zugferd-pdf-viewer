@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { loadFerdSamples } from '../tests/ferd-samples.mjs';
-import { makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
+import { makePdfaFontFixture, makePdfaUnicodeCases } from '../tests/pdfa-font-cases.mjs';
 
 const archive = process.env.FERD_SAMPLES_ZIP
     ?? new URL('../../Referenzen/FeRD/Beispiele-ZUGFeRD-2.6.0-2026-12-02.zip', import.meta.url);
@@ -26,22 +26,18 @@ function replaceBytes(bytes, original, replacement) {
 
 const basic = fromArchive('BASIC/B01_Einfach/BASIC_Einfach_fx.pdf');
 const en16931 = fromArchive('EN_16931/E26_Bruttopreisrechnung_Hotel/E26_01_Bruttopreisrechnung Hotel _fx.pdf');
-const levelB = 'pdfaid:conformance="B"';
 const levelU = 'pdfaid:conformance="U"';
 const part3 = 'pdfaid:part="3"';
 const identification = `${part3} ${levelU}`;
-const toUnicode = '/ToUnicode 15 0 R';
-const cid = replaceBytes(makePdfaFontFixture(invoice, { font: 'cid' }), levelB, levelU);
 
 const cases = {
     'basic-3u.pdf': basic,
     'en16931-3u.pdf': en16931,
     'missing-identification.pdf': replaceBytes(basic, identification, ' '.repeat(identification.length)),
     'wrong-part.pdf': replaceBytes(basic, part3, 'pdfaid:part="2"'),
-    'lower-level.pdf': replaceBytes(basic, levelU, levelB),
-    'unembedded-font.pdf': replaceBytes(makePdfaFontFixture(invoice), levelB, levelU),
-    'cid-3u.pdf': cid,
-    'cid-no-mapping.pdf': replaceBytes(cid, toUnicode, ' '.repeat(toUnicode.length)),
+    'lower-level.pdf': replaceBytes(basic, levelU, 'pdfaid:conformance="B"'),
+    'unembedded-font.pdf': makePdfaFontFixture(invoice, { conformance: 'U' }),
+    ...Object.fromEntries(makePdfaUnicodeCases(invoice).map(({ file, bytes }) => [file, bytes])),
 };
 
 await mkdir(output, { recursive: true });

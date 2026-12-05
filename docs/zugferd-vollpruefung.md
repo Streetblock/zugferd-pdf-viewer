@@ -50,11 +50,11 @@ neben dem Viewer-Repo.
 ### PDF.js-Fork
 
 Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
-Build von `e46f3a6`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
+Build von `d30962319`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
 Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
 Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
 liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
-[Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/invoice-pdf-inspection) ·
+[Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/pdfa-unicode-mapping) ·
 [Build-Manifest](../vendor/pdfjs/manifest.json)
 
 ## Ziel und Bedeutung der Bestätigung
@@ -91,7 +91,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | --- | --- | --- |
 | 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
-| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der 3u-Referenzlauf und drei XMP-Identifikationsregeln sind umgesetzt. |
+| 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf, drei XMP-Identifikationsregeln und die erste Unicode-Prüfung sind umgesetzt. |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
@@ -118,30 +118,37 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-acht Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+zehn Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
 
+`6.2.11.7.2-1` prüft die Unicode-Zuordnung verwendeter Codes auch bei
+unsichtbarem Text für Level A und U. Der erste Umfang deckt explizite
+ToUnicode-Zuordnungen in den Identity-H/V-CMaps mit `bfchar` ab. Alle
+57 FeRD/AWV-Rechnungs-PDFs bestehen diese Regel im Viewer. Andere
+Schriftkodierungen, Bereichszuordnungen (`bfrange`) und geerbte CMaps
+bleiben offen. Die Prüfung unzulässiger Unicode-Werte (`6.2.11.7.2-2`)
+ist eine eigene Regel.
+
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 57 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 58 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 6 |
-| Grafik, Farben und Schriften (6.2) | 58 | 12 |
+| Grafik, Farben und Schriften (6.2) | 58 | 13 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 24 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
 
-Als Nächstes die Unicode-Zuordnung tatsächlich verwendeter Zeichen nach
-`6.2.11.7.2-1` umsetzen. Das synthetische CID-PDF im Referenzlauf isoliert diese
-Lücke mit und ohne Zuordnung. Danach folgen weitere Metadatenregeln und die
-Katalog- und Seitenregeln aus 6.10 und 6.11.
+Als Nächstes den Umfang der Unicode-Prüfung auf Bereichszuordnungen erweitern
+und `6.2.11.7.2-2` für unzulässige Unicode-Werte ergänzen. Danach folgen
+weitere Metadatenregeln und die Katalog- und Seitenregeln aus 6.10 und 6.11.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

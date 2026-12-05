@@ -219,14 +219,15 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt acht Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt zehn Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
 Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
-Im Fall `cid-no-mapping.pdf` meldet veraPDF die fehlende Unicode-Zuordnung.
-Der Viewer meldet dafür derzeit eine offene PDF/A-Prüfung.
+Chromium und veraPDF melden denselben Regelfehler, wenn beim synthetischen
+CID-Font die Zuordnung für einen verwendeten Code oder die gesamte ToUnicode-CMap
+fehlt. Beim fehlenden, unbenutzten Code bestehen beide diese Regel.
 
 ### Build und Standardtests
 
@@ -637,8 +638,8 @@ npm run test:pdf-browser -- "PFAD_ZUM_PDFJS_FORK" "PFAD_ZU_CHROME.EXE"
 
 Der Import verlangt einen sauberen Fork und prüft, dass der Build zum Commit
 passt. Die Browserprüfung verwendet Puppeteer aus dem vorhandenen Fork und
-prüft echte Uploads, Worker, XML-Regeln und Berichtdownloads. Synthetische
-Test-PDFs sind ausdrücklich keine vollständig konformen PDF/A-Beispiele.
+prüft echte Uploads, Worker, XML-Regeln und Berichtdownloads anhand gezielter
+Teilbefunde.
 Ein unverändertes PDF/A-3b-Beispiel, gezielt veränderte Fassungen und synthetische
 Strukturfälle prüfen identische Befunde in Browser und Node. Dazu gehören
 klassische Tabellen, XRef- und Objektstreams, inkrementelle und hybride
@@ -648,6 +649,13 @@ einen zusätzlichen Anhang mit fehlerhaftem MIME-Typ und fehlende oder fehlerhaf
 XMP-Erweiterungsdeklarationen bei weiterhin gültigem Rechnungs-XML.
 Schriftfälle unterscheiden verwendete, unbenutzte und unsichtbar verwendete
 Schriften, fehlende Glyphen und belegte .notdef-Zuordnungen.
+Bei PDF/A-3a und 3u prüft der Worker auch die Unicode-Zuordnung verwendeter
+Zeichencodes (`6.2.11.7.2-1`). Die Regel liest bei Identity-H/V-Schriften
+explizite ToUnicode-CMaps mit `codespacerange` und `bfchar`. Fehlt bei der
+Adobe/Identity-Sammlung eine notwendige Zuordnung, meldet der Worker einen
+Fehler. Bei anderen Zeichenkodierungen, `bfrange`, vererbten oder nicht
+vollständig lesbaren CMaps bleibt der Befund offen.
+[veraPDF-Regelreferenz](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 Die Farbfälle verwenden das RGB-Profil aus dem folgenden veraPDF-Beispiel.
 Sie prüfen unter anderem passende und fehlende Output Intents, Standardfarbräume,
 gleichlautende Profile in getrennten Streams und gezielt beschädigte ICC-Profile.

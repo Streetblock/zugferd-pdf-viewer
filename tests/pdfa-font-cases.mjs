@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
-import { appendPdfRevision, makePdf } from './pdf-fixtures.mjs';
+import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
 
 // Original test font drawn for this suite with FontTools FontBuilder.
 // 1000 UPEM, glyph order [.notdef, A, space]. Glyph 0 is a box, glyph 1
@@ -31,8 +31,9 @@ function stream(data, entries = '', compressed = false) {
     return `<< /Length ${payload.length} ${entries}${filter} >>\nstream\n${payload.toString('latin1')}\nendstream`;
 }
 
-function addCidFont(entries, { mappedGlyph, compressed }) {
-    const cmap = `/CIDInit /ProcSet findresource begin
+function cidToUnicode(mappings) {
+    const characters = mappings.map(([code, value]) => `<${code}> <${value}>`).join('\n');
+    return `/CIDInit /ProcSet findresource begin
 12 dict begin
 begincmap
 /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
@@ -41,16 +42,21 @@ begincmap
 1 begincodespacerange
 <0000> <FFFF>
 endcodespacerange
-3 beginbfchar
-<0001> <${mappedGlyph === 2 ? '0020' : '0041'}>
-<0002> <0020>
-<0003> <0042>
+${mappings.length} beginbfchar
+${characters}
 endbfchar
 endcmap
 CMapName currentdict /CMap defineresource pop
 end
 end`;
-    entries.set(9, '<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding /Identity-H /DescendantFonts [10 0 R] /ToUnicode 15 0 R >>');
+}
+
+function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings }) {
+    const mappings = unicodeMappings === undefined
+        ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
+        : unicodeMappings;
+    const toUnicode = mappings === null ? '' : ' /ToUnicode 15 0 R';
+    entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding /Identity-H /DescendantFonts [10 0 R]${toUnicode} >>`);
     entries.set(10, '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /PdfaTest '
         + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 11 0 R /DW 600 '
         + '/CIDToGIDMap ' + (mappedGlyph === undefined ? '/Identity' : '12 0 R') + ' >>');
@@ -62,10 +68,10 @@ end`;
         entries.set(12, stream(mapping, '', compressed));
     }
     entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
-    entries.set(15, stream(cmap, '', compressed));
+    if (mappings !== null) entries.set(15, stream(cidToUnicode(mappings), '', compressed));
 }
 
-// Each document retains the same invoice and XMP as the established PDF fixture.
+// Reuse the established invoice fixture and declare the requested XMP conformance level.
 // The page, fonts and streams are introduced by a real incremental revision.
 export function makePdfaFontFixture(xml, {
     font = 'standard',
@@ -77,6 +83,8 @@ export function makePdfaFontFixture(xml, {
     compressed = false,
     missingResource = false,
     content,
+    conformance = 'B',
+    unicodeMappings,
 } = {}) {
     const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>` : '(A)';
     const text = content ?? `BT /F1 12 Tf ${mode ? mode + ' Tr ' : ''}20 100 Td ${glyph} Tj ET`;
@@ -98,7 +106,7 @@ export function makePdfaFontFixture(xml, {
     const pageContents = placement === 'form' ? 'q /Fm Do Q' : placement === 'unusedForm' ? 'q Q' : text;
     entries.set(8, stream(pageContents, '', compressed));
     if (font === 'cid') {
-        addCidFont(entries, { mappedGlyph, compressed });
+        addCidFont(entries, { mappedGlyph, compressed, unicodeMappings });
     } else if (font === 'type3') {
         entries.set(9, '<< /Type /Font /Subtype /Type3 /Name /PdfaTest3 /FontBBox [0 0 520 700] '
             + '/FontMatrix [0.001 0 0 0.001 0 0] /Encoding << /Type /Encoding /Differences [65 /A] >> '
@@ -108,7 +116,23 @@ export function makePdfaFontFixture(xml, {
     } else {
         entries.set(9, standardFont);
     }
-    return appendPdfRevision(makePdf(xml), entries);
+    const xmp = xmpFor().replace('pdfaid:conformance="B"', `pdfaid:conformance="${conformance}"`);
+    return appendPdfRevision(makePdf(xml, { xmp }), entries);
+}
+
+export function makePdfaUnicodeCases(xml) {
+    const cases = [
+        ['complete ToUnicode map', 'cid-3u.pdf', undefined, 'pass'],
+        ['ToUnicode excludes a used code', 'cid-missing-used-code.pdf', [['0002', '0020'], ['0003', '0042']], 'fail'],
+        ['no ToUnicode map', 'cid-no-mapping.pdf', null, 'fail'],
+        ['ToUnicode excludes an unused code', 'cid-missing-unused-code.pdf', [['0001', '0041'], ['0003', '0042']], 'pass'],
+    ];
+    return cases.map(([name, file, unicodeMappings, status]) => ({
+        name,
+        file,
+        bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings }),
+        expect: { '6.2.11.4.1-1': 'pass', '6.2.11.4.1-2': 'pass', '6.2.11.7.2-1': status },
+    }));
 }
 
 export function makePdfaFontCases(xml) {

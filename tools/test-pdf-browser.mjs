@@ -48,6 +48,8 @@ const cases = [
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
     ['unembedded-font.pdf', makePdfaFontFixture(xml), 'fail', 'pass', 'pass', '6.2.11.4.1-1'],
+    ['missing-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: null }),
+        'fail', 'pass', 'pass', '6.2.11.7.2-1'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),

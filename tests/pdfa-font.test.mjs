@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
-import { makePdfaFontCases } from './pdfa-font-cases.mjs';
+import { makePdfaFontCases, makePdfaFontFixture, makePdfaUnicodeCases } from './pdfa-font-cases.mjs';
+import { appendPdfRevision } from './pdf-fixtures.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
@@ -23,5 +24,46 @@ test('PDF/A font rules follow actual rendering and the original glyph mappings',
             assert.equal(report.status, expectedFailure ? 'invalid' : 'partial');
             if (!expectedFailure) assert.deepEqual(report.rules.filter(rule => rule.status === 'fail'), []);
         });
+    }
+});
+
+const unicodeRule = '6.2.11.7.2-1';
+
+test('PDF/A-3u distinguishes missing mappings for used and unused codes', async t => {
+    for (const { name, bytes, expect } of makePdfaUnicodeCases(xml)) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                assert.equal(report.rules.find(rule => rule.id === id)?.status, status, id);
+            }
+            const failure = expect[unicodeRule] === 'fail';
+            assert.equal(report.status, failure ? 'invalid' : 'partial');
+            if (failure) assert.match(report.rules.find(rule => rule.id === unicodeRule).location, /\/Contents\/Tj$/);
+        });
+    }
+});
+
+test('PDF/A evaluates invisible text for A and U but not for B', async () => {
+    const bytes = makePdfaFontFixture(xml, { font: 'cid', conformance: 'A', mode: 3, unicodeMappings: null });
+    for (const [profile, expected] of [['3a', 'fail'], ['3u', 'fail'], ['3b', 'not-applicable']]) {
+        const report = await validatePdfA(bytes, { profile });
+        assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, expected, profile);
+        assert.equal(report.rules.find(rule => rule.id === '6.2.11.4.1-1')?.status, 'not-applicable');
+    }
+});
+
+test('Incomplete, malformed, or inherited CMaps leave Unicode mapping open', async () => {
+    const pdf = makePdfaFontFixture(xml, { font: 'cid', conformance: 'U' });
+    const prelude = 'begincmap\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n';
+    for (const section of [
+        '2 beginbfchar\n<0002> <0020>\nendbfchar',
+        '1 beginbfchar\n<0002> <D800>\nendbfchar',
+        '/Parent usecmap\n1 beginbfchar\n<0002> <0020>\nendbfchar',
+        '1 beginbfrange\n<0001> <0002> <0041>\nendbfrange',
+    ]) {
+        const map = prelude + section + '\nendcmap';
+        const input = appendPdfRevision(pdf, [[15, `<< /Length ${map.length} >>\nstream\n${map}\nendstream`]]);
+        const report = await validatePdfA(input, { profile: '3u' });
+        assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, 'unknown', section);
     }
 });
