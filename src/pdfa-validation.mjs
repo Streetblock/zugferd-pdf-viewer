@@ -1,5 +1,5 @@
 import { inspectPdfAXmp } from './pdfa-xmp.mjs';
-import { inspectXmpBytes } from './pdfa-xml.mjs';
+import { inspectXmpBytes, inspectXmpSerialization } from './pdfa-xml.mjs';
 import { inspectXmpPacketHeaders } from './pdfa-xmp-packet.mjs';
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
@@ -87,6 +87,8 @@ const transparencyRules = [
 const xmpPacketRules = [
     { id: '6.6.2.1-2', clause: '6.6.2.1', label: 'Kein bytes-Attribut im XMP-Paketkopf' },
     { id: '6.6.2.1-3', clause: '6.6.2.1', label: 'Kein encoding-Attribut im XMP-Paketkopf' },
+    { id: '6.6.2.1-4', clause: '6.6.2.1', label: 'Wohlgeformtes XML und zulässige XMP/RDF-Serialisierung' },
+    { id: '6.6.2.1-5', clause: '6.6.2.1', label: 'UTF-8-Kodierung der XMP-Pakete' },
 ];
 const xmpRules = [
     { id: '6.6.4-1', clause: '6.6.4', label: 'PDF/A-Identifikationsschema in den Dokumentmetadaten' },
@@ -245,10 +247,10 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
     });
 }
 
-function buildReport(profile, fileRules, { inspection, xmpInspection, passwordRequired = false }) {
+function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSerialization = [], passwordRequired = false }) {
     const { trailer, xref, document: documentInspection, embeddedFiles, fonts, colors, transparency, metadata } =
         inspection?.version === 1 ? inspection : {};
-    const xmpPackets = { checks: inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true) };
+    const xmpPackets = { checks: [...inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true), ...xmpSerialization] };
     const rules = [
         ...fileRules.slice(0, 2),
         inspectTrailerId(trailer?.id),
@@ -279,11 +281,12 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, passwordRe
     };
 }
 
-export function assessPdfAFile(bytes, { inspection, xmpDocument, profile = '3b' } = {}) {
+export function assessPdfAFile(bytes, { inspection, xmpDocument, xmpSerialization, profile = '3b' } = {}) {
     checkInput(bytes, profile);
     return buildReport(profile, [...inspectFileHeader(bytes), inspectEof(bytes)], {
         inspection,
         xmpInspection: inspectPdfAXmp(xmpDocument, profile),
+        xmpSerialization,
     });
 }
 
@@ -315,5 +318,6 @@ export async function validatePdfA(bytes, { profile = '3b' } = {}) {
     } finally {
         await task.destroy();
     }
-    return { ...buildReport(profile, fileRules, { inspection, xmpInspection, passwordRequired }), sourceSha256 };
+    const xmpSerialization = await inspectXmpSerialization(inspection?.version === 1 ? inspection.metadata : undefined);
+    return { ...buildReport(profile, fileRules, { inspection, xmpInspection, xmpSerialization, passwordRequired }), sourceSha256 };
 }

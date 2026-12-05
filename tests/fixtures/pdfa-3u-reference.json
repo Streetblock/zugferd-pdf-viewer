@@ -393,6 +393,55 @@
       "compliant": false,
       "referenceFailures": ["6.9-3"],
       "rules": { "6.9-3": "fail" }
+    },
+    {
+      "file": "xmp-serialization-plain-utf8.pdf",
+      "sha256": "b9878212060b620007b8fa83f8f2fb29a8da7de40c31598f1c70d855f302a17c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "pass" }
+    },
+    {
+      "file": "xmp-serialization-bom-utf8.pdf",
+      "sha256": "63257ead2259db25abcb196f3b2dc23e6fdad876ac53ae340df739698cb07ebf",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "pass" }
+    },
+    {
+      "file": "xmp-serialization-utf16be.pdf",
+      "sha256": "57cca11564e3689bbf5c1ec3aea9c3948c61a4920386891401aa3cc092e05291",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-5"],
+      "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "fail" }
+    },
+    {
+      "file": "xmp-serialization-utf16le.pdf",
+      "sha256": "349660f196af6c068ac71e7919f627be5f2e668cb234bb67c7e5c60f489e8ac7",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-5"],
+      "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "fail" }
+    },
+    {
+      "file": "xmp-serialization-malformed-xml.pdf",
+      "sha256": "21f8fd5147f4512f06df8894905bbffe95663644b91b153355f75851838e072a",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-4", "6.6.2.1-5"],
+      "rules": { "6.6.2.1-4": "fail", "6.6.2.1-5": "unknown" }
+    },
+    {
+      "file": "xmp-serialization-conflicting-rdf-subjects.pdf",
+      "sha256": "3a3dcfb889bca213894ecd0dfbeac41be22c7428b478a5650028732798f1cee1",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-4", "6.6.2.1-5"],
+      "rules": { "6.6.2.1-4": "fail", "6.6.2.1-5": "unknown" }
+    },
+    {
+      "file": "xmp-serialization-unreferenced-stream.pdf",
+      "sha256": "9ca35d1e5723a7ce63f64e3738b2a477b517c111e0c11e7dcea0dbce97cd0193",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "pass" }
     }
   ]
 }

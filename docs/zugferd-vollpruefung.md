@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-56 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+63 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -138,10 +138,25 @@ Strömen oder Erreichen der Inspektionsgrenzen bleibt der betroffene Befund
 offen. Der Viewer wertet die Attribute der `xpacket`-Verarbeitungsanweisung
 aus. veraPDF 1.30.2 kann bei Namensfragmenten in anderen Attributwerten oder
 bei einer `xpacket`-Anweisung innerhalb des XML-Elements anders urteilen.
-XMP/RDF-Serialisierung und die tatsächliche UTF-8-Kodierung der Pakete sind
-mit `6.6.2.1-4` und `6.6.2.1-5` noch offen.
 [veraPDF-Regelreferenz für Metadatenströme](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6621-1) ·
 [Adobe XMP-Spezifikation, Teil 3](https://developer.adobe.com/xmp/docs/xmp-specifications/)
+
+Regel `6.6.2.1-4` prüft XML 1.0 und unterstützte XMP/RDF-Formen wie
+`rdf:Description`, einfache Werte, Strukturen und Listen. Fehlendes
+`rdf:RDF` und unvereinbare RDF-Attribute sind Verstöße. Bei DTDs, sonstigen
+nicht ausgewerteten RDF-Formen und fehlender Strukturevidenz bleibt der Befund
+offen. Regel `6.6.2.1-5` prüft die ursprüngliche Bytefolge und eine vorhandene
+XML-Kodierungsdeklaration. Ein lesbares UTF-16-Paket kann die erste Regel
+bestehen und die UTF-8-Regel verletzen. Bei fehlerhafter Serialisierung lässt
+der Viewer die Kodierung offen, sofern weder Bytes noch Deklaration eine
+abweichende Kodierung belegen. veraPDF 1.30.2 meldet hier teils beide Regeln
+als Verstoß und akzeptiert in anderen Fällen nach einer Reparatur auch
+ungültige UTF-8-Bytes. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen beide Regeln.
+Bei zwei älteren FNFE-Mustern mit mehreren `rdf:RDF`-Elementen bleiben
+beide Befunde offen.
+[XML 1.0, Abschnitt 4.3.3](https://www.w3.org/TR/2004/REC-xml-20040204/#charencoding) ·
+[RDF/XML-Grammatik](https://www.w3.org/TR/2004/REC-rdf-syntax-grammar-20040210/#section-grammar) ·
+[Adobe XMP für PDF](https://printtechnologies.org/standards/files/xmp-specification-sep05.pdf#page=100)
 
 Die Regeln `6.9-1` bis `6.9-4` prüfen die Standard- und
 Alternativkonfigurationen von PDF-Ebenen. Die Namen müssen vorhanden,
@@ -187,7 +202,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 73 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 75 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -197,13 +212,12 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
-| Metadaten (6.6) | 33 | 31 |
+| Metadaten (6.6) | 33 | 33 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
-Als Nächstes die Serialisierung und Kodierung der erfassten XMP-Pakete nach
-`6.6.2.1-4` und `6.6.2.1-5` prüfen. Für die XMP/RDF-Syntax braucht es
-zusätzlich zur XML-Wohlgeformtheit eine Prüfung der RDF-Struktur.
+Als Nächstes weitere Regeln zur PDF-Dateistruktur in Abschnitt 6.1 abdecken.
+Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen

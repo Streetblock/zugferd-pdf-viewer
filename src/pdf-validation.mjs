@@ -1,4 +1,5 @@
 import { assessPdfAFile, loadPdfRuntime, sha256 } from './pdfa-validation.mjs';
+import { inspectXmpSerialization } from './pdfa-xml.mjs';
 
 export { loadPdfRuntime, sha256 };
 
@@ -144,7 +145,8 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     }
     const { part, conformance } = report.metadata;
     const pdfAProfile = part === '3' && ['A', 'B', 'U'].includes(conformance) ? `3${conformance.toLowerCase()}` : null;
-    const pdfA = assessPdfAFile(bytes, { inspection: fileInspection, xmpDocument, profile: pdfAProfile });
+    const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
+    const pdfA = assessPdfAFile(bytes, { inspection: fileInspection, xmpDocument, xmpSerialization, profile: pdfAProfile });
     report.pdfA = pdfA;
     for (const rule of pdfA.rules) {
         if (rule.status === 'fail') add('pdf', rule.id, rule.detail, 'error', rule.location);

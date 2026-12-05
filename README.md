@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 56 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 63 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -242,6 +242,9 @@ sowie verbotene `/AS`-Einträge in Standard- und Alternativkonfigurationen.
 Fünf Fälle prüfen XMP-Paketköpfe im Katalog, auf Seiten und in Form-XObjects.
 Sechs Fälle vergleichen vollständige und unvollständige `/Order`-Listen,
 einschließlich verschachtelter Listen und einer neueren PDF-Revision.
+Sieben weitere Fälle prüfen XMP/RDF-Serialisierung und UTF-8-Kodierung.
+Das Manifest hält auch fest, wenn der Viewer wegen fehlerhafter Serialisierung
+die Kodierung offen lässt und veraPDF für dasselbe Paket beide Regeln beanstandet.
 
 ### Build und Standardtests
 
@@ -403,7 +406,10 @@ Die drei getrennten Prüfzeilen bedeuten:
   Regel 6.6.2.1-1 prüft den vorgeschriebenen Katalog-Metadatenstrom mit
   `/Type /Metadata` und `/Subtype /XML`. Regeln 6.6.2.1-2 und 6.6.2.1-3
   suchen die verbotenen Attribute `bytes` und `encoding` in den XMP-Paketköpfen
-  erreichbarer PDF-Objekte. Die Regeln 6.9-1 bis 6.9-4 prüfen nichtleere,
+  erreichbarer PDF-Objekte. Regeln 6.6.2.1-4 und 6.6.2.1-5 prüfen XML,
+  die unterstützten XMP/RDF-Formen und die UTF-8-Kodierung der ursprünglichen
+  Paketbytes. Nicht ausgewertete RDF-Formen und DTDs lassen den Befund offen.
+  Die Regeln 6.9-1 bis 6.9-4 prüfen nichtleere,
   eindeutige Namen der Ebenenkonfigurationen, die Gruppenreferenzen in
   vorhandenen `/Order`-Listen und das Verbot des `/AS`-Schlüssels.
   Die Regeln 6.10-1, 6.10-2 und 6.11-1 prüfen `/AlternatePresentations` im

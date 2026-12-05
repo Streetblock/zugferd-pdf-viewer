@@ -63,16 +63,17 @@ test('PDF/A identification checks the declared part and target level', async t =
         ['namespace alone is insufficient', xmp.replace(' pdfaid:part="3" pdfaid:conformance="B"', ''),
             '3u', ['fail', 'not-applicable', 'not-applicable']],
         ['missing level with a part', xmp.replace(' pdfaid:conformance="B"', ''), '3u', ['pass', 'pass', 'fail']],
-        ['duplicate level remains open', changedLevel('U').replace('/></rdf:RDF>', '><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF>'),
-            '3u', ['pass', 'pass', 'unknown']],
-        ['unreadable XMP remains open', '<broken>', '3u', ['unknown', 'unknown', 'unknown']],
+        ['duplicate level leaves identification open but violates XMP serialization', changedLevel('U').replace('/></rdf:RDF>', '><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF>'),
+            '3u', ['pass', 'pass', 'unknown'], true],
+        ['malformed XML leaves identification open but violates XMP serialization', '<broken>', '3u', ['unknown', 'unknown', 'unknown'], true],
     ];
-    for (const [name, metadata, profile, expected] of scenarios) {
+    for (const [name, metadata, profile, expected, serializationFailure = false] of scenarios) {
         await t.test(name, async () => {
             const report = await validatePdfA(makePdf(xml, { xmp: metadata }), { profile });
             const identification = report.rules.filter(result => /^6\.6\.4-[1-3]$/.test(result.id));
             assert.deepEqual(identification.map(result => result.status), expected);
-            assert.equal(report.status, expected.includes('fail') ? 'invalid' : 'partial');
+            assert.equal(report.rules.find(result => result.id === '6.6.2.1-4')?.status, serializationFailure ? 'fail' : 'pass');
+            assert.equal(report.status, expected.includes('fail') || serializationFailure ? 'invalid' : 'partial');
         });
     }
 });
@@ -127,7 +128,7 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
     ['Source relationship needs context', { relationship: 'Source' }, 'embedding', 'unknown'],
     ['repaired PDF', { recovery: true }, 'embedding', 'unknown', 'fail'],
     ['missing XMP', { missingXMP: true }, 'metadata', 'fail', 'fail'],
-    ['broken XMP', { xmp: '<broken>' }, 'metadata', 'fail'],
+    ['broken XMP', { xmp: '<broken>' }, 'metadata', 'fail', 'fail'],
     ['DTD in XMP', { xmp: '<!DOCTYPE x><x/>' }, 'metadata', 'fail'],
     ['wrong filename', { xmp: xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"') }, 'metadata', 'fail'],
     ['wrong profile', { xmp: xmpFor('EXTENDED') }, 'metadata', 'fail'],

@@ -44,6 +44,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             assert.equal(pdfReport.pdfA.status, 'partial');
             for (const id of [
                 '6.2.11.7.2-1', '6.2.11.7.2-2', '6.6.2.1-1', '6.6.2.1-2', '6.6.2.1-3',
+                '6.6.2.1-4', '6.6.2.1-5',
                 '6.6.4-4', '6.6.4-5', '6.6.4-6', '6.6.4-7',
                 '6.10-1', '6.10-2', '6.11-1',
             ]) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inspectXmpPacketHeaders } from '../src/pdfa-xmp-packet.mjs';
+import { inspectXmpSerialization } from '../src/pdfa-xml.mjs';
 
 const rdf = '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>';
 const head = attributes => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"${attributes}?>`;
@@ -57,4 +58,19 @@ test('Incomplete metadata and malformed or truncated prologs cannot create a pas
     const bad = packet(head(' bytes="12"') + rdf);
     assert.deepEqual(states([uncertain, bad], false), ['fail', 'unknown']);
     assert.deepEqual(states([bad, uncertain]), ['fail', 'unknown']);
+});
+
+test('XMP serialization keeps DTDs open and reads harmless comments', async () => {
+    const check = async text => (await inspectXmpSerialization({ packets: [packet(text)], complete: true })).map(rule => rule.status);
+    assert.deepEqual(await check('<!DOCTYPE rdf:RDF SYSTEM "file:///does-not-exist">' + rdf), ['unknown', 'unknown']);
+    assert.deepEqual(await check('<!-- <!DOCTYPE fake> -->' + rdf), ['pass', 'pass']);
+    assert.deepEqual(await check('<?xml version="1.1" encoding="UTF-8"?>' + rdf), ['fail', 'unknown']);
+});
+
+test('XMP serialization distinguishes UTF-16 byte signatures and XML declarations', async () => {
+    const check = async (text, bytes = Buffer.from(text, 'utf16le')) =>
+        (await inspectXmpSerialization({ packets: [{ path: '/Root/Metadata', bytes }], complete: true })).map(rule => rule.status);
+    assert.deepEqual(await check('\uFEFF<?xml version="1.0" encoding="UTF-16"?>' + rdf), ['pass', 'fail']);
+    assert.deepEqual(await check('<?xml version="1.0" encoding="UTF-16"?>' + rdf), ['fail', 'fail']);
+    assert.deepEqual(await check('\uFEFF<?xml version="1.0" encoding="UTF-8"?>' + rdf), ['fail', 'fail']);
 });

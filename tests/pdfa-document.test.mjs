@@ -8,7 +8,10 @@ import {
     makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases,
     makePdfaOptionalContentOrderCases, makePdfaOptionalContentOrderReferenceCases,
 } from './pdfa-optional-content-cases.mjs';
-import { makePdfaXmpPacketCases, makePdfaXmpPacketReferenceCases } from './pdfa-xmp-packet-cases.mjs';
+import {
+    makePdfaXmpPacketCases, makePdfaXmpPacketReferenceCases,
+    makePdfaXmpSerializationCases, makePdfaXmpSerializationReferenceCases,
+} from './pdfa-xmp-packet-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
@@ -17,7 +20,8 @@ test('PDF/A document findings remain distinct from full conformity', async t => 
         ...makePdfaMetadataStreamCases(xml), ...makePdfaMetadataStreamReferenceCases(xml),
         ...makePdfaOptionalContentCases(xml), ...makePdfaOptionalContentReferenceCases(xml),
         ...makePdfaOptionalContentOrderCases(xml), ...makePdfaOptionalContentOrderReferenceCases(xml),
-        ...makePdfaXmpPacketCases(xml), ...makePdfaXmpPacketReferenceCases(xml)];
+        ...makePdfaXmpPacketCases(xml), ...makePdfaXmpPacketReferenceCases(xml),
+        ...makePdfaXmpSerializationCases(xml), ...makePdfaXmpSerializationReferenceCases(xml)];
     for (const { name, bytes, expect, profile = '3b' } of cases) {
         await t.test(name, async () => {
             const sourceSha256 = await sha256(bytes);
