@@ -9,6 +9,10 @@ const PDF_SPEC = 'ISO 32000-1:2008';
 const xrefRules = [
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',
         label: 'Zeilenumbruch nach dem xref-Schlüsselwort' },
+    { id: '6.1.7.1-1', clause: '6.1.7.1', label: 'Deklarierte Byteanzahl der kodierten PDF-Streams' },
+    { id: '6.1.7.1-2', clause: '6.1.7.1', label: 'Zeilenumbrüche an den PDF-Streamgrenzen' },
+    { id: '6.1.7.1-3', clause: '6.1.7.1', label: 'Keine externen Datenquellen in PDF-Streams' },
+    { id: '6.1.7.2-1', clause: '6.1.7.2', label: 'Zulässige PDF-Streamfilter und /Crypt-Parameter' },
     { id: 'PDF-XREF-TARGET', specification: PDF_SPEC, clause: '7.5.5',
         label: 'startxref und Beginn des letzten Querverweisabschnitts' },
     { id: 'PDF-XREF-TABLE', specification: PDF_SPEC, clause: '7.5.4',

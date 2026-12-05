@@ -6,6 +6,7 @@ import { makePdfaIdentificationPrefixCases } from '../tests/pdfa-identification-
 import { makePdfaMetadataStreamReferenceCases } from '../tests/pdfa-metadata-stream-cases.mjs';
 import { makePdfaOptionalContentOrderReferenceCases, makePdfaOptionalContentReferenceCases } from '../tests/pdfa-optional-content-cases.mjs';
 import { makePdfaXmpPacketReferenceCases, makePdfaXmpSerializationReferenceCases } from '../tests/pdfa-xmp-packet-cases.mjs';
+import { makePdfaStreamReferenceCases } from '../tests/pdfa-stream-cases.mjs';
 import {
     makePdfaFontFixture,
     makePdfaUnicodeCases,
@@ -57,6 +58,7 @@ const cases = {
     ...Object.fromEntries(makePdfaOptionalContentOrderReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaXmpPacketReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaXmpSerializationReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaStreamReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
 };
 
 await mkdir(output, { recursive: true });

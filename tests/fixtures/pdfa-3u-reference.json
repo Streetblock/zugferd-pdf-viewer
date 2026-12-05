@@ -442,6 +442,132 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.6.2.1-4": "pass", "6.6.2.1-5": "pass" }
+    },
+    {
+      "file": "stream-lf-indirect-length.pdf",
+      "sha256": "c658afbae0024fca38bc9b6ce4d839914774416f1cc9cab2169a12cc09a2bc78",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-crlf-flate.pdf",
+      "sha256": "dded03b3733b89d2f386e470722ce2bbeb0b668c6485641daa6fa4f4a7e81dcd",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-closing-cr.pdf",
+      "sha256": "9f0ce09ea1332fec855805a426ba39f504e5d78a0fe98ee92d150bb5b8ca69c6",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-wrong-encoded-length.pdf",
+      "sha256": "14256a878cc363f4798691fbbddf3713c16cd8caf9844d8c5df6e2b9355bde18",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-1"],
+      "rules": { "6.1.7.1-1": "fail", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-missing-closing-eol.pdf",
+      "sha256": "67c4c10733351076ff754f00590809b9e46a235e5b8fe08557d9d171023f09c4",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-2"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "fail", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-opening-cr.pdf",
+      "sha256": "7992ff1ec6ceebe02fdd16c3d845ad4cb4cb12fb06c66bec3a652efa55d20cfd",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-2"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "fail", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-external-f.pdf",
+      "sha256": "84c78700f3a7035f574b82a8eec85d1cf844709bc377e23c19ca33d21100617b",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-3"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "fail", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-external-ffilter.pdf",
+      "sha256": "d7f91b78b3a332d40965a68f58ab8ed45dd2abb45016dd5a9a1edeb4d6a19ca1",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-3"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "fail", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-external-fdecodeparms.pdf",
+      "sha256": "275749812ed3b65392d337a236857baf62b4387c12614c06436094fec4ed0cba",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-3"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "fail", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-null-external-keys.pdf",
+      "sha256": "f8d734ce826e7ea4fb4c1a679f07bcb928255b96e3829d9d37eb38cd96c4389d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-allowed-filter-array.pdf",
+      "sha256": "443a02485bac1c7bf214b8218b3ac29c223af3e519babd057a1f1081dc58503f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-disallowed-lzw.pdf",
+      "sha256": "524236e7ede6872ec304e2d5f90ecd3100fe665af0e8a87b59bae16d308393ed",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.2-1"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail" }
+    },
+    {
+      "file": "stream-disallowed-filter-alias.pdf",
+      "sha256": "59095f84108f23d97d22d51bcd652c4bc02bee9d6f34f0a9961125c2fdbf09d3",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.2-1"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail" }
+    },
+    {
+      "file": "stream-unreferenced-with-unknown-filter.pdf",
+      "sha256": "caac78d88059f168e48e66fad5cb1860a1914be012f102384e8cfb5b1b5db298",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.2-1"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail" }
+    },
+    {
+      "file": "stream-crypt-default-identity.pdf",
+      "sha256": "8c13a3661285ea05564bf9dea9486cc46b81998a33adf27fe33e713438b22005",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-crypt-identity-in-array.pdf",
+      "sha256": "ec52cfaa84c31d9d3f86da7f5302bf0af10e93e5f22d95e487ca1e55e999ca24",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "stream-crypt-non-identity.pdf",
+      "sha256": "f9b3197f6d565db195207c9a4ca13c0c65051cdf5c44cdb464fc98f2e4367185",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.2-1"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail" }
+    },
+    {
+      "file": "stream-xref-missing-closing-eol.pdf",
+      "sha256": "fcfc96569ff31342310f52e2843bad850c0e79b6fe67c84b6c328ac7fe1c8008",
+      "compliant": false,
+      "referenceFailures": ["6.1.7.1-2"],
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "fail", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
     }
   ]
 }

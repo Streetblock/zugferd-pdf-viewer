@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 63 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 81 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -245,6 +245,9 @@ einschließlich verschachtelter Listen und einer neueren PDF-Revision.
 Sieben weitere Fälle prüfen XMP/RDF-Serialisierung und UTF-8-Kodierung.
 Das Manifest hält auch fest, wenn der Viewer wegen fehlerhafter Serialisierung
 die Kodierung offen lässt und veraPDF für dasselbe Paket beide Regeln beanstandet.
+18 Fälle prüfen Streamlängen, Zeilenumbrüche, externe Schlüssel und Filter.
+Sie umfassen indirektes `/Length`, komprimierte Nutzbytes und einen
+Querverweisstream ohne abschließenden Zeilenumbruch.
 
 ### Build und Standardtests
 
@@ -418,6 +421,11 @@ Die drei getrennten Prüfzeilen bedeuten:
   Verweisen bleibt der Befund offen.
   Hinzu kommt der einzelne Zeilenumbruch nach dem klassischen xref-Schlüsselwort
   ([6.1.4-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-614-2)).
+  Die Streamregeln `6.1.7.1-1` bis `6.1.7.1-3` und `6.1.7.2-1` prüfen
+  kodierte Byteanzahl und Zeilenumbrüche, externe Datenquellen und Filter.
+  Der Worker verwendet dafür ursprüngliche PDF-Bytes und die
+  Querverweisregionen. Unauflösbare Verweise oder nicht eindeutig bestimmbare
+  Streamgrenzen lassen den betroffenen Befund offen.
   Die Strukturprüfungen untersuchen startxref, Tabelleneinträge,
   Objekt-Offsets und Generationen, XRef-Streams, die Zuordnung komprimierter
   Objekte und die Verweise zwischen Revisionen. Diese Befunde tragen eigene

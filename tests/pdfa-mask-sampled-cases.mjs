@@ -79,18 +79,19 @@ export function makePdfaMaskSampledCases(xml) {
         ['an unsupported stream filter leaves sample coverage open',
             { filter: '/ASCIIHexDecode', data: Buffer.from('00FF>', 'ascii') }, 'unknown'],
         ['a filter ignored by the reader cannot validate raw samples',
-            { filter: '/MadeUp' }, 'unknown'],
+            { filter: '/MadeUp' }, 'unknown', '6.1.7.2-1'],
         ['a tolerated invalid predictor does not validate sample bytes',
             { compressed: true, entries: '/DecodeParms << /Predictor 0 >>' }, 'unknown'],
         ['an unexamined DP alias leaves sample bytes open',
             { compressed: true, entries: '/DP << /Predictor 1 >>' }, 'unknown'],
-        ['external stream sample bytes are not read', { entries: '/F (external-samples.bin)' }, 'unknown'],
+        ['external stream sample bytes are not read', { entries: '/F (external-samples.bin)' }, 'unknown', '6.1.7.1-3'],
         ['a complete tiny stream proves a very large declared sample array is truncated',
             { size: '[1000000000]', bits: '32', data: Buffer.of(0) }, 'fail'],
         ['Flate expansion beyond the inspection byte budget remains open',
             { size: '[4194305]', compressed: true, data: Buffer.alloc(4194305) }, 'unknown'],
     ];
-    return cases.map(([name, options, status]) => ({
-        name, bytes: makePdfaMaskSampledFixture(xml, options), expect: { [mask]: status },
+    return cases.map(([name, options, status, streamFailure]) => ({
+        name, bytes: makePdfaMaskSampledFixture(xml, options),
+        expect: { [mask]: status, ...(streamFailure && { [streamFailure]: 'fail' }) },
     }));
 }

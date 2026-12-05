@@ -19,6 +19,7 @@ import {
     makePdfaXmpPacketCases, makePdfaXmpPacketReferenceCases,
     makePdfaXmpSerializationCases, makePdfaXmpSerializationReferenceCases,
 } from '../tests/pdfa-xmp-packet-cases.mjs';
+import { makePdfaStreamCases, makePdfaStreamReferenceCases } from '../tests/pdfa-stream-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -48,12 +49,15 @@ const optionalContentCases = makePdfaOptionalContentReferenceCases(xml);
 const layerOrderCases = makePdfaOptionalContentOrderReferenceCases(xml);
 const xmpPacketCases = makePdfaXmpPacketReferenceCases(xml);
 const xmpSerializationCases = makePdfaXmpSerializationReferenceCases(xml);
+const streamCases = makePdfaStreamReferenceCases(xml);
 const missingMetadata = metadataCases.find(({ file }) => file === 'metadata-catalog-missing.pdf');
 const forbiddenLayerState = optionalContentCases.find(({ file }) => file === 'optional-content-null-as.pdf');
 const missingLayerOrderGroup = layerOrderCases.find(({ file }) => file === 'optional-content-order-default-missing-group.pdf');
 const forbiddenPagePacketEncoding = xmpPacketCases.find(({ file }) => file === 'xmp-packet-encoding-on-page.pdf');
 const malformedPageXmp = xmpSerializationCases.find(({ file }) => file === 'xmp-serialization-malformed-xml.pdf');
 const utf16PageXmp = xmpSerializationCases.find(({ file }) => file === 'xmp-serialization-utf16be.pdf');
+const wrongStreamLength = streamCases.find(({ file }) => file === 'stream-wrong-encoded-length.pdf');
+const forbiddenStreamFilter = streamCases.find(({ file }) => file === 'stream-unreferenced-with-unknown-filter.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -72,6 +76,8 @@ const cases = [
     [forbiddenPagePacketEncoding.file, forbiddenPagePacketEncoding.bytes, 'fail', 'pass', 'pass', '6.6.2.1-3'],
     [malformedPageXmp.file, malformedPageXmp.bytes, 'fail', 'pass', 'pass', '6.6.2.1-4'],
     [utf16PageXmp.file, utf16PageXmp.bytes, 'fail', 'pass', 'pass', '6.6.2.1-5'],
+    [wrongStreamLength.file, wrongStreamLength.bytes, 'fail', 'pass', 'pass', '6.1.7.1-1'],
+    [forbiddenStreamFilter.file, forbiddenStreamFilter.bytes, 'fail', 'pass', 'pass', '6.1.7.2-1'],
     ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
@@ -278,6 +284,8 @@ try {
         ...xmpPacketCases,
         ...makePdfaXmpSerializationCases(xml),
         ...xmpSerializationCases,
+        ...makePdfaStreamCases(xml),
+        ...streamCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
         ...makePdfaColorCases(xml),

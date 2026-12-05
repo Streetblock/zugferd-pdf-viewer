@@ -16,7 +16,7 @@ test('PDF/A mask-local calculator functions prove scalar stack results within li
             for (const [id, status] of Object.entries(expect)) {
                 const finding = report.rules.find(rule => rule.id === id);
                 assert.equal(finding?.status, status, JSON.stringify(finding));
-                if (status === 'fail') assert.match(finding.location, /\/TR(?:\/|$)/);
+                if (status === 'fail') assert.match(finding.location, id === 'PDF-SOFT-MASK' ? /\/TR(?:\/|$)/ : /^Byte \d+$/);
             }
             const invalid = Object.values(expect).includes('fail');
             assert.equal(report.status, invalid ? 'invalid' : 'partial');

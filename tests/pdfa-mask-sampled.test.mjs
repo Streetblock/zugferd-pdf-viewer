@@ -16,7 +16,7 @@ test('PDF/A mask-local sampled transfer functions inspect the original sample st
             for (const [id, status] of Object.entries(expect)) {
                 const finding = report.rules.find(rule => rule.id === id);
                 assert.equal(finding?.status, status, JSON.stringify(finding));
-                if (status === 'fail') assert.match(finding.location, /\/TR(?:\/|$)/);
+                if (status === 'fail') assert.match(finding.location, id === 'PDF-SOFT-MASK' ? /\/TR(?:\/|$)/ : /^Byte \d+$/);
             }
             const invalid = Object.values(expect).includes('fail');
             assert.equal(report.status, invalid ? 'invalid' : 'partial');

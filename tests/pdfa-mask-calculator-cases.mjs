@@ -83,12 +83,13 @@ export function makePdfaMaskCalculatorCases(xml) {
         ['an unresolved scalar interval keeps the calculator proof open', { range: '[0 99 0 R]' }, 'unknown'],
         ['an unsupported source filter leaves calculator bytes open',
             { filter: '/ASCIIHexDecode', code: '7B20647570206D756C207D>' }, 'unknown'],
-        ['external calculator source bytes are not read', { entries: '/F (external-calculator.ps)' }, 'unknown'],
+        ['external calculator source bytes are not read', { entries: '/F (external-calculator.ps)' }, 'unknown', '6.1.7.1-3'],
         ['deep calculator nesting respects inspection limits', { code: '{ ' + nested + ' }' }, 'unknown'],
         ['calculator instruction count respects inspection limits',
             { code: '{ ' + '0 pop '.repeat(100000) + '}', compressed: true }, 'unknown'],
     ];
-    return cases.map(([name, options, status]) => ({
-        name, bytes: makePdfaMaskCalculatorFixture(xml, options), expect: { [mask]: status },
+    return cases.map(([name, options, status, streamFailure]) => ({
+        name, bytes: makePdfaMaskCalculatorFixture(xml, options),
+        expect: { [mask]: status, ...(streamFailure && { [streamFailure]: 'fail' }) },
     }));
 }
