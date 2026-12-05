@@ -218,6 +218,104 @@
       "compliant": false,
       "referenceFailures": ["6.11-1"],
       "rules": { "6.10-1": "pass", "6.10-2": "pass", "6.11-1": "fail" }
+    },
+    {
+      "file": "metadata-catalog-stream.pdf",
+      "sha256": "0a1f402be374643203e2fb51e0185dd9a5aeea81c8531e2ab26d2c2a68c17338",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.6.2.1-1": "pass" }
+    },
+    {
+      "file": "metadata-catalog-missing.pdf",
+      "sha256": "e613c8cfcfda9956d86003822ce02c17b7fbce18b6d625c5d4699f4d8c17e2b4",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-1"],
+      "rules": { "6.6.2.1-1": "fail" }
+    },
+    {
+      "file": "metadata-catalog-dictionary.pdf",
+      "sha256": "7bf174133ec2966cd050cef0f2411d7a39ae7a3c8f81315f4ffab4ae27893be5",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-1"],
+      "rules": { "6.6.2.1-1": "fail" }
+    },
+    {
+      "file": "metadata-catalog-wrong-type.pdf",
+      "sha256": "f52469eae5b4aa28beb157aec82304e9081f13cd0db1d22486aab695b5111586",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-1"],
+      "rules": { "6.6.2.1-1": "fail" }
+    },
+    {
+      "file": "metadata-catalog-missing-subtype.pdf",
+      "sha256": "00b9e3d3c518bae8267596101526934b61bb30b1143e75c8b1910abbe2fd5d38",
+      "compliant": false,
+      "referenceFailures": ["6.6.2.1-1"],
+      "rules": { "6.6.2.1-1": "fail" }
+    },
+    {
+      "file": "optional-content-absent.pdf",
+      "sha256": "f289ec9f96463432ab7120d981983e0f998776e3a0fad58e2a5346634c9eaa49",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.9-1": "not-applicable", "6.9-2": "not-applicable", "6.9-4": "not-applicable" }
+    },
+    {
+      "file": "optional-content-unique-names.pdf",
+      "sha256": "33af88aac39ebff35961ef2da0634caf6e7ee4840ccc87ba3836f3e42d47bfb8",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.9-1": "pass", "6.9-2": "pass", "6.9-4": "pass" }
+    },
+    {
+      "file": "optional-content-missing-name.pdf",
+      "sha256": "819a5def1a7b818b41feaac3f119164db0b557152f72fa970068f0c5f2e95d95",
+      "compliant": false,
+      "referenceFailures": ["6.9-1"],
+      "rules": { "6.9-1": "fail", "6.9-2": "pass", "6.9-4": "pass" }
+    },
+    {
+      "file": "optional-content-empty-name.pdf",
+      "sha256": "5322891e27efc5a6bbb56d41b26207c9545295d3bc5e5a410d6303993d735232",
+      "compliant": false,
+      "referenceFailures": ["6.9-1"],
+      "rules": { "6.9-1": "fail", "6.9-2": "pass", "6.9-4": "pass" }
+    },
+    {
+      "file": "optional-content-duplicate-names.pdf",
+      "sha256": "a81e404dbef148bb3535b669ac54cd9c0befe96167ff1f14899337effd9bfea8",
+      "compliant": false,
+      "referenceFailures": ["6.9-2"],
+      "rules": { "6.9-1": "pass", "6.9-2": "fail", "6.9-4": "pass" }
+    },
+    {
+      "file": "optional-content-reused-configuration.pdf",
+      "sha256": "4127391a09508a20faae376c349781f802e5d2f3a3dfd9ad9accb443cff47341",
+      "compliant": false,
+      "referenceFailures": ["6.9-2"],
+      "rules": { "6.9-1": "pass", "6.9-2": "fail", "6.9-4": "pass" }
+    },
+    {
+      "file": "optional-content-default-as.pdf",
+      "sha256": "fd64962c7bd385f661dd083fdaa6b3d5f3a71cdf1108eebb4c97a0ca45d65191",
+      "compliant": false,
+      "referenceFailures": ["6.9-4"],
+      "rules": { "6.9-1": "pass", "6.9-2": "pass", "6.9-4": "fail" }
+    },
+    {
+      "file": "optional-content-alternate-as.pdf",
+      "sha256": "b12b6480c17a9d32492aef14eefb4ddb9f820c1ced0cd2f6b47d2d5f8a0a1cea",
+      "compliant": false,
+      "referenceFailures": ["6.9-4"],
+      "rules": { "6.9-1": "pass", "6.9-2": "pass", "6.9-4": "fail" }
+    },
+    {
+      "file": "optional-content-null-as.pdf",
+      "sha256": "07f35d596e24490c2ddc4221e4e6fa756259ba470476e5eb87c1c8fc914f9bff",
+      "compliant": false,
+      "referenceFailures": ["6.9-4"],
+      "rules": { "6.9-1": "pass", "6.9-2": "pass", "6.9-4": "fail" }
     }
   ]
 }

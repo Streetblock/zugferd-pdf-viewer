@@ -126,7 +126,7 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
     ['AF only', { afOnly: true }, 'embedding', 'unknown'],
     ['Source relationship needs context', { relationship: 'Source' }, 'embedding', 'unknown'],
     ['repaired PDF', { recovery: true }, 'embedding', 'unknown', 'fail'],
-    ['missing XMP', { missingXMP: true }, 'metadata', 'fail'],
+    ['missing XMP', { missingXMP: true }, 'metadata', 'fail', 'fail'],
     ['broken XMP', { xmp: '<broken>' }, 'metadata', 'fail'],
     ['DTD in XMP', { xmp: '<!DOCTYPE x><x/>' }, 'metadata', 'fail'],
     ['wrong filename', { xmp: xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"') }, 'metadata', 'fail'],

@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-31 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+45 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -126,6 +126,24 @@ die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
 Identifikationsnamensraum. Das Standardpräfix `pdfaid` und Elemente im
 passenden Standardnamensraum bestehen den Abgleich. Bei mehrfach vorhandenen
 Eigenschaften bleibt der Präfixbefund offen.
+
+Regel `6.6.2.1-1` prüft den Metadatenstrom im Dokumentkatalog sowie seine
+Einträge `/Type /Metadata` und `/Subtype /XML`. Ein unauflösbarer Verweis
+bleibt im Viewer offen. Der Referenzlauf meldet bei einem Verweis auf ein
+fehlendes Objekt einen Verstoß. Die Regeln `6.6.2.1-2` bis `6.6.2.1-5`
+betreffen auch XMP-Pakete an weiteren PDF-Objekten. Für diese Prüfung fehlen
+die Erfassung dieser Pakete und die Prüfung von Paketkopf, Serialisierung
+und UTF-8-Kodierung.
+[veraPDF-Regelreferenz für Metadatenströme](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6621-1)
+
+Die Regeln `6.9-1`, `6.9-2` und `6.9-4` prüfen die Standard- und
+Alternativkonfigurationen von PDF-Ebenen. Die Namen müssen vorhanden,
+nichtleer und nach dem Dekodieren eindeutig sein. Schon die Anwesenheit des
+Schlüssels `/AS` ist ein Verstoß. Ohne Ebenenkonfigurationen sind die Regeln
+nicht anwendbar. Alle 57 FeRD/AWV-Rechnungs-PDFs haben einen korrekt
+deklarierten Katalog-Metadatenstrom und enthalten keine Ebenenkonfigurationen.
+Die Prüfung der Vollständigkeit von `/Order` nach `6.9-3` ist offen.
+[veraPDF-Regelreferenz für optionale Inhalte](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-69-1)
 
 Die Regeln `6.10-1`, `6.10-2` und `6.11-1` prüfen unzulässige
 Katalog- und Seiteneinträge. Direkte und aufgelöste indirekte PDF-Nullwerte
@@ -158,7 +176,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 66 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 70 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -168,13 +186,14 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
-| Metadaten (6.6) | 33 | 28 |
+| Metadaten (6.6) | 33 | 29 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
-| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 3 |
+| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 6 |
 
-Als Nächstes die Anforderungen an den XMP-Metadatenstrom aus 6.6.2.1
-und die Regeln für optionale Inhalte aus 6.9 abdecken. Weitere offene
-Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
+Als Nächstes die XMP-Pakete außerhalb des Katalogs erfassen und die
+Regeln `6.6.2.1-2` bis `6.6.2.1-5` ergänzen. Für `6.9-3` die Gruppen in
+der Datei erfassen und die verschachtelten `/Order`-Listen damit abgleichen.
+Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.
