@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-81 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+99 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -145,6 +145,26 @@ die eigene Regel `6.1.10-1`. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen die
 vier Prüfungen.
 [veraPDF-Streamregeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6171-1) ·
 [ISO 32000-1, § 7.3.8](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=27)
+
+Die Regeln `6.1.6-1` und `6.1.6-2` prüfen bei Hexadezimalstrings die gerade
+Anzahl der Nicht-Leerzeichen und das Hexadezimalalphabet getrennt. Die
+Erkennung findet vor der PDF.js-Korrektur statt. Sie erfasst aktive
+PDF-Objekte, komprimierte Objekte, Trailer und dekodierte PDF-Inhalte.
+Kommentare, Literalstrings und Bilddaten werden beim Tokenisieren als solche
+übersprungen. Bei unvollständiger Struktur oder überschrittenem Prüflimit
+bleibt der betroffene Befund offen.
+
+Regel `6.1.10-1` prüft Inline-Bildfilter auf Seiten sowie in erreichbaren
+Form-XObjects, Anmerkungsdarstellungen, Kachelmustern und Type-3-Glyphen.
+Sie erkennt verbotene Filter wie `/LZW` und `/Crypt` auch in Filterlisten.
+Bei einer unklaren Bildgrenze bleibt die Prüfung des nachfolgenden Inhalts
+offen. Dazu gehören derzeit Inline-Bilder mit Flate- oder CCITT-Daten ohne
+einen vorgeschalteten Filter, dessen Ende sich eindeutig bestimmen lässt.
+Der Viewer beanstandet auch falsche Filterdatentypen, die veraPDF 1.30.2 in
+einigen Gegenproben akzeptierte. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen
+beide Hexadezimalregeln. In diesen Mustern gibt es keine Inline-Bilder.
+[veraPDF-Regeln für Hexadezimalstrings](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-616-1) ·
+[veraPDF-Regel für Inline-Bildfilter](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6110-1)
 
 Regel `6.6.2.1-1` prüft den Metadatenstrom im Dokumentkatalog sowie seine
 Einträge `/Type /Metadata` und `/Subtype /XML`. Ein unauflösbarer Verweis
@@ -221,13 +241,13 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 79 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 82 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 10 |
+| Dateistruktur (6.1) | 27 | 13 |
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
@@ -235,7 +255,8 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
-Als Nächstes Hexadezimalstrings und Inline-Bildfilter in Abschnitt 6.1 prüfen.
+In Abschnitt 6.1 bleiben unter anderem Objektbegrenzungen und die
+UTF-8-Kodierung von Schrift-, Farbmittel- und Strukturtypnamen offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 

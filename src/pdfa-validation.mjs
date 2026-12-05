@@ -6,6 +6,11 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const textDecoder = new TextDecoder('latin1');
 const PDF_A_SPEC = 'ISO 19005-3:2012';
 const PDF_SPEC = 'ISO 32000-1:2008';
+const lexicalRules = [
+    { id: '6.1.6-1', clause: '6.1.6', label: 'Gerade Zeichenanzahl in PDF-Hexadezimalstrings' },
+    { id: '6.1.6-2', clause: '6.1.6', label: 'Hexadezimalziffern und zulässige PDF-Leerzeichen' },
+    { id: '6.1.10-1', clause: '6.1.10', label: 'Zulässige Filter in Inline-Bildern' },
+];
 const xrefRules = [
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',
         label: 'Zeilenumbruch nach dem xref-Schlüsselwort' },
@@ -251,8 +256,17 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
     });
 }
 
+function lexicalChecks(xref, content) {
+    const checks = new Map();
+    const rank = { 'not-applicable': 0, pass: 1, unknown: 2, fail: 3 };
+    for (const check of [...xref?.checks ?? [], ...content?.checks ?? []]) {
+        if (!checks.has(check.id) || rank[check.status] > rank[checks.get(check.id).status]) checks.set(check.id, check);
+    }
+    return { checks: [...checks.values()] };
+}
+
 function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSerialization = [], passwordRequired = false }) {
-    const { trailer, xref, document: documentInspection, embeddedFiles, fonts, colors, transparency, metadata } =
+    const { trailer, xref, document: documentInspection, content, embeddedFiles, fonts, colors, transparency, metadata } =
         inspection?.version === 1 ? inspection : {};
     const xmpPackets = { checks: [...inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true), ...xmpSerialization] };
     const rules = [
@@ -261,6 +275,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSeriali
         inspectEncryption(passwordRequired ? true : trailer?.hasEncrypt),
         fileRules[2],
         ...inspectChecks(xrefRules, xref, 'Querverweise'),
+        ...inspectChecks(lexicalRules, lexicalChecks(xref, content), 'PDF-Objekte und Inhaltsströme'),
         ...inspectChecks(documentRules, documentInspection, 'Dokumentstruktur'),
         ...inspectChecks(embeddedFileRules, embeddedFiles, 'Eingebettete Dateien'),
         ...inspectChecks(fontRules, fonts, 'Schriften und Glyphen', profile),
@@ -277,6 +292,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSeriali
         rules,
         ...(xref?.counts ? { structureCounts: xref.counts } : {}),
         ...(documentInspection?.counts ? { documentCounts: documentInspection.counts } : {}),
+        ...(content?.counts ? { contentCounts: content.counts } : {}),
         ...(embeddedFiles?.counts ? { embeddedFileCounts: embeddedFiles.counts } : {}),
         ...(fonts?.counts ? { fontCounts: fonts.counts } : {}),
         ...(colors?.counts ? { colorCounts: colors.counts } : {}),

@@ -568,6 +568,132 @@
       "compliant": false,
       "referenceFailures": ["6.1.7.1-2"],
       "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "fail", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+    },
+    {
+      "file": "lexical-hex-pdf-whitespace.pdf",
+      "sha256": "a196c3970cfafae0621bdcd028f5b80df91a1b87b15b5961bddfa4afe9ccdcc3",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass" }
+    },
+    {
+      "file": "lexical-hex-odd.pdf",
+      "sha256": "272d2f238f65a76dc0cd99472ca3e53526d523afa3dd1df4d47f0333f676636c",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-1"],
+      "rules": { "6.1.6-1": "fail", "6.1.6-2": "pass" }
+    },
+    {
+      "file": "lexical-hex-invalid-even.pdf",
+      "sha256": "47629179523f23f2f825b0a104a8f296fd387e7feb8a676be8a498dabe76f06e",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-2"],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "fail" }
+    },
+    {
+      "file": "lexical-hex-invalid-odd.pdf",
+      "sha256": "0b10b0623c4d046dc3212768b5a51bbae262143ddcb7bd8646435c14631d0ab3",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-1", "6.1.6-2"],
+      "rules": { "6.1.6-1": "fail", "6.1.6-2": "fail" }
+    },
+    {
+      "file": "lexical-literal-and-comment.pdf",
+      "sha256": "f42d4aa281b264e46d92d4701ff819858fe2157628eddbdc0a55161d45607471",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "not-applicable" }
+    },
+    {
+      "file": "lexical-hex-stream-dictionary.pdf",
+      "sha256": "7d756bea6e97f4d139376baed02ecf91be934787571d1217b0953108644402e7",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-2"],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "fail" }
+    },
+    {
+      "file": "lexical-hex-trailer-id.pdf",
+      "sha256": "544ed138c2f92613bbf8b32bc3ec166c7edd6513256fef0ab2a60664ea65407a",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-1"],
+      "rules": { "6.1.6-1": "fail", "6.1.6-2": "pass" }
+    },
+    {
+      "file": "lexical-hex-compressed-object.pdf",
+      "sha256": "990a893940494fc4de93d5cb8474fa6e7d9eed5bb2d04b4e04abee034d5032a3",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-2"],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "fail" }
+    },
+    {
+      "file": "lexical-hex-content-stream.pdf",
+      "sha256": "9c9ca4684922d737411534b853bbf43f485d7a59f243c91c5cf77b5a91d84b55",
+      "compliant": false,
+      "referenceFailures": ["6.1.6-1"],
+      "rules": { "6.1.6-1": "fail", "6.1.6-2": "pass" }
+    },
+    {
+      "file": "lexical-inline-allowed-alias.pdf",
+      "sha256": "f1de67dcd43512d90561fdd1ad06e1411cc9ac2bf8640cf2d5339ab11421ed13",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "pass" }
+    },
+    {
+      "file": "lexical-inline-allowed-chain.pdf",
+      "sha256": "fb9b0674305f657cd4df085fe16d556179a965a6b3e0686ba016b0562ed2ab2a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.10-1": "pass" }
+    },
+    {
+      "file": "lexical-inline-no-filter.pdf",
+      "sha256": "95976170cd84239dfe7e058fd3bb65cde93d4a0dd04bf8609d9929563b86536f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.10-1": "pass" }
+    },
+    {
+      "file": "lexical-inline-lzw-alias.pdf",
+      "sha256": "8ca0ff011b293a29bc11cbd2a7d02d7d1dc01493b8e92b49d40cf5e6c9fc2f48",
+      "compliant": false,
+      "referenceFailures": ["6.1.10-1"],
+      "rules": { "6.1.10-1": "fail" }
+    },
+    {
+      "file": "lexical-inline-in-form.pdf",
+      "sha256": "593687788b637ae176d37e1d56405464d0326e6eb6b70af8a3a2bc270437e3dd",
+      "compliant": false,
+      "referenceFailures": ["6.1.10-1"],
+      "rules": { "6.1.10-1": "fail" }
+    },
+    {
+      "file": "lexical-inline-crypt-identity.pdf",
+      "sha256": "d9729f5cbfa0f8d508f787ef78920a2527140c1ef9467f0905b2ea9408966be0",
+      "compliant": false,
+      "referenceFailures": ["6.1.10-1"],
+      "rules": { "6.1.10-1": "fail" }
+    },
+    {
+      "file": "lexical-inline-unknown-chain.pdf",
+      "sha256": "cc60c82743c91bd10bbe181a6e949be82fb032c05a3677f0505e9b9792a7a9ac",
+      "compliant": false,
+      "referenceFailures": ["6.1.10-1"],
+      "rules": { "6.1.10-1": "fail" }
+    },
+    {
+      "file": "lexical-inline-in-appearance.pdf",
+      "sha256": "6f8018840d829f472e908086a8ee6c1d71cea0d3eca0e3069fec7cffc997cdd7",
+      "compliant": false,
+      "referenceFailures": ["6.1.10-1"],
+      "rules": { "6.1.10-1": "fail" }
+    },
+    {
+      "file": "lexical-binary-image-stream.pdf",
+      "sha256": "050662f381f0afc383d909a9398d5022e937272e69ef5b8bc80bb3a1c94abda1",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "not-applicable" }
     }
   ]
 }

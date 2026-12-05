@@ -1,5 +1,5 @@
 PDF.js: Mozilla Foundation and contributors, Apache-2.0.
 Streetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.
-Source: https://github.com/Streetblock/pdf.js/tree/a314ebe1f160397bcc22ab3d0c28b7f96553076a
+Source: https://github.com/Streetblock/pdf.js/tree/873e1d00bac1dc3fc61d877fd53e5df9cd145b99
 Build: npm ci; npx gulp generic-legacy
 Source map comments removed; no runtime edits.
