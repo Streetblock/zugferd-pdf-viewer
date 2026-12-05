@@ -50,7 +50,7 @@ neben dem Viewer-Repo.
 ### PDF.js-Fork
 
 Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
-Build von `d30962319`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
+Build von `dbb8f8f9b`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
 Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
 Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
 liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
@@ -118,18 +118,17 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-zehn Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+dreizehn Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
 
 `6.2.11.7.2-1` prüft die Unicode-Zuordnung verwendeter Codes auch bei
-unsichtbarem Text für Level A und U. Der erste Umfang deckt explizite
-ToUnicode-Zuordnungen in den Identity-H/V-CMaps mit `bfchar` ab. Alle
-57 FeRD/AWV-Rechnungs-PDFs bestehen diese Regel im Viewer. Andere
-Schriftkodierungen, Bereichszuordnungen (`bfrange`) und geerbte CMaps
-bleiben offen. Die Prüfung unzulässiger Unicode-Werte (`6.2.11.7.2-2`)
-ist eine eigene Regel.
+unsichtbarem Text für Level A und U. Der Worker liest in Identity-H/V-CMaps
+Einzelzuordnungen und Bereichszuordnungen. Bei `bfrange` unterstützt er
+fortlaufende Ziele und Listen von Zielwerten. Alle 57 FeRD/AWV-Rechnungs-PDFs
+bestehen diese Regel im Viewer. Andere Schriftkodierungen, geerbte CMaps,
+überlappende Zuordnungen und Quellbereiche über eine Bytegrenze bleiben offen.
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
 Der Viewer gibt derzeit 58 davon als eigene Befunde aus. Dieser Abgleich
@@ -146,8 +145,7 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 0 |
 
-Als Nächstes den Umfang der Unicode-Prüfung auf Bereichszuordnungen erweitern
-und `6.2.11.7.2-2` für unzulässige Unicode-Werte ergänzen. Danach folgen
+Als Nächstes `6.2.11.7.2-2` für unzulässige Unicode-Werte ergänzen. Danach folgen
 weitere Metadatenregeln und die Katalog- und Seitenregeln aus 6.10 und 6.11.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen

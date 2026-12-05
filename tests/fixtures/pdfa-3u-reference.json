@@ -71,6 +71,27 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass" }
+    },
+    {
+      "file": "cid-bfrange-sequential.pdf",
+      "sha256": "c40764bde0ed1f8bfba818d4f198149290f5994d83af37497e5a95df95a1dbb8",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass" }
+    },
+    {
+      "file": "cid-bfrange-array.pdf",
+      "sha256": "25cff1d0ef235205c2abba5254ab399705e0a087cc7622c29cd9656ab7107f4b",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass" }
+    },
+    {
+      "file": "cid-bfrange-missing-used-code.pdf",
+      "sha256": "f3846af59bc99d7e5795c7cc85586710f7e3768ebbacd0d15d9edae64c1c9547",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail" }
     }
   ]
 }

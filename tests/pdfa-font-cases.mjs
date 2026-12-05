@@ -31,8 +31,7 @@ function stream(data, entries = '', compressed = false) {
     return `<< /Length ${payload.length} ${entries}${filter} >>\nstream\n${payload.toString('latin1')}\nendstream`;
 }
 
-function cidToUnicode(mappings) {
-    const characters = mappings.map(([code, value]) => `<${code}> <${value}>`).join('\n');
+function cidToUnicode(sections) {
     return `/CIDInit /ProcSet findresource begin
 12 dict begin
 begincmap
@@ -42,20 +41,20 @@ begincmap
 1 begincodespacerange
 <0000> <FFFF>
 endcodespacerange
-${mappings.length} beginbfchar
-${characters}
-endbfchar
+${sections}
 endcmap
 CMapName currentdict /CMap defineresource pop
 end
 end`;
 }
 
-function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings }) {
+function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings, unicodeCMap }) {
     const mappings = unicodeMappings === undefined
         ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
         : unicodeMappings;
-    const toUnicode = mappings === null ? '' : ' /ToUnicode 15 0 R';
+    const characters = mappings?.map(([code, value]) => `<${code}> <${value}>`).join('\n');
+    const map = unicodeCMap ?? (mappings === null ? null : cidToUnicode(`${mappings.length} beginbfchar\n${characters}\nendbfchar`));
+    const toUnicode = map === null ? '' : ' /ToUnicode 15 0 R';
     entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding /Identity-H /DescendantFonts [10 0 R]${toUnicode} >>`);
     entries.set(10, '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /PdfaTest '
         + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 11 0 R /DW 600 '
@@ -68,7 +67,7 @@ function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings }) {
         entries.set(12, stream(mapping, '', compressed));
     }
     entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
-    if (mappings !== null) entries.set(15, stream(cidToUnicode(mappings), '', compressed));
+    if (map !== null) entries.set(15, stream(map, '', compressed));
 }
 
 // Reuse the established invoice fixture and declare the requested XMP conformance level.
@@ -85,6 +84,7 @@ export function makePdfaFontFixture(xml, {
     content,
     conformance = 'B',
     unicodeMappings,
+    unicodeCMap,
 } = {}) {
     const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>` : '(A)';
     const text = content ?? `BT /F1 12 Tf ${mode ? mode + ' Tr ' : ''}20 100 Td ${glyph} Tj ET`;
@@ -106,7 +106,7 @@ export function makePdfaFontFixture(xml, {
     const pageContents = placement === 'form' ? 'q /Fm Do Q' : placement === 'unusedForm' ? 'q Q' : text;
     entries.set(8, stream(pageContents, '', compressed));
     if (font === 'cid') {
-        addCidFont(entries, { mappedGlyph, compressed, unicodeMappings });
+        addCidFont(entries, { mappedGlyph, compressed, unicodeMappings, unicodeCMap });
     } else if (font === 'type3') {
         entries.set(9, '<< /Type /Font /Subtype /Type3 /Name /PdfaTest3 /FontBBox [0 0 520 700] '
             + '/FontMatrix [0.001 0 0 0.001 0 0] /Encoding << /Type /Encoding /Differences [65 /A] >> '
@@ -131,6 +131,23 @@ export function makePdfaUnicodeCases(xml) {
         name,
         file,
         bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings }),
+        expect: { '6.2.11.4.1-1': 'pass', '6.2.11.4.1-2': 'pass', '6.2.11.7.2-1': status },
+    }));
+}
+
+export function makePdfaUnicodeRangeCases(xml) {
+    const cases = [
+        ['sequential ToUnicode range maps the used code', 'cid-bfrange-sequential.pdf', '<0000> <0001> <0040>', '0001', 'pass'],
+        ['ToUnicode range array maps both used codes', 'cid-bfrange-array.pdf', '<0000> <0002> [<0040> <0041> <0020>]', '00010002', 'pass'],
+        ['ToUnicode range excludes a used code', 'cid-bfrange-missing-used-code.pdf', '<0002> <0003> <0041>', '0001', 'fail'],
+    ];
+    return cases.map(([name, file, range, text, status]) => ({
+        name,
+        file,
+        bytes: makePdfaFontFixture(xml, {
+            font: 'cid', conformance: 'U', content: `BT /F1 12 Tf 20 100 Td <${text}> Tj ET`,
+            unicodeCMap: cidToUnicode(`1 beginbfrange\n${range}\nendbfrange`),
+        }),
         expect: { '6.2.11.4.1-1': 'pass', '6.2.11.4.1-2': 'pass', '6.2.11.7.2-1': status },
     }));
 }

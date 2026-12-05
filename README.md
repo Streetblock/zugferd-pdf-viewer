@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt zehn Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt dreizehn Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -227,7 +227,9 @@ Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
 Chromium und veraPDF melden denselben Regelfehler, wenn beim synthetischen
 CID-Font die Zuordnung für einen verwendeten Code oder die gesamte ToUnicode-CMap
-fehlt. Beim fehlenden, unbenutzten Code bestehen beide diese Regel.
+fehlt. Beim fehlenden, unbenutzten Code bestehen beide diese Regel. Drei
+weitere Fälle prüfen fortlaufende und einzeln aufgelistete Zielwerte in
+`bfrange` sowie einen verwendeten Code außerhalb der Zuordnung.
 
 ### Build und Standardtests
 
@@ -662,10 +664,10 @@ Schriftfälle unterscheiden verwendete, unbenutzte und unsichtbar verwendete
 Schriften, fehlende Glyphen und belegte .notdef-Zuordnungen.
 Bei PDF/A-3a und 3u prüft der Worker auch die Unicode-Zuordnung verwendeter
 Zeichencodes (`6.2.11.7.2-1`). Die Regel liest bei Identity-H/V-Schriften
-explizite ToUnicode-CMaps mit `codespacerange` und `bfchar`. Fehlt bei der
+explizite ToUnicode-CMaps mit `codespacerange`, `bfchar` und `bfrange`. Fehlt bei der
 Adobe/Identity-Sammlung eine notwendige Zuordnung, meldet der Worker einen
-Fehler. Bei anderen Zeichenkodierungen, `bfrange`, vererbten oder nicht
-vollständig lesbaren CMaps bleibt der Befund offen.
+Fehler. Der Befund bleibt bei anderen Zeichenkodierungen, vererbten CMaps,
+überlappenden Zuordnungen oder Quellbereichen über eine Bytegrenze offen.
 [veraPDF-Regelreferenz](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 Die Farbfälle verwenden das RGB-Profil aus dem folgenden veraPDF-Beispiel.
 Sie prüfen unter anderem passende und fehlende Output Intents, Standardfarbräume,
