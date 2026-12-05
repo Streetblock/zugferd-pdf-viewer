@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-45 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+56 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -130,20 +130,31 @@ Eigenschaften bleibt der Präfixbefund offen.
 Regel `6.6.2.1-1` prüft den Metadatenstrom im Dokumentkatalog sowie seine
 Einträge `/Type /Metadata` und `/Subtype /XML`. Ein unauflösbarer Verweis
 bleibt im Viewer offen. Der Referenzlauf meldet bei einem Verweis auf ein
-fehlendes Objekt einen Verstoß. Die Regeln `6.6.2.1-2` bis `6.6.2.1-5`
-betreffen auch XMP-Pakete an weiteren PDF-Objekten. Für diese Prüfung fehlen
-die Erfassung dieser Pakete und die Prüfung von Paketkopf, Serialisierung
-und UTF-8-Kodierung.
-[veraPDF-Regelreferenz für Metadatenströme](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6621-1)
+fehlendes Objekt einen Verstoß. Die Regeln `6.6.2.1-2` und `6.6.2.1-3`
+prüfen `bytes` und `encoding` im XMP-Paketkopf auch an erreichbaren
+PDF-Objekten. Der Worker folgt indirekten Verweisen und liest `/Metadata`
+auch an Seiten und Form-XObjects. Bei unauflösbaren Objekten, nicht lesbaren
+Strömen oder Erreichen der Inspektionsgrenzen bleibt der betroffene Befund
+offen. Der Viewer wertet die Attribute der `xpacket`-Verarbeitungsanweisung
+aus. veraPDF 1.30.2 kann bei Namensfragmenten in anderen Attributwerten oder
+bei einer `xpacket`-Anweisung innerhalb des XML-Elements anders urteilen.
+XMP/RDF-Serialisierung und die tatsächliche UTF-8-Kodierung der Pakete sind
+mit `6.6.2.1-4` und `6.6.2.1-5` noch offen.
+[veraPDF-Regelreferenz für Metadatenströme](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6621-1) ·
+[Adobe XMP-Spezifikation, Teil 3](https://developer.adobe.com/xmp/docs/xmp-specifications/)
 
-Die Regeln `6.9-1`, `6.9-2` und `6.9-4` prüfen die Standard- und
+Die Regeln `6.9-1` bis `6.9-4` prüfen die Standard- und
 Alternativkonfigurationen von PDF-Ebenen. Die Namen müssen vorhanden,
 nichtleer und nach dem Dekodieren eindeutig sein. Schon die Anwesenheit des
-Schlüssels `/AS` ist ein Verstoß. Ohne Ebenenkonfigurationen sind die Regeln
-nicht anwendbar. Alle 57 FeRD/AWV-Rechnungs-PDFs haben einen korrekt
-deklarierten Katalog-Metadatenstrom und enthalten keine Ebenenkonfigurationen.
-Die Prüfung der Vollständigkeit von `/Order` nach `6.9-3` ist offen.
-[veraPDF-Regelreferenz für optionale Inhalte](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-69-1)
+Schlüssels `/AS` ist ein Verstoß. Bei vorhandenen `/Order`-Listen prüft der
+Viewer, ob sie alle aktiven Gruppen der effektiven Querverweistabelle
+referenzieren. Verschachtelte Arrays und ihre Texte als Gruppenbeschriftung
+werden berücksichtigt. Der Vergleich erfolgt anhand der Objektverweise.
+In Gegenproben mit gleich benannten Gruppen oder aktiven Gruppen außerhalb
+der Katalogliste `/OCGs` hat veraPDF 1.30.2 fehlende Verweise akzeptiert.
+Ohne Ebenenkonfigurationen sind die Regeln nicht anwendbar.
+[veraPDF-Regelreferenz für optionale Inhalte](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-69-1) ·
+[ISO 32000-1, Tabelle 101](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=238)
 
 Die Regeln `6.10-1`, `6.10-2` und `6.11-1` prüfen unzulässige
 Katalog- und Seiteneinträge. Direkte und aufgelöste indirekte PDF-Nullwerte
@@ -176,7 +187,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 70 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 73 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -186,13 +197,13 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
 | Aktionen (6.5) | 4 | 4 |
-| Metadaten (6.6) | 33 | 29 |
+| Metadaten (6.6) | 33 | 31 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
-| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 6 |
+| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
-Als Nächstes die XMP-Pakete außerhalb des Katalogs erfassen und die
-Regeln `6.6.2.1-2` bis `6.6.2.1-5` ergänzen. Für `6.9-3` die Gruppen in
-der Datei erfassen und die verschachtelten `/Order`-Listen damit abgleichen.
+Als Nächstes die Serialisierung und Kodierung der erfassten XMP-Pakete nach
+`6.6.2.1-4` und `6.6.2.1-5` prüfen. Für die XMP/RDF-Syntax braucht es
+zusätzlich zur XML-Wohlgeformtheit eine Prüfung der RDF-Struktur.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen

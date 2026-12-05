@@ -4,7 +4,8 @@ import { loadFerdSamples } from '../tests/ferd-samples.mjs';
 import { makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaIdentificationPrefixCases } from '../tests/pdfa-identification-cases.mjs';
 import { makePdfaMetadataStreamReferenceCases } from '../tests/pdfa-metadata-stream-cases.mjs';
-import { makePdfaOptionalContentReferenceCases } from '../tests/pdfa-optional-content-cases.mjs';
+import { makePdfaOptionalContentOrderReferenceCases, makePdfaOptionalContentReferenceCases } from '../tests/pdfa-optional-content-cases.mjs';
+import { makePdfaXmpPacketReferenceCases } from '../tests/pdfa-xmp-packet-cases.mjs';
 import {
     makePdfaFontFixture,
     makePdfaUnicodeCases,
@@ -53,6 +54,8 @@ const cases = {
     ...Object.fromEntries(makePdfaDocumentReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaMetadataStreamReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaOptionalContentReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaOptionalContentOrderReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaXmpPacketReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
 };
 
 await mkdir(output, { recursive: true });

@@ -1,5 +1,6 @@
 import { inspectPdfAXmp } from './pdfa-xmp.mjs';
 import { inspectXmpBytes } from './pdfa-xml.mjs';
+import { inspectXmpPacketHeaders } from './pdfa-xmp-packet.mjs';
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const textDecoder = new TextDecoder('latin1');
@@ -39,6 +40,7 @@ const documentRules = [
     { id: '6.6.2.1-1', clause: '6.6.2.1', label: 'Metadatenstrom im Dokumentkatalog mit /Type /Metadata und /Subtype /XML' },
     { id: '6.9-1', clause: '6.9', label: 'Nichtleere Namen der Ebenenkonfigurationen' },
     { id: '6.9-2', clause: '6.9', label: 'Eindeutige Namen der Ebenenkonfigurationen' },
+    { id: '6.9-3', clause: '6.9', label: 'Alle optionalen Inhaltsgruppen in vorhandenen /Order-Listen' },
     { id: '6.9-4', clause: '6.9', label: 'Kein /AS-Schlüssel in Ebenenkonfigurationen' },
     { id: '6.10-1', clause: '6.10', label: 'Keine alternativen Präsentationen im Namensverzeichnis (/AlternatePresentations)' },
     { id: '6.10-2', clause: '6.10', label: 'Keine Präsentationsschritte auf Seiten (/PresSteps)' },
@@ -81,6 +83,10 @@ const transparencyRules = [
     { id: 'PDF-JPX-CODESTREAM', specification: PDF_SPEC + ', ITU-T T.800', clause: '7.4.9 und T.800 Anhang A',
         label: 'JPEG-2000-Codestream: Header, Tile-Grenzen und Abschlussmarker' },
     { id: 'PDF-TRANSPARENCY-STATE', specification: PDF_SPEC, clause: '8.4.5, 11.6.4', label: 'Deckkraft und weitere Transparenzparameter' },
+];
+const xmpPacketRules = [
+    { id: '6.6.2.1-2', clause: '6.6.2.1', label: 'Kein bytes-Attribut im XMP-Paketkopf' },
+    { id: '6.6.2.1-3', clause: '6.6.2.1', label: 'Kein encoding-Attribut im XMP-Paketkopf' },
 ];
 const xmpRules = [
     { id: '6.6.4-1', clause: '6.6.4', label: 'PDF/A-Identifikationsschema in den Dokumentmetadaten' },
@@ -240,8 +246,9 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
 }
 
 function buildReport(profile, fileRules, { inspection, xmpInspection, passwordRequired = false }) {
-    const { trailer, xref, document: documentInspection, embeddedFiles, fonts, colors, transparency } =
+    const { trailer, xref, document: documentInspection, embeddedFiles, fonts, colors, transparency, metadata } =
         inspection?.version === 1 ? inspection : {};
+    const xmpPackets = { checks: inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true) };
     const rules = [
         ...fileRules.slice(0, 2),
         inspectTrailerId(trailer?.id),
@@ -253,6 +260,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, passwordRe
         ...inspectChecks(fontRules, fonts, 'Schriften und Glyphen', profile),
         ...inspectChecks(colorRules, colors, 'Farbräume und Ausgabeprofile'),
         ...inspectChecks(transparencyRules, transparency, 'Transparenz und Blend-Modi'),
+        ...inspectChecks(xmpPacketRules, xmpPackets, 'XMP-Metadatenströme'),
         ...inspectChecks(xmpRules, xmpInspection, 'XMP-Metadaten'),
     ];
     return {

@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.178
- * pdfjsBuild = bbe6b769f
+ * pdfjsVersion = 6.4.180
+ * pdfjsBuild = c0632ef5a
  */
 /******/ var __webpack_modules__ = ({
 
@@ -63545,6 +63545,183 @@ class DatasetReader {
 ;// ./node_modules/core-js/modules/es.iterator.take.js
 es_iterator_take_namespaceFn();
 
+;// ./src/core/pdfa_object_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const UNREADABLE = Symbol("unreadable");
+const pdfa_object_inspection_MAX_DEPTH = 64;
+const MAX_VISITS = 32_768;
+const MAX_XREF_SLOTS = 262_144;
+const MAX_PACKET_BYTES = 2 * 1024 * 1024;
+const MAX_TOTAL_PACKET_BYTES = 8 * 1024 * 1024;
+const MAX_PACKETS = 64;
+const LOSSLESS_FILTERS = new Set(["ASCII85Decode", "ASCIIHexDecode", "FlateDecode", "LZWDecode", "RunLengthDecode"]);
+function pdfa_object_inspection_resolve(xref, raw) {
+  if (!(raw instanceof Ref)) {
+    return raw === CIRCULAR_REF ? UNREADABLE : raw;
+  }
+  try {
+    const entry = xref.getEntry(raw.num);
+    if (!entry || (entry.uncompressed ? entry.gen : 0) !== raw.gen) {
+      return UNREADABLE;
+    }
+    const value = xref.fetch(raw);
+    return value === undefined || value === CIRCULAR_REF ? UNREADABLE : value;
+  } catch (error) {
+    if (error instanceof MissingDataException) {
+      throw error;
+    }
+    return UNREADABLE;
+  }
+}
+function readPacket(xref, stream, limit) {
+  const dict = stream.dict;
+  if (stream instanceof NullStream || dict.has("F") || limit <= 0) {
+    return null;
+  }
+  const filter = pdfa_object_inspection_resolve(xref, dict.getRaw("Filter"));
+  if (filter !== null && filter !== undefined) {
+    const filters = Array.isArray(filter) ? filter : [filter];
+    if (filters.length > 8 || filters.some(raw => {
+      const name = pdfa_object_inspection_resolve(xref, raw);
+      return !(name instanceof Name) || !LOSSLESS_FILTERS.has(name.name);
+    })) {
+      return null;
+    }
+  }
+  const position = stream.pos;
+  try {
+    stream.reset();
+    const bytes = stream.getBytes(limit + 1);
+    return bytes.length <= limit ? bytes.slice() : null;
+  } catch (error) {
+    if (error instanceof MissingDataException) {
+      throw error;
+    }
+    return null;
+  } finally {
+    stream.pos = position;
+  }
+}
+function inspectPdfAMetadata(xref, trusted) {
+  const packets = [];
+  let complete = trusted && !xref.encrypt;
+  if (!complete) {
+    return {
+      packets,
+      complete
+    };
+  }
+  const seen = new Set(),
+    metadataSeen = new Set();
+  let visits = 0,
+    bytesRead = 0;
+  function inspectPacket(stream, ref, path) {
+    const identity = ref || stream;
+    if (metadataSeen.has(identity)) {
+      return;
+    }
+    metadataSeen.add(identity);
+    const type = pdfa_object_inspection_resolve(xref, stream.dict.getRaw("Type"));
+    const subtype = pdfa_object_inspection_resolve(xref, stream.dict.getRaw("Subtype"));
+    if (type === UNREADABLE || subtype === UNREADABLE) {
+      complete = false;
+      return;
+    }
+    if (!isName(type, "Metadata") || !isName(subtype, "XML")) {
+      return;
+    }
+    const limit = Math.min(MAX_PACKET_BYTES, MAX_TOTAL_PACKET_BYTES - bytesRead);
+    const bytes = metadataSeen.size <= MAX_PACKETS && readPacket(xref, stream, limit);
+    bytesRead += bytes ? bytes.length : limit;
+    if (bytes) {
+      packets.push({
+        path,
+        bytes
+      });
+    } else {
+      complete = false;
+    }
+  }
+  function visit(raw, path, depth, metadata = false) {
+    if (visits >= MAX_VISITS || depth > pdfa_object_inspection_MAX_DEPTH) {
+      complete = false;
+      return;
+    }
+    visits++;
+    const ref = raw instanceof Ref ? raw : null;
+    if (ref && seen.has(ref) && (!metadata || metadataSeen.has(ref))) {
+      return;
+    }
+    const value = pdfa_object_inspection_resolve(xref, raw);
+    if (value === UNREADABLE) {
+      complete = false;
+      return;
+    }
+    if (metadata && value instanceof BaseStream && value.dict instanceof Dict) {
+      const location = ref ? `${path} (${ref.num} ${ref.gen} R)` : path;
+      inspectPacket(value, ref, location);
+    }
+    const object = value instanceof BaseStream ? value.dict : value;
+    if (!Array.isArray(object) && !(object instanceof Dict) || seen.has(ref || object)) {
+      return;
+    }
+    seen.add(ref || object);
+    const objectPath = ref && depth > 0 ? `Objekt ${ref.num} ${ref.gen} R` : path;
+    const entries = Array.isArray(object) ? object.entries() : object.getRawEntries();
+    for (const [key, entry] of entries) {
+      if (visits >= MAX_VISITS) {
+        complete = false;
+        break;
+      }
+      const part = typeof key === "string" ? `/${key.slice(0, 64)}` : `[${key}]`;
+      visit(entry, objectPath + part, depth + 1, key === "Metadata");
+    }
+  }
+  visit(xref.trailer.getRaw("Root"), "/Root", 0);
+  visit(xref.trailer.getRaw("Info"), "/Info", 0);
+  return {
+    packets,
+    complete
+  };
+}
+function inspectPdfAOptionalContentGroups(xref) {
+  const refs = new Set();
+  const inventory = xref.getActiveObjectRefsForInspection(MAX_XREF_SLOTS, MAX_VISITS);
+  let {
+    complete
+  } = inventory;
+  for (const ref of inventory.refs) {
+    const object = pdfa_object_inspection_resolve(xref, ref);
+    if (object === UNREADABLE) {
+      complete = false;
+    } else if (object instanceof Dict) {
+      const type = pdfa_object_inspection_resolve(xref, object.getRaw("Type"));
+      if (type === UNREADABLE) {
+        complete = false;
+      } else if (isName(type, "OCG")) {
+        refs.add(ref.toString());
+      }
+    }
+  }
+  return {
+    refs,
+    complete
+  };
+}
+
 ;// ./src/core/pdfa_document_inspection.js
 
 
@@ -63564,9 +63741,10 @@ es_iterator_take_namespaceFn();
 
 
 
+
 const pdfa_document_inspection_MAX_DEPTH = 48;
-const MAX_VISITS = 16_384;
-const UNREADABLE = Symbol("unreadable");
+const pdfa_document_inspection_MAX_VISITS = 16_384;
+const pdfa_document_inspection_UNREADABLE = Symbol("unreadable");
 const RANK = {
   "not-applicable": 0,
   pass: 1,
@@ -63580,7 +63758,8 @@ const PRESENTATION_STEPS = "6.10-2";
 const DOCUMENT_REQUIREMENTS = "6.11-1";
 const ANNOTATION_RULES = ["PDF-ANNOTATION", "6.3.1-1", "6.3.2-1", "6.3.2-2", "6.3.3-1", "6.3.3-2", "6.4.1-1"];
 const PAGE_RULES = ["PDF-PAGE-TREE", "6.5.2-2", PRESENTATION_STEPS, ...ANNOTATION_RULES, ...ACTION_RULES];
-const OPTIONAL_CONTENT_RULES = ["6.9-1", "6.9-2", "6.9-4"];
+const OPTIONAL_CONTENT_ORDER = "6.9-3";
+const OPTIONAL_CONTENT_RULES = ["6.9-1", "6.9-2", OPTIONAL_CONTENT_ORDER, "6.9-4"];
 const ALL_RULES = ["PDF-CATALOG", DOCUMENT_METADATA, "6.5.2-1", "6.4.1-2", ALTERNATE_PRESENTATIONS, DOCUMENT_REQUIREMENTS, ...OPTIONAL_CONTENT_RULES, ...PAGE_RULES];
 const ANNOTATIONS = new Set(["Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine", "Highlight", "Underline", "Squiggly", "StrikeOut", "Stamp", "Caret", "Ink", "Popup", "FileAttachment", "Widget", "PrinterMark", "TrapNet", "Watermark", "Redact"]);
 const ACTIONS = new Set(["GoTo", "GoToR", "GoToE", "Thread", "URI", "Named", "SubmitForm"]);
@@ -63636,7 +63815,7 @@ class PdfADocumentInspection {
     }
   }
   take(ids, location, depth) {
-    if (this.visits < MAX_VISITS) {
+    if (this.visits < pdfa_document_inspection_MAX_VISITS) {
       this.visits++;
       if (depth <= pdfa_document_inspection_MAX_DEPTH) {
         return true;
@@ -63652,21 +63831,21 @@ class PdfADocumentInspection {
     try {
       const entry = this.xref.getEntry(raw.num);
       if (!entry || (entry.uncompressed ? entry.gen : 0) !== raw.gen) {
-        return UNREADABLE;
+        return pdfa_document_inspection_UNREADABLE;
       }
       const value = this.xref.fetch(raw);
-      return value === undefined || !allowNull && value === null || value === CIRCULAR_REF ? UNREADABLE : value;
+      return value === undefined || !allowNull && value === null || value === CIRCULAR_REF ? pdfa_document_inspection_UNREADABLE : value;
     } catch (error) {
       if (error instanceof MissingDataException) {
         throw error;
       }
-      return UNREADABLE;
+      return pdfa_document_inspection_UNREADABLE;
     }
   }
   inspect(raw) {
     const path = referenceLocation("/Root", raw);
     const catalog = this.resolve(raw);
-    if (catalog === UNREADABLE) {
+    if (catalog === pdfa_document_inspection_UNREADABLE) {
       this.unknown(ALL_RULES, path, "Catalog reference could not be resolved.");
       return;
     }
@@ -63681,7 +63860,7 @@ class PdfADocumentInspection {
     const pages = catalog.getRaw("Pages");
     this.check("PDF-CATALOG", pages instanceof Ref, `${path}/Pages`, "Catalog /Pages is not an indirect reference.");
     const pagesDict = this.resolve(pages);
-    if (pagesDict === UNREADABLE) {
+    if (pagesDict === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["PDF-CATALOG", ...PAGE_RULES], `${path}/Pages`, "Catalog /Pages reference could not be resolved.");
     } else if (!(pagesDict instanceof Dict)) {
       this.check("PDF-CATALOG", false, `${path}/Pages`, "Catalog /Pages does not resolve to a dictionary.");
@@ -63710,7 +63889,7 @@ class PdfADocumentInspection {
     const raw = catalog.getRaw("Metadata");
     const location = referenceLocation(`${path}/Metadata`, raw);
     const stream = this.resolve(raw, true);
-    if (stream === UNREADABLE) {
+    if (stream === pdfa_document_inspection_UNREADABLE) {
       this.unknown([DOCUMENT_METADATA], location, "Document metadata stream reference could not be resolved.");
     } else if (stream instanceof BaseStream && stream.dict instanceof Dict) {
       this.requireName(DOCUMENT_METADATA, stream.dict, "Type", "Metadata", location);
@@ -63722,7 +63901,7 @@ class PdfADocumentInspection {
   requireName(id, dict, key, expected, path) {
     const value = this.resolve(dict.getRaw(key));
     const location = `${path}/${key}`;
-    if (value === UNREADABLE) {
+    if (value === pdfa_document_inspection_UNREADABLE) {
       this.unknown([id], location, "Required name reference could not be resolved.");
     } else {
       this.check(id, isName(value, expected), location, `Expected /${expected}.`);
@@ -63732,7 +63911,7 @@ class PdfADocumentInspection {
     const raw = dict.getRaw(key);
     const value = this.resolve(raw, true);
     const location = referenceLocation(`${path}/${key}`, raw);
-    if (value === UNREADABLE) {
+    if (value === pdfa_document_inspection_UNREADABLE) {
       this.unknown([id], location, "Entry value could not be resolved.");
     } else {
       this.check(id, isAbsent(value), location, `PDF/A-3 prohibits /${key} here.`);
@@ -63744,7 +63923,7 @@ class PdfADocumentInspection {
       return null;
     }
     const dict = this.resolve(raw);
-    if (dict === UNREADABLE) {
+    if (dict === pdfa_document_inspection_UNREADABLE) {
       this.unknown(PAGE_RULES, path, "Page tree reference could not be resolved.");
       return null;
     }
@@ -63770,7 +63949,7 @@ class PdfADocumentInspection {
       return 1;
     }
     if (!isName(type, "Pages")) {
-      if (type !== UNREADABLE) {
+      if (type !== pdfa_document_inspection_UNREADABLE) {
         this.check("PDF-PAGE-TREE", false, `${path}/Type`, "Unexpected page tree node type.");
       }
       this.unknown(PAGE_RULES, path, "Page tree node type does not establish its descendants.");
@@ -63778,7 +63957,7 @@ class PdfADocumentInspection {
     }
     const kids = this.resolve(dict.getRaw("Kids"));
     if (!Array.isArray(kids)) {
-      if (kids !== UNREADABLE) {
+      if (kids !== pdfa_document_inspection_UNREADABLE) {
         this.check("PDF-PAGE-TREE", false, `${path}/Kids`, "Page tree /Kids is not an array.");
       }
       this.unknown(PAGE_RULES, `${path}/Kids`, "The page tree children could not be inspected.");
@@ -63788,7 +63967,7 @@ class PdfADocumentInspection {
     let complete = true;
     for (let i = 0; i < kids.length; i++) {
       const childPath = `${path}/Kids[${i}]`;
-      if (this.visits >= MAX_VISITS) {
+      if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
         this.unknown(PAGE_RULES, childPath, "Page tree traversal limit exceeded.");
         complete = false;
         break;
@@ -63804,7 +63983,7 @@ class PdfADocumentInspection {
     }
     const count = this.resolve(dict.getRaw("Count"));
     const countPath = `${path}/Count`;
-    if (count === UNREADABLE || !complete) {
+    if (count === pdfa_document_inspection_UNREADABLE || !complete) {
       this.unknown(["PDF-PAGE-TREE"], countPath, "The full descendant page count could not be established.");
     } else {
       this.check("PDF-PAGE-TREE", Number.isSafeInteger(count) && count === actual, countPath, "/Count does not equal the number of descendant pages.");
@@ -63817,7 +63996,7 @@ class PdfADocumentInspection {
     }
     const entries = this.resolve(raw);
     if (!Array.isArray(entries)) {
-      if (entries !== UNREADABLE) {
+      if (entries !== pdfa_document_inspection_UNREADABLE) {
         this.check("PDF-ANNOTATION", false, path, "Page /Annots is not an array.");
       }
       this.unknown([...ANNOTATION_RULES, ...ACTION_RULES], path, "The page annotations could not be inspected.");
@@ -63825,7 +64004,7 @@ class PdfADocumentInspection {
     }
     for (let i = 0; i < entries.length; i++) {
       const itemPath = `${path}[${i}]`;
-      if (this.visits >= MAX_VISITS) {
+      if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
         this.unknown([...ANNOTATION_RULES, ...ACTION_RULES], itemPath, "Annotation traversal limit exceeded.");
         break;
       }
@@ -63840,7 +64019,7 @@ class PdfADocumentInspection {
     }
     const dict = this.resolve(raw);
     if (!(dict instanceof Dict)) {
-      if (dict !== UNREADABLE) {
+      if (dict !== pdfa_document_inspection_UNREADABLE) {
         this.check("PDF-ANNOTATION", false, path, "Annotation is not a dictionary.");
       }
       this.unknown([...ANNOTATION_RULES, ...ACTION_RULES], path, "Annotation could not be inspected.");
@@ -63853,12 +64032,12 @@ class PdfADocumentInspection {
     this.counts.annotations++;
     const type = this.resolve(dict.getRaw("Type"));
     const subtype = this.resolve(dict.getRaw("Subtype"));
-    if (type === UNREADABLE || subtype === UNREADABLE) {
+    if (type === pdfa_document_inspection_UNREADABLE || subtype === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["PDF-ANNOTATION"], path, "Annotation type information could not be resolved.");
     } else {
       this.check("PDF-ANNOTATION", (isAbsent(type) || isName(type, "Annot")) && subtype instanceof Name, path, "Annotation has an invalid /Type or missing or invalid /Subtype.");
     }
-    if (subtype === UNREADABLE) {
+    if (subtype === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["6.3.1-1", "6.3.2-1", "6.3.3-1", "6.4.1-1"], path, "Annotation subtype could not be resolved.");
     } else {
       this.check("6.3.1-1", subtype instanceof Name && ANNOTATIONS.has(subtype.name), `${path}/Subtype`, "Annotation type is not permitted in PDF/A-3.");
@@ -63878,7 +64057,7 @@ class PdfADocumentInspection {
   annotationFlags(dict, subtype, path) {
     const flags = this.resolve(dict.getRaw("F"));
     const location = `${path}/F`;
-    if (flags === UNREADABLE) {
+    if (flags === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["PDF-ANNOTATION", "6.3.2-1", "6.3.2-2"], location, "Annotation flags could not be resolved.");
       return;
     }
@@ -63900,7 +64079,7 @@ class PdfADocumentInspection {
     const rawRect = this.resolve(dict.getRaw("Rect"));
     const rect = Array.isArray(rawRect) && rawRect.length === 4 ? rawRect.map(value => this.resolve(value)) : null;
     const validRect = rect?.every(Number.isFinite);
-    if (rawRect === UNREADABLE || rect?.includes(UNREADABLE)) {
+    if (rawRect === pdfa_document_inspection_UNREADABLE || rect?.includes(pdfa_document_inspection_UNREADABLE)) {
       this.unknown(["PDF-ANNOTATION"], `${path}/Rect`, "Annotation rectangle could not be resolved.");
     } else {
       this.check("PDF-ANNOTATION", validRect, `${path}/Rect`, "Annotation /Rect is not a numeric rectangle.");
@@ -63908,12 +64087,12 @@ class PdfADocumentInspection {
     const appearance = this.resolve(dict.getRaw("AP"));
     const location = `${path}/AP`;
     const exempt = isName(subtype, "Popup") || isName(subtype, "Link") || validRect && rect[0] === rect[2] && rect[1] === rect[3];
-    if (appearance === UNREADABLE || !exempt && isAbsent(appearance) && (!validRect || !(subtype instanceof Name))) {
+    if (appearance === pdfa_document_inspection_UNREADABLE || !exempt && isAbsent(appearance) && (!validRect || !(subtype instanceof Name))) {
       this.unknown(["6.3.3-1"], location, "Appearance presence or its exemption could not be established.");
     } else if (!exempt) {
       this.check("6.3.3-1", appearance instanceof Dict, location, "Annotation requires an appearance dictionary.");
     }
-    if (appearance === UNREADABLE) {
+    if (appearance === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["6.3.3-2"], location, "Appearance dictionary could not be resolved.");
     } else if (!isAbsent(appearance)) {
       this.normalAppearance(appearance, location);
@@ -63929,10 +64108,10 @@ class PdfADocumentInspection {
       this.check("6.3.3-2", false, location, "Appearance dictionary lacks /N.");
       return;
     }
-    let uncertain = normal === UNREADABLE;
+    let uncertain = normal === pdfa_document_inspection_UNREADABLE;
     let count = 0;
     for (const [key, raw] of appearance.getRawEntries()) {
-      if (++count > MAX_VISITS) {
+      if (++count > pdfa_document_inspection_MAX_VISITS) {
         uncertain = true;
         break;
       }
@@ -63940,7 +64119,7 @@ class PdfADocumentInspection {
         continue;
       }
       const value = this.resolve(raw);
-      if (value === UNREADABLE) {
+      if (value === pdfa_document_inspection_UNREADABLE) {
         uncertain = true;
       } else if (!isAbsent(value)) {
         this.check("6.3.3-2", false, location, "Appearance dictionary must contain only /N.");
@@ -63958,7 +64137,7 @@ class PdfADocumentInspection {
     for (const key of keys) {
       const raw = dict.getRaw(key);
       const value = this.resolve(raw);
-      if (value === UNREADABLE) {
+      if (value === pdfa_document_inspection_UNREADABLE) {
         uncertain = true;
       } else if (!isAbsent(value)) {
         this.check(id, false, path + "/" + key, "Object contains a prohibited action entry.");
@@ -63990,7 +64169,7 @@ class PdfADocumentInspection {
     }
     let index = 0;
     for (const [key, value] of aa.getRawEntries()) {
-      if (index >= MAX_VISITS || this.visits >= MAX_VISITS) {
+      if (index >= pdfa_document_inspection_MAX_VISITS || this.visits >= pdfa_document_inspection_MAX_VISITS) {
         this.unknown(ACTION_RULES, aaPath, "Additional-actions traversal limit exceeded.");
         break;
       }
@@ -64018,14 +64197,14 @@ class PdfADocumentInspection {
     active.add(dict);
     this.counts.actions++;
     const type = this.resolve(dict.getRaw("S"));
-    if (type === UNREADABLE) {
+    if (type === pdfa_document_inspection_UNREADABLE) {
       this.unknown(ACTION_RULES, `${path}/S`, "Action type could not be resolved.");
     } else {
       this.check("6.5.1-1", type instanceof Name && ACTIONS.has(type.name), `${path}/S`, "Action type is missing or not permitted in PDF/A-3.");
     }
     if (isName(type, "Named")) {
       const name = this.resolve(dict.getRaw("N"));
-      if (name === UNREADABLE) {
+      if (name === pdfa_document_inspection_UNREADABLE) {
         this.unknown(["6.5.1-2"], `${path}/N`, "Named action value could not be resolved.");
       } else {
         this.check("6.5.1-2", name instanceof Name && NAMED_ACTIONS.has(name.name), `${path}/N`, "Named action is not a permitted page navigation action.");
@@ -64036,7 +64215,7 @@ class PdfADocumentInspection {
       const value = this.resolve(next);
       if (Array.isArray(value)) {
         for (let i = 0; i < value.length; i++) {
-          if (this.visits >= MAX_VISITS) {
+          if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
             this.unknown(ACTION_RULES, path, "Action-chain traversal limit exceeded.");
             break;
           }
@@ -64059,9 +64238,11 @@ class PdfADocumentInspection {
       return;
     }
     const names = new Set();
+    let groups;
+    const getGroups = () => groups ??= this.optionalContentGroups(properties.getRaw("OCGs"), path);
     const defaultConfig = properties.getRaw("D");
     if (!isAbsent(defaultConfig)) {
-      this.optionalContentConfig(defaultConfig, `${path}/D`, names);
+      this.optionalContentConfig(defaultConfig, `${path}/D`, names, getGroups);
     }
     const configsRaw = properties.getRaw("Configs");
     const configs = this.resolve(configsRaw, true);
@@ -64074,14 +64255,14 @@ class PdfADocumentInspection {
       return;
     }
     for (let i = 0; i < configs.length; i++) {
-      if (this.visits >= MAX_VISITS) {
+      if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
         this.unknown(OPTIONAL_CONTENT_RULES, configsPath, "Optional-content configuration traversal limit exceeded.");
         break;
       }
-      this.optionalContentConfig(configs[i], `${configsPath}[${i}]`, names);
+      this.optionalContentConfig(configs[i], `${configsPath}[${i}]`, names, getGroups);
     }
   }
-  optionalContentConfig(raw, path, names) {
+  optionalContentConfig(raw, path, names, getGroups) {
     path = referenceLocation(path, raw);
     if (!this.take(OPTIONAL_CONTENT_RULES, path, 0)) {
       return;
@@ -64094,7 +64275,7 @@ class PdfADocumentInspection {
     const nameRaw = config.getRaw("Name");
     const name = this.resolve(nameRaw, true);
     const namePath = referenceLocation(`${path}/Name`, nameRaw);
-    if (name === UNREADABLE) {
+    if (name === pdfa_document_inspection_UNREADABLE) {
       this.unknown(["6.9-1", "6.9-2"], namePath, "Optional-content configuration name could not be resolved.");
     } else {
       const text = typeof name === "string" ? stringToPDFString(name) : null;
@@ -64105,6 +64286,91 @@ class PdfADocumentInspection {
       }
     }
     this.check("6.9-4", !config.has("AS"), `${path}/AS`, "PDF/A-3 prohibits the /AS key in optional-content configurations.");
+    this.optionalContentOrder(config.getRaw("Order"), `${path}/Order`, getGroups);
+  }
+  optionalContentGroups(raw, path) {
+    const inventory = inspectPdfAOptionalContentGroups(this.xref);
+    const registered = this.resolve(raw, true);
+    if (!Array.isArray(registered)) {
+      inventory.complete = false;
+      return inventory;
+    }
+    for (let i = 0; i < registered.length; i++) {
+      const location = `${path}/OCGs[${i}]`;
+      if (!this.take([OPTIONAL_CONTENT_ORDER], location, 0)) {
+        inventory.complete = false;
+        break;
+      }
+      const ref = registered[i];
+      if (this.isOptionalContentGroup(ref, this.resolve(ref, true))) {
+        inventory.refs.add(ref.toString());
+      } else {
+        inventory.complete = false;
+      }
+    }
+    return inventory;
+  }
+  isOptionalContentGroup(ref, dict) {
+    return ref instanceof Ref && dict instanceof Dict && isName(this.resolve(dict.getRaw("Type")), "OCG");
+  }
+  optionalContentOrder(raw, path, getGroups) {
+    path = referenceLocation(path, raw);
+    const order = this.resolve(raw, true);
+    if (isAbsent(order)) {
+      this.check(OPTIONAL_CONTENT_ORDER, true, path);
+      return;
+    }
+    if (!Array.isArray(order)) {
+      this.unknown([OPTIONAL_CONTENT_ORDER], path, "Optional-content order could not be inspected as an array.");
+      return;
+    }
+    const refs = new Set();
+    if (!this.orderGroups(order, path, 0, refs, new Set())) {
+      return;
+    }
+    const inventory = getGroups();
+    for (const id of inventory.refs) {
+      if (!refs.has(id)) {
+        const {
+          num,
+          gen
+        } = Ref.fromString(id);
+        this.check(OPTIONAL_CONTENT_ORDER, false, path, `Optional-content group ${num} ${gen} R is missing from /Order.`);
+        return;
+      }
+    }
+    if (!inventory.complete) {
+      this.unknown([OPTIONAL_CONTENT_ORDER], path, "The complete set of optional-content groups could not be established.");
+    } else {
+      this.check(OPTIONAL_CONTENT_ORDER, true, path);
+    }
+  }
+  orderGroups(order, path, depth, refs, active) {
+    if (active.has(order)) {
+      this.unknown([OPTIONAL_CONTENT_ORDER], path, "Optional-content order contains a cyclic array.");
+      return false;
+    }
+    active.add(order);
+    for (let i = 0; i < order.length; i++) {
+      const raw = order[i];
+      const location = referenceLocation(`${path}[${i}]`, raw);
+      if (!this.take([OPTIONAL_CONTENT_ORDER], location, depth)) {
+        return false;
+      }
+      const value = this.resolve(raw, true);
+      if (Array.isArray(value)) {
+        if (!this.orderGroups(value, location, depth + 1, refs, active)) {
+          return false;
+        }
+      } else if (this.isOptionalContentGroup(raw, value)) {
+        refs.add(raw.toString());
+      } else if (!(typeof value === "string" && depth > 0 && i === 0)) {
+        this.unknown([OPTIONAL_CONTENT_ORDER], location, "Optional-content order entry is unreadable or has an invalid type.");
+        return false;
+      }
+    }
+    active.delete(order);
+    return true;
   }
   catalogNames(raw, path) {
     const names = this.resolve(raw, true);
@@ -64144,7 +64410,7 @@ class PdfADocumentInspection {
     }
     if (Array.isArray(kids)) {
       for (let i = 0; i < kids.length; i++) {
-        if (this.visits >= MAX_VISITS) {
+        if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
           this.unknown(ACTION_RULES, path, "JavaScript name-tree traversal limit exceeded.");
           break;
         }
@@ -64153,7 +64419,7 @@ class PdfADocumentInspection {
     }
     if (Array.isArray(names)) {
       for (let i = 1; i < names.length; i += 2) {
-        if (this.visits >= MAX_VISITS) {
+        if (this.visits >= pdfa_document_inspection_MAX_VISITS) {
           this.unknown(ACTION_RULES, path, "JavaScript name-tree traversal limit exceeded.");
           break;
         }
@@ -71482,6 +71748,26 @@ class XRef {
     const entry = this.#entries[i];
     return entry && !entry.free && entry.offset ? entry : null;
   }
+  getActiveObjectRefsForInspection(maxSlots, maxRefs) {
+    const refs = [];
+    const end = Math.min(this.#entries.length, maxSlots);
+    for (let num = 1; num < end; num++) {
+      const entry = this.getEntry(num);
+      if (entry) {
+        if (refs.length === maxRefs) {
+          return {
+            refs,
+            complete: false
+          };
+        }
+        refs.push(Ref.get(num, entry.uncompressed ? entry.gen : 0));
+      }
+    }
+    return {
+      refs,
+      complete: end === this.#entries.length
+    };
+  }
   fetchIfRef(obj, suppressEncryption = false) {
     return obj instanceof Ref ? this.fetch(obj, suppressEncryption) : obj;
   }
@@ -71642,6 +71928,7 @@ class XRef {
 }
 
 ;// ./src/core/document.js
+
 
 
 
@@ -72433,6 +72720,7 @@ class PDFDocument {
     });
     const trusted = !recoveryMode && xrefSectionsComplete && trailer instanceof Dict;
     const document = inspectPdfADocument(this.xref, trusted);
+    const metadata = inspectPdfAMetadata(this.xref, trusted);
     const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
     const fonts = await inspectPdfAFonts(this.xref, trusted);
     const {
@@ -72446,6 +72734,7 @@ class PDFDocument {
         trailer: null,
         xref,
         document,
+        metadata,
         embeddedFiles,
         fonts,
         colors,
@@ -72492,6 +72781,7 @@ class PDFDocument {
       },
       xref,
       document,
+      metadata,
       embeddedFiles,
       fonts,
       colors,
@@ -77264,7 +77554,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.178";
+    const workerVersion = "6.4.180";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

@@ -11,7 +11,11 @@ import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaMetadataStreamCases, makePdfaMetadataStreamReferenceCases } from '../tests/pdfa-metadata-stream-cases.mjs';
-import { makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases } from '../tests/pdfa-optional-content-cases.mjs';
+import {
+    makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases,
+    makePdfaOptionalContentOrderCases, makePdfaOptionalContentOrderReferenceCases,
+} from '../tests/pdfa-optional-content-cases.mjs';
+import { makePdfaXmpPacketCases, makePdfaXmpPacketReferenceCases } from '../tests/pdfa-xmp-packet-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -38,8 +42,12 @@ const invalidXrefEol = Buffer.from(Buffer.from(makePdf(xml)).toString('latin1').
 const catalogRequirements = makePdfaDocumentReferenceCases(xml).find(({ file }) => file === 'catalog-requirements.pdf');
 const metadataCases = makePdfaMetadataStreamReferenceCases(xml);
 const optionalContentCases = makePdfaOptionalContentReferenceCases(xml);
+const layerOrderCases = makePdfaOptionalContentOrderReferenceCases(xml);
+const xmpPacketCases = makePdfaXmpPacketReferenceCases(xml);
 const missingMetadata = metadataCases.find(({ file }) => file === 'metadata-catalog-missing.pdf');
 const forbiddenLayerState = optionalContentCases.find(({ file }) => file === 'optional-content-null-as.pdf');
+const missingLayerOrderGroup = layerOrderCases.find(({ file }) => file === 'optional-content-order-default-missing-group.pdf');
+const forbiddenPagePacketEncoding = xmpPacketCases.find(({ file }) => file === 'xmp-packet-encoding-on-page.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -54,6 +62,8 @@ const cases = [
     [catalogRequirements.file, catalogRequirements.bytes, 'fail', 'pass', 'pass', '6.11-1'],
     [missingMetadata.file, missingMetadata.bytes, 'fail', 'pass', 'fail', '6.6.2.1-1'],
     [forbiddenLayerState.file, forbiddenLayerState.bytes, 'fail', 'pass', 'pass', '6.9-4'],
+    [missingLayerOrderGroup.file, missingLayerOrderGroup.bytes, 'fail', 'pass', 'pass', '6.9-3'],
+    [forbiddenPagePacketEncoding.file, forbiddenPagePacketEncoding.bytes, 'fail', 'pass', 'pass', '6.6.2.1-3'],
     ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
@@ -254,6 +264,10 @@ try {
         ...metadataCases,
         ...makePdfaOptionalContentCases(xml),
         ...optionalContentCases,
+        ...makePdfaOptionalContentOrderCases(xml),
+        ...layerOrderCases,
+        ...makePdfaXmpPacketCases(xml),
+        ...xmpPacketCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
         ...makePdfaColorCases(xml),

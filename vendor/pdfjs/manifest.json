@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "bbe6b769fcbbe495061d2b2603b12f8d993880d4",
+  "commit": "c0632ef5ac9f10e82b8d5a2172086c44f7cabbeb",
   "build": "generic-legacy",
   "files": {
-    "pdf.mjs": "8f44c3a9f8b00c3b3aaa5aac41c258a225c28e2c759cfcecc8d18fb5a739afa1",
-    "pdf.worker.mjs": "cbf87e330cfa0566d08ed1fbb312c22dcc9b153339ab821d2584dfbcc8298ce1"
+    "pdf.mjs": "a6fd01b703c1a86ff14a7af99d539b6f8b16ab13038589d79bbe096751289360",
+    "pdf.worker.mjs": "9c2949a396af04dc4d9d0fafde48497d5dd04f8a185ae0b366b2a1d0cf270ec7"
   }
 }

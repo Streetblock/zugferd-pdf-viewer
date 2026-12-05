@@ -15,6 +15,7 @@ const assets = new Map([
     ['/src/pdfa-validation.mjs', ['src/pdfa-validation.mjs', 'text/javascript']],
     ['/src/pdfa-xml.mjs', ['src/pdfa-xml.mjs', 'text/javascript']],
     ['/src/pdfa-xmp.mjs', ['src/pdfa-xmp.mjs', 'text/javascript']],
+    ['/src/pdfa-xmp-packet.mjs', ['src/pdfa-xmp-packet.mjs', 'text/javascript']],
     ['/vendor/pdfjs/pdf.mjs', ['vendor/pdfjs/pdf.mjs', 'text/javascript']],
     ['/vendor/pdfjs/pdf.worker.mjs', ['vendor/pdfjs/pdf.worker.mjs', 'text/javascript']],
     ['/vendor/pdfjs/manifest.json', ['vendor/pdfjs/manifest.json', 'application/json']],

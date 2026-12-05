@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 45 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 56 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -239,6 +239,9 @@ Katalog und auf Seiten.
 Fünf Fälle prüfen den Metadatenstrom im Dokumentkatalog. Neun weitere
 Gegenproben behandeln fehlende, leere und doppelte Namen von Ebenenkonfigurationen
 sowie verbotene `/AS`-Einträge in Standard- und Alternativkonfigurationen.
+Fünf Fälle prüfen XMP-Paketköpfe im Katalog, auf Seiten und in Form-XObjects.
+Sechs Fälle vergleichen vollständige und unvollständige `/Order`-Listen,
+einschließlich verschachtelter Listen und einer neueren PDF-Revision.
 
 ### Build und Standardtests
 
@@ -398,9 +401,11 @@ Die drei getrennten Prüfzeilen bedeuten:
   Die Regeln 6.6.4-4 bis 6.6.4-7 prüfen das Präfix von `part`, `conformance`,
   `amd` und `corr` im PDF/A-Identifikationsnamensraum.
   Regel 6.6.2.1-1 prüft den vorgeschriebenen Katalog-Metadatenstrom mit
-  `/Type /Metadata` und `/Subtype /XML`. Die Regeln 6.9-1, 6.9-2 und 6.9-4
-  prüfen nichtleere, eindeutige Namen der Ebenenkonfigurationen und verbieten
-  darin den Schlüssel `/AS` auch bei einem PDF-Nullwert.
+  `/Type /Metadata` und `/Subtype /XML`. Regeln 6.6.2.1-2 und 6.6.2.1-3
+  suchen die verbotenen Attribute `bytes` und `encoding` in den XMP-Paketköpfen
+  erreichbarer PDF-Objekte. Die Regeln 6.9-1 bis 6.9-4 prüfen nichtleere,
+  eindeutige Namen der Ebenenkonfigurationen, die Gruppenreferenzen in
+  vorhandenen `/Order`-Listen und das Verbot des `/AS`-Schlüssels.
   Die Regeln 6.10-1, 6.10-2 und 6.11-1 prüfen `/AlternatePresentations` im
   Katalog-Namensverzeichnis, `/PresSteps` auf Seiten und `/Requirements`
   im Katalog. PDF-Nullwerte gelten als fehlende Einträge. Bei unauflösbaren
