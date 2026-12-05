@@ -317,6 +317,17 @@ Kontonummern. Die normalen Tests prüfen zusätzlich nicht unterstützte Variant
 fehlende/beschädigte Regelstufen und unvollständige Berichte. Im Browser wurden
 die gültige Beispieldatei und der absichtliche BT-10-Negativfall geprüft.
 
+## ELSTER als Referenz für die Rechnungsanzeige
+
+Der E-Rechnungsviewer der Finanzverwaltung bietet eine unverbindliche
+Darstellung von XRechnung und ZUGFeRD. Für einen manuellen Gegencheck dieselbe
+veröffentlichte Musterrechnung in beiden Viewern öffnen und die angezeigten
+Rechnungsdaten vergleichen, etwa Rechnungsnummer, Positionen, Steuer und
+Summen. Die technischen Gegenproben verwenden die dokumentierten FeRD- und
+KoSIT-Regeln sowie den separaten PDF/A-Referenzlauf mit veraPDF.
+[ELSTER-E-Rechnungsviewer](https://www.elster.de/eportal/e-rechnung) ·
+[BMF-FAQ, Frage 12a](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
+
 ## Herkunft und Lizenzen
 
 Für den Ausbau zur Vollprüfung ist ZUGFeRD 2.5.2 / Factur-X 1.09.2
