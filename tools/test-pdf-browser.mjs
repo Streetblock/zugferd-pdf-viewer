@@ -22,6 +22,7 @@ import {
 import { makePdfaStreamCases, makePdfaStreamReferenceCases } from '../tests/pdfa-stream-cases.mjs';
 import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from '../tests/pdfa-lexical-cases.mjs';
 import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
+import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -54,6 +55,7 @@ const xmpSerializationCases = makePdfaXmpSerializationReferenceCases(xml);
 const streamCases = makePdfaStreamReferenceCases(xml);
 const lexicalCases = makePdfaLexicalReferenceCases(xml);
 const objectBoundaryNameCases = makePdfaObjectBoundaryNameReferenceCases(xml);
+const scalarLimitCases = makePdfaScalarLimitReferenceCases(xml);
 const missingMetadata = metadataCases.find(({ file }) => file === 'metadata-catalog-missing.pdf');
 const forbiddenLayerState = optionalContentCases.find(({ file }) => file === 'optional-content-null-as.pdf');
 const missingLayerOrderGroup = layerOrderCases.find(({ file }) => file === 'optional-content-order-default-missing-group.pdf');
@@ -66,6 +68,7 @@ const oddHexString = lexicalCases.find(({ file }) => file === 'lexical-hex-conte
 const forbiddenInlineFilter = lexicalCases.find(({ file }) => file === 'lexical-inline-crypt-identity.pdf');
 const badObjectBoundary = objectBoundaryNameCases.find(({ expect }) => expect['6.1.9-1'] === 'fail');
 const invalidName = objectBoundaryNameCases.find(({ expect }) => expect['6.1.8-1'] === 'fail');
+const oversizedName = scalarLimitCases.find(({ file }) => file === 'scalar-name-value-overflow.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -90,6 +93,7 @@ const cases = [
     [forbiddenInlineFilter.file, forbiddenInlineFilter.bytes, 'fail', 'pass', 'pass', '6.1.10-1'],
     [badObjectBoundary.file, badObjectBoundary.bytes, 'fail', 'pass', 'pass', '6.1.9-1'],
     [invalidName.file, invalidName.bytes, 'fail', 'pass', 'pass', '6.1.8-1'],
+    [oversizedName.file, oversizedName.bytes, 'fail', 'pass', 'pass', '6.1.13-4'],
     ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'pass', '6.6.2.3.1-1'],
@@ -302,6 +306,8 @@ try {
         ...lexicalCases,
         ...makePdfaObjectBoundaryNameCases(xml),
         ...objectBoundaryNameCases,
+        ...makePdfaScalarLimitCases(xml),
+        ...scalarLimitCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
         ...makePdfaColorCases(xml),

@@ -820,6 +820,125 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.1.8-1": "pass" }
+    },
+    {
+      "file": "scalar-integer-inclusive-limits.pdf",
+      "sha256": "ea12ba0e4c7d309bd6b4f78db4fe19a799d1c88660ae3e9fbcd9a8563d80cf28",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-1": "pass" }
+    },
+    {
+      "file": "scalar-positive-integer-overflow.pdf",
+      "sha256": "23bfe283433e87f44854a792e63c67bbc7e07ad07d21a821917c1bcfaee39cca",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-1"],
+      "rules": { "6.1.13-1": "fail" }
+    },
+    {
+      "file": "scalar-negative-integer-overflow.pdf",
+      "sha256": "dbd642cd36fd3e068f84660cc62c4e38892ec52d83ce9f7959dd2a1f1c6541f3",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-1"],
+      "rules": { "6.1.13-1": "fail" }
+    },
+    {
+      "file": "scalar-integer-sized-real.pdf",
+      "sha256": "888a21fb9720d7dc89f4cb55f29656e9f4c6c379d87879c0ad668c8353324675",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-1": "pass", "6.1.13-2": "pass" }
+    },
+    {
+      "file": "scalar-real-inclusive-max.pdf",
+      "sha256": "a297994a56cc5ccabde88965347c8cb05ab8b4b6b2fb1d05a73de8adcb3a6b76",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-2": "pass" }
+    },
+    {
+      "file": "scalar-real-overflow.pdf",
+      "sha256": "19d608dc33d57a5ec880adbbcf0375262ccd7b312347dec445a78d8a5e97258f",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-2"],
+      "rules": { "6.1.13-2": "fail" }
+    },
+    {
+      "file": "scalar-real-inclusive-min-and-zero.pdf",
+      "sha256": "5e3282b0e72e8d2df3635a0a93534d1bffc754eb6eb682cfbc9b6b96436305fa",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-5": "pass" }
+    },
+    {
+      "file": "scalar-real-near-zero.pdf",
+      "sha256": "c01855ca27e9a1a3fa6b0fd4ca9eb3bd960382a5d6fe07f991901315c0afdffc",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-5"],
+      "rules": { "6.1.13-5": "fail" }
+    },
+    {
+      "file": "scalar-literal-decoded-limit.pdf",
+      "sha256": "e690aef878fe8b14e0af2b9f46efcf3a346fb3150e50a16a6f0f71035c1daf7a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-3": "pass" }
+    },
+    {
+      "file": "scalar-literal-decoded-overflow.pdf",
+      "sha256": "6cbc7a878639ccecf514e4db1d593fb8405ffb90d8982add7a151bd6995c7d1c",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-3"],
+      "rules": { "6.1.13-3": "fail" }
+    },
+    {
+      "file": "scalar-hex-decoded-limit.pdf",
+      "sha256": "e2240550e0995223d74cea3e071bf24777bde257371425c934dbb6670eb5e1d2",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-3": "pass" }
+    },
+    {
+      "file": "scalar-hex-decoded-overflow.pdf",
+      "sha256": "6a85b2e26d498c173e5ae77717fdcd1f87ac838d9b76fb898e09436016091a50",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-3"],
+      "rules": { "6.1.13-3": "fail" }
+    },
+    {
+      "file": "scalar-name-decoded-limit.pdf",
+      "sha256": "eecfeb4a7a443c3089ebb49b0e4681ed66e44017742a9d6710264c9ca1081b37",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-4": "pass" }
+    },
+    {
+      "file": "scalar-name-key-overflow.pdf",
+      "sha256": "c92682a5f9d43b7a069580bfa29f55c602c9aec9ca3067bfbd5c1d772b4d31ca",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-4"],
+      "rules": { "6.1.13-4": "fail" }
+    },
+    {
+      "file": "scalar-name-value-overflow.pdf",
+      "sha256": "b53816efbc2dbc4349a5b42b1a29a2aebdf25a155c09c9048bc20136c18b8d28",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-4"],
+      "rules": { "6.1.13-4": "fail" }
+    },
+    {
+      "file": "scalar-compressed-object.pdf",
+      "sha256": "8d3e9734b7837b06e167850e8ee7b0f2c09e53ef41414907fb1b8b397d1bb8d3",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-1"],
+      "rules": { "6.1.13-1": "fail" }
+    },
+    {
+      "file": "scalar-content-stream.pdf",
+      "sha256": "aa7f757b63f64a333f033caf7949c2152438e3ee38d3ebf320b8a2ace8bee933",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-1"],
+      "rules": { "6.1.13-1": "fail" }
     }
   ]
 }

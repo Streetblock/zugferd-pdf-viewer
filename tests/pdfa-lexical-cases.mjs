@@ -48,14 +48,14 @@ function withTrailerId(base, firstId) {
     return Buffer.from(updated, 'latin1');
 }
 
-function withCompressedString(base, hex) {
-    const partial = makeDocument(base, { entries: '/Lang 8 0 R' });
+export function withCompressedObject(base, body, key = '/Lang') {
+    const partial = makeDocument(base, { entries: `${key} 8 0 R` });
     const original = partial.toString('latin1');
     const offset = /\nstartxref\n(\d+)\n%%EOF\n$/.exec(original)?.[1];
     const fileId = /\/ID \[<[^>]+> <[^>]+>\]/.exec(original.slice(Number(offset)))?.[0];
     assert.ok(offset && fileId, 'Expected the base revision trailer.');
     const objectStream = Buffer.from('9 0 obj\n'
-        + stream(`8 0 ${hex}`, '/Type /ObjStm /N 1 /First 4', true) + '\nendobj\n', 'latin1');
+        + stream(`8 0 ${body}`, '/Type /ObjStm /N 1 /First 4', true) + '\nendobj\n', 'latin1');
     const position = partial.length + objectStream.length;
     const rows = Buffer.alloc(3 * 7);
     for (const [row, [type, address]] of [[2, 9], [1, partial.length], [1, position]].entries()) {
@@ -93,7 +93,7 @@ export function makePdfaLexicalReferenceCases(xml) {
         ['lexical-hex-trailer-id.pdf', withTrailerId(base, '<001>'), {
             [parityRule]: 'fail', [digitsRule]: 'pass',
         }],
-        ['lexical-hex-compressed-object.pdf', withCompressedString(base, '<414G>'), {
+        ['lexical-hex-compressed-object.pdf', withCompressedObject(base, '<414G>'), {
             [parityRule]: 'pass', [digitsRule]: 'fail',
         }],
         ['lexical-hex-content-stream.pdf', makeDocument(base, {
@@ -147,7 +147,11 @@ export function makePdfaLexicalCases(xml) {
         }), { ...validHex, ...allowedInline }),
         pdfaCase('a Flate-only inline image leaves subsequent content inspection open', makeDocument(base, {
             contents: inlineImage('/F /Fl', flatePixel),
-        }), { [parityRule]: 'unknown', [digitsRule]: 'unknown', [inlineFilterRule]: 'unknown' }),
+        }), {
+            [parityRule]: 'unknown', [digitsRule]: 'unknown', [inlineFilterRule]: 'unknown',
+            '6.1.13-1': 'unknown', '6.1.13-2': 'unknown', '6.1.13-3': 'unknown',
+            '6.1.13-4': 'unknown', '6.1.13-5': 'unknown',
+        }),
         pdfaCase('a PatternType entry does not make an image XObject a tiling pattern', makeDocument(base, {
             contents: '/Img Do', resources: '/XObject << /Img 9 0 R >>',
             objects: [[9, stream(fakeInline, '/Type /XObject /Subtype /Image /PatternType 1 /Height 1 /BitsPerComponent 8'

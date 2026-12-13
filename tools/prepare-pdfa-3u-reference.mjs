@@ -9,6 +9,7 @@ import { makePdfaXmpPacketReferenceCases, makePdfaXmpSerializationReferenceCases
 import { makePdfaStreamReferenceCases } from '../tests/pdfa-stream-cases.mjs';
 import { makePdfaLexicalReferenceCases } from '../tests/pdfa-lexical-cases.mjs';
 import { makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
+import { makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import {
     makePdfaFontFixture,
     makePdfaUnicodeCases,
@@ -63,6 +64,7 @@ const cases = {
     ...Object.fromEntries(makePdfaStreamReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaLexicalReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaObjectBoundaryNameReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaScalarLimitReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
 };
 
 await mkdir(output, { recursive: true });

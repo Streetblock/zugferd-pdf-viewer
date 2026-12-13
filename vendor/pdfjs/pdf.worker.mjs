@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.185
- * pdfjsBuild = 2de0738d6
+ * pdfjsVersion = 6.4.186
+ * pdfjsBuild = 3d3764cfc
  */
 /******/ var __webpack_modules__ = ({
 
@@ -63820,7 +63820,136 @@ function inspectPdfAOptionalContentGroups(xref) {
   };
 }
 
+;// ./src/core/pdfa_scalar_inspection.js
+
+
+
+
+const INTEGER = "6.1.13-1";
+const REAL_MAX = "6.1.13-2";
+const STRING = "6.1.13-3";
+const pdfa_scalar_inspection_NAME = "6.1.13-4";
+const REAL_MIN = "6.1.13-5";
+const NUMBER_RULES = [INTEGER, REAL_MAX, REAL_MIN];
+const SCALAR_RULES = [INTEGER, REAL_MAX, STRING, pdfa_scalar_inspection_NAME, REAL_MIN];
+const NUMBER_TOKEN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const MAX_REAL = "3403" + "0".repeat(35);
+const MIN_REAL_FRACTION = "0".repeat(37) + "1175";
+function literalLength(bytes, start, end) {
+  let length = 0;
+  let depth = 1;
+  for (let i = start + 1; i < end; i++) {
+    const byte = bytes[i];
+    if (byte === 0x5c) {
+      const escaped = bytes[++i];
+      if (i === end) {
+        return null;
+      }
+      const continuation = eolSize(bytes, i);
+      if (continuation) {
+        i += continuation - 1;
+        continue;
+      }
+      if (escaped >= 0x30 && escaped <= 0x37) {
+        for (let extra = 0; extra < 2 && i + 1 < end; extra++) {
+          if (bytes[i + 1] < 0x30 || bytes[i + 1] > 0x37) {
+            break;
+          }
+          i++;
+        }
+      }
+    } else if (byte === 0x28) {
+      depth++;
+    } else if (byte === 0x29 && --depth === 0) {
+      return i + 1 === end ? length : null;
+    } else if (byte === 13 && bytes[i + 1] === 10) {
+      i++;
+    }
+    length++;
+  }
+  return null;
+}
+function withinIntegerLimit(digits, limit) {
+  return digits.length < limit.length || digits.length === limit.length && digits <= limit;
+}
+class PdfAScalarLexer extends Lexer {
+  constructor(stream, knownCommands, onHexString, onScalarFinding) {
+    super(stream, knownCommands, onHexString || onScalarFinding ? token => {
+      onHexString?.(token);
+      if (onScalarFinding) {
+        this.noteLength(STRING, token.offset, token.complete && token.invalidOffset === null ? Math.ceil(token.count / 2) : null, 32767, "Hexadecimal string");
+      }
+    } : null);
+    this.onScalarFinding = onScalarFinding;
+  }
+  get tokenEnd() {
+    return this.stream.pos - Number(this.currentChar >= 0);
+  }
+  get scalarTokenDelimited() {
+    const byte = this.stream.bytes[this.tokenEnd];
+    return byte === undefined || isDelimiter(byte);
+  }
+  noteLength(id, start, length, limit, type) {
+    if (length === null) {
+      this.onScalarFinding(id, "unknown", start, `${type} byte length could not be established.`);
+      return;
+    }
+    this.onScalarFinding(id, length <= limit ? "pass" : "fail", start, `${type} has ${length} decoded bytes; the limit is ${limit}.`);
+  }
+  getString() {
+    const start = this.tokenEnd;
+    const result = super.getString();
+    if (this.onScalarFinding) {
+      this.noteLength(STRING, start, literalLength(this.stream.bytes, start, this.tokenEnd), 32767, "Literal string");
+    }
+    return result;
+  }
+  getName() {
+    const start = this.tokenEnd;
+    const result = super.getName();
+    if (this.onScalarFinding) {
+      const bytes = this.stream.getByteRange(start + 1, this.tokenEnd);
+      const malformedEscape = bytes.includes(0x23) && /#(?![0-9a-f]{2})/i.test(bytesToString(bytes));
+      this.noteLength(pdfa_scalar_inspection_NAME, start, malformedEscape || !this.scalarTokenDelimited ? null : result.name.length, 127, "PDF name");
+    }
+    return result;
+  }
+  getNumber() {
+    const start = this.tokenEnd;
+    const result = super.getNumber();
+    const note = this.onScalarFinding;
+    if (!note) {
+      return result;
+    }
+    const raw = bytesToString(this.stream.getByteRange(start, this.tokenEnd));
+    if (!this.scalarTokenDelimited || !NUMBER_TOKEN.test(raw)) {
+      for (const id of NUMBER_RULES) {
+        note(id, "unknown", start, "The PDF number token is malformed.");
+      }
+      return result;
+    }
+    const [whole, fraction] = raw.replace(/^[+-]/, "").split(".");
+    const magnitude = whole.replace(/^0+/, "");
+    if (fraction === undefined) {
+      const belowLimit = withinIntegerLimit(magnitude, raw.startsWith("-") ? "2147483648" : "2147483647");
+      note(INTEGER, belowLimit ? "pass" : "fail", start, "PDF integers must lie between -2147483648 and 2147483647.");
+      return result;
+    }
+    let lastDigit = fraction.length;
+    while (lastDigit > 0 && fraction[lastDigit - 1] === "0") {
+      lastDigit--;
+    }
+    const significantFraction = fraction.slice(0, lastDigit);
+    const validMaximum = withinIntegerLimit(magnitude, MAX_REAL) && (magnitude !== MAX_REAL || !significantFraction);
+    const validMinimum = magnitude || !significantFraction || significantFraction >= MIN_REAL_FRACTION;
+    note(REAL_MAX, validMaximum ? "pass" : "fail", start, "The magnitude of a PDF real must not exceed 3.403 × 10^38.");
+    note(REAL_MIN, validMinimum ? "pass" : "fail", start, "A non-zero PDF real must have a magnitude of at least 1.175 × 10^-38.");
+    return result;
+  }
+}
+
 ;// ./src/core/pdfa_inline_image_inspection.js
+
 
 
 
@@ -64035,7 +64164,7 @@ function endInlineImage(dict, bytes, start) {
   const next = bytes[end];
   return end === bytes.length || whiteSpace(next) || "()<>[]{}/%".includes(String.fromCharCode(next)) ? end : null;
 }
-function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHexString = null) {
+function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHexString = null, onScalarFinding = null) {
   let tokens = 0,
     images = 0,
     operands = 0,
@@ -64045,7 +64174,7 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHe
     failure;
   try {
     const parser = new Parser({
-      lexer: new Lexer(new Stream(bytes), EvaluatorPreprocessor.opMap, onHexString),
+      lexer: new PdfAScalarLexer(new Stream(bytes), EvaluatorPreprocessor.opMap, onHexString, onScalarFinding),
       xref: null,
       inlineImageObserver(dict, {
         offset,
@@ -64132,8 +64261,10 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHe
 
 
 
+
 const INLINE_FILTER = "6.1.10-1";
-const IDS = [...HEX_STRING_RULES, INLINE_FILTER];
+const TOKEN_RULES = [...HEX_STRING_RULES, ...SCALAR_RULES];
+const IDS = [...TOKEN_RULES, INLINE_FILTER];
 const RANK = {
   "not-applicable": 0,
   pass: 1,
@@ -64366,11 +64497,10 @@ class PdfAContentInspection {
         offset += bytes.length;
       }
     }
-    const scanned = inspectPdfAInlineImageFilters(data, this.tokens, token => {
-      inspectPdfAHexString(token, (id, status, offset, detail) => {
-        this.note(id, status, `${path}, dekodiertes Byte ${offset}`, detail);
-      });
-    });
+    const noteToken = (id, status, offset, detail) => {
+      this.note(id, status, `${path}, dekodiertes Byte ${offset}`, detail);
+    };
+    const scanned = inspectPdfAInlineImageFilters(data, this.tokens, token => inspectPdfAHexString(token, noteToken), noteToken);
     this.tokens -= scanned.tokens;
     this.counts.inlineImages += scanned.images;
     const {
@@ -64381,7 +64511,7 @@ class PdfAContentInspection {
     } = scanned.finding;
     this.note(id, status, typeof offset === "number" ? `${path}, dekodiertes Byte ${offset}` : path, detail);
     if (!scanned.complete) {
-      this.unknown(HEX_STRING_RULES, path, "The content stream could not be fully tokenized for hexadecimal strings.");
+      this.unknown(TOKEN_RULES, path, "The content stream could not be fully tokenized.");
     }
   }
   finish() {
@@ -65968,16 +66098,17 @@ function inspectPdfAStreamFilters(dict, resolve, unreadable) {
 
 
 
+
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_DECODED_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_DECODED_BYTES = 8 * 1024 * 1024;
-const MAX_DICTIONARY_BYTES = 64 * 1024;
+const MAX_DICTIONARY_BYTES = 256 * 1024;
 const MAX_SECTIONS = 128;
 const MAX_ENTRIES = 100_000;
 const MAX_OBJECT_STREAMS = 512;
 const OBJECT_BOUNDARIES = "6.1.9-1";
 const STREAM_IDS = ["6.1.7.1-1", "6.1.7.1-2", "6.1.7.1-3", "6.1.7.2-1"];
-const pdfa_xref_inspection_IDS = ["6.1.4-2", "PDF-XREF-TARGET", "PDF-XREF-TABLE", "PDF-XREF-STREAM", "PDF-XREF-ENTRY", "PDF-XREF-PREV", "PDF-OBJECT-STREAM", OBJECT_BOUNDARIES, ...HEX_STRING_RULES, ...STREAM_IDS];
+const pdfa_xref_inspection_IDS = ["6.1.4-2", "PDF-XREF-TARGET", "PDF-XREF-TABLE", "PDF-XREF-STREAM", "PDF-XREF-ENTRY", "PDF-XREF-PREV", "PDF-OBJECT-STREAM", OBJECT_BOUNDARIES, ...HEX_STRING_RULES, ...SCALAR_RULES, ...STREAM_IDS];
 const pdfa_xref_inspection_RANK = {
   "not-applicable": 0,
   pass: 1,
@@ -66009,14 +66140,14 @@ function objectHeader(bytes, offset) {
     limited: true
   } : null;
 }
-function parseDictionary(bytes, offset, boundary = bytes.length, onHexString = null) {
+function parseDictionary(bytes, offset, boundary = bytes.length, onHexString = null, onScalarFinding = null) {
   const end = Math.min(boundary, offset + MAX_DICTIONARY_BYTES);
   const start = skipWhite(bytes, offset, end);
   if (start + 1 >= end || bytes[start] !== 60 || bytes[start + 1] !== 60) {
     return null;
   }
   try {
-    const lexer = new Lexer(new Stream(bytes, start, end - start), null, onHexString);
+    const lexer = new PdfAScalarLexer(new Stream(bytes, start, end - start), null, onHexString, onScalarFinding);
     const parser = new Parser({
       lexer,
       xref: null
@@ -66094,13 +66225,16 @@ class PdfAXRefInspection {
       this.note(id, "unknown", null, detail);
     }
   }
-  unknownHex(offset, detail) {
-    for (const id of HEX_STRING_RULES) {
+  unknownLexical(offset, detail) {
+    for (const id of [...HEX_STRING_RULES, ...SCALAR_RULES]) {
       this.note(id, "unknown", offset, detail);
     }
   }
   observeHexString(token) {
     inspectPdfAHexString(token, this.note.bind(this));
+  }
+  get scalarObserver() {
+    return this.encrypted ? null : this.note.bind(this);
   }
   finish() {
     return {
@@ -66231,9 +66365,9 @@ class PdfAXRefInspection {
       }
       cursor = skipWhite(bytes, cursor, Math.min(bytes.length, cursor + 8192));
     }
-    const dict = parseDictionary(bytes, cursor + 7, bytes.length, token => this.observeHexString(token))?.dict;
+    const dict = parseDictionary(bytes, cursor + 7, bytes.length, token => this.observeHexString(token), this.scalarObserver)?.dict;
     if (!dict) {
-      this.unknownHex(cursor, "The trailer dictionary could not be inspected for hexadecimal strings.");
+      this.unknownLexical(cursor, "The trailer dictionary could not be tokenized.");
       this.note(id, "unknown", cursor, "The trailer dictionary could not be read.");
       return null;
     }
@@ -66250,8 +66384,8 @@ class PdfAXRefInspection {
       offset
     };
   }
-  nonStreamEnd(start, limit, boundary, observeHex) {
-    const lexer = new Lexer(new Stream(this.bytes, start, limit - start), null, observeHex ? token => this.observeHexString(token) : null);
+  nonStreamEnd(start, limit, boundary, observeTokens) {
+    const lexer = new PdfAScalarLexer(new Stream(this.bytes, start, limit - start), null, observeTokens ? token => this.observeHexString(token) : null, observeTokens ? this.scalarObserver : null);
     const ends = [];
     try {
       for (let token; (token = lexer.getObj()) !== EOF;) {
@@ -66275,9 +66409,7 @@ class PdfAXRefInspection {
         }
       }
     } catch {}
-    if (observeHex) {
-      this.unknownHex(start, "The end of the PDF object could not be established for hexadecimal string inspection.");
-    }
+    this.unknownLexical(start, "The PDF object could not be fully tokenized up to its closing delimiter.");
     return null;
   }
   inspectBoundaryHeader(offset, {
@@ -66479,7 +66611,7 @@ class PdfAXRefInspection {
       return this.pdfXRef ? pdfa_object_inspection_resolve(this.pdfXRef, raw) : unreadable;
     };
     const unknown = (offset, detail) => {
-      this.unknownHex(offset, detail);
+      this.unknownLexical(offset, detail);
       this.note(OBJECT_BOUNDARIES, "unknown", offset, detail);
       for (const id of STREAM_IDS) {
         this.note(id, "unknown", offset, detail);
@@ -66527,7 +66659,7 @@ class PdfAXRefInspection {
         this.inspectBoundaryEnd(offset, this.nonStreamEnd(start, dictLimit, boundary, true));
         continue;
       }
-      const parsed = parseDictionary(bytes, header.end, boundary, token => this.observeHexString(token));
+      const parsed = parseDictionary(bytes, header.end, boundary, token => this.observeHexString(token), this.scalarObserver);
       if (!parsed) {
         unknown(offset, "The PDF object dictionary could not be inspected.");
         continue;
@@ -66613,23 +66745,22 @@ class PdfAXRefInspection {
       if (lexer.getObj() !== EOF) {
         return {};
       }
-      const hexStrings = new Map();
+      const lexicalFindings = new Map();
       for (let i = 0; i < offsets.length; i++) {
         const body = decoded.subarray(offsets[i], offsets[i + 1]);
         const checks = new Map();
-        const parser = new Parser({
-          lexer: new Lexer(new Stream(body), null, token => {
-            inspectPdfAHexString(token, (id, status, position, detail) => {
-              if (!checks.has(id) || pdfa_xref_inspection_RANK[status] > pdfa_xref_inspection_RANK[checks.get(id).status]) {
-                checks.set(id, {
-                  id,
-                  status,
-                  position,
-                  detail
-                });
-              }
+        const note = (id, status, position, detail) => {
+          if (!checks.has(id) || pdfa_xref_inspection_RANK[status] > pdfa_xref_inspection_RANK[checks.get(id).status]) {
+            checks.set(id, {
+              id,
+              status,
+              position,
+              detail
             });
-          }),
+          }
+        };
+        const parser = new Parser({
+          lexer: new PdfAScalarLexer(new Stream(body), null, token => inspectPdfAHexString(token, note), note),
           xref: null
         });
         const object = parser.getObj();
@@ -66637,12 +66768,12 @@ class PdfAXRefInspection {
           return {};
         }
         if (checks.size) {
-          hexStrings.set(i, checks);
+          lexicalFindings.set(i, checks);
         }
       }
       return {
         numbers,
-        hexStrings
+        lexicalFindings
       };
     } catch {
       return {};
@@ -66686,7 +66817,7 @@ class PdfAXRefInspection {
         const container = latest.get(row.offset);
         if (!container || container.type !== 1 || container.generation !== 0) {
           if (entries === latest) {
-            this.unknownHex(row.location, "A compressed object has no readable object stream.");
+            this.unknownLexical(row.location, "A compressed object has no readable object stream.");
           }
           this.note(id, effectiveComplete ? "fail" : "unknown", row.location, `Compressed entry ${number} has no usable generation-zero object stream.`);
           continue;
@@ -66695,7 +66826,7 @@ class PdfAXRefInspection {
         if (!cache.has(key)) {
           if (cache.size >= MAX_OBJECT_STREAMS) {
             if (entries === latest) {
-              this.unknownHex(container.offset, "The object stream inspection limit was reached.");
+              this.unknownLexical(container.offset, "The object stream inspection limit was reached.");
             }
             this.note(id, "unknown", row.location, "Object stream inspection limit exceeded.");
             continue;
@@ -66706,16 +66837,16 @@ class PdfAXRefInspection {
         const result = cache.get(key);
         if (result.unknown) {
           if (entries === latest) {
-            this.unknownHex(container.offset, "The compressed object could not be inspected for hexadecimal strings.");
+            this.unknownLexical(container.offset, "The compressed object could not be tokenized.");
           }
           this.note(id, "unknown", container.offset, "Object stream could not be decoded within inspection limits.");
         } else {
           const valid = result.numbers?.[row.generation] === number;
           if (entries === latest) {
             if (!valid) {
-              this.unknownHex(container.offset, "The compressed object could not be identified unambiguously.");
+              this.unknownLexical(container.offset, "The compressed object could not be identified unambiguously.");
             }
-            for (const finding of result.hexStrings?.get(row.generation)?.values() ?? []) {
+            for (const finding of result.lexicalFindings?.get(row.generation)?.values() ?? []) {
               if (!valid) {
                 break;
               }
@@ -66797,6 +66928,11 @@ async function inspectPdfAXRef(stream, {
   }
   const bytes = stream.getByteRange(0, end);
   const inspection = new PdfAXRefInspection(bytes, encrypted, pdfXRef);
+  if (encrypted) {
+    for (const id of SCALAR_RULES) {
+      inspection.note(id, "unknown", null, "Scalar objects could not be fully inspected in an encrypted PDF.");
+    }
+  }
   const tailStart = Math.max(0, bytes.length - 16_384);
   const tail = bytesToString(bytes.subarray(tailStart));
   const pointers = tail.matchAll(/[\r\n]startxref[ \t]*(?:\r\n|\r|\n)[ \t]*(\d+)[ \t]*(?:\r\n|\r|\n)%%EOF/g);
@@ -79072,7 +79208,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.185";
+    const workerVersion = "6.4.186";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

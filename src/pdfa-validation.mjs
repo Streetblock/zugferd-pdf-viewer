@@ -11,6 +11,11 @@ const lexicalRules = [
     { id: '6.1.6-2', clause: '6.1.6', label: 'Hexadezimalziffern und zulässige PDF-Leerzeichen' },
     { id: '6.1.8-1', clause: '6.1.8', label: 'UTF-8 in Schrift-, Farbmittel- und Strukturtypnamen' },
     { id: '6.1.10-1', clause: '6.1.10', label: 'Zulässige Filter in Inline-Bildern' },
+    { id: '6.1.13-1', clause: '6.1.13', label: 'Wertebereich ganzer PDF-Zahlen' },
+    { id: '6.1.13-2', clause: '6.1.13', label: 'Höchstbetrag reeller PDF-Zahlen' },
+    { id: '6.1.13-3', clause: '6.1.13', label: 'Höchstens 32.767 dekodierte Bytes pro PDF-String' },
+    { id: '6.1.13-4', clause: '6.1.13', label: 'Höchstens 127 dekodierte Bytes pro PDF-Namen' },
+    { id: '6.1.13-5', clause: '6.1.13', label: 'Mindestbetrag reeller PDF-Zahlen ungleich null' },
 ];
 const xrefRules = [
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',

@@ -15,6 +15,7 @@ import {
 import { makePdfaStreamCases, makePdfaStreamReferenceCases } from './pdfa-stream-cases.mjs';
 import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from './pdfa-lexical-cases.mjs';
 import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from './pdfa-object-boundary-name-cases.mjs';
+import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from './pdfa-scalar-limit-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
@@ -27,7 +28,8 @@ test('PDF/A document findings remain distinct from full conformity', async t => 
         ...makePdfaXmpSerializationCases(xml), ...makePdfaXmpSerializationReferenceCases(xml),
         ...makePdfaStreamCases(xml), ...makePdfaStreamReferenceCases(xml),
         ...makePdfaLexicalCases(xml), ...makePdfaLexicalReferenceCases(xml),
-        ...makePdfaObjectBoundaryNameCases(xml), ...makePdfaObjectBoundaryNameReferenceCases(xml)];
+        ...makePdfaObjectBoundaryNameCases(xml), ...makePdfaObjectBoundaryNameReferenceCases(xml),
+        ...makePdfaScalarLimitCases(xml), ...makePdfaScalarLimitReferenceCases(xml)];
     for (const { name, bytes, expect, profile = '3b' } of cases) {
         await t.test(name, async () => {
             const sourceSha256 = await sha256(bytes);
