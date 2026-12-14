@@ -13,12 +13,19 @@ test('Normal viewer serves files with reference validation disabled', async t =>
     assert.equal((await fetch(url + '/')).status, 200);
     for (const asset of ['/src/pdf-validation.mjs', '/src/pdfa-validation.mjs', '/src/pdfa-xml.mjs', '/src/pdfa-xmp.mjs',
         '/src/pdfa-xmp-packet.mjs', '/src/pdfa-xmp-rdf.mjs', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/vendor/pdfjs/manifest.json',
-        '/dist/xml-validator.mjs', '/vendor/SaxonJS2.rt.js', ...PROFILE_PACKS.flatMap(p =>
+        '/vendor/pdfjs/cmaps/LICENSE', '/dist/xml-validator.mjs', '/vendor/SaxonJS2.rt.js', ...PROFILE_PACKS.flatMap(p =>
         ruleAssets(p).map(n => '/rules/' + p.key + '/' + n))]) {
         const response = await fetch(url + asset);
         assert.equal(response.status, 200, asset);
         assert.ok((await response.text()).length > 100, asset);
     }
+    for (const name of ['UniJIS-UCS2-H.bcmap', 'Adobe-Japan1-UCS2.bcmap']) {
+        const response = await fetch(url + '/vendor/pdfjs/cmaps/' + name);
+        assert.equal(response.status, 200, name);
+        assert.equal(response.headers.get('Content-Type'), 'application/octet-stream');
+        assert.ok((await response.arrayBuffer()).byteLength > 100, name);
+    }
+    assert.equal((await fetch(url + '/vendor/pdfjs/cmaps/unknown.bcmap')).status, 404);
     assert.equal((await fetch(url + '/api/validate', { method: 'POST', headers: {
         'Content-Type': 'application/xml', 'X-Viewer-Request': 'validate'
     }, body: '<x/>' })).status, 503);

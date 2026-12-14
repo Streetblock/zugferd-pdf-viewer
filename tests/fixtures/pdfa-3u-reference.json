@@ -1688,6 +1688,118 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.3.3-3"],
       "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-japan1-named-mixed-width.pdf",
+      "sha256": "d471f652c2bd7b5098bf7b1d100030c8e2832960087478279e97f65325c61c02",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-japan1-named-vertical.pdf",
+      "sha256": "7ac36becae31a66a2ceeda834a25feef302a6807620adb33ffd8069b576d8c60",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+    },
+    {
+      "file": "cjk-japan1-named-four-byte.pdf",
+      "sha256": "b3479d9091a1ada9428f4a09656763b16017f4cfc26b106ac51a19ed39fc59e0",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.3.1-1", "6.2.11.3.3-1"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-gb1-named.pdf",
+      "sha256": "faabcdf8b1d7dabf24c48a3b9b6240e4c009e4d8413505f7c74344279ecdadd1",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-cns1-named.pdf",
+      "sha256": "fe20ce81b9179101ce9c3f7b99bd1b0191765fc81b389cb20967ba219c0c5d8c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-korea1-named.pdf",
+      "sha256": "d412716250c69d5a1e429ad48d36406369433bdd6e638e12373c7b7244c7b818",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-japan1-identity-h.pdf",
+      "sha256": "158cf09cf242000c3c8a8af31c52f2dff59197577ca1a4999a01418735db05f8",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-japan1-identity-v.pdf",
+      "sha256": "628b9e624f6f1eab12061da26dce1e1e9c3fc07be38bd95893d9243417a1a858",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-local-encoding-without-named-parent.pdf",
+      "sha256": "0c4fdce4f717e05cb9eacf1a9f901e24451dea4e381e9532d6a0ef6f27f7d36f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-inherited-named-encoding-vertical-override.pdf",
+      "sha256": "22c8320e44d3f66f04a404218d429891829f59079b938cd4f33a6ad3a0d2b79d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+    },
+    {
+      "file": "cjk-inherited-named-encoding-explicit-targets.pdf",
+      "sha256": "817abeb08369c7dee27555ca837c36920413c8249e9a4e6c463065a1d2efcefc",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+    },
+    {
+      "file": "cjk-explicit-forbidden-overrides-table.pdf",
+      "sha256": "3e3db2ae7f3da6eb23a522a2f760f0dbd3d4ba77be6527b2e98fe749392dd730",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cjk-explicit-and-collection-targets.pdf",
+      "sha256": "4ac9f4ebddf2b5f2569e308594db9765b8c8c783bc32d932b8dcb3e81b325d64",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-unicode-table-missing-cid.pdf",
+      "sha256": "3510b57173bf03445bb7ff8bf2fa7f513bef18d430eb042743527efa33939cae",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cjk-explicit-with-inherited-encoding-collection-mismatch.pdf",
+      "sha256": "029d5a44b45f2bb6512d47da51c1e8e6a5b97e3e3abc0b07c0b242dc5fb3995b",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cjk-explicit-with-encoding-collection-mismatch.pdf",
+      "sha256": "a2b973de4a54e679db3b66201a79501fc91828e794080d2fcdf092105f0a0902",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.3.1-1", "6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
     }
   ]
 }

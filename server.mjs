@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROFILE_PACKS, ruleAssets } from './src/xml-validator/profiles.mjs';
+import pdfJsManifest from './vendor/pdfjs/manifest.json' with { type: 'json' };
 const root = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -22,6 +23,9 @@ const assets = new Map([
     ['/vendor/pdfjs/manifest.json', ['vendor/pdfjs/manifest.json', 'application/json']],
     ['/vendor/pdfjs/LICENSE', ['vendor/pdfjs/LICENSE', 'text/plain']],
     ['/vendor/pdfjs/NOTICE', ['vendor/pdfjs/NOTICE', 'text/plain']],
+    ['/vendor/pdfjs/cmaps/LICENSE', ['vendor/pdfjs/cmaps/LICENSE', 'text/plain']],
+    ...Object.keys(pdfJsManifest.files).filter(name => /^cmaps\/[A-Za-z0-9-]+\.bcmap$/.test(name))
+        .map(name => ['/vendor/pdfjs/' + name, ['vendor/pdfjs/' + name, 'application/octet-stream']]),
     ['/vendor/SaxonJS2.rt.js', ['vendor/SaxonJS2.rt.js', 'text/javascript']],
     ['/dist/xml-validator.mjs', ['dist/xml-validator.mjs', 'text/javascript']],
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name =>
@@ -73,7 +77,8 @@ export function createServer({ ready = false, runner = null, engine = 'Browsermo
         if (!asset) { reply(404, { error: 'Nicht gefunden.' }); return; }
         try {
             const bytes = await readFile(path.join(root, asset[0]));
-            res.writeHead(200, { 'Content-Type': `${asset[1]}; charset=utf-8`, 'Cache-Control': 'no-store',
+            const contentType = asset[1] === 'application/octet-stream' ? asset[1] : `${asset[1]}; charset=utf-8`;
+            res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store',
                 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
             res.end(bytes);
         } catch { reply(404, { error: 'Datei fehlt. Bitte Build prüfen.' }); }

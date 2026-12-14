@@ -1,4 +1,4 @@
-import { assessPdfAFile, loadPdfRuntime, sha256 } from './pdfa-validation.mjs';
+import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
 
 export { loadPdfRuntime, sha256 };
@@ -35,7 +35,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     if (!parseXml || !decodeXml || !profileOf) throw new Error('XML-Parseradapter für die PDF-Prüfung fehlt.');
     pdfjs ||= await loadPdfRuntime();
     const sourceSha256 = await sha256(bytes);
-    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false });
+    const task = openPdfDocument(pdfjs, new Uint8Array(bytes));
     let evidence, fileInspection;
     try {
         const document = await task.promise;

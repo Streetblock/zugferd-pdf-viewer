@@ -49,7 +49,8 @@ end`;
 }
 
 function addCidFont(entries, {
-    mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects, cidEncoding,
+    mappedGlyph, mappedCidGlyphs, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
+    cidEncoding, cidSystemInfo,
 }) {
     const mappings = unicodeMappings === undefined
         ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
@@ -57,20 +58,24 @@ function addCidFont(entries, {
     const characters = mappings?.map(([code, value]) => `<${code}> <${value}>`).join('\n');
     const map = unicodeCMap ?? (mappings === null ? null : cidToUnicode(`${mappings.length} beginbfchar\n${characters}\nendbfchar`));
     const toUnicode = map === null ? '' : ' /ToUnicode 15 0 R';
+    const glyphMap = mappedGlyph === undefined ? mappedCidGlyphs : [[1, mappedGlyph]];
     entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding ${cidEncoding} /DescendantFonts [10 0 R]${toUnicode} >>`);
     entries.set(10, '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /PdfaTest '
-        + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 11 0 R /DW 600 '
-        + '/CIDToGIDMap ' + (mappedGlyph === undefined ? '/Identity' : '12 0 R') + ' >>');
+        + `${cidSystemInfo} /FontDescriptor 11 0 R /DW 600 /CIDToGIDMap ${glyphMap ? '12 0 R' : '/Identity'} >>`);
     entries.set(11, '<< /Type /FontDescriptor /FontName /PdfaTest /Flags 4 /FontBBox [0 0 520 700] '
         + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 13 0 R >>');
-    if (mappedGlyph !== undefined) {
-        const mapping = Buffer.alloc(4);
-        mapping.writeUInt16BE(mappedGlyph, 2);
+    if (glyphMap) {
+        const mapping = Buffer.alloc((Math.max(...glyphMap.map(([cid]) => cid)) + 1) * 2);
+        for (const [cid, glyph] of glyphMap) mapping.writeUInt16BE(glyph, cid * 2);
         entries.set(12, stream(mapping, '', compressed));
     }
     entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
     if (map !== null) entries.set(15, stream(map, unicodeDictionary, compressed));
     for (const [number, object] of unicodeExtraObjects) entries.set(number, object);
+}
+
+function adobeCidSystemInfo(ordering = 'Identity', supplement = 0) {
+    return `/CIDSystemInfo << /Registry (Adobe) /Ordering (${ordering}) /Supplement ${supplement} >>`;
 }
 
 // Reuse the established invoice fixture and declare the requested XMP conformance level.
@@ -80,6 +85,7 @@ export function makePdfaFontFixture(xml, {
     mode = 0,
     cid = 1,
     mappedGlyph,
+    mappedCidGlyphs,
     missingCharProc = false,
     placement = 'page',
     compressed = false,
@@ -93,6 +99,8 @@ export function makePdfaFontFixture(xml, {
     cidEncoding = '/Identity-H',
     cidEncodingCMap,
     cidEncodingDictionary = '',
+    cidSystemInfo = adobeCidSystemInfo(),
+    cidEncodingSystemInfo = adobeCidSystemInfo(),
     simpleEncoding = '/WinAnsiEncoding',
     type3Glyph = 'A',
     type3Code = 65,
@@ -120,12 +128,12 @@ export function makePdfaFontFixture(xml, {
     entries.set(8, stream(pageContents, '', compressed));
     if (font === 'cid') {
         addCidFont(entries, {
-            mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
-            cidEncoding,
+            mappedGlyph, mappedCidGlyphs, compressed, unicodeMappings, unicodeCMap, unicodeDictionary,
+            unicodeExtraObjects, cidEncoding, cidSystemInfo,
         });
         if (cidEncodingCMap) {
             entries.set(16, stream(cidEncodingCMap, '/Type /CMap /CMapName /PdfaEncoding '
-                + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>'
+                + cidEncodingSystemInfo
                 + (cidEncodingDictionary ? ' ' + cidEncodingDictionary : ''), compressed));
         }
     } else if (font === 'type3') {
@@ -357,6 +365,136 @@ function unicodeMapCase(xml, file, options, status = 'pass', valueStatus = 'pass
         bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', ...options }),
         expect: { [unicodeCoverageRule]: status, [unicodeValueRule]: valueStatus },
     };
+}
+
+function makeCjkCases(xml) {
+    function cjk(ordering, supplement, encoding, codes, glyphs) {
+        return {
+            cidSystemInfo: adobeCidSystemInfo(ordering, supplement),
+            cidEncoding: encoding,
+            content: `BT /F1 12 Tf <${codes}> Tj ET`,
+            mappedCidGlyphs: glyphs,
+            unicodeMappings: null,
+            compressed: true,
+        };
+    }
+    function japan(encoding, codes, glyphs) {
+        return cjk('Japan1', 2, encoding, codes, glyphs);
+    }
+    const shiftJisCodespace = '4 begincodespacerange\n<00> <80>\n<8140> <9FFC>\n<A0> <DF>\n<E040> <FCFC>\nendcodespacerange';
+    const japanMixed = japan('/90ms-RKSJ-H', '418140', [[264, 1], [633, 2]]);
+    const japanFirst = japan('/90ms-RKSJ-H', '41', [[264, 1]]);
+    const japanVertical = japan('/90ms-RKSJ-V', '418141', [[264, 1], [7887, 1]]);
+    function inheritedEncoding(dictionaryBase = '90ms-RKSJ-V', contentBase = dictionaryBase) {
+        return {
+            ...japan('16 0 R', '418141', [[264, 1], [300, 1]]),
+            cidEncodingCMap: cidEncodingMap('', '1 begincidchar\n<8141> 300\nendcidchar',
+                { parentName: contentBase })
+                .replace('/Ordering (Identity) /Supplement 0', '/Ordering (Japan1) /Supplement 2')
+                .replace('/CMapType 1 def', '/CMapType 1 def\n/WMode 1 def'),
+            cidEncodingDictionary: `/UseCMap /${dictionaryBase} /WMode 1`,
+            cidEncodingSystemInfo: adobeCidSystemInfo('Japan1', 2),
+        };
+    }
+    const inheritedVertical = inheritedEncoding();
+    const conflictingParent = {
+        ...inheritedVertical,
+        cidSystemInfo: adobeCidSystemInfo('GB1', 2),
+        cidEncodingSystemInfo: adobeCidSystemInfo('GB1', 2),
+        cidEncodingCMap: inheritedVertical.cidEncodingCMap.replace('/Ordering (Japan1)', '/Ordering (GB1)'),
+    };
+    const cases = [
+        ['cjk-japan1-named-mixed-width.pdf', japanMixed],
+        ['cjk-japan1-named-vertical.pdf', japanVertical],
+        ['cjk-japan1-named-four-byte.pdf', cjk('Japan1', 4, '/UniJIS-UTF32-H',
+            '000000410002000B', [[34, 1], [13839, 1]])],
+        ['cjk-gb1-named.pdf', cjk('GB1', 0, '/GB-EUC-H', 'A1A1', [[96, 2]])],
+        ['cjk-cns1-named.pdf', cjk('CNS1', 0, '/ETen-B5-H', 'A140', [[99, 2]])],
+        ['cjk-korea1-named.pdf', cjk('Korea1', 0, '/KSC-EUC-H', 'A1A1', [[101, 2]])],
+        ['cjk-japan1-identity-h.pdf', japan('/Identity-H', '0001', [[1, 2]])],
+        ['cjk-japan1-identity-v.pdf', japan('/Identity-V', '0001', [[1, 2]])],
+        ['cjk-local-encoding-without-named-parent.pdf', {
+            ...japan('16 0 R', '418141', [[264, 1], [300, 1]]),
+            cidEncodingCMap: cidEncodingMap(shiftJisCodespace, '2 begincidchar\n<41> 264\n<8141> 300\nendcidchar')
+                .replace('/Ordering (Identity) /Supplement 0', '/Ordering (Japan1) /Supplement 2'),
+            cidEncodingSystemInfo: adobeCidSystemInfo('Japan1', 2),
+        }],
+        ['cjk-inherited-named-encoding-vertical-override.pdf', inheritedVertical],
+        ['cjk-inherited-named-encoding-explicit-targets.pdf', {
+            ...inheritedVertical,
+            unicodeCMap: cidToUnicode(bfchar('<41> <0041>', '<8141> <0042>'), { codespace: shiftJisCodespace }),
+        }],
+        ['cjk-explicit-forbidden-overrides-table.pdf', {
+            ...japanFirst,
+            unicodeCMap: cidToUnicode(bfchar('<41> <FEFF>'), { codespace: shiftJisCodespace }),
+        }, 'pass', 'fail'],
+        ['cjk-explicit-and-collection-targets.pdf', {
+            ...japanMixed,
+            unicodeCMap: cidToUnicode(bfchar('<41> <0042>'), { codespace: shiftJisCodespace }),
+        }],
+        ['cjk-unicode-table-missing-cid.pdf', japan('/Identity-H', 'FFFF', [[65535, 1]]), 'fail', 'pass'],
+        ['cjk-unicode-table-unknown-newer-supplement.pdf', {
+            ...japan('/Identity-H', 'FFFF', [[65535, 1]]), cidSystemInfo: adobeCidSystemInfo('Japan1', 99),
+        }, 'unknown', 'pass'],
+        ['cjk-inherited-named-encoding-conflict.pdf', inheritedEncoding('90ms-RKSJ-V', '90ms-RKSJ-H'), 'unknown', 'unknown'],
+        ['cjk-inherited-named-encoding-dictionary-body-mismatch.pdf', {
+            ...inheritedVertical,
+            cidEncodingCMap: conflictingParent.cidEncodingCMap,
+        }, 'unknown', 'unknown'],
+        ['cjk-inherited-named-encoding-collection-mismatch.pdf', conflictingParent, 'unknown', 'unknown'],
+        ['cjk-explicit-with-inherited-encoding-collection-mismatch.pdf', {
+            ...conflictingParent,
+            unicodeCMap: cidToUnicode(bfchar('<41> <FEFF>', '<8141> <0042>'), { codespace: shiftJisCodespace }),
+        }, 'pass', 'fail'],
+        ['cjk-unknown-named-cmap.pdf', { ...japanFirst, cidEncoding: '/UnknownAdobeEncoding' }, 'unknown', 'unknown'],
+        ['cjk-unicode-map-as-encoding.pdf', { ...japanFirst, cidEncoding: '/Adobe-Japan1-UCS2' }, 'unknown', 'unknown'],
+        ['cjk-unassigned-named-cmap-code.pdf', japan('/90ms-RKSJ-H', '7F', [[264, 1]]), 'fail', 'pass'],
+        ['cjk-named-cmap-notdef-does-not-prove-unicode.pdf', japan('/90ms-RKSJ-H', '01', [[231, 2]]), 'fail', 'pass'],
+        ['cjk-truncated-named-cmap-code.pdf', japan('/90ms-RKSJ-H', '81', [[264, 1]]), 'unknown', 'unknown'],
+        ['cjk-encoding-collection-mismatch.pdf', {
+            ...japanFirst, cidSystemInfo: adobeCidSystemInfo('GB1', 2),
+        }, 'unknown', 'unknown'],
+        ['cjk-explicit-with-encoding-collection-mismatch.pdf', {
+            ...japanFirst,
+            cidSystemInfo: adobeCidSystemInfo('GB1', 2),
+            unicodeCMap: cidToUnicode(bfchar('<41> <FEFF>'), { codespace: shiftJisCodespace }),
+        }, 'pass', 'fail'],
+    ];
+    // Both vertical mappings point to Unicode text, so glyph presence also verifies
+    // that the selected CID comes from the vertical or local override.
+    const verticalCases = new Set([
+        'cjk-japan1-named-vertical.pdf',
+        'cjk-inherited-named-encoding-vertical-override.pdf',
+        'cjk-inherited-named-encoding-explicit-targets.pdf',
+    ]);
+    return cases.map(([file, options, status, value]) => {
+        const fixture = unicodeMapCase(xml, file, options, status, value);
+        if (verticalCases.has(file)) fixture.expect['6.2.11.4.1-2'] = 'pass';
+        return fixture;
+    });
+}
+
+// Keep malformed and unresolved encodings as browser tests. In particular,
+// veraPDF gives Unicode coverage to unassigned, .notdef and truncated codes.
+const referenceCjkDifferences = new Set([
+    'cjk-inherited-named-encoding-conflict.pdf',
+    'cjk-inherited-named-encoding-dictionary-body-mismatch.pdf',
+    'cjk-inherited-named-encoding-collection-mismatch.pdf',
+    'cjk-unicode-table-unknown-newer-supplement.pdf',
+    'cjk-unknown-named-cmap.pdf',
+    'cjk-unicode-map-as-encoding.pdf',
+    'cjk-unassigned-named-cmap-code.pdf',
+    'cjk-named-cmap-notdef-does-not-prove-unicode.pdf',
+    'cjk-truncated-named-cmap-code.pdf',
+    'cjk-encoding-collection-mismatch.pdf',
+]);
+
+export function makePdfaCjkReferenceCases(xml) {
+    return makeCjkCases(xml).filter(({ file }) => !referenceCjkDifferences.has(file));
+}
+
+export function makePdfaCjkBoundaryCases(xml) {
+    return makeCjkCases(xml).filter(({ file }) => referenceCjkDifferences.has(file));
 }
 
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps

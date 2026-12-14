@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 241 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 257 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -741,9 +741,17 @@ Lokale Einträge überschreiben geerbte Werte. Innerhalb einer CMap gilt
 für denselben Quellcode die spätere Definition. Einfache Schriften
 werden mit ein Byte breiten ToUnicode-Codes geprüft. Als Unicode-Quelle
 können dort auch die PDF-Standardkodierungen oder nachvollziehbare
-Glyphennamen dienen. Eingebettete `/Encoding`-CMaps von Type-0-Schriften
-liefern die Codegrenzen für ein bis vier Byte breite Codes. Unauflösbare
-Basiskarten und nicht belegbare Kodierungen lassen den Befund offen.
+Glyphennamen dienen. Eingebettete und benannte `/Encoding`-CMaps von
+Type-0-Schriften liefern die Codegrenzen für ein bis vier Byte breite Codes.
+Der Worker berücksichtigt auch benannte `/UseCMap`-Basen. Fehlt für einen
+verwendeten Code eine explizite Unicode-Zuordnung, kann der Worker sie über
+eine belegte CID der passenden Sammlung Adobe-GB1, Adobe-CNS1,
+Adobe-Japan1 oder Adobe-Korea1 bestimmen. Der Viewer lädt die gepackten
+CMaps und die vier Unicode-Tabellen bei Bedarf aus dem eigenen Paket.
+Unauflösbare Basiskarten und mehrdeutige oder nicht belegbare Kodierungen
+lassen den Befund offen.
+[Lizenz der Adobe-CMaps](vendor/pdfjs/cmaps/LICENSE) ·
+[ISO 32000-1, Abschnitt 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=301)
 Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten
 [BSD-Lizenz](vendor/pdfjs/ADOBE-GLYPH-LIST.LICENSE).
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer

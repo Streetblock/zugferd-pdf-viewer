@@ -156,6 +156,14 @@ export function loadPdfRuntime() {
     }).catch(error => { runtimePromise = null; throw error; });
 }
 
+export function openPdfDocument(pdfjs, data) {
+    const cmaps = new URL('../vendor/pdfjs/cmaps/', import.meta.url);
+    // The Node factory reads from the filesystem. Browsers fetch from the viewer's origin.
+    const nodeUrl = cmaps.protocol === 'file:' && globalThis.process?.getBuiltinModule?.('node:url');
+    const cMapUrl = nodeUrl ? nodeUrl.fileURLToPath(cmaps).replace(/\\$/, '/') : cmaps.href;
+    return pdfjs.getDocument({ data, isEvalSupported: false, cMapUrl });
+}
+
 export async function sha256(bytes) {
     const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -333,7 +341,7 @@ export async function validatePdfA(bytes, { profile = '3b' } = {}) {
     const fileRules = [...inspectFileHeader(data), inspectEof(data)];
     const sourceSha256 = await sha256(data);
     const pdfjs = await loadPdfRuntime();
-    const task = pdfjs.getDocument({ data, isEvalSupported: false });
+    const task = openPdfDocument(pdfjs, data);
     let inspection;
     let xmpInspection;
     let passwordRequired = false;

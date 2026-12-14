@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-241 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+257 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -391,19 +391,30 @@ verwendet der Worker die Adobe Glyph List einschließlich ihrer
 Mehrzeichen-Namen. Eine vorhandene explizite Zuordnung wird weiterhin
 auf unzulässige Zielwerte geprüft.
 
-Für Type 0 bestimmt der Worker die Quellcodebreite aus einer belegten,
-eingebetteten `/Encoding`-CMap. Er unterstützt dabei ein bis vier Bytes
-und unterscheidet beispielsweise `<01>` von `<0001>`. Eine
-eingebettete Basis für die Zeichenkodierung kann die Codebereiche
-beisteuern. Die Unicode-Regeln prüfen die resultierende Zuordnung.
-Bei benannten externen CMaps, fehlenden CJK-Tabellen, nicht belegten
-nativen Font-Encodings oder unvollständigen Codes bleibt der Befund offen.
+Für Type 0 bestimmt der Worker die Quellcodebreite aus einer belegten
+eingebetteten oder benannten `/Encoding`-CMap. Er unterstützt dabei ein bis
+vier Bytes und unterscheidet beispielsweise `<01>` von `<0001>`. Eingebettete
+und benannte `/UseCMap`-Basen können die Codebereiche beisteuern.
 21 Referenzfälle zu Schriftkodierungen stimmen in beiden Unicode-Regeln
 mit veraPDF 1.30.2 überein. Abweichungen bei gleichem Zahlenwert
 unterschiedlich breiter Quellcodes und bei vier Byte langen Codes
 sind separat getestet.
 [ISO 32000-1, § 9.10.2–3](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=301) ·
 [Adobe Glyph List](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt)
+
+Für Adobe-GB1, Adobe-CNS1, Adobe-Japan1 und Adobe-Korea1 sucht der Worker
+eine fehlende `ToUnicode`-Zuordnung über die CID in der passenden lokalen
+Adobe-Unicode-Tabelle. Explizite Zuordnungen haben Vorrang. Widersprüchliche
+Angaben zur Zeichensammlung, fehlende Ressourcen und ausstehende Zuordnungen
+in neueren Supplements lassen den Unicode-Befund offen. Fehlt eine belegbare
+Zuordnung in einer vollständig abgedeckten Sammlung, meldet der Worker einen
+Verstoß. 16 weitere Referenzfälle stimmen in den Unicode-Regeln mit veraPDF
+1.30.2 überein. Separate Tests halten Unterschiede bei nicht zugewiesenen,
+nur über `.notdef` definierten oder abgebrochenen Eingabecodes fest. Die
+Prüfung der zulässigen CMap-Namen und der Kompatibilität der Supplements
+gehört zu den separaten PDF/A-Strukturregeln.
+[Adobe CMap-Ressourcen](https://github.com/adobe-type-tools/cmap-resources/) ·
+[veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
 Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
@@ -423,9 +434,8 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
 Grenzwerte für Objektanzahl, Farbmittel und CID-Werte offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
-Weitere offene Unicode-Fälle betreffen native Schriftkodierungen,
-benannte CMaps, CJK-Zuordnungstabellen und `bfrange`-Quellbereiche
-über eine Bytegrenze.
+Weitere offene Unicode-Fälle betreffen native Schriftkodierungen, nicht
+mitgelieferte CMaps und `bfrange`-Quellbereiche über eine Bytegrenze.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

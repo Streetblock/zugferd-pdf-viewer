@@ -15,6 +15,7 @@ import { makePdfaLexicalReferenceCases } from '../tests/pdfa-lexical-cases.mjs';
 import { makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
 import { makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import {
+    makePdfaCjkReferenceCases,
     makePdfaCMapReferenceCases,
     makePdfaEncodingReferenceCases,
     makePdfaFontFixture,
@@ -62,6 +63,7 @@ const cases = {
     ...Object.fromEntries(makePdfaUnicodeValueCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaCMapReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaEncodingReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaCjkReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaIdentificationPrefixCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaDocumentReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaFormReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),

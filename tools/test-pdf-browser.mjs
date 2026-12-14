@@ -29,7 +29,8 @@ import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCas
 import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import {
-    makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
+    makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
+    makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture,
 } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -88,6 +89,9 @@ const cmapCases = makePdfaCMapReferenceCases(xml);
 const inheritedForbidden = cmapCases.find(({ file }) => file === 'cmap-inherited-forbidden-target.pdf');
 const encodingCases = makePdfaEncodingReferenceCases(xml);
 const simpleForbidden = encodingCases.find(({ file }) => file === 'encoding-simple-forbidden.pdf');
+const cjkCases = makePdfaCjkReferenceCases(xml);
+const cjkFallback = cjkCases.find(({ file }) => file === 'cjk-japan1-named-mixed-width.pdf');
+const cjkForbidden = cjkCases.find(({ file }) => file === 'cjk-explicit-forbidden-overrides-table.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -127,6 +131,8 @@ const cases = [
         'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [inheritedForbidden.file, inheritedForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [simpleForbidden.file, simpleForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
+    [cjkFallback.file, cjkFallback.bytes, 'unknown', 'pass', 'pass'],
+    [cjkForbidden.file, cjkForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -220,6 +226,12 @@ try {
             if (pdfaFailure) assert.ok(failures.includes(pdfaFailure), name);
             else assert.deepEqual(failures, [], name);
             if (name === 'incremental.pdf') assert.equal(report.pdfValidation.pdfA.structureCounts.revisions, 2);
+            if (name === cjkFallback.file || name === cjkForbidden.file) {
+                const { expect } = name === cjkFallback.file ? cjkFallback : cjkForbidden;
+                for (const [id, status] of Object.entries(expect)) {
+                    assert.equal(report.pdfValidation.pdfA.rules.find(rule => rule.id === id)?.status, status, id);
+                }
+            }
             if (name === 'embedded-form-font.pdf') {
                 for (const id of ['6.2.11.4.1-1', '6.2.11.4.1-2']) {
                     assert.equal(report.pdfValidation.pdfA.rules.find(rule => rule.id === id).status, 'pass', id);
@@ -345,6 +357,8 @@ try {
         ...makePdfaFontCases(xml),
         ...[...cmapCases, ...makePdfaCMapBoundaryCases(xml), ...encodingCases, ...makePdfaEncodingBoundaryCases(xml)]
             .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
+        ...[...cjkCases, ...makePdfaCjkBoundaryCases(xml)]
+            .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),
@@ -365,6 +379,9 @@ try {
     }
     console.log(`PASS Browser and Node agree on ${standaloneCases.length} standalone PDF/A cases.`);
     assert.ok(urls.some(r => r.url === base + '/vendor/pdfjs/pdf.worker.mjs'));
+    for (const name of ['90ms-RKSJ-H', 'Adobe-Japan1-UCS2']) {
+        assert.ok(urls.some(r => r.url === `${base}/vendor/pdfjs/cmaps/${name}.bcmap`), name);
+    }
     assert.ok(!urls.some(r => /cdnjs.*pdf/.test(r.url)));
     assert.ok(!urls.some(r => r.method === 'POST'));
     assert.deepEqual(errors, []);
