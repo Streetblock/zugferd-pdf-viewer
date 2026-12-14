@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 134 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 150 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -450,7 +450,11 @@ Die drei getrennten Prüfzeilen bedeuten:
   Abschnitte von [ISO 32000-1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf).
   Für Dokumentobjekte prüft der Worker den Katalog, die Kind- und
   Elternverweise und die Seitenanzahl im Seitenbaum. Bei Anmerkungen prüft er
-  Typ, Flags und ausgewählte Anforderungen an die Darstellung. Bei Aktionen
+  Typ, Flags und die normale Darstellung unter `/AP /N`. Button-Widgets
+  brauchen ein Dictionary mit Darstellungszuständen, andere Anmerkungen
+  einen Form-XObject-Stream. Der Worker berücksichtigt den geerbten
+  Feldtyp. Er prüft außerdem `/NeedAppearances`, `/XFA` und
+  `/NeedsRendering`. Bei Aktionen
   prüft er die erlaubten Typen und Namen sowie die Verbote für zusätzliche
   Aktionen im Katalog, auf Seiten und in Formularen. Die PDF/A-Regeln dazu
   stehen in den Abschnitten 6.3, 6.4 und 6.5 der

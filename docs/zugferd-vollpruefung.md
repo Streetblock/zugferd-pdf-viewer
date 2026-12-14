@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-134 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+150 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -210,6 +210,30 @@ Die 17 neuen Vergleichsfälle stimmen in den verglichenen Regeln überein.
 [ISO 19005-3, § 6.1.13](https://cdn.standards.iteh.ai/samples/57229/c82288be2ba4477380a07c31c3818eef/ISO-19005-3-2012.pdf#page=14) ·
 [veraPDF-Regeln für Implementierungsgrenzen](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-1)
 
+Die Regeln `6.3.3-3` und `6.3.3-4` prüfen die normale Darstellung
+`/AP /N`. Bei Widget-Anmerkungen ermittelt der Worker `/FT` über die
+`/Parent`-Kette. Buttons brauchen mindestens einen Darstellungszustand.
+Jeder vorhandene Zustand muss ein Form-XObject-Stream sein. Für andere
+Anmerkungen ist `/N` selbst ein Form-XObject-Stream. Ist der Feldtyp
+wegen eines nicht auflösbaren Verweises, einer zyklischen Kette oder
+der Inspektionsgrenze nicht bestimmbar, bleibt der Befund offen.
+Dieser Block prüft die Objektart des Darstellungsstreams und seine
+Zuordnung zum Feldtyp.
+[ISO 32000-1, § 12.5.5](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/PDF32000_2008.pdf#page=395) ·
+[veraPDF-Regeln zur Darstellung](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-633-3)
+
+Regel `6.4.1-3` erlaubt bei `/NeedAppearances` im Formularwörterbuch
+nur den booleschen Wert `false` oder einen fehlenden Eintrag.
+`6.4.2-1` verbietet `/XFA` im Formular, `6.4.2-2` den
+`/NeedsRendering`-Eintrag im Katalog. PDF-Nullwerte entsprechen einem
+fehlenden Eintrag. veraPDF 1.30.2 akzeptierte in konkreten Gegenproben
+`/NeedsRendering false`, einen Darstellungsstream ohne Form-Typ und
+einen Button mit einem Form-Stream und einem numerischen Zustandswert.
+Der Viewer beanstandet diese Fälle. veraPDF meldete außerdem Verstöße
+bei indirekten Nullwerten für `/XFA` und `/NeedsRendering`.
+[ISO 32000-1, § 7.3.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/PDF32000_2008.pdf#page=29) ·
+[veraPDF-Regeln für Formulare](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-641-3)
+
 Regel `6.6.2.1-1` prüft den Metadatenstrom im Dokumentkatalog sowie seine
 Einträge `/Type /Metadata` und `/Subtype /XML`. Ein unauflösbarer Verweis
 bleibt im Viewer offen. Der Referenzlauf meldet bei einem Verweis auf ein
@@ -285,7 +309,7 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 89 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 94 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
@@ -293,7 +317,7 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 20 |
 | Grafik, Farben und Schriften (6.2) | 58 | 14 |
-| Anmerkungen und Formulare (6.3–6.4) | 15 | 7 |
+| Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |
 | Eingebettete Dateien (6.8) | 4 | 4 |

@@ -48,13 +48,15 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
                 '6.1.8-1', '6.1.9-1',
                 '6.1.13-1', '6.1.13-2', '6.1.13-3', '6.1.13-4', '6.1.13-5',
                 '6.2.11.7.2-1', '6.2.11.7.2-2', '6.6.2.1-1', '6.6.2.1-2', '6.6.2.1-3',
+                '6.4.2-2',
                 '6.6.2.1-4', '6.6.2.1-5',
                 '6.6.4-4', '6.6.4-5', '6.6.4-6', '6.6.4-7',
                 '6.10-1', '6.10-2', '6.11-1',
             ]) {
                 assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'pass', id);
             }
-            for (const id of ['6.1.10-1', '6.9-1', '6.9-2', '6.9-3', '6.9-4']) {
+            for (const id of ['6.1.10-1', '6.3.3-3', '6.3.3-4', '6.4.1-3', '6.4.2-1',
+                '6.9-1', '6.9-2', '6.9-3', '6.9-4']) {
                 assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'not-applicable', id);
             }
             assert.equal(summary.status, 'unknown', 'Partial PDF checks must not certify the invoice');
