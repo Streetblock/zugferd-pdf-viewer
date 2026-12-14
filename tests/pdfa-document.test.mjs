@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentReferenceCases } from './pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from './pdfa-form-cases.mjs';
+import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from './pdfa-operator-cases.mjs';
 import { makePdfaMetadataStreamCases, makePdfaMetadataStreamReferenceCases } from './pdfa-metadata-stream-cases.mjs';
 import {
     makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases,
@@ -23,6 +24,7 @@ const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'ut
 test('PDF/A document findings remain distinct from full conformity', async t => {
     const cases = [...makePdfaDocumentCases(xml), ...makePdfaDocumentReferenceCases(xml),
         ...makePdfaFormCases(xml), ...makePdfaFormReferenceCases(xml),
+        ...makePdfaOperatorCases(xml), ...makePdfaOperatorReferenceCases(xml),
         ...makePdfaMetadataStreamCases(xml), ...makePdfaMetadataStreamReferenceCases(xml),
         ...makePdfaOptionalContentCases(xml), ...makePdfaOptionalContentReferenceCases(xml),
         ...makePdfaOptionalContentOrderCases(xml), ...makePdfaOptionalContentOrderReferenceCases(xml),

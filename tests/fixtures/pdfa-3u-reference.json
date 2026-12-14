@@ -1051,6 +1051,111 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.4.2-2": "pass" }
+    },
+    {
+      "file": "operators-known.pdf",
+      "sha256": "70bff76b395d6106286402d145c065af5d303554c2efe6a239d1c8ae27c4ae4d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-unknown.pdf",
+      "sha256": "11df5d603cd7a13a358ef5dca571bf3ee405a6a9c1b38b122e4d0330e340a24b",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-1"],
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-unknown-bx-ex.pdf",
+      "sha256": "163a55fe35b466923654efb5c2dd4be22654ef341f4953251915a5966f78ad42",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-1"],
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-adjacent-letters.pdf",
+      "sha256": "d46d4c70cb4448f6397be903880a14e5a2e7c59f8efa4c5280b6923ce2a1ebd9",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-1"],
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-reserved-prefix.pdf",
+      "sha256": "e1975b0a89b00d00d12d0cfbe04d16f9a2522d97c85c9470a274bc3bd09bbce7",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-1"],
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-literal-and-comment.pdf",
+      "sha256": "ddd997ed423816e1a915fff8970416fafa34b305334d4531211141613ee6dfc8",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-depth-28.pdf",
+      "sha256": "3e83dfdfa4670bad72fae2be8b84e88f4bdc2a00de0ad40d5aa3bcc0d786477f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-depth-29.pdf",
+      "sha256": "9a1a42a6216b5b1c71189e8be22a48f5387e5415b6d26aa64b0fe18e22dd3d82",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-8"],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail" }
+    },
+    {
+      "file": "operators-sequential-saves.pdf",
+      "sha256": "a0822cc642614a280e7180b6e57973b35b4940bfd77540d1428aad3a195ef290",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-depth-across-streams.pdf",
+      "sha256": "4d30062afc564a9d86b77d3d877be9fdaaa492982539339f0a7497350874a302",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-8"],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail" }
+    },
+    {
+      "file": "operators-form-unknown.pdf",
+      "sha256": "eae2eabb90494839419c247fb0f49844acb28c234fa730b520982c7b136c5692",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-1"],
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-form-independent-depth.pdf",
+      "sha256": "e26976f1ace9d66b7753e1505d943be5eb428a7e3e8e32a439019a06fe0deab0",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "operators-form-depth-29.pdf",
+      "sha256": "08f080df67f36cb2135c44a72371776c59e5328d3dca85e828e3c646e3ca2a82",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-8"],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail" }
+    },
+    {
+      "file": "operators-appearance-depth-29.pdf",
+      "sha256": "88194c8833e0f35de63aefe5272fed3842ba98066cdf51fd940dca5ffc70468e",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-8"],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail" }
+    },
+    {
+      "file": "operators-pixel-data.pdf",
+      "sha256": "a4df7d1ce172545ea521b0941f08c6e589f789272b7b460eb44f6d7713a6b947",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
     }
   ]
 }

@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-150 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+165 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -209,6 +209,32 @@ ein LF-Byte gemäß ISO 32000-1, § 7.3.4.2.
 Die 17 neuen Vergleichsfälle stimmen in den verglichenen Regeln überein.
 [ISO 19005-3, § 6.1.13](https://cdn.standards.iteh.ai/samples/57229/c82288be2ba4477380a07c31c3818eef/ISO-19005-3-2012.pdf#page=14) ·
 [veraPDF-Regeln für Implementierungsgrenzen](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-1)
+
+Regel `6.2.2-1` prüft die PDF-Operatoren anhand von Anhang A der
+ISO 32000-1. Auch innerhalb von `BX`/`EX` gelten die ursprünglichen
+Tokengrenzen. Der Worker meldet etwa `qQ` als undefiniertes Token.
+Strings, Kommentare und eindeutig begrenzte Inline-Bilddaten werden
+bei der Operatorprüfung als solche behandelt. Bei einem undefinierten
+Token in einer Ressource, deren Nutzung der Worker nicht bestätigen
+kann, bleibt der Befund offen. Bei Form-XObjects verwendet er dafür
+die im Grafikpfad ermittelten Aufrufe.
+
+Regel `6.1.13-8` begrenzt die Verschachtelung von `q`/`Q`
+auf 28. Die dekodierten Teile von `/Contents` bilden pro Seite einen
+gemeinsamen Strom, Form-XObjects haben jeweils eine eigene Zählung.
+Der Grenzwert gilt auch für unreferenzierte Ressourcen. In einer
+Gegenprobe beanstandet der Viewer 29 verschachtelte `q` in einem
+ungenutzten Form-XObject, das veraPDF 1.30.2 bei dieser Regel auslässt.
+In einer weiteren Gegenprobe erkennt der Viewer einen undefinierten
+Operator direkt nach einem bytegenau begrenzten Inline-Bild. veraPDF
+findet dort das Bildende nicht und meldet keinen Operatorverstoß.
+Bei unklarer Inhaltssyntax oder nicht eindeutig abgegrenzten
+Inline-Bilddaten bleiben die betroffenen Befunde offen. Alle 57
+FeRD/AWV-Rechnungs-PDFs bestehen beide Regeln. Die 15 neuen
+Vergleichsfälle liefern in beiden Regeln übereinstimmende Befunde.
+[veraPDF-Operatorregeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-622-1) ·
+[PDF Association, TechNote 0010 A004](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=5) ·
+[A010 zu unreferenzierten Ressourcen](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=14)
 
 Die Regeln `6.3.3-3` und `6.3.3-4` prüfen die normale Darstellung
 `/AP /N`. Bei Widget-Anmerkungen ermittelt der Worker `/FT` über die
@@ -309,14 +335,14 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 94 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 96 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 20 |
-| Grafik, Farben und Schriften (6.2) | 58 | 14 |
+| Dateistruktur (6.1) | 27 | 21 |
+| Grafik, Farben und Schriften (6.2) | 58 | 15 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |
@@ -324,7 +350,7 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
 In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
-Grenzwerte für Objektanzahl, Grafikzustände, Farbmittel, CID-Werte und
+Grenzwerte für Objektanzahl, Farbmittel, CID-Werte und
 Seitenrahmen offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.

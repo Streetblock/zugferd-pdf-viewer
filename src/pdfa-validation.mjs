@@ -16,6 +16,8 @@ const lexicalRules = [
     { id: '6.1.13-3', clause: '6.1.13', label: 'Höchstens 32.767 dekodierte Bytes pro PDF-String' },
     { id: '6.1.13-4', clause: '6.1.13', label: 'Höchstens 127 dekodierte Bytes pro PDF-Namen' },
     { id: '6.1.13-5', clause: '6.1.13', label: 'Mindestbetrag reeller PDF-Zahlen ungleich null' },
+    { id: '6.1.13-8', clause: '6.1.13', label: 'Höchstens 28 verschachtelte Grafikzustände (q/Q)' },
+    { id: '6.2.2-1', clause: '6.2.2', label: 'Nur definierte PDF-Operatoren in Inhaltsströmen' },
 ];
 const xrefRules = [
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',

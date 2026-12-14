@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 150 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 165 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -443,6 +443,10 @@ Die drei getrennten Prüfzeilen bedeuten:
   die dekodierte Länge von PDF-Strings und PDF-Namen. Der Worker prüft
   Objektwerte und die Operanden der erkannten Inhaltsströme. Bei nicht
   eindeutig lesbarer Syntax bleibt der betroffene Befund offen.
+  In Inhaltsströmen prüft der Worker auch die definierten PDF-Operatoren
+  und höchstens 28 verschachtelte `q`/`Q`-Paare. Mehrere
+  `/Contents`-Teile einer Seite teilen sich den Grafikzustand. Ein
+  Form-XObject hat eine eigene Zählung.
   Die Strukturprüfungen untersuchen startxref, Tabelleneinträge,
   Objekt-Offsets und Generationen, XRef-Streams, die Zuordnung komprimierter
   Objekte und die Verweise zwischen Revisionen. Diese Befunde tragen eigene

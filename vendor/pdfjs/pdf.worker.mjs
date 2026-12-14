@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.187
- * pdfjsBuild = 475b8fbab
+ * pdfjsVersion = 6.4.188
+ * pdfjsBuild = ad58a4e33
  */
 /******/ var __webpack_modules__ = ({
 
@@ -63966,6 +63966,7 @@ const INLINE_IMAGE_FILTER_RULE = "6.1.10-1";
 const MAX_FILTERS = 256;
 const MAX_TOKENS = 200_000;
 const AMBIGUOUS = Symbol("ambiguous");
+const UNEXPECTED_CONTENT_TOKENS = new Set(["ID", "EI", "]", ">", ">>", "{", "}"]);
 const FILTERS = new Set(["AHx", "ASCIIHexDecode", "A85", "ASCII85Decode", "Fl", "FlateDecode", "RL", "RunLengthDecode", "CCF", "CCITTFaxDecode", "DCT", "DCTDecode"]);
 function finding(status, detail) {
   return {
@@ -64164,7 +64165,18 @@ function endInlineImage(dict, bytes, start) {
   const next = bytes[end];
   return end === bytes.length || whiteSpace(next) || "()<>[]{}/%".includes(String.fromCharCode(next)) ? end : null;
 }
-function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHexString = null, onScalarFinding = null) {
+class PdfAContentLexer extends PdfAScalarLexer {
+  getObj() {
+    const {
+      bytes,
+      end
+    } = this.stream;
+    this.previousTokenStart = this.lastTokenStart;
+    this.lastTokenStart = skipWhite(bytes, this.tokenEnd, end);
+    return super.getObj();
+  }
+}
+function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHexString = null, onScalarFinding = null, onOperator = null) {
   let tokens = 0,
     images = 0,
     operands = 0,
@@ -64173,8 +64185,9 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHe
     open,
     failure;
   try {
+    const lexer = new PdfAContentLexer(new Stream(bytes), null, onHexString, onScalarFinding);
     const parser = new Parser({
-      lexer: new PdfAScalarLexer(new Stream(bytes), EvaluatorPreprocessor.opMap, onHexString, onScalarFinding),
+      lexer,
       xref: null,
       inlineImageObserver(dict, {
         offset,
@@ -64210,15 +64223,26 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHe
         break;
       }
       tokens++;
-      atImage = parser.buf1 instanceof Cmd && parser.buf1.cmd === "BI";
+      const operator = parser.buf1 instanceof Cmd ? parser.buf1.cmd : null;
+      atImage = operator === "BI";
       if (atImage && operands !== 0) {
         throw new Error("An inline image cannot have content operands.");
       }
-      const token = parser.getObj();
-      if (atImage || token instanceof Cmd) {
-        if (token instanceof Cmd && (token.cmd === "ID" || token.cmd === "EI")) {
-          throw new Error("An inline image operator is out of context.");
+      if (UNEXPECTED_CONTENT_TOKENS.has(operator)) {
+        throw new Error("A content token is out of context.");
+      }
+      if (operator !== null && operator !== "[" && operator !== "<<") {
+        const offset = lexer.previousTokenStart;
+        if (offset > 0 && !isDelimiter(bytes[offset - 1])) {
+          throw new Error("A content operator has no leading token boundary.");
         }
+        onOperator?.(operator, offset);
+      }
+      const token = parser.getObj();
+      if (token instanceof Ref) {
+        throw new Error("A content operand is an indirect reference.");
+      }
+      if (atImage || token instanceof Cmd) {
         operands = 0;
       } else {
         operands++;
@@ -64262,8 +64286,13 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, onHe
 
 
 
+
+
 const INLINE_FILTER = "6.1.10-1";
-const TOKEN_RULES = [...HEX_STRING_RULES, ...SCALAR_RULES];
+const GRAPHICS_STACK = "6.1.13-8";
+const DEFINED_OPERATORS = "6.2.2-1";
+const MAX_GRAPHICS_STACK = 28;
+const TOKEN_RULES = [...HEX_STRING_RULES, ...SCALAR_RULES, GRAPHICS_STACK, DEFINED_OPERATORS];
 const IDS = [...TOKEN_RULES, INLINE_FILTER];
 const RANK = {
   "not-applicable": 0,
@@ -64278,8 +64307,9 @@ const TOTAL_CONTENT_BYTES = 16 * 1024 * 1024;
 const pdfa_content_inspection_MAX_TOKENS = 250_000;
 const absent = value => value === undefined || value === null;
 class PdfAContentInspection {
-  constructor(xref) {
+  constructor(xref, usedForms) {
     this.xref = xref;
+    this.usedForms = usedForms;
     this.checks = new Map();
     this.objects = new Set();
     this.streams = new Set();
@@ -64353,7 +64383,7 @@ class PdfAContentInspection {
     const form = value instanceof BaseStream && isName(subtype, "Form") && (absent(type) || isName(type, "XObject"));
     const tiling = value instanceof BaseStream && isName(type, "Pattern") && absent(subtype) && this.resolve(dict.getRaw("PatternType")) === 1;
     if (form || tiling) {
-      this.content([value], path);
+      this.content([value], path, this.usedForms.has(dict.objId || value));
     }
     if (form || tiling || isName(type, "Page") || isName(type, "Pages") || isName(subtype, "Type3")) {
       this.patterns(dict, path, 0);
@@ -64380,7 +64410,7 @@ class PdfAContentInspection {
     } else if (isName(subtype, "Type3")) {
       const procs = this.resolve(dict.getRaw("CharProcs"));
       if (procs instanceof Dict) {
-        this.streamDictionary(procs, `${path}/CharProcs`);
+        this.streamDictionary(procs, `${path}/CharProcs`, false);
       } else {
         this.unknown(IDS, `${path}/CharProcs`, "The Type 3 glyph procedures could not be inspected.");
       }
@@ -64410,7 +64440,7 @@ class PdfAContentInspection {
       if (stream instanceof BaseStream && stream.dict instanceof Dict && this.resolve(stream.dict.getRaw("PatternType")) === 1 && absent(this.resolve(stream.dict.getRaw("Subtype")))) {
         const type = this.resolve(stream.dict.getRaw("Type"));
         if (absent(type) || isName(type, "Pattern")) {
-          this.content([stream], location);
+          this.content([stream], location, false);
           this.patterns(stream.dict, location, depth + 1);
         }
       }
@@ -64442,16 +64472,16 @@ class PdfAContentInspection {
       }
     }
   }
-  streamDictionary(dict, path) {
+  streamDictionary(dict, path, usageEstablished = true) {
     for (const [name, raw] of dict.getRawEntries()) {
       if (this.visits-- <= 0) {
         this.unknown(IDS, path, "The content object traversal limit was reached.");
         return;
       }
-      this.content([raw], `${path}/${name.slice(0, 64)}`);
+      this.content([raw], `${path}/${name.slice(0, 64)}`, usageEstablished);
     }
   }
-  content(refs, path) {
+  content(refs, path, usageEstablished = true) {
     if (refs.length > pdfa_content_inspection_MAX_VISITS || this.tokens <= 0) {
       this.unknown(IDS, path, "The content stream inspection limit was reached.");
       return;
@@ -64500,7 +64530,20 @@ class PdfAContentInspection {
     const noteToken = (id, status, offset, detail) => {
       this.note(id, status, `${path}, dekodiertes Byte ${offset}`, detail);
     };
-    const scanned = inspectPdfAInlineImageFilters(data, this.tokens, token => inspectPdfAHexString(token, noteToken), noteToken);
+    let depth = 0;
+    const scanned = inspectPdfAInlineImageFilters(data, this.tokens, token => inspectPdfAHexString(token, noteToken), noteToken, (operator, offset) => {
+      if (!EvaluatorPreprocessor.opMap[operator]) {
+        noteToken(DEFINED_OPERATORS, usageEstablished ? "fail" : "unknown", offset, usageEstablished ? `Undefined PDF content operator ${JSON.stringify(operator)}.` : `The use of a resource with operator ${JSON.stringify(operator)} could not be established.`);
+      } else {
+        noteToken(DEFINED_OPERATORS, "pass", offset, "Defined PDF content operator.");
+      }
+      if (operator === "q") {
+        depth++;
+        noteToken(GRAPHICS_STACK, depth > MAX_GRAPHICS_STACK ? "fail" : "pass", offset, `Graphics-state save at depth ${depth}; the maximum is ${MAX_GRAPHICS_STACK}.`);
+      } else if (operator === "Q") {
+        depth = Math.max(0, depth - 1);
+      }
+    });
     this.tokens -= scanned.tokens;
     this.counts.inlineImages += scanned.images;
     const {
@@ -64525,8 +64568,8 @@ class PdfAContentInspection {
     };
   }
 }
-function inspectPdfAContent(xref, trusted) {
-  const inspection = new PdfAContentInspection(xref);
+function inspectPdfAContent(xref, trusted, usedForms = new Set()) {
+  const inspection = new PdfAContentInspection(xref, usedForms);
   if (trusted && !xref.encrypt) {
     inspection.visit(xref.trailer.getRaw("Root"), "/Root", 0);
   } else {
@@ -70301,6 +70344,7 @@ class ColorInspection {
     this.pageNodes = new Set();
     this.resourceNodes = new Set();
     this.forms = new Set();
+    this.usedForms = new Set();
     this.output = null;
     this.pageUse = null;
     this.transparency = new TransparencyInspection(this, pdfa_color_inspection_UNKNOWN);
@@ -70685,6 +70729,7 @@ class ColorInspection {
       return;
     }
     const entry = this.get(obj.dict, "Resources");
+    this.usedForms.add(obj.dict.objId || obj);
     const local = pdfa_color_inspection_absent(entry) ? state?.pageResources : entry;
     state ??= this.initialState(local, null);
     await this.resources(local, pdfa_color_inspection_at(path, "Resources"));
@@ -71053,7 +71098,8 @@ async function inspectPdfAGraphics(xref, trusted) {
   }
   return {
     colors: inspection.finish(),
-    transparency: inspection.transparency.finish()
+    transparency: inspection.transparency.finish(),
+    usedForms: inspection.usedForms
   };
 }
 
@@ -74484,15 +74530,16 @@ class PDFDocument {
       pdfXRef: trusted ? this.xref : null
     });
     const document = inspectPdfADocument(this.xref, trusted);
-    const content = inspectPdfAContent(this.xref, trusted);
     const names = inspectPdfANames(this.xref, trusted);
     const metadata = inspectPdfAMetadata(this.xref, trusted);
     const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
     const fonts = await inspectPdfAFonts(this.xref, trusted);
     const {
       colors,
-      transparency
+      transparency,
+      usedForms
     } = await inspectPdfAGraphics(this.xref, trusted);
+    const content = inspectPdfAContent(this.xref, trusted, usedForms);
     if (!trusted) {
       return {
         version: 1,
@@ -79324,7 +79371,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.187";
+    const workerVersion = "6.4.188";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

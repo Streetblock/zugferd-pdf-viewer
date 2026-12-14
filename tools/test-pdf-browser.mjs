@@ -11,6 +11,7 @@ import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from '../tests/pdfa-form-cases.mjs';
+import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from '../tests/pdfa-operator-cases.mjs';
 import { makePdfaMetadataStreamCases, makePdfaMetadataStreamReferenceCases } from '../tests/pdfa-metadata-stream-cases.mjs';
 import {
     makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases,
@@ -50,6 +51,8 @@ const invalidXrefEol = Buffer.from(Buffer.from(makePdf(xml)).toString('latin1').
 const catalogRequirements = makePdfaDocumentReferenceCases(xml).find(({ file }) => file === 'catalog-requirements.pdf');
 const formCases = makePdfaFormReferenceCases(xml);
 const wrongButtonAppearance = formCases.find(({ file }) => file === 'form-button-inherited-type-stream.pdf');
+const operatorCases = makePdfaOperatorReferenceCases(xml);
+const unknownCompatibilityOperator = operatorCases.find(({ file }) => file === 'operators-unknown-bx-ex.pdf');
 const metadataCases = makePdfaMetadataStreamReferenceCases(xml);
 const optionalContentCases = makePdfaOptionalContentReferenceCases(xml);
 const layerOrderCases = makePdfaOptionalContentOrderReferenceCases(xml);
@@ -85,6 +88,7 @@ const cases = [
         'fail', 'pass', 'pass', '6.5.1-1'],
     [catalogRequirements.file, catalogRequirements.bytes, 'fail', 'pass', 'pass', '6.11-1'],
     [wrongButtonAppearance.file, wrongButtonAppearance.bytes, 'fail', 'pass', 'pass', '6.3.3-3'],
+    [unknownCompatibilityOperator.file, unknownCompatibilityOperator.bytes, 'fail', 'pass', 'pass', '6.2.2-1'],
     [missingMetadata.file, missingMetadata.bytes, 'fail', 'pass', 'fail', '6.6.2.1-1'],
     [forbiddenLayerState.file, forbiddenLayerState.bytes, 'fail', 'pass', 'pass', '6.9-4'],
     [missingLayerOrderGroup.file, missingLayerOrderGroup.bytes, 'fail', 'pass', 'pass', '6.9-3'],
@@ -296,6 +300,8 @@ try {
         ...makePdfaDocumentCases(xml),
         ...makePdfaFormCases(xml),
         ...formCases,
+        ...makePdfaOperatorCases(xml),
+        ...operatorCases,
         ...makePdfaMetadataStreamCases(xml),
         ...metadataCases,
         ...makePdfaOptionalContentCases(xml),
