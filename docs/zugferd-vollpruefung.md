@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-182 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+206 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -235,6 +235,27 @@ Vergleichsfälle liefern in beiden Regeln übereinstimmende Befunde.
 [veraPDF-Operatorregeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-622-1) ·
 [PDF Association, TechNote 0010 A004](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=5) ·
 [A010 zu unreferenzierten Ressourcen](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=14)
+
+Regel `6.1.13-11` verlangt je Achse eine Ausdehnung von mindestens
+3 und höchstens 14.400 PDF-Einheiten für `MediaBox`, `CropBox`,
+`BleedBox`, `TrimBox` und `ArtBox`. Der Worker prüft die
+deklarierten Ausdehnungen vor Anzeigezuschnitt, Rotation und
+Umrechnung durch `/UserUnit`. Nur `MediaBox` und `CropBox` werden
+im Seitenbaum geerbt. Die Standardwerte der übrigen Rahmen entsprechen
+dem jeweils bereits geprüften Rahmen. Nicht zuverlässig bestimmbare
+Rahmen lassen den Befund offen.
+
+Der Worker löst auch einzeln referenzierte Koordinaten auf und
+vergleicht die Dezimaldarstellung der vom PDF-Parser gelieferten Werte.
+Damit vermeidet er Rundungsfehler bei der Subtraktion an den Grenzen.
+Der Vergleich beruht auf der numerischen Präzision des Parsers.
+Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen die Regel. Die 24 neuen
+Vergleichsfälle liefern übereinstimmende Befunde. Zusätzliche
+Gegenproben dokumentieren Unterschiede bei Dezimalgrenzen, einzeln
+referenzierten Koordinaten und nicht sicher auflösbaren Werten.
+[ISO 19005-3, § 6.1.13](https://cdn.standards.iteh.ai/samples/57229/c82288be2ba4477380a07c31c3818eef/ISO-19005-3-2012.pdf#page=14) ·
+[ISO 32000-1, Tabelle 30](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=85) ·
+[veraPDF-Seitenrahmenregel](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-11)
 
 Regel `6.2.2-2` prüft die lokale Definition benannter Schriften,
 XObjects, Grafikzustände, Farbräume, Muster, Schattierungen und
@@ -357,13 +378,13 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 97 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 21 |
+| Dateistruktur (6.1) | 27 | 22 |
 | Grafik, Farben und Schriften (6.2) | 58 | 16 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
@@ -372,8 +393,7 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
 In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
-Grenzwerte für Objektanzahl, Farbmittel, CID-Werte und
-Seitenrahmen offen.
+Grenzwerte für Objektanzahl, Farbmittel und CID-Werte offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
 

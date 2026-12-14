@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 182 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 206 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -447,6 +447,9 @@ Die drei getrennten Prüfzeilen bedeuten:
   und höchstens 28 verschachtelte `q`/`Q`-Paare. Mehrere
   `/Contents`-Teile einer Seite teilen sich den Grafikzustand. Ein
   Form-XObject hat eine eigene Zählung.
+  Regel `6.1.13-11` prüft die fünf Seitenrahmen auf 3 bis 14.400
+  PDF-Einheiten pro Achse. Die Prüfung verwendet die deklarierten Maße
+  und berücksichtigt den geerbten `/MediaBox`- und `/CropBox`-Wert.
   Regel `6.2.2-2` prüft die lokale Zuordnung referenzierter Ressourcen,
   etwa einer Schrift unter `/Resources/Font` und eines Bilds unter
   `/Resources/XObject`. Bei gemeinsam genutzten Inhaltsströmen wird

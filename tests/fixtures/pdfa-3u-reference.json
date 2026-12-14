@@ -1275,6 +1275,174 @@
       "compliant": false,
       "referenceFailures": ["6.2.2-2"],
       "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "page-box-defaults.pdf",
+      "sha256": "e0380ba735f159e2848f73e702be5a9d85cf8a85908db520bfbc8d0dd4151fec",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-minimum.pdf",
+      "sha256": "31a421b7edb3cde17d2ab6bd3efa54f91eb6a1f52eeb04f6482f0b2398cb6ca2",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-maximum.pdf",
+      "sha256": "9d712608748b59ccec616ea924f09f27fe8ad2d89ecb0cf82e1e5ed76dbb3740",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-width-below-minimum.pdf",
+      "sha256": "90fc5e3dc964d1b6ba5b4738e3c8fbda35782147ba0779db697d0380baff911d",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-height-below-minimum.pdf",
+      "sha256": "8bbc3887eee3ea7d7fcae3fd33eeacb61e9abdeff24459054668fd28d19c072d",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-width-above-maximum.pdf",
+      "sha256": "ffd641cc65cc5c4007b76bc36c8e223955cc9e32f7bb5d2acf4f30ba75a29287",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-height-above-maximum.pdf",
+      "sha256": "d54ea9a24bc87e96a9a1b16235d344265c554dc9d7ca0b8ffbc142c876e7f94b",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-all-five.pdf",
+      "sha256": "f34561547a50002d807727349c0ce1dd401d48828e5e331219d24191e8292c4b",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-crop-too-small.pdf",
+      "sha256": "9fe75de6df7c30534e61e3a2f1b2ef0ba5c82bac302b22a1721719878c7d5484",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-bleed-too-small.pdf",
+      "sha256": "7c8496f8d2e047cbb724ba760926e2dc0f5b132d5f46806a8765ef4d8e29fe6b",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-trim-too-small.pdf",
+      "sha256": "322e92f825a85824cea830660b9acf7da519afa40ba93168380605f695518d07",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-art-too-small.pdf",
+      "sha256": "914e7b037ab6181e84c368c74c6164f689867f905ee697e88651dab9bb3b3903",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-visible-crop-edge.pdf",
+      "sha256": "56f051edb246b832cbc168157ee4e39a4e68069971317a49caea096a7c2626f7",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-oversized-bleed-outside-media.pdf",
+      "sha256": "e8f35763d1cf5f1d7227d196454e6e7a956f296afe196f1a8fe9b81adcfeb0b9",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-inherited-media.pdf",
+      "sha256": "71d5b091dc5ca30c292de1a23dc8468202e1be1e01a0de38c5f9c28219e0c722",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-inherited-crop.pdf",
+      "sha256": "b8d8756b6b13d27282c8cca1310eff1b10d9c03b3993b9cec0780c83f46ac8d2",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-explicit-crop-overrides-parent.pdf",
+      "sha256": "ca39a2581f2a3521b6e230973cf3be54ec5fb46f7929619a9adbf9ddfbff92af",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-null-crop-inherits.pdf",
+      "sha256": "257f501a04c58785ccc113d20fbf6cefea4d0c56c9f8bcafd3c6a34f4a85131e",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-noninheritable-paper-boxes.pdf",
+      "sha256": "fa01e8d0a3f197cd2dd8b20043cab2cfc13077492750096f609217defa38ec48",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-indirect-array.pdf",
+      "sha256": "7db972ccb0df645c0003c2ebb1b175ace9e857a7ecfd519b61fb239565538b9d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-inverted-negative-origins.pdf",
+      "sha256": "e1cd285f24e0d2cb50c10e41562548b65dcc1473c7e05b12dfc5d96e36cad3fe",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-with-userunit-at-limits.pdf",
+      "sha256": "345a487f90d68d2fac4abf071985fadc1b7f4927cacdfaa29b4d73eb64e55e8b",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.1.13-11": "pass" }
+    },
+    {
+      "file": "page-box-userunit-does-not-rescale.pdf",
+      "sha256": "7bd166d4085dd3b6f1961183828d0a2981c61a871e2009c6fff19baffccb67b1",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "page-box-known-violation-and-unreadable.pdf",
+      "sha256": "df196794e11071f2525ed36bc0e6864bf2fa3a8405cb27186d38d4ae503cd67f",
+      "compliant": false,
+      "referenceFailures": ["6.1.13-11"],
+      "rules": { "6.1.13-11": "fail" }
     }
   ]
 }

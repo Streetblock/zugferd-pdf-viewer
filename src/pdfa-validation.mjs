@@ -44,6 +44,7 @@ const xrefRules = [
 const documentRules = [
     { id: 'PDF-CATALOG', specification: PDF_SPEC, clause: '7.7.2', label: 'Dokumentkatalog und Verweis auf den Seitenbaum' },
     { id: 'PDF-PAGE-TREE', specification: PDF_SPEC, clause: '7.7.3', label: 'Seitenbaum mit Kind- und Elternverweisen sowie Seitenanzahl' },
+    { id: '6.1.13-11', clause: '6.1.13', label: 'Seitenrahmen von 3 bis 14.400 PDF-Einheiten je Achse' },
     { id: 'PDF-ANNOTATION', specification: PDF_SPEC, clause: '12.5.2', label: 'Anmerkungsverweise und Anmerkungsdictionaries' },
     { id: '6.3.1-1', clause: '6.3.1', label: 'Zulässige Anmerkungstypen' },
     { id: '6.3.2-1', clause: '6.3.2', label: 'Erforderliche Flags an Anmerkungen' },
