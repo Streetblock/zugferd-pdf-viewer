@@ -16,6 +16,7 @@ import { makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-b
 import { makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import {
     makePdfaCMapReferenceCases,
+    makePdfaEncodingReferenceCases,
     makePdfaFontFixture,
     makePdfaUnicodeCases,
     makePdfaUnicodeRangeCases,
@@ -60,6 +61,7 @@ const cases = {
     ...Object.fromEntries(makePdfaUnicodeRangeCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaUnicodeValueCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaCMapReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
+    ...Object.fromEntries(makePdfaEncodingReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaIdentificationPrefixCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaDocumentReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),
     ...Object.fromEntries(makePdfaFormReferenceCases(invoice).map(({ file, bytes }) => [file, bytes])),

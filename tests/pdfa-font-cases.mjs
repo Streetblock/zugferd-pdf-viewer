@@ -49,7 +49,7 @@ end`;
 }
 
 function addCidFont(entries, {
-    mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
+    mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects, cidEncoding,
 }) {
     const mappings = unicodeMappings === undefined
         ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
@@ -57,7 +57,7 @@ function addCidFont(entries, {
     const characters = mappings?.map(([code, value]) => `<${code}> <${value}>`).join('\n');
     const map = unicodeCMap ?? (mappings === null ? null : cidToUnicode(`${mappings.length} beginbfchar\n${characters}\nendbfchar`));
     const toUnicode = map === null ? '' : ' /ToUnicode 15 0 R';
-    entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding /Identity-H /DescendantFonts [10 0 R]${toUnicode} >>`);
+    entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding ${cidEncoding} /DescendantFonts [10 0 R]${toUnicode} >>`);
     entries.set(10, '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /PdfaTest '
         + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 11 0 R /DW 600 '
         + '/CIDToGIDMap ' + (mappedGlyph === undefined ? '/Identity' : '12 0 R') + ' >>');
@@ -90,8 +90,16 @@ export function makePdfaFontFixture(xml, {
     unicodeCMap,
     unicodeDictionary = '',
     unicodeExtraObjects = [],
+    cidEncoding = '/Identity-H',
+    cidEncodingCMap,
+    cidEncodingDictionary = '',
+    simpleEncoding = '/WinAnsiEncoding',
+    type3Glyph = 'A',
+    type3Code = 65,
+    type3Encoding = `<< /Type /Encoding /Differences [${type3Code} /${type3Glyph}] >>`,
 } = {}) {
-    const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>` : '(A)';
+    const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>`
+        : font === 'type3' && type3Code !== 65 ? `<${type3Code.toString(16).padStart(2, '0')}>` : '(A)';
     const text = content ?? `BT /F1 12 Tf ${mode ? mode + ' Tr ' : ''}20 100 Td ${glyph} Tj ET`;
     const gray = '/ColorSpace << /DefaultGray [/CalGray << /WhitePoint [0.95047 1 1.08883] >>] >>';
     const resources = `<< /Font << /F1 ${missingResource ? 99 : 9} 0 R >> ${gray} >>`;
@@ -113,13 +121,29 @@ export function makePdfaFontFixture(xml, {
     if (font === 'cid') {
         addCidFont(entries, {
             mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
+            cidEncoding,
         });
+        if (cidEncodingCMap) {
+            entries.set(16, stream(cidEncodingCMap, '/Type /CMap /CMapName /PdfaEncoding '
+                + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>'
+                + (cidEncodingDictionary ? ' ' + cidEncodingDictionary : ''), compressed));
+        }
     } else if (font === 'type3') {
+        const toUnicode = unicodeCMap ? ' /ToUnicode 15 0 R' : '';
         entries.set(9, '<< /Type /Font /Subtype /Type3 /Name /PdfaTest3 /FontBBox [0 0 520 700] '
-            + '/FontMatrix [0.001 0 0 0.001 0 0] /Encoding << /Type /Encoding /Differences [65 /A] >> '
-            + '/FirstChar 65 /LastChar 65 /Widths [600] /Resources << >> /CharProcs << '
-            + (missingCharProc ? '' : '/A 12 0 R') + ' >> >>');
+            + `/FontMatrix [0.001 0 0 0.001 0 0] /Encoding ${type3Encoding} `
+            + `/FirstChar ${type3Code} /LastChar ${type3Code} /Widths [600] /Resources << >> /CharProcs << `
+            + (missingCharProc ? '' : `/${type3Glyph} 12 0 R`) + ' >>' + toUnicode + ' >>');
         if (!missingCharProc) entries.set(12, stream('600 0 0 0 520 700 d1 0 0 520 700 re f'));
+        if (unicodeCMap) entries.set(15, stream(unicodeCMap, unicodeDictionary, compressed));
+    } else if (font === 'simple') {
+        const toUnicode = unicodeCMap ? ' /ToUnicode 15 0 R' : '';
+        entries.set(9, `<< /Type /Font /Subtype /TrueType /BaseFont /PdfaTest /Encoding ${simpleEncoding} `
+            + '/FirstChar 65 /LastChar 65 /Widths [600] /FontDescriptor 11 0 R' + toUnicode + ' >>');
+        entries.set(11, '<< /Type /FontDescriptor /FontName /PdfaTest /Flags 32 /FontBBox [0 0 520 700] '
+            + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 13 0 R >>');
+        entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
+        if (unicodeCMap) entries.set(15, stream(unicodeCMap, unicodeDictionary, compressed));
     } else {
         entries.set(9, standardFont);
     }
@@ -191,6 +215,121 @@ function bfchar(...rows) {
 
 function bfrange(...rows) {
     return `${rows.length} beginbfrange\n${rows.join('\n')}\nendbfrange`;
+}
+
+const simpleCodespace = '1 begincodespacerange\n<00> <FF>\nendcodespacerange';
+const variableCodespace = '2 begincodespacerange\n<01> <7F>\n<0000> <00FF>\nendcodespacerange';
+const longCodespace = '1 begincodespacerange\n<80000000> <FFFFFFFF>\nendcodespacerange';
+
+function cidEncodingMap(codespace, sections, names) {
+    return cidToUnicode(sections, { name: 'PdfaEncoding', codespace, ...names })
+        .replace('/Ordering (UCS)', '/Ordering (Identity)')
+        .replace('/CMapType 2', '/CMapType 1');
+}
+
+function makeEncodingCases(xml) {
+    const simpleMap = (...rows) => cidToUnicode(bfchar(...rows), { codespace: simpleCodespace });
+    const variableEncoding = cidEncodingMap(variableCodespace, '2 begincidchar\n<01> 1\n<0001> 2\nendcidchar');
+    const distinctCodespace = '2 begincodespacerange\n<00> <7F>\n<8100> <81FF>\nendcodespacerange';
+    const distinctEncoding = cidEncodingMap(distinctCodespace, '2 begincidchar\n<41> 1\n<8101> 2\nendcidchar');
+    const variable = (text, ...rows) => ({
+        font: 'cid', cidEncoding: '16 0 R', cidEncodingCMap: variableEncoding,
+        content: `BT /F1 12 Tf <${text}> Tj ET`,
+        unicodeCMap: cidToUnicode(bfchar(...rows), { codespace: variableCodespace }),
+    });
+    const distinct = (text, ...rows) => ({
+        font: 'cid', cidEncoding: '16 0 R', cidEncodingCMap: distinctEncoding, compressed: true,
+        content: `BT /F1 12 Tf <${text}> Tj ET`,
+        unicodeCMap: cidToUnicode(bfchar(...rows), { codespace: distinctCodespace }),
+    });
+    const threeByteCodespace = '1 begincodespacerange\n<820000> <82FFFF>\nendcodespacerange';
+    const threeByteParent = cidEncodingMap(threeByteCodespace, '1 begincidchar\n<820001> 1\nendcidchar',
+        { name: 'PdfaEncodingParent' });
+    const inheritedEncoding = parent => ({
+        font: 'cid', cidEncoding: '16 0 R', cidEncodingDictionary: `/UseCMap ${parent}`,
+        cidEncodingCMap: cidEncodingMap('', '1 begincidchar\n<820002> 2\nendcidchar',
+            { parentName: 'PdfaEncodingParent' }),
+        unicodeExtraObjects: [[17, stream(threeByteParent, '/Type /CMap /CMapName /PdfaEncodingParent '
+            + '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>')]],
+        content: 'BT /F1 12 Tf <820001820002> Tj ET',
+        unicodeCMap: cidToUnicode(bfchar('<820001> <0041>', '<820002> <0020>'), { codespace: threeByteCodespace }),
+    });
+    const cases = [
+        ['encoding-winansi-fallback.pdf', { font: 'simple' }, 'pass', 'pass'],
+        ['encoding-macroman-fallback.pdf', { font: 'simple', simpleEncoding: '/MacRomanEncoding' }, 'pass', 'pass'],
+        ['encoding-simple-to-unicode.pdf', { font: 'simple', unicodeCMap: simpleMap('<41> <0042>') }, 'pass', 'pass'],
+        ['encoding-simple-forbidden.pdf', { font: 'simple', unicodeCMap: simpleMap('<41> <FEFF>') }, 'pass', 'fail'],
+        ['encoding-simple-unused-forbidden.pdf', {
+            font: 'simple', unicodeCMap: simpleMap('<41> <0041>', '<42> <FFFE>'),
+        }, 'pass', 'pass'],
+        ['encoding-simple-fallback-for-missing-entry.pdf', {
+            font: 'simple', unicodeCMap: simpleMap('<42> <0042>'),
+        }, 'pass', 'pass'],
+        ['encoding-type3-agl-differences.pdf', { font: 'type3' }, 'pass', 'pass'],
+        ['encoding-type3-agl-multicodepoint.pdf', { font: 'type3', type3Glyph: 'lamedholam' }, 'pass', 'pass'],
+        ['encoding-type3-renderer-only-glyph.pdf', { font: 'type3', type3Glyph: 'radicalbig' }, 'fail', 'pass'],
+        ['encoding-type3-macexpert-fallback.pdf', {
+            font: 'type3', type3Code: 0x56, type3Glyph: 'ff', type3Encoding: '/MacExpertEncoding',
+        }, 'pass', 'pass'],
+        ['encoding-type3-base-with-local-differences.pdf', {
+            font: 'type3', type3Glyph: 'PrivateGlyph',
+            type3Encoding: '<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [65 /PrivateGlyph] >>',
+        }, 'fail', 'pass'],
+        ['encoding-type3-unmapped-differences.pdf', { font: 'type3', type3Glyph: 'PrivateGlyph' }, 'fail', 'pass'],
+        ['encoding-type3-to-unicode.pdf', {
+            font: 'type3', type3Glyph: 'PrivateGlyph', unicodeCMap: simpleMap('<41> <0041>'),
+        }, 'pass', 'pass'],
+        ['encoding-type3-missing-used-code.pdf', {
+            font: 'type3', type3Glyph: 'PrivateGlyph', unicodeCMap: simpleMap('<42> <0042>'),
+        }, 'fail', 'pass'],
+        ['encoding-type3-forbidden-invisible.pdf', {
+            font: 'type3', type3Glyph: 'PrivateGlyph', mode: 3, unicodeCMap: simpleMap('<41> <0000>'),
+        }, 'pass', 'fail'],
+        ['encoding-cid-variable-width.pdf', variable('010001', '<01> <0041>', '<0001> <0020>'), 'pass', 'pass'],
+        ['encoding-cid-variable-width-forbidden.pdf', variable('010001', '<01> <0041>', '<0001> <FFFE>'), 'pass', 'fail'],
+        ['encoding-cid-variable-width-missing.pdf', variable('010001', '<01> <0041>'), 'fail', 'pass'],
+        ['encoding-cid-variable-unused-forbidden.pdf', variable('01', '<01> <0041>', '<0001> <FFFE>'), 'pass', 'pass'],
+        ['encoding-cid-truncated-code.pdf', variable('0100', '<01> <0041>', '<0001> <FFFE>'), 'unknown', 'unknown'],
+        ['encoding-cid-variable-distinct.pdf', distinct('418101', '<41> <0041>', '<8101> <0020>'), 'pass', 'pass'],
+        ['encoding-cid-variable-distinct-forbidden.pdf', distinct('418101', '<41> <0041>', '<8101> <FFFE>'), 'pass', 'fail'],
+        ['encoding-cid-variable-distinct-missing.pdf', distinct('418101', '<41> <0041>'), 'fail', 'pass'],
+        ['encoding-cid-three-byte-inherited.pdf', inheritedEncoding('17 0 R'), 'pass', 'pass'],
+        ['encoding-cid-unresolved-parent.pdf', inheritedEncoding('99 0 R'), 'unknown', 'unknown'],
+        ['encoding-cid-four-byte-code.pdf', {
+            font: 'cid', cidEncoding: '16 0 R',
+            cidEncodingCMap: cidEncodingMap(longCodespace, '1 begincidrange\n<80000001> <80000002> 1\nendcidrange'),
+            content: 'BT /F1 12 Tf <8000000180000002> Tj ET',
+            unicodeCMap: cidToUnicode(bfrange('<80000001> <80000002> [<0041> <0020>]'), { codespace: longCodespace }),
+        }, 'pass', 'pass'],
+        ['encoding-simple-unsupported-source-width.pdf', {
+            font: 'simple', unicodeCMap: cidToUnicode(bfchar('<0041> <0041>')),
+        }, 'unknown', 'unknown'],
+    ];
+    return cases.map(([file, options, coverage, value]) => ({
+        name: file,
+        file,
+        profile: '3u',
+        bytes: makePdfaFontFixture(xml, { conformance: 'U', ...options }),
+        expect: { [unicodeCoverageRule]: coverage, [unicodeValueRule]: value },
+    }));
+}
+
+// veraPDF 1.30.2 conflates source codes of different widths when their
+// numeric values match, and rejects the four-byte example below.
+const referenceEncodingDifferences = new Set([
+    'encoding-cid-variable-width-missing.pdf',
+    'encoding-cid-variable-unused-forbidden.pdf',
+    'encoding-cid-truncated-code.pdf',
+    'encoding-cid-four-byte-code.pdf',
+    'encoding-cid-unresolved-parent.pdf',
+    'encoding-simple-unsupported-source-width.pdf',
+]);
+export function makePdfaEncodingReferenceCases(xml) {
+    return makeEncodingCases(xml).filter(({ file }) => !referenceEncodingDifferences.has(file));
+}
+
+export function makePdfaEncodingBoundaryCases(xml) {
+    return makeEncodingCases(xml).filter(({ file }) => referenceEncodingDifferences.has(file));
 }
 
 function cmapObject(sections, { name = 'Parent', parentName, parentRef = '', codespace, compressed = false } = {}) {

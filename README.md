@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 220 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 241 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -738,9 +738,14 @@ explizite ToUnicode-CMaps mit `codespacerange`, `bfchar` und `bfrange`. Fehlt be
 Adobe/Identity-Sammlung eine notwendige Zuordnung, meldet der Worker einen
 Fehler. Der Worker übernimmt eingebettete Basis-CMaps über `/UseCMap`.
 Lokale Einträge überschreiben geerbte Werte. Innerhalb einer CMap gilt
-für denselben Quellcode die spätere Definition. Bei anderen
-Zeichenkodierungen, unauflösbaren Basiskarten oder Quellbereichen über
-eine Bytegrenze bleibt der Befund offen.
+für denselben Quellcode die spätere Definition. Einfache Schriften
+werden mit ein Byte breiten ToUnicode-Codes geprüft. Als Unicode-Quelle
+können dort auch die PDF-Standardkodierungen oder nachvollziehbare
+Glyphennamen dienen. Eingebettete `/Encoding`-CMaps von Type-0-Schriften
+liefern die Codegrenzen für ein bis vier Byte breite Codes. Unauflösbare
+Basiskarten und nicht belegbare Kodierungen lassen den Befund offen.
+Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten
+[BSD-Lizenz](vendor/pdfjs/ADOBE-GLYPH-LIST.LICENSE).
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
 auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.

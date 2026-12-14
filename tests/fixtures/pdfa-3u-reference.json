@@ -1541,6 +1541,153 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
       "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-winansi-fallback.pdf",
+      "sha256": "5eb82dd82350d3341986c34f15ecf29e1cb53ae6dc81f9dcd9349b427fcb506d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-macroman-fallback.pdf",
+      "sha256": "517f456ebf32e5929bab15f9d8205ae83b05afff64a16e451a775544ec62743d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-simple-to-unicode.pdf",
+      "sha256": "0c8b10592d70c7e25f3563aad0ddaf7e6dbee94f22f7a2389aff2ba7d4b5101f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-simple-forbidden.pdf",
+      "sha256": "5c1f83dcaff7972d525f0287e314563f75a95841cca977c18fe4df112febb480",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "encoding-simple-unused-forbidden.pdf",
+      "sha256": "32bb29ad10772c8e6c791ca63bd4f419f922adeac48543c3ecbaedfad24ef34d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-simple-fallback-for-missing-entry.pdf",
+      "sha256": "ac1635dc25e1470573107bb9bb9ab2e9cc73a8037393b9870f68cb3387e65aed",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-agl-differences.pdf",
+      "sha256": "6c9c3b9fe1f50a6bb8222da2c6887ad048c2a36cd1d5fba73b8ceb5e71a90b23",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-macexpert-fallback.pdf",
+      "sha256": "e77fbf492538c57b1848f8d57aa33da7fc27cc02a6e2e71c91383d948a27ea10",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-base-with-local-differences.pdf",
+      "sha256": "d889278dd58dc7f9c9a1509c83e60b3e29bd1035f7a930f311b5362d03ba21fb",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-unmapped-differences.pdf",
+      "sha256": "ede391adec483b8437297108f238e8e654d4883da4da0c22820e53c16c12ed00",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-to-unicode.pdf",
+      "sha256": "3d32b895fc197ebbbd3cae53665dd803c069f76f1e1e823f30af1aaa8e43fba1",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-missing-used-code.pdf",
+      "sha256": "297170be453244e5c527c8ad29fb5bec1fe25e8f0e5cbb95a26a53b5a442df68",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-forbidden-invisible.pdf",
+      "sha256": "b01f552205c3b7218798dc0e248be5d544a4ca065a751724773ff044291f9458",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "encoding-cid-variable-width.pdf",
+      "sha256": "c68f73ed81a7cd045c7ae69ccaf4e4e73537d1b2e0e8171309b2461a92492527",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-cid-variable-width-forbidden.pdf",
+      "sha256": "0ca5131be63eadd0ec3abd89f2cf70b182e6025c30a1faf53ec0e487239f2807",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "encoding-cid-variable-distinct.pdf",
+      "sha256": "e16087aebfe71721950293062ea1c497d455224801a875412dfdc5bd229a6952",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-cid-variable-distinct-forbidden.pdf",
+      "sha256": "a34c767615bcaeccab7712dee73eef1303bf1d3f59ba2e1250d2990ec1a100a9",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "encoding-cid-variable-distinct-missing.pdf",
+      "sha256": "e447aa367c8482f609722a24880d6527f74927acda30369ccd64bbe4aff6b5e2",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-agl-multicodepoint.pdf",
+      "sha256": "8e4f9e35201563b4a8efb0061e9734671fcd54faca10599bfb1eb0ac7dacf52d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-type3-renderer-only-glyph.pdf",
+      "sha256": "8dfb79591ecf186c6c0f99ae5d6fcb9f5291d3fb21bcd2951a18fc89d443348c",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "encoding-cid-three-byte-inherited.pdf",
+      "sha256": "abe3d37e7b62b9d76e1ed157da1724dd9e9d40197af02c160af92dc0dae202b8",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.3.3-3"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
 import {
-    makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaFontCases,
+    makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
+    makePdfaEncodingReferenceCases, makePdfaFontCases,
     makePdfaFontFixture, makePdfaUnicodeCases, makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
 } from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
@@ -111,5 +112,20 @@ test('Incomplete or malformed CMaps leave Unicode mapping open', async () => {
         const report = await validatePdfA(input, { profile: '3u' });
         assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, 'unknown', section);
         assert.equal(report.rules.find(rule => rule.id === unicodeValuesRule)?.status, 'unknown', section);
+    }
+});
+
+test('PDF/A resolves Unicode using simple and non-Identity composite font encodings', async t => {
+    const cases = [...makePdfaEncodingReferenceCases(xml), ...makePdfaEncodingBoundaryCases(xml)];
+    for (const { name, bytes, expect } of cases) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                const finding = report.rules.find(rule => rule.id === id);
+                assert.equal(finding?.status, status, JSON.stringify(finding));
+                if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
+            }
+            if (Object.values(expect).includes('fail')) assert.equal(report.status, 'invalid');
+        });
     }
 });

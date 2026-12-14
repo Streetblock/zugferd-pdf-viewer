@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.191
- * pdfjsBuild = bb7179367
+ * pdfjsVersion = 6.4.192
+ * pdfjsBuild = e0738ec57
  */
 /******/ var __webpack_modules__ = ({
 
@@ -18610,7 +18610,14 @@ function getEncoding(encodingName) {
 
 ;// ./src/core/glyphlist.js
 
-const getGlyphsUnicode = getLookupTableFactory(function (t) {
+
+
+
+
+
+
+
+const getBaseGlyphsUnicode = getLookupTableFactory(function (t) {
   t.A = 0x0041;
   t.AE = 0x00c6;
   t.AEacute = 0x01fc;
@@ -22822,6 +22829,14 @@ const getGlyphsUnicode = getLookupTableFactory(function (t) {
   t.zstroke = 0x01b6;
   t.zuhiragana = 0x305a;
   t.zukatakana = 0x30ba;
+});
+const RENDERING_ALIASES = new Set(["angbracketleft", "angbracketright", "circlecopyrt", "controlNULL", "f_f", "f_f_i", "f_f_l", "f_i", "f_l", "planckover2pi", "planckover2pi1"]);
+const MULTI_SCALAR_GLYPH_NAMES = new Set(["dalethatafpatah", "dalethatafpatahhebrew", "dalethatafsegol", "dalethatafsegolhebrew", "dalethiriq", "dalethiriqhebrew", "daletholam", "daletholamhebrew", "daletpatah", "daletpatahhebrew", "daletqamats", "daletqamatshebrew", "daletqubuts", "daletqubutshebrew", "daletsegol", "daletsegolhebrew", "daletsheva", "daletshevahebrew", "dalettsere", "dalettserehebrew", "finalkafqamats", "finalkafqamatshebrew", "finalkafsheva", "finalkafshevahebrew", "hamzadammaarabic", "hamzadammatanarabic", "hamzafathaarabic", "hamzafathatanarabic", "hamzalowkasraarabic", "hamzalowkasratanarabic", "hamzasukunarabic", "lamedholam", "lamedholamdagesh", "lamedholamdageshhebrew", "lamedholamhebrew", "lammeemjeeminitialarabic", "lammeemkhahinitialarabic", "noonhehinitialarabic", "qofhatafpatah", "qofhatafpatahhebrew", "qofhatafsegol", "qofhatafsegolhebrew", "qofhiriq", "qofhiriqhebrew", "qofholam", "qofholamhebrew", "qofpatah", "qofpatahhebrew", "qofqamats", "qofqamatshebrew", "qofqubuts", "qofqubutshebrew", "qofsegol", "qofsegolhebrew", "qofsheva", "qofshevahebrew", "qoftsere", "qoftserehebrew", "rehyehaleflamarabic", "reshhatafpatah", "reshhatafpatahhebrew", "reshhatafsegol", "reshhatafsegolhebrew", "reshhiriq", "reshhiriqhebrew", "reshholam", "reshholamhebrew", "reshpatah", "reshpatahhebrew", "reshqamats", "reshqamatshebrew", "reshqubuts", "reshqubutshebrew", "reshsegol", "reshsegolhebrew", "reshsheva", "reshshevahebrew", "reshtsere", "reshtserehebrew", "shaddafathatanarabic", "tchehmeeminitialarabic"]);
+function isAdobeGlyphName(name) {
+  return Object.hasOwn(getBaseGlyphsUnicode(), name) && !RENDERING_ALIASES.has(name) || MULTI_SCALAR_GLYPH_NAMES.has(name);
+}
+const getGlyphsUnicode = getLookupTableFactory(function (t) {
+  Object.assign(t, getBaseGlyphsUnicode());
   t[".notdef"] = 0x0000;
   t.angbracketleftbig = 0x2329;
   t.angbracketleftBig = 0x2329;
@@ -67417,6 +67432,300 @@ async function inspectPdfAXRef(stream, {
   return inspection.finish();
 }
 
+;// ./src/core/pdfa_encoding_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+const pdfa_encoding_inspection_MAX_TOKENS = 20_000;
+const MAX_CODESPACES = 128;
+const MAX_CID = 65_535;
+const MAX_CACHED_CODES = 4096;
+const MAX_CID_LOOKUPS = 2_000_000;
+const CMAP_SECTIONS = new Set(["begincodespacerange", "begincidchar", "begincidrange", "beginnotdefchar", "beginnotdefrange"]);
+function tokenizeCMap(bytes) {
+  const text = bytesToString(bytes);
+  const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|\((?:\\[\s\S]|[^\\()])*\)|<<|>>|<[\da-f\0\t\n\f\r ]+>|\[|\]|[^\0\t\n\f\r <>()%[\]{}]+/giy;
+  const tokens = [];
+  while (lexer.lastIndex < text.length) {
+    const token = lexer.exec(text)?.[0];
+    if (!token || tokens.length >= pdfa_encoding_inspection_MAX_TOKENS) {
+      return null;
+    }
+    if (!/^[\0\t\n\f\r %]/.test(token)) {
+      tokens.push(token);
+    }
+  }
+  return tokens;
+}
+function readCMapCode(token) {
+  if (!token?.startsWith("<") || !token.endsWith(">")) {
+    return null;
+  }
+  const digits = token.slice(1, -1).replaceAll(/[\0\t\n\f\r ]/g, "");
+  const length = digits.length / 2;
+  return Number.isInteger(length) && length >= 1 && length <= 4 && /^[\da-f]+$/i.test(digits) ? {
+    code: parseInt(digits, 16),
+    length
+  } : null;
+}
+function readCMapRange(lowToken, highToken) {
+  const first = readCMapCode(lowToken);
+  const last = readCMapCode(highToken);
+  if (!first || !last || first.length !== last.length) {
+    return null;
+  }
+  const {
+    code: low,
+    length
+  } = first;
+  const {
+    code: high
+  } = last;
+  for (let shift = 0; shift < length * 8; shift += 8) {
+    if ((low >>> shift & 255) > (high >>> shift & 255)) {
+      return null;
+    }
+  }
+  return {
+    low,
+    high,
+    length
+  };
+}
+function codeInCMapRange(code, {
+  low,
+  high,
+  length
+}) {
+  for (let shift = 0; shift < length * 8; shift += 8) {
+    const byte = code >>> shift & 255;
+    if (byte < (low >>> shift & 255) || byte > (high >>> shift & 255)) {
+      return false;
+    }
+  }
+  return true;
+}
+function cmapRangesOverlap(first, second) {
+  for (let i = 1; i <= Math.min(first.length, second.length); i++) {
+    const a = (first.length - i) * 8;
+    const b = (second.length - i) * 8;
+    if ((first.high >>> a & 255) < (second.low >>> b & 255) || (second.high >>> b & 255) < (first.low >>> a & 255)) {
+      return false;
+    }
+  }
+  return true;
+}
+function readCMapName(token) {
+  return /^\/[^/]+$/.test(token ?? "") ? token.slice(1) : null;
+}
+function sourceOffset(code, {
+  low,
+  high,
+  length
+}) {
+  let offset = 0;
+  for (let shift = (length - 1) * 8; shift >= 0; shift -= 8) {
+    const first = low >>> shift & 255;
+    const last = high >>> shift & 255;
+    offset = offset * (last - first + 1) + (code >>> shift & 255) - first;
+  }
+  return offset;
+}
+function makeEncodingLookup(codespaces, mappings, parent, name) {
+  const spacesByLength = [[], [], [], []];
+  for (const space of codespaces) {
+    spacesByLength[space.length - 1].push(space);
+  }
+  const local = new Map();
+  const wide = [[], [], [], []];
+  for (const [index, mapping] of mappings.entries()) {
+    const {
+      low,
+      high,
+      length
+    } = mapping;
+    const prefix = low >>> 8;
+    if (prefix !== high >>> 8) {
+      wide[length - 1].push({
+        ...mapping,
+        index
+      });
+      continue;
+    }
+    const key = length * 0x1000000 + prefix;
+    const bucket = local.get(key) ?? [];
+    bucket.push({
+      ...mapping,
+      index
+    });
+    local.set(key, bucket);
+  }
+  const cache = new Map();
+  let work = MAX_CID_LOOKUPS;
+  const limitReached = Symbol("encoding lookup limit");
+  function lookupCid(code, length) {
+    const key = length * 0x100000000 + code;
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+    const bucket = local.get(length * 0x1000000 + (code >>> 8));
+    let winner;
+    for (let i = (bucket?.length ?? 0) - 1; i >= 0; i--) {
+      if (--work < 0) {
+        return limitReached;
+      }
+      const entry = bucket[i];
+      if (code >= entry.low && code <= entry.high) {
+        winner = entry;
+        break;
+      }
+    }
+    const ranges = wide[length - 1];
+    for (let i = ranges.length - 1; i >= 0; i--) {
+      if (--work < 0) {
+        return limitReached;
+      }
+      const entry = ranges[i];
+      if (winner && entry.index < winner.index) {
+        break;
+      }
+      if (codeInCMapRange(code, entry)) {
+        winner = entry;
+        break;
+      }
+    }
+    const cid = winner ? winner.cid + sourceOffset(code, winner) : parent?.lookupCid(code, length);
+    if (cache.size < MAX_CACHED_CODES) {
+      cache.set(key, cid);
+    }
+    return cid;
+  }
+  return {
+    codespaces,
+    name,
+    lookupCid,
+    readCode(text, offset) {
+      let code = 0;
+      for (let length = 1; length <= 4 && offset + length <= text.length; length++) {
+        const byte = text.charCodeAt(offset + length - 1);
+        if (byte > 255) {
+          return null;
+        }
+        code = code * 256 + byte;
+        if (spacesByLength[length - 1].some(range => codeInCMapRange(code, range))) {
+          const cid = lookupCid(code, length);
+          return typeof cid === "symbol" ? null : {
+            code,
+            length,
+            cid
+          };
+        }
+      }
+      return null;
+    }
+  };
+}
+function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
+  const tokens = tokenizeCMap(bytes);
+  const start = tokens?.indexOf("begincmap") ?? -1;
+  const end = tokens?.indexOf("endcmap") ?? -1;
+  if (start < 0 || end <= start || tokens.lastIndexOf("begincmap") !== start || tokens.lastIndexOf("endcmap") !== end) {
+    return null;
+  }
+  const mappings = [];
+  const codespaces = [];
+  const literalEnds = [];
+  let name = null;
+  let usesParent = false;
+  let seenSection = false;
+  let seenMapping = false;
+  for (let i = start + 1; i < end; i++) {
+    const token = tokens[i];
+    if (token === "<<" || token === "[") {
+      literalEnds.push(token === "<<" ? ">>" : "]");
+    } else if (token === ">>" || token === "]") {
+      if (literalEnds.pop() !== token) {
+        return null;
+      }
+    } else if (token === "/CMapName" && tokens[i + 2] === "def") {
+      const declared = readCMapName(tokens[i + 1]);
+      if (literalEnds.length || name || !declared) {
+        return null;
+      }
+      name = declared;
+    } else if (token === "usecmap") {
+      const base = readCMapName(tokens[i - 1]);
+      if (literalEnds.length || usesParent || seenSection || !parent || !base || base !== (parent.name ?? parentName) || parentName !== null && base !== parentName) {
+        return null;
+      }
+      usesParent = true;
+    } else if (/^(?:begin|end)(?:codespacerange|bfchar|bfrange|cidchar|cidrange|notdef|rearrangedfont|usematrix)/.test(token)) {
+      const codespace = token === "begincodespacerange";
+      if (literalEnds.length || !CMAP_SECTIONS.has(token) || codespace && (usesParent || seenMapping)) {
+        return null;
+      }
+      seenSection = true;
+      seenMapping ||= !codespace;
+      const rows = /^\d+$/.test(tokens[i - 1]) ? Number(tokens[i - 1]) : -1;
+      let at = i + 1;
+      if (rows < 0 || rows > (end - at) / 2) {
+        return null;
+      }
+      const range = codespace || token.endsWith("range");
+      for (let row = 0; row < rows; row++) {
+        const low = tokens[at++];
+        const space = readCMapRange(low, range ? tokens[at++] : low);
+        if (!space) {
+          return null;
+        }
+        if (codespace) {
+          if (codespaces.length >= MAX_CODESPACES || codespaces.some(previous => cmapRangesOverlap(previous, space))) {
+            return null;
+          }
+          codespaces.push(space);
+        } else {
+          const cid = /^\d+$/.test(tokens[at]) ? Number(tokens[at]) : -1;
+          at++;
+          const effective = parent?.codespaces ?? codespaces;
+          const covered = effective.some(boundary => boundary.length === space.length && codeInCMapRange(space.low, boundary) && codeInCMapRange(space.high, boundary));
+          const notdef = token.startsWith("beginnotdef");
+          const lastCid = notdef ? cid : cid + sourceOffset(space.high, space);
+          if (!covered || cid < 0 || lastCid > MAX_CID) {
+            return null;
+          }
+          if (!notdef) {
+            mappings.push({
+              ...space,
+              cid
+            });
+          }
+        }
+      }
+      if (at >= end || tokens[at] !== `end${token.slice(5)}`) {
+        return null;
+      }
+      i = at;
+    } else if (token === "usefont" && tokens[i - 1] !== "0") {
+      return null;
+    }
+  }
+  const effective = parent?.codespaces ?? codespaces;
+  if (!effective.length || literalEnds.length || parent && codespaces.length && (codespaces.length !== effective.length || !codespaces.every(space => effective.some(inherited => inherited.length === space.length && inherited.low === space.low && inherited.high === space.high)))) {
+    return null;
+  }
+  return makeEncodingLookup(effective, mappings, parent, name);
+}
+
 ;// ./src/core/pdfa_unicode_inspection.js
 
 
@@ -67428,18 +67737,13 @@ async function inspectPdfAXRef(stream, {
 
 
 
-const pdfa_unicode_inspection_MAX_TOKENS = 20_000;
 const MAX_DESTINATION_BYTES = 512;
 const utf16 = new TextDecoder("utf-16be", {
   fatal: true,
   ignoreBOM: true
 });
 function pdfa_unicode_inspection_hex(token) {
-  return /^<[\da-f\s]+>$/i.test(token ?? "") ? token.slice(1, -1).replaceAll(/\s/g, "") : "";
-}
-function identityCode(token) {
-  const digits = pdfa_unicode_inspection_hex(token);
-  return digits.length === 4 ? parseInt(digits, 16) : -1;
+  return /^<[\da-f\0\t\n\f\r ]+>$/i.test(token ?? "") ? token.slice(1, -1).replaceAll(/[\0\t\n\f\r ]/g, "") : "";
 }
 function unicodeDestination(token) {
   const digits = pdfa_unicode_inspection_hex(token);
@@ -67473,14 +67777,15 @@ function readRangeDestination(tokens, index, span) {
     value
   };
 }
-function containsCode([low, high], code) {
-  return code >> 8 >= low >> 8 && code >> 8 <= high >> 8 && (code & 255) >= (low & 255) && (code & 255) <= (high & 255);
-}
 function overlappingCodespaces(codespaces) {
-  return codespaces.some(([low, high], i) => codespaces.slice(i + 1).some(([otherLow, otherHigh]) => low >> 8 <= otherHigh >> 8 && otherLow >> 8 <= high >> 8 && (low & 255) <= (otherHigh & 255) && (otherLow & 255) <= (high & 255)));
+  return codespaces.some((space, i) => codespaces.slice(i + 1).some(other => cmapRangesOverlap(space, other)));
 }
 function sameCodespaces(codespaces, inherited) {
-  return codespaces.length === inherited.length && codespaces.every(([low, high], i) => low === inherited[i][0] && high === inherited[i][1]);
+  return codespaces.length === inherited.length && codespaces.every(({
+    low,
+    high,
+    length
+  }, i) => low === inherited[i].low && high === inherited[i].high && length === inherited[i].length);
 }
 function effectiveMappingRanges(mappings) {
   const sorted = mappings.slice().sort((a, b) => a.low - b.low);
@@ -67494,18 +67799,18 @@ function effectiveMappingRanges(mappings) {
     low,
     high
   }] of mappings.entries()) {
-    const highByte = low >> 8;
-    let winners = rows.get(highByte);
+    const prefix = low >>> 8;
+    let winners = rows.get(prefix);
     if (!winners) {
       winners = new Uint16Array(256);
-      rows.set(highByte, winners);
+      rows.set(prefix, winners);
     }
     winners.fill(index + 1, low & 255, (high & 255) + 1);
   }
   const ranges = [];
-  for (const highByte of [...rows.keys()].sort((a, b) => a - b)) {
-    const winners = rows.get(highByte);
-    const origin = highByte << 8;
+  for (const prefix of [...rows.keys()].sort((a, b) => a - b)) {
+    const winners = rows.get(prefix);
+    const origin = prefix * 256;
     for (let first = 0; first < winners.length;) {
       const winner = winners[first];
       let end = first + 1;
@@ -67553,21 +67858,10 @@ function lookupMapping(mappings, code) {
   }
   return undefined;
 }
-function cmapName(token) {
-  return /^\/[^/]+$/.test(token ?? "") ? token.slice(1) : null;
-}
-function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
-  const text = bytesToString(bytes);
-  const lexer = /\s+|%[^\r\n]*|\((?:\\[\s\S]|[^\\()])*\)|<<|>>|<[\da-f\s]+>|\[|\]|[^\s<>()%[\]{}]+/giy;
-  const tokens = [];
-  while (lexer.lastIndex < text.length) {
-    const token = lexer.exec(text)?.[0];
-    if (!token || tokens.length >= pdfa_unicode_inspection_MAX_TOKENS) {
-      return null;
-    }
-    if (!/^[\s%]/.test(token)) {
-      tokens.push(token);
-    }
+function readPdfAUnicodeMap(bytes, parent = null, parentName = null) {
+  const tokens = tokenizeCMap(bytes);
+  if (!tokens) {
+    return null;
   }
   const start = tokens.indexOf("begincmap");
   const end = tokens.indexOf("endcmap");
@@ -67593,7 +67887,7 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
         return null;
       }
     } else if (token === "/CMapName" && tokens[i + 2] === "def") {
-      const declared = cmapName(tokens[i + 1]);
+      const declared = readCMapName(tokens[i + 1]);
       if (i <= start || i >= end || literalEnds.length || name || !declared) {
         return null;
       }
@@ -67602,7 +67896,7 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
       if (i <= start + 1 || i >= end || literalEnds.length || seenSection || useCMapName) {
         return null;
       }
-      useCMapName = cmapName(tokens[i - 1]);
+      useCMapName = readCMapName(tokens[i - 1]);
       if (!useCMapName) {
         return null;
       }
@@ -67623,21 +67917,28 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
       return null;
     }
     for (let row = 0; row < count; row++) {
-      const low = identityCode(tokens[cursor++]);
-      if (low < 0) {
+      if (codespace) {
+        const space = readCMapRange(tokens[cursor++], tokens[cursor++]);
+        if (!space || codespaces.length >= 32) {
+          return null;
+        }
+        codespaces.push(space);
+        continue;
+      }
+      const first = readCMapCode(tokens[cursor++]);
+      if (!first) {
         return null;
       }
-      if (codespace) {
-        const high = identityCode(tokens[cursor++]);
-        if (high < low || (high & 255) < (low & 255) || codespaces.length >= 32) {
+      const {
+        code: low,
+        length
+      } = first;
+      if (range) {
+        const last = readCMapCode(tokens[cursor++]);
+        if (last?.length !== length || last.code < low || last.code >>> 8 !== low >>> 8) {
           return null;
         }
-        codespaces.push([low, high]);
-      } else if (range) {
-        const high = identityCode(tokens[cursor++]);
-        if (high < low || high >> 8 !== low >> 8) {
-          return null;
-        }
+        const high = last.code;
         const destination = readRangeDestination(tokens, cursor, high - low);
         if (!destination) {
           return null;
@@ -67651,7 +67952,8 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
           low,
           high,
           value,
-          values
+          values,
+          length
         });
         cursor = next;
       } else {
@@ -67662,7 +67964,8 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
         mappings.push({
           low,
           high: low,
-          value
+          value,
+          length
         });
       }
     }
@@ -67674,24 +67977,32 @@ function readIdentityUnicodeMap(bytes, parent = null, parentName = null) {
   if (literalEnds.length || useCMapName && (!parent || useCMapName !== (parent.name ?? parentName) || parentName !== null && useCMapName !== parentName || codespaces.length)) {
     return null;
   }
-  codespaces.sort((a, b) => a[0] - b[0]);
+  codespaces.sort((a, b) => a.length - b.length || a.low - b.low);
   const effectiveCodespaces = parent?.codespaces ?? codespaces;
   if (!effectiveCodespaces.length || overlappingCodespaces(codespaces) || parent && codespaces.length && !sameCodespaces(codespaces, effectiveCodespaces) || mappings.some(({
     low,
-    high
-  }) => !effectiveCodespaces.some(space => containsCode(space, low) && containsCode(space, high)))) {
+    high,
+    length
+  }) => !effectiveCodespaces.some(space => space.length === length && codeInCMapRange(low, space) && codeInCMapRange(high, space)))) {
     return null;
   }
-  const ranges = effectiveMappingRanges(mappings);
+  const byLength = [];
+  for (const mapping of mappings) {
+    (byLength[mapping.length] ??= []).push(mapping);
+  }
+  const ranges = byLength.map(effectiveMappingRanges);
   return {
     name,
     codespaces: effectiveCodespaces,
-    contains: code => effectiveCodespaces.some(space => containsCode(space, code)),
-    lookup: code => lookupMapping(ranges, code) ?? parent?.lookup(code)
+    contains: (code, length) => effectiveCodespaces.some(space => space.length === length && codeInCMapRange(code, space)),
+    lookup: (code, length) => lookupMapping(ranges[length] ?? [], code) ?? parent?.lookup(code, length)
   };
 }
 
 ;// ./src/core/pdfa_font_inspection.js
+
+
+
 
 
 
@@ -67748,6 +68059,9 @@ const TOTAL_BYTES = 16 * 1024 * 1024;
 const UNICODE_BYTES = 2 * 1024 * 1024;
 const MAX_USE_CMAP_DEPTH = 5;
 const FONT_KEYS = ["FontFile", "FontFile2", "FontFile3"];
+const SIMPLE_FONT_TYPES = new Set(["Type1", "MMType1", "Type3", "TrueType"]);
+const UNICODE_ENCODINGS = new Set(["MacRomanEncoding", "MacExpertEncoding", "WinAnsiEncoding"]);
+const ADOBE_COLLECTIONS = new Set(["GB1", "CNS1", "Japan1", "Korea1"]);
 function pdfa_font_inspection_absent(value) {
   return value === null || value === undefined;
 }
@@ -67817,6 +68131,7 @@ class PdfAFontInspection {
       remaining: UNICODE_BYTES
     };
     this.unicodeMaps = new Map();
+    this.encodingMaps = new Map();
     this.fonts = new Map();
     this.visits = 0;
     this.operators = 0;
@@ -68136,18 +68451,26 @@ class PdfAFontInspection {
     }
   }
   encoding(font) {
-    const value = this.field(font, "Encoding");
-    const base = value instanceof Dict ? this.field(value, "BaseEncoding") : value;
-    const names = base instanceof Name ? getEncoding(base.name)?.slice() || [] : [];
+    const value = pdfa_object_inspection_resolve(this.xref, font.getRaw("Encoding"));
+    const base = value instanceof Dict ? pdfa_object_inspection_resolve(this.xref, value.getRaw("BaseEncoding")) : value;
+    const table = base instanceof Name ? getEncoding(base.name) : null;
+    const names = table?.slice() ?? [];
+    const predefined = base instanceof Name && UNICODE_ENCODINGS.has(base.name);
+    const differencesByCode = new Set();
+    const result = {
+      names,
+      predefined,
+      differencesByCode
+    };
     if (!(value instanceof Dict)) {
-      return names;
+      return result;
     }
-    const differences = this.field(value, "Differences");
+    const differences = pdfa_object_inspection_resolve(this.xref, value.getRaw("Differences"));
     if (pdfa_font_inspection_absent(differences)) {
-      return names;
+      return result;
     }
     if (!Array.isArray(differences) || differences.length > 1024) {
-      return [];
+      return null;
     }
     let code = -1;
     for (const raw of differences) {
@@ -68155,14 +68478,15 @@ class PdfAFontInspection {
       if (Number.isInteger(entry) && entry >= 0 && entry <= 255) {
         code = entry;
       } else if (entry instanceof Name && code >= 0 && code <= 255) {
+        differencesByCode.add(code);
         names[code++] = entry.name;
       } else {
-        return [];
+        return null;
       }
     }
-    return names;
+    return result;
   }
-  async unicodeMap(stream, ancestors = new Set()) {
+  async cmap(stream, parse, cache, ancestors = new Set()) {
     if (!(stream instanceof BaseStream) || !(stream.dict instanceof Dict) || ancestors.size > MAX_USE_CMAP_DEPTH) {
       return null;
     }
@@ -68170,8 +68494,8 @@ class PdfAFontInspection {
     if (ancestors.has(identity)) {
       return null;
     }
-    if (this.unicodeMaps.has(identity)) {
-      const cached = this.unicodeMaps.get(identity);
+    if (cache.has(identity)) {
+      const cached = cache.get(identity);
       return cached && ancestors.size + cached.depth <= MAX_USE_CMAP_DEPTH ? cached : null;
     }
     const parentStream = pdfa_object_inspection_resolve(this.xref, stream.dict.getRaw("UseCMap"));
@@ -68179,7 +68503,7 @@ class PdfAFontInspection {
     let parentName = null;
     if (!pdfa_font_inspection_absent(parentStream)) {
       ancestors.add(identity);
-      parent = await this.unicodeMap(parentStream, ancestors);
+      parent = await this.cmap(parentStream, parse, cache, ancestors);
       if (!parent) {
         return null;
       }
@@ -68190,7 +68514,7 @@ class PdfAFontInspection {
         return null;
       }
     }
-    if (this.unicodeMaps.size >= pdfa_font_inspection_MAX_VISITS) {
+    if (cache.size >= pdfa_font_inspection_MAX_VISITS) {
       return null;
     }
     let filter = pdfa_object_inspection_resolve(this.xref, stream.dict.getRaw("Filter"));
@@ -68199,42 +68523,54 @@ class PdfAFontInspection {
     }
     const supported = stream instanceof FlateStream ? isName(filter, "FlateDecode") || isName(filter, "Fl") : pdfa_font_inspection_absent(filter);
     const bytes = supported && (await this.bytes(stream, this.unicodeStreams));
-    const map = bytes && readIdentityUnicodeMap(bytes, parent?.map, parentName);
+    const map = bytes && parse(bytes, parent?.map, parentName);
     const result = map ? {
       map,
       depth: parent ? parent.depth + 1 : 0
     } : null;
-    this.unicodeMaps.set(identity, result);
+    cache.set(identity, result);
     return result;
   }
-  async unicodeInfo(font, descendant) {
+  async unicodeInfo(font, descendant, width) {
     const system = descendant instanceof Dict && this.field(descendant, "CIDSystemInfo");
-    const needsExplicitMap = system instanceof Dict && this.field(system, "Registry") === "Adobe" && this.field(system, "Ordering") === "Identity";
-    const stream = this.field(font, "ToUnicode");
+    const registry = system instanceof Dict && this.field(system, "Registry");
+    const ordering = system instanceof Dict && this.field(system, "Ordering");
+    const needsExplicitMap = typeof registry === "string" && typeof ordering === "string" && !(registry === "Adobe" && ADOBE_COLLECTIONS.has(ordering));
+    const stream = pdfa_object_inspection_resolve(this.xref, font.getRaw("ToUnicode"));
     if (pdfa_font_inspection_absent(stream)) {
-      return needsExplicitMap ? {
+      return {
         map: null,
         needsExplicitMap
-      } : null;
+      };
     }
-    const result = await this.unicodeMap(stream);
-    return result ? {
+    const result = await this.cmap(stream, readPdfAUnicodeMap, this.unicodeMaps);
+    if (!result || width && result.map.codespaces.some(space => space.length !== width)) {
+      return null;
+    }
+    return {
       map: result.map,
       needsExplicitMap
-    } : null;
+    };
   }
   async fontInfo(font) {
     const type = this.field(font, "Subtype");
+    const composite = isName(type, "Type0");
+    const simple = type instanceof Name && SIMPLE_FONT_TYPES.has(type.name);
     let target = font,
       identity = false,
+      encodingMap = null,
       cidMap = UNKNOWN,
-      names = null;
-    if (isName(type, "Type0")) {
+      encodingInfo = null;
+    if (composite) {
       const descendants = this.field(font, "DescendantFonts");
       target = Array.isArray(descendants) && descendants.length === 1 ? this.resolve(descendants[0]) : UNKNOWN;
       const encoding = this.field(font, "Encoding");
       identity = isName(encoding, "Identity-H") || isName(encoding, "Identity-V");
-      if (identity && target instanceof Dict && isName(this.field(target, "Subtype"), "CIDFontType2")) {
+      if (!identity && encoding instanceof BaseStream) {
+        const result = await this.cmap(encoding, readPdfAEncodingCMap, this.encodingMaps);
+        encodingMap = result?.map ?? null;
+      }
+      if ((identity || encodingMap) && target instanceof Dict && isName(this.field(target, "Subtype"), "CIDFontType2")) {
         const map = this.field(target, "CIDToGIDMap");
         if (pdfa_font_inspection_absent(map) || isName(map, "Identity")) {
           cidMap = null;
@@ -68245,17 +68581,27 @@ class PdfAFontInspection {
           }
         }
       }
-    } else {
-      names = this.encoding(font);
+    } else if (simple) {
+      encodingInfo = this.encoding(font);
     }
-    const unicode = identity ? await this.unicodeInfo(font, target) : null;
+    let unicode = null;
+    if (simple) {
+      unicode = await this.unicodeInfo(font, null, 1);
+    } else if (identity || encodingMap) {
+      unicode = await this.unicodeInfo(font, target, identity ? 2 : 0);
+    }
+    const descriptor = isName(type, "TrueType") && this.field(font, "FontDescriptor");
+    const flags = descriptor instanceof Dict && this.field(descriptor, "Flags");
+    const nonSymbolic = Number.isInteger(flags) && (flags & (FontFlags.Symbolic | FontFlags.Nonsymbolic)) === FontFlags.Nonsymbolic;
     return {
       type,
       target,
       identity,
+      encodingMap,
       cidMap,
-      names,
+      encodingInfo,
       unicode,
+      nonSymbolic,
       program: null
     };
   }
@@ -68355,14 +68701,34 @@ class PdfAFontInspection {
       this.note(GLYPH, present ? "pass" : "fail", path, present ? "The original TrueType program defines the mapped glyph." : "The mapped glyph is absent in the original TrueType program.");
     }
   }
-  showUnicode(code, unicode, path) {
-    const mapped = unicode?.map?.lookup(code);
+  showUnicode(code, length, info, path) {
+    const {
+      unicode,
+      encodingInfo,
+      type,
+      nonSymbolic
+    } = info;
+    const mapped = unicode?.map?.lookup(code, length);
     if (mapped !== undefined) {
       this.note(UNICODE, "pass", path, "The used source code has an explicit ToUnicode value.");
       const forbidden = FORBIDDEN_UNICODE_VALUES.find(value => mapped.includes(value));
       this.note(UNICODE_VALUE, forbidden === undefined ? "pass" : "fail", path, forbidden === undefined ? "The ToUnicode value of the used source code contains no forbidden code point." : `The ToUnicode value of the used source code contains U+${forbidden.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()}.`);
-    } else if (unicode?.needsExplicitMap && (!unicode.map || unicode.map.contains(code))) {
-      this.note(UNICODE, "fail", path, `Used source code <${code.toString(16).padStart(4, "0")}> has no ToUnicode value for this Adobe/Identity font.`);
+      return;
+    }
+    if (!unicode || unicode.map && !unicode.map.contains(code, length)) {
+      this.unknown(path, "No complete Unicode mapping could be verified for this used source code.", UNICODE_RULES);
+      return;
+    }
+    const name = encodingInfo?.names[code];
+    const declared = encodingInfo?.predefined || encodingInfo?.differencesByCode.has(code);
+    const glyphListApplies = isName(type, "Type1") || isName(type, "MMType1") || isName(type, "Type3");
+    const fallback = declared && (encodingInfo.predefined || glyphListApplies || nonSymbolic) && isAdobeGlyphName(name);
+    const missing = unicode.needsExplicitMap || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
+    if (fallback) {
+      this.note(UNICODE, "pass", path, "The original font encoding maps the used code through a known glyph name.");
+      this.note(UNICODE_VALUE, "pass", path, "The used code has no explicit ToUnicode value to check.");
+    } else if (missing) {
+      this.note(UNICODE, "fail", path, `Used source code <${code.toString(16).padStart(length * 2, "0")}> has no usable Unicode mapping.`);
       this.note(UNICODE_VALUE, "pass", path, "The forbidden Unicode value check has no destination for this source code.");
     } else {
       this.unknown(path, "No complete Unicode mapping could be verified for this used source code.", UNICODE_RULES);
@@ -68436,32 +68802,52 @@ class PdfAFontInspection {
         this.unknown(path, "The original program could not be checked for used glyphs.", [GLYPH]);
       }
     }
-    if (!(info.type instanceof Name) || composite && !info.identity) {
+    if (!(info.type instanceof Name) || composite && !info.identity && !info.encodingMap) {
       this.unknown(path, "This font's original character mapping is not supported.", visible ? [GLYPH, NOTDEF, ...UNICODE_RULES] : [NOTDEF, ...UNICODE_RULES]);
       return;
     }
-    if (!composite) {
-      this.unknown(path, "Unicode mapping for this simple font is outside this inspection.", UNICODE_RULES);
-    }
-    const width = composite ? 2 : 1;
+    const width = info.identity ? 2 : 1;
     for (const text of strings) {
-      if (text.length % width !== 0) {
+      if (info.identity && text.length % 2 !== 0) {
         this.unknown(path, "The shown text ends inside a character code.", relevant);
         continue;
       }
-      for (let i = 0; i < text.length; i += width) {
+      for (let i = 0; i < text.length;) {
         if (this.counts.glyphs >= MAX_GLYPHS) {
           this.unknown(path, "The number of inspected character codes was limited.", relevant);
           return;
         }
         this.counts.glyphs++;
-        const code = width === 1 ? text.charCodeAt(i) : 256 * text.charCodeAt(i) + text.charCodeAt(i + 1);
+        const first = text.charCodeAt(i);
+        const second = info.identity ? text.charCodeAt(i + 1) : 0;
+        if (first > 255 || second > 255) {
+          this.unknown(path, "The original text does not resolve to byte-valued character codes.", relevant);
+          break;
+        }
+        const encoded = info.encodingMap ? info.encodingMap.readCode(text, i) : {
+          code: info.identity ? 256 * first + second : first,
+          length: width
+        };
+        if (!encoded) {
+          this.unknown(path, "The original encoding cannot segment the remaining shown text.", relevant);
+          break;
+        }
+        const {
+          code,
+          length,
+          cid
+        } = encoded;
+        i += length;
+        this.showUnicode(code, length, info, path);
         if (composite) {
-          this.showUnicode(code, info.unicode, path);
-          this.showCid(code, info, program, path);
+          if (info.identity || cid !== undefined) {
+            this.showCid(info.identity ? code : cid, info, program, path);
+          } else {
+            this.unknown(path, "The original encoding could not establish the glyph index.", visible ? [GLYPH, NOTDEF] : [NOTDEF]);
+          }
           continue;
         }
-        const name = info.names?.[code];
+        const name = info.encodingInfo?.names[code];
         if (name === ".notdef") {
           this.note(NOTDEF, "fail", path, "The shown character explicitly references .notdef.");
         } else if (type3 && name) {
@@ -79897,7 +80283,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.191";
+    const workerVersion = "6.4.192";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

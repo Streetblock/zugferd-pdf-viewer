@@ -28,7 +28,10 @@ import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from '../tests/pd
 import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
 import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
-import { makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
+import {
+    makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
+    makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture,
+} from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
 import { makePdfaTransparencyCases, makePdfaTransparencyFixture } from '../tests/pdfa-transparency-cases.mjs';
 import { makePdfaAnnotationTransparencyCases, makePdfaAnnotationTransparencyFixture } from '../tests/pdfa-annotation-transparency-cases.mjs';
@@ -83,6 +86,8 @@ const invalidName = objectBoundaryNameCases.find(({ expect }) => expect['6.1.8-1
 const oversizedName = scalarLimitCases.find(({ file }) => file === 'scalar-name-value-overflow.pdf');
 const cmapCases = makePdfaCMapReferenceCases(xml);
 const inheritedForbidden = cmapCases.find(({ file }) => file === 'cmap-inherited-forbidden-target.pdf');
+const encodingCases = makePdfaEncodingReferenceCases(xml);
+const simpleForbidden = encodingCases.find(({ file }) => file === 'encoding-simple-forbidden.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -121,6 +126,7 @@ const cases = [
     ['forbidden-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: [['0001', 'FEFF']] }),
         'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [inheritedForbidden.file, inheritedForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
+    [simpleForbidden.file, simpleForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -337,7 +343,7 @@ try {
         ...scalarLimitCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
-        ...[...cmapCases, ...makePdfaCMapBoundaryCases(xml)]
+        ...[...cmapCases, ...makePdfaCMapBoundaryCases(xml), ...encodingCases, ...makePdfaEncodingBoundaryCases(xml)]
             .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
