@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-165 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+182 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -236,6 +236,28 @@ Vergleichsfälle liefern in beiden Regeln übereinstimmende Befunde.
 [PDF Association, TechNote 0010 A004](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=5) ·
 [A010 zu unreferenzierten Ressourcen](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=14)
 
+Regel `6.2.2-2` prüft die lokale Definition benannter Schriften,
+XObjects, Grafikzustände, Farbräume, Muster, Schattierungen und
+Eigenschaftslisten. Bei Inline-Bildern prüft der Worker auch einen
+benannten Farbraum. Maßgeblich ist das Ressourcenwörterbuch der
+jeweiligen Seite, des Form-XObjects einschließlich
+Anmerkungsdarstellungen, des Kachelmusters oder der Type-3-Schrift.
+Der Worker prüft einen gemeinsam genutzten Stream je nach
+zugehörigem Wörterbuch. Bei Type-3-Prozeduren ermittelt der bestehende
+Schriftprüfpfad die tatsächlich dargestellten Glyphen.
+
+Fehlende Definitionen sind ein Verstoß. Bei nicht auflösbaren Verweisen
+oder einer nicht belegbaren Verwendung bleibt der Befund offen.
+Verwendete Standardfarbräume wie `DefaultGray` werden auf ihre lokale
+Zuordnung geprüft, soweit der Grafikpfad die Verwendung feststellen kann.
+Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen die Regel. Die 17 neuen
+Vergleichsfälle liefern übereinstimmende Befunde. Zusätzliche Gegenproben
+halten Abweichungen bei vollständig undefinierten Namen, geerbten
+Standardfarbräumen und gemeinsam genutzten Seitenstreams fest.
+[PDF Association, TechNote 0010 A002](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=8) ·
+[A028 zu Standardfarbräumen](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=9) ·
+[A003 zur lokalen Zuordnung](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=10)
+
 Die Regeln `6.3.3-3` und `6.3.3-4` prüfen die normale Darstellung
 `/AP /N`. Bei Widget-Anmerkungen ermittelt der Worker `/FT` über die
 `/Parent`-Kette. Buttons brauchen mindestens einen Darstellungszustand.
@@ -335,14 +357,14 @@ Erweiterung muss diese Abweichung ausdrücklich abdecken.
 [Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 96 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 97 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 21 |
-| Grafik, Farben und Schriften (6.2) | 58 | 15 |
+| Grafik, Farben und Schriften (6.2) | 58 | 16 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |

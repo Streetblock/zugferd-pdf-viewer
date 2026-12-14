@@ -1156,6 +1156,125 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+    },
+    {
+      "file": "resources-page-xobject.pdf",
+      "sha256": "3afb617cc7b350b234388f807854a8b86e5841afe92f81c9ac321b2571e11f01",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-indirect-local-dictionary.pdf",
+      "sha256": "08b08f5bfd176b1ead8410bda036db900abba9c2af2b5c8a827461ed3c84798c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-page-inherited-only.pdf",
+      "sha256": "b399db81fb09c5dbeacac69f6cce287b208e603a04fe3bbd1e8108f34510330d",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "resources-form-local.pdf",
+      "sha256": "927deb25f23f8f60ab8c0473809adf1099a34d495509231da7cb8e7ccc0bf627",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-form-inherited-only.pdf",
+      "sha256": "d616c66bc159c5779414683866ea79c48bf8a01d1961064c111d477ee65427ab",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "resources-form-empty-local-dictionary.pdf",
+      "sha256": "f96539f44b421cb4e1cee34d29a437f4af2ec07a3f53cfaa3214ed459551e987",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "resources-page-extgstate.pdf",
+      "sha256": "f00a9413af241ae7fdc5b949e45041871edb8f233d086c96bfcdd0fbec01623c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-color-space.pdf",
+      "sha256": "43923750934773de43dd3e4611fa055b082882040e4739bf4cb2cec89921847b",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-inline-named-color-space.pdf",
+      "sha256": "31ae38a609e960361ae9d0ca813f3a97a5e0b39307a30cd3b3883fb7679307b7",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-properties.pdf",
+      "sha256": "3e6a4b7047e712a536276400af290eb04032553c729eea593959be6cf84c8eaa",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-annotation-local.pdf",
+      "sha256": "2f2d86173b5a82ab60b101bbd286fdbf57593a242892efc00bcc82c1b92787c9",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-annotation-inherited-only.pdf",
+      "sha256": "e90fecee4aebd10582b1423d1aea96e1730579294f3014eed732a03f823497a4",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "resources-pattern-local.pdf",
+      "sha256": "1fc8e18d2cf7693155c2d7ae8cc39a1caee5f68ae4b5eb49a3705e50aa0bb344",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-type3-local.pdf",
+      "sha256": "81b716ccf84fc7cee1ba93f40dc91d17b2ea46d14bc48fed0dc52a7ea2b8ac24",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-pattern-missing-xobject.pdf",
+      "sha256": "42bf1ec2ed868d502600a486f74edd3f478f97a5f8eece6023def85e39751442",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
+    },
+    {
+      "file": "resources-font-local.pdf",
+      "sha256": "6a5e7476a9f80173b3b7f2f2be307cc01aef265f056578835ff7a14539c1e1a0",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.2-2": "pass" }
+    },
+    {
+      "file": "resources-font-inherited.pdf",
+      "sha256": "6ce7279f994e35c05cca5cac54f5cdcd4cb0559e4200e34c4043a8d4424bc89c",
+      "compliant": false,
+      "referenceFailures": ["6.2.2-2"],
+      "rules": { "6.2.2-2": "fail" }
     }
   ]
 }

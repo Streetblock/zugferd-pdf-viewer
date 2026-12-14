@@ -12,6 +12,7 @@ import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from '../tests/pdfa-form-cases.mjs';
 import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from '../tests/pdfa-operator-cases.mjs';
+import { makePdfaResourceCases, makePdfaResourceReferenceCases } from '../tests/pdfa-resource-cases.mjs';
 import { makePdfaMetadataStreamCases, makePdfaMetadataStreamReferenceCases } from '../tests/pdfa-metadata-stream-cases.mjs';
 import {
     makePdfaOptionalContentCases, makePdfaOptionalContentReferenceCases,
@@ -53,6 +54,8 @@ const formCases = makePdfaFormReferenceCases(xml);
 const wrongButtonAppearance = formCases.find(({ file }) => file === 'form-button-inherited-type-stream.pdf');
 const operatorCases = makePdfaOperatorReferenceCases(xml);
 const unknownCompatibilityOperator = operatorCases.find(({ file }) => file === 'operators-unknown-bx-ex.pdf');
+const resourceCases = makePdfaResourceReferenceCases(xml);
+const inheritedPageResources = resourceCases.find(({ file }) => file === 'resources-page-inherited-only.pdf');
 const metadataCases = makePdfaMetadataStreamReferenceCases(xml);
 const optionalContentCases = makePdfaOptionalContentReferenceCases(xml);
 const layerOrderCases = makePdfaOptionalContentOrderReferenceCases(xml);
@@ -89,6 +92,7 @@ const cases = [
     [catalogRequirements.file, catalogRequirements.bytes, 'fail', 'pass', 'pass', '6.11-1'],
     [wrongButtonAppearance.file, wrongButtonAppearance.bytes, 'fail', 'pass', 'pass', '6.3.3-3'],
     [unknownCompatibilityOperator.file, unknownCompatibilityOperator.bytes, 'fail', 'pass', 'pass', '6.2.2-1'],
+    [inheritedPageResources.file, inheritedPageResources.bytes, 'fail', 'pass', 'pass', '6.2.2-2'],
     [missingMetadata.file, missingMetadata.bytes, 'fail', 'pass', 'fail', '6.6.2.1-1'],
     [forbiddenLayerState.file, forbiddenLayerState.bytes, 'fail', 'pass', 'pass', '6.9-4'],
     [missingLayerOrderGroup.file, missingLayerOrderGroup.bytes, 'fail', 'pass', 'pass', '6.9-3'],
@@ -302,6 +306,8 @@ try {
         ...formCases,
         ...makePdfaOperatorCases(xml),
         ...operatorCases,
+        ...makePdfaResourceCases(xml),
+        ...resourceCases,
         ...makePdfaMetadataStreamCases(xml),
         ...metadataCases,
         ...makePdfaOptionalContentCases(xml),

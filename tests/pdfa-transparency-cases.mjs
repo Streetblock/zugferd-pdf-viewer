@@ -18,15 +18,16 @@ function groupEntry(group, isolated = false) {
     return '/Group ' + group;
 }
 
-function resources(graphicsState, xObjects = '') {
+function resources(graphicsState, xObjects = '', graphicsStateReference = '') {
+    const state = graphicsStateReference || (graphicsState ? `<< /Type /ExtGState ${graphicsState} >>` : '');
     return `<< /ColorSpace << /Cal ${calRgb} >>
-        ${graphicsState ? `/ExtGState << /GS << /Type /ExtGState ${graphicsState} >> >>` : ''}
+        ${state ? `/ExtGState << /GS ${state} >>` : ''}
         ${xObjects ? `/XObject << ${xObjects} >>` : ''} >>`;
 }
 
 export function makePdfaTransparencyFixture(xml, {
     graphicsState = '', pageGroup = false, form, maskGroup, maskDictionary, maskPaint = paint, imageMask, hardMask = false,
-    content, intent,
+    content, intent, graphicsStateReference = '',
 } = {}) {
     const entries = new Map();
     const xObjects = [];
@@ -52,8 +53,8 @@ export function makePdfaTransparencyFixture(xml, {
     }
     const drawing = form ? '/Fm Do' : imageMask || hardMask ? '/Im Do' : paint;
     entries.set(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100]
-        /Resources ${resources(graphicsState, xObjects.join(' '))} /Contents 16 0 R ${groupEntry(pageGroup)} >>`);
-    entries.set(16, stream(content ?? ((graphicsState ? '/GS gs ' : '') + drawing), '', true));
+        /Resources ${resources(graphicsState, xObjects.join(' '), graphicsStateReference)} /Contents 16 0 R ${groupEntry(pageGroup)} >>`);
+    entries.set(16, stream(content ?? ((graphicsState || graphicsStateReference ? '/GS gs ' : '') + drawing), '', true));
     const base = intent ? makePdfaColorFixture(xml, { intent, paint: '' }) : makePdf(xml);
     return appendPdfRevision(base, entries);
 }
@@ -142,7 +143,8 @@ export function makePdfaTransparencyCases(xml) {
             { hardMask: true, graphicsState: '/SMask << /S /Alpha /G 12 0 R >>', maskGroup: true },
             { [mask]: 'pass', [page]: 'not-applicable' }],
         ['an image soft mask with RGB samples is invalid', { imageMask: calRgb, pageGroup: true }, { [mask]: 'fail' }],
-        ['unresolved graphics state leaves page transparency open', { content: '/Missing gs ' + paint }, { [page]: 'unknown' }],
+        ['unresolved graphics state leaves page transparency open',
+            { graphicsStateReference: '99 0 R' }, { [page]: 'unknown', '6.2.2-2': 'unknown' }],
     ];
     return cases.map(([name, options, expect]) => ({ name, bytes: makePdfaTransparencyFixture(xml, options), expect }));
 }

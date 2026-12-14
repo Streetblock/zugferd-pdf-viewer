@@ -18,6 +18,7 @@ const lexicalRules = [
     { id: '6.1.13-5', clause: '6.1.13', label: 'Mindestbetrag reeller PDF-Zahlen ungleich null' },
     { id: '6.1.13-8', clause: '6.1.13', label: 'Höchstens 28 verschachtelte Grafikzustände (q/Q)' },
     { id: '6.2.2-1', clause: '6.2.2', label: 'Nur definierte PDF-Operatoren in Inhaltsströmen' },
+    { id: '6.2.2-2', clause: '6.2.2', label: 'Verwendete Ressourcen im lokal zugeordneten /Resources-Dictionary' },
 ];
 const xrefRules = [
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',
