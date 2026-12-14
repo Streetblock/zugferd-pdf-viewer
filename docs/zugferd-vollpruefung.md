@@ -49,11 +49,11 @@ neben dem Viewer-Repo.
 
 ### PDF.js-Fork
 
-Die im Viewer enthaltenen API- und Worker-Dateien sind der `generic-legacy`-
-Build von `241023df8`. Beide SHA-256-Werte stimmen mit dem Manifest überein.
-Der Fork liefert die Extraktion und lokale PDF-Basisbefunde. Der nächste
-Schritt erweitert die PDF/A-Prüfung im JavaScript-Worker. Für die Entwicklung
-liefert die veraPDF-Kommandozeile Vergleichsbefunde zu ausgewählten Testdateien.
+Der Viewer verwendet den `generic-legacy`-Build des PDF.js-Forks. Das
+Build-Manifest nennt den zugehörigen Commit und die SHA-256-Werte der API- und
+Worker-Dateien. Der Worker liefert die Extraktion und die lokalen PDF/A-Befunde.
+Für die Entwicklung liefert die veraPDF-Kommandozeile Vergleichsbefunde zu
+ausgewählten Testdateien.
 [Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/pdfa-unicode-mapping) ·
 [Build-Manifest](../vendor/pdfjs/manifest.json)
 
