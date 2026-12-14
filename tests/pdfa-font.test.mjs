@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
-import { makePdfaFontCases, makePdfaFontFixture, makePdfaUnicodeCases, makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases } from './pdfa-font-cases.mjs';
+import {
+    makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaFontCases,
+    makePdfaFontFixture, makePdfaUnicodeCases, makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
+} from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
@@ -69,7 +72,29 @@ test('PDF/A rejects forbidden Unicode values in used codes and allows permitted 
     }
 });
 
-test('Incomplete CMaps, inheritance or unresolved overlaps leave Unicode mapping open', async () => {
+test('Inherited CMaps and overlapping mappings are resolved in definition order', async t => {
+    const cases = [...makePdfaCMapReferenceCases(xml), ...makePdfaCMapBoundaryCases(xml)];
+    for (const { name, bytes, expect } of cases) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                const finding = report.rules.find(rule => rule.id === id);
+                assert.equal(finding?.status, status, JSON.stringify(finding));
+                if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
+            }
+            const failure = Object.values(expect).includes('fail');
+            assert.equal(report.status, failure ? 'invalid' : 'partial');
+        });
+    }
+
+    const inheritedForbidden = cases.find(({ file }) => file === 'cmap-inherited-forbidden-target.pdf');
+    const report = await validatePdfA(inheritedForbidden.bytes, { profile: '3b' });
+    for (const id of [unicodeRule, unicodeValuesRule]) {
+        assert.equal(report.rules.find(rule => rule.id === id)?.status, 'not-applicable', id);
+    }
+});
+
+test('Incomplete or malformed CMaps leave Unicode mapping open', async () => {
     const pdf = makePdfaFontFixture(xml, { font: 'cid', conformance: 'U' });
     const prelude = 'begincmap\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n';
     for (const section of [
@@ -80,7 +105,6 @@ test('Incomplete CMaps, inheritance or unresolved overlaps leave Unicode mapping
         '1 beginbfrange\n<0002> <0001> <0041>\nendbfrange',
         '1 beginbfrange\n<0001> <0002> <00FF>\nendbfrange',
         '1 beginbfrange\n<00FF> <0100> [<0041> <0042>]\nendbfrange',
-        '1 beginbfrange\n<0001> <0002> <0041>\nendbfrange\n1 beginbfchar\n<0002> <0020>\nendbfchar',
     ]) {
         const map = prelude + section + '\nendcmap';
         const input = appendPdfRevision(pdf, [[15, `<< /Length ${map.length} >>\nstream\n${map}\nendstream`]]);

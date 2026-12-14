@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 206 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 220 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -736,8 +736,11 @@ Bei PDF/A-3a und 3u prüft der Worker auch die Unicode-Zuordnung verwendeter
 Zeichencodes (`6.2.11.7.2-1`). Die Regel liest bei Identity-H/V-Schriften
 explizite ToUnicode-CMaps mit `codespacerange`, `bfchar` und `bfrange`. Fehlt bei der
 Adobe/Identity-Sammlung eine notwendige Zuordnung, meldet der Worker einen
-Fehler. Der Befund bleibt bei anderen Zeichenkodierungen, vererbten CMaps,
-überlappenden Zuordnungen oder Quellbereichen über eine Bytegrenze offen.
+Fehler. Der Worker übernimmt eingebettete Basis-CMaps über `/UseCMap`.
+Lokale Einträge überschreiben geerbte Werte. Innerhalb einer CMap gilt
+für denselben Quellcode die spätere Definition. Bei anderen
+Zeichenkodierungen, unauflösbaren Basiskarten oder Quellbereichen über
+eine Bytegrenze bleibt der Befund offen.
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
 auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.

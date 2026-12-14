@@ -28,7 +28,7 @@ import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from '../tests/pd
 import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
 import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
-import { makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
+import { makePdfaCMapBoundaryCases, makePdfaCMapReferenceCases, makePdfaFontCases, makePdfaFontFixture } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
 import { makePdfaTransparencyCases, makePdfaTransparencyFixture } from '../tests/pdfa-transparency-cases.mjs';
 import { makePdfaAnnotationTransparencyCases, makePdfaAnnotationTransparencyFixture } from '../tests/pdfa-annotation-transparency-cases.mjs';
@@ -81,6 +81,8 @@ const forbiddenInlineFilter = lexicalCases.find(({ file }) => file === 'lexical-
 const badObjectBoundary = objectBoundaryNameCases.find(({ expect }) => expect['6.1.9-1'] === 'fail');
 const invalidName = objectBoundaryNameCases.find(({ expect }) => expect['6.1.8-1'] === 'fail');
 const oversizedName = scalarLimitCases.find(({ file }) => file === 'scalar-name-value-overflow.pdf');
+const cmapCases = makePdfaCMapReferenceCases(xml);
+const inheritedForbidden = cmapCases.find(({ file }) => file === 'cmap-inherited-forbidden-target.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -118,6 +120,7 @@ const cases = [
         'fail', 'pass', 'pass', '6.2.11.7.2-1'],
     ['forbidden-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: [['0001', 'FEFF']] }),
         'fail', 'pass', 'pass', '6.2.11.7.2-2'],
+    [inheritedForbidden.file, inheritedForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -334,6 +337,8 @@ try {
         ...scalarLimitCases,
         ...makePdfaEmbeddingCases(xml),
         ...makePdfaFontCases(xml),
+        ...[...cmapCases, ...makePdfaCMapBoundaryCases(xml)]
+            .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),
@@ -345,12 +350,12 @@ try {
         ...makePdfaJpxCodestreamCases(xml),
         ...makePdfaJpxOpenEndedCases(xml),
     ];
-    for (const { name, bytes } of standaloneCases) {
-        const inBrowser = await page.evaluate(async input => {
+    for (const { name, bytes, comparisonProfile = '3b' } of standaloneCases) {
+        const inBrowser = await page.evaluate(async (input, profile) => {
             const { validatePdfA } = await import('/src/pdfa-validation.mjs');
-            return validatePdfA(new Uint8Array(input), { profile: '3b' });
-        }, Array.from(bytes));
-        assert.deepEqual(inBrowser, await validatePdfA(bytes), name);
+            return validatePdfA(new Uint8Array(input), { profile });
+        }, Array.from(bytes), comparisonProfile);
+        assert.deepEqual(inBrowser, await validatePdfA(bytes, { profile: comparisonProfile }), name);
     }
     console.log(`PASS Browser and Node agree on ${standaloneCases.length} standalone PDF/A cases.`);
     assert.ok(urls.some(r => r.url === base + '/vendor/pdfjs/pdf.worker.mjs'));

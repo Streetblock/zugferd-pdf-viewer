@@ -1443,6 +1443,104 @@
       "compliant": false,
       "referenceFailures": ["6.1.13-11"],
       "rules": { "6.1.13-11": "fail" }
+    },
+    {
+      "file": "cmap-inherited-target.pdf",
+      "sha256": "e287569b165c2ed9dcdf4989d6beeea3ef2594a4e94f08ac87088eddaf579d40",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-inherited-and-local-targets.pdf",
+      "sha256": "e7ff4a3d4fe6f9ace9eb7b315f41fcfb35e45a169d261fd060d19b680208ab4c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-inherited-forbidden-target.pdf",
+      "sha256": "96d04215d89411c768e22417e2a8b3b4b158e9bae194cb71cf5d1b05b0b3cb02",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cmap-inheritance-missing-used-target.pdf",
+      "sha256": "96cc9bd1e09ef971aa75d3fad2e2d6ebe3ebc07f573b4492e27e9858693af6f8",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-two-generation-inheritance.pdf",
+      "sha256": "62227d6eba02904ed8a3ccd78ff896371b607fd75f849ed137fe16120596936a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-parent-via-dictionary.pdf",
+      "sha256": "84c790f5b49ab54fa30ea59e58ca3a23b3c829afc1f3b99a874ee0d0eb3204f2",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-dictionary-with-identical-local-codespace.pdf",
+      "sha256": "8856cafe88ff8ee687329522e50360e91ef232e7f9dd7e3c9d892b034f444723",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-overlap-late-bfchar.pdf",
+      "sha256": "6177fed3a3e5b68933a950bf9c5b27cc0e012589a9613f01a7a2ca7d80356ad0",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-overlap-late-bfchar-forbidden.pdf",
+      "sha256": "ba937fdb4c5210a05fee362e331091f2a6f065536ebb87d3d09f101f5f40df93",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cmap-overlap-late-array.pdf",
+      "sha256": "ae269f0b218a5f1b7e1df8dc518c05788f4214e15c1b27121f44cb0edf92258f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-overlap-late-array-forbidden.pdf",
+      "sha256": "faf6162360386870eebb41a57c13c4da7ed8a48b85c593877513deeecb378fa8",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cmap-overlap-late-bfchar-in-block.pdf",
+      "sha256": "57427864728682b0811ae7f78377fa837eaa15296822e024eb344e33bf61e868",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "cmap-overlap-unused-target.pdf",
+      "sha256": "d7f9b222ac88947ffe2aa82e6e9d74f7562609c284746da1f4dd55ee9e8f10cf",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "cmap-overlap-unused-with-missing-used-target.pdf",
+      "sha256": "ea9e7a45eead4e51135cb87ea6b84e2d5694ca677fbd24c8b36dfad2c1822b9c",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

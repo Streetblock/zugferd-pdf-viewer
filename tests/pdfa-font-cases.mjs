@@ -31,16 +31,16 @@ function stream(data, entries = '', compressed = false) {
     return `<< /Length ${payload.length} ${entries}${filter} >>\nstream\n${payload.toString('latin1')}\nendstream`;
 }
 
-function cidToUnicode(sections) {
+const identityCodespace = '1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange';
+
+function cidToUnicode(sections, { name = 'PdfaTest-UCS', parentName, codespace = identityCodespace } = {}) {
     return `/CIDInit /ProcSet findresource begin
 12 dict begin
 begincmap
 /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
-/CMapName /PdfaTest-UCS def
+/CMapName /${name} def
 /CMapType 2 def
-1 begincodespacerange
-<0000> <FFFF>
-endcodespacerange
+${parentName ? `/${parentName} usecmap\n` : ''}${codespace}
 ${sections}
 endcmap
 CMapName currentdict /CMap defineresource pop
@@ -48,7 +48,9 @@ end
 end`;
 }
 
-function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings, unicodeCMap }) {
+function addCidFont(entries, {
+    mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
+}) {
     const mappings = unicodeMappings === undefined
         ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
         : unicodeMappings;
@@ -67,7 +69,8 @@ function addCidFont(entries, { mappedGlyph, compressed, unicodeMappings, unicode
         entries.set(12, stream(mapping, '', compressed));
     }
     entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
-    if (map !== null) entries.set(15, stream(map, '', compressed));
+    if (map !== null) entries.set(15, stream(map, unicodeDictionary, compressed));
+    for (const [number, object] of unicodeExtraObjects) entries.set(number, object);
 }
 
 // Reuse the established invoice fixture and declare the requested XMP conformance level.
@@ -85,6 +88,8 @@ export function makePdfaFontFixture(xml, {
     conformance = 'B',
     unicodeMappings,
     unicodeCMap,
+    unicodeDictionary = '',
+    unicodeExtraObjects = [],
 } = {}) {
     const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>` : '(A)';
     const text = content ?? `BT /F1 12 Tf ${mode ? mode + ' Tr ' : ''}20 100 Td ${glyph} Tj ET`;
@@ -106,7 +111,9 @@ export function makePdfaFontFixture(xml, {
     const pageContents = placement === 'form' ? 'q /Fm Do Q' : placement === 'unusedForm' ? 'q Q' : text;
     entries.set(8, stream(pageContents, '', compressed));
     if (font === 'cid') {
-        addCidFont(entries, { mappedGlyph, compressed, unicodeMappings, unicodeCMap });
+        addCidFont(entries, {
+            mappedGlyph, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
+        });
     } else if (font === 'type3') {
         entries.set(9, '<< /Type /Font /Subtype /Type3 /Name /PdfaTest3 /FontBBox [0 0 520 700] '
             + '/FontMatrix [0.001 0 0 0.001 0 0] /Encoding << /Type /Encoding /Differences [65 /A] >> '
@@ -173,6 +180,151 @@ export function makePdfaUnicodeValueCases(xml) {
         bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', ...options }),
         expect: { '6.2.11.7.2-1': 'pass', '6.2.11.7.2-2': status },
     }));
+}
+
+const unicodeCoverageRule = '6.2.11.7.2-1';
+const unicodeValueRule = '6.2.11.7.2-2';
+
+function bfchar(...rows) {
+    return `${rows.length} beginbfchar\n${rows.join('\n')}\nendbfchar`;
+}
+
+function bfrange(...rows) {
+    return `${rows.length} beginbfrange\n${rows.join('\n')}\nendbfrange`;
+}
+
+function cmapObject(sections, { name = 'Parent', parentName, parentRef = '', codespace, compressed = false } = {}) {
+    const data = cidToUnicode(sections, { name, parentName, codespace });
+    const dictionary = `/Type /CMap /CMapName /${name}` + (parentRef ? ` /UseCMap ${parentRef}` : '');
+    return stream(data, dictionary, compressed);
+}
+
+function inheritedMap(sections, parent, {
+    parentName = 'Parent', parentRef = '17 0 R', codespace = '', extraObjects = [], compressed = false,
+} = {}) {
+    return {
+        unicodeCMap: cidToUnicode(sections, { parentName, codespace }),
+        unicodeDictionary: '/UseCMap ' + parentRef,
+        unicodeExtraObjects: [...(parent ? [[17, parent]] : []), ...extraObjects],
+        compressed,
+    };
+}
+
+function unicodeMapCase(xml, file, options, status = 'pass', valueStatus = 'pass') {
+    return {
+        name: file,
+        file,
+        profile: '3u',
+        bytes: makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', ...options }),
+        expect: { [unicodeCoverageRule]: status, [unicodeValueRule]: valueStatus },
+    };
+}
+
+// veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps
+// and gives existing entries precedence over later sequential ranges.
+const referenceCMapDifferences = new Set([
+    'cmap-local-shadows-forbidden-parent.pdf',
+    'cmap-local-forbidden-shadows-parent.pdf',
+    'cmap-overlap-late-sequential.pdf',
+    'cmap-overlap-late-sequential-forbidden.pdf',
+    'cmap-overlap-late-range-in-block.pdf',
+]);
+
+function makeCMapOrderCases(xml, comparison) {
+    const parent = cmapObject(bfchar('<0001> <0041>', '<0002> <0020>'));
+    const forbiddenParent = cmapObject(bfchar('<0001> <0000>'));
+    const otherParent = cmapObject(bfchar('<0002> <0020>'));
+    const grandparent = cmapObject(bfchar('<0001> <0041>', '<0002> <0020>'), { name: 'Grandparent', compressed: true });
+    const intermediate = cmapObject(bfchar('<0002> <0042>'), {
+        parentName: 'Grandparent', parentRef: '18 0 R', codespace: '',
+    });
+    const definitions = [
+        ['cmap-inherited-target.pdf', inheritedMap('', parent)],
+        ['cmap-inherited-and-local-targets.pdf', {
+            ...inheritedMap(bfchar('<0002> <0042>'), parent),
+            content: 'BT /F1 12 Tf <00010002> Tj ET',
+        }],
+        ['cmap-local-shadows-forbidden-parent.pdf', inheritedMap(bfchar('<0001> <0041>'), forbiddenParent)],
+        ['cmap-local-forbidden-shadows-parent.pdf', inheritedMap(bfchar('<0001> <FFFE>'), parent), 'pass', 'fail'],
+        ['cmap-inherited-forbidden-target.pdf', inheritedMap('', forbiddenParent), 'pass', 'fail'],
+        ['cmap-inheritance-missing-used-target.pdf', inheritedMap('', otherParent), 'fail', 'pass'],
+        ['cmap-two-generation-inheritance.pdf', inheritedMap('', intermediate, {
+            extraObjects: [[18, grandparent]], compressed: true,
+        })],
+        ['cmap-parent-via-dictionary.pdf', inheritedMap('', parent, { parentName: '' })],
+        ['cmap-dictionary-with-identical-local-codespace.pdf', inheritedMap('', parent, {
+            parentName: '', codespace: identityCodespace,
+        })],
+        ['cmap-overlap-late-bfchar.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0001> <FEFE>') + '\n' + bfchar('<0001> <0041>')),
+        }],
+        ['cmap-overlap-late-bfchar-forbidden.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0001> <0040>') + '\n' + bfchar('<0001> <FEFF>')),
+        }, 'pass', 'fail'],
+        ['cmap-overlap-late-sequential.pdf', {
+            unicodeCMap: cidToUnicode(bfchar('<0001> <FFFE>') + '\n' + bfrange('<0000> <0001> <0040>')),
+        }],
+        ['cmap-overlap-late-sequential-forbidden.pdf', {
+            unicodeCMap: cidToUnicode(bfchar('<0001> <0041>') + '\n' + bfrange('<0000> <0001> <FEFE>')),
+        }, 'pass', 'fail'],
+        ['cmap-overlap-late-array.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0001> <FEFE>') + '\n' + bfrange('<0000> <0001> [<0040> <0041>]')),
+        }],
+        ['cmap-overlap-late-array-forbidden.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0001> <0040>') + '\n' + bfrange('<0000> <0001> [<0040> <FFFE>]')),
+        }, 'pass', 'fail'],
+        ['cmap-overlap-late-bfchar-in-block.pdf', {
+            unicodeCMap: cidToUnicode(bfchar('<0001> <0041>', '<0001> <FEFF>')),
+        }, 'pass', 'fail'],
+        ['cmap-overlap-late-range-in-block.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0001> <0040>', '<0001> <0002> <FFFE>')),
+        }, 'pass', 'fail'],
+        ['cmap-overlap-unused-target.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0001> <0002> <0041>') + '\n' + bfchar('<0002> <0000>')),
+        }],
+        ['cmap-overlap-unused-with-missing-used-target.pdf', {
+            unicodeCMap: cidToUnicode(bfrange('<0002> <0003> <0041>') + '\n' + bfchar('<0002> <0000>')),
+        }, 'fail', 'pass'],
+    ];
+    return definitions
+        .filter(([file]) => comparison !== referenceCMapDifferences.has(file))
+        .map(([file, options, status, valueStatus]) => unicodeMapCase(xml, file, options, status, valueStatus));
+}
+
+export function makePdfaCMapReferenceCases(xml) {
+    return makeCMapOrderCases(xml, true);
+}
+
+export function makePdfaCMapBoundaryCases(xml) {
+    const parent = cmapObject(bfchar('<0001> <0041>'));
+    const bothCodes = 'BT /F1 12 Tf <00010002> Tj ET';
+    const cases = [
+        ['cmap-unresolved-parent.pdf', inheritedMap(bfchar('<0002> <0020>'), null, { parentRef: '99 0 R' })],
+        ['cmap-unresolved-parent-with-local-target.pdf', inheritedMap(bfchar('<0001> <0041>'), null, { parentRef: '99 0 R' })],
+        ['cmap-named-nonembedded-parent.pdf', inheritedMap('', null, { parentName: 'Identity-H', parentRef: '/Identity-H' })],
+        ['cmap-usecmap-without-dictionary.pdf', { unicodeCMap: cidToUnicode(bfchar('<0001> <0041>'), { parentName: 'Parent', codespace: '' }) }],
+        ['cmap-wrong-parent-object.pdf', inheritedMap('', '<< /Type /CMap >>')],
+        ['cmap-self-cycle.pdf', inheritedMap('', null, { parentRef: '15 0 R', parentName: 'PdfaTest-UCS' })],
+        ['cmap-two-stream-cycle.pdf', inheritedMap('', cmapObject('', { parentName: 'PdfaTest-UCS', parentRef: '15 0 R', codespace: '' }))],
+        ['cmap-inconsistent-inherited-codespace.pdf', inheritedMap('', parent, { codespace: '1 begincodespacerange\n<0002> <FFFF>\nendcodespacerange' })],
+        ['cmap-inconsistent-dictionary-only-codespace.pdf', inheritedMap('', parent, {
+            parentName: '', codespace: '1 begincodespacerange\n<0001> <FFFF>\nendcodespacerange',
+        })],
+        ['cmap-usecmap-redeclares-codespace.pdf', inheritedMap('', parent, { codespace: identityCodespace })],
+        ['cmap-inconsistent-parent-name.pdf', inheritedMap('', parent, { parentName: 'DifferentParent' })],
+    ];
+    return [
+        ...makeCMapOrderCases(xml, false),
+        unicodeMapCase(xml, 'cmap-overlap-preserves-sequential-tail.pdf', {
+            content: bothCodes,
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0002> <FEFD>') + '\n' + bfrange('<0000> <0001> <0040>')),
+        }, 'pass', 'fail'),
+        unicodeMapCase(xml, 'cmap-overlap-preserves-array-tail.pdf', {
+            content: bothCodes,
+            unicodeCMap: cidToUnicode(bfrange('<0000> <0002> [<0040> <0041> <FFFE>]') + '\n' + bfchar('<0001> <0041>')),
+        }, 'pass', 'fail'),
+        ...cases.map(([file, options]) => unicodeMapCase(xml, file, options, 'unknown', 'unknown')),
+    ];
 }
 
 export function makePdfaFontCases(xml) {

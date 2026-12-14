@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-206 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+220 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -357,25 +357,30 @@ die vier Präfixregeln im Viewer.
 `6.2.11.7.2-1` prüft die Unicode-Zuordnung verwendeter Codes auch bei
 unsichtbarem Text für Level A und U. Der Worker liest in Identity-H/V-CMaps
 Einzelzuordnungen und Bereichszuordnungen. Bei `bfrange` unterstützt er
-fortlaufende Ziele und Listen von Zielwerten. Alle 57 FeRD/AWV-Rechnungs-PDFs
-bestehen diese Regel im Viewer. Andere Schriftkodierungen, geerbte CMaps,
-überlappende Zuordnungen und Quellbereiche über eine Bytegrenze bleiben offen.
-`6.2.11.7.2-2` prüft U+0000, U+FEFF und U+FFFE in den Zielwerten verwendeter
-Zeichencodes, auch innerhalb einer mehrteiligen Unicode-Zeichenfolge. Die
-beiden Regeln stimmen bei den unterstützten Positiv- und Negativfällen mit
-veraPDF 1.30.2 überein. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen auch die
-Prüfung der Zielwerte. Bei Mehrdeutigkeiten wie überlappenden Bereichen
-oder einem Überlauf des letzten Zielbytes bleibt der Browserbefund offen.
+fortlaufende Ziele und Listen von Zielwerten. Eingebettete Basis-CMaps
+liefert der `/UseCMap`-Verweis. Bis zu fünf Ebenen von Basis-CMaps
+können die Codebereiche und fehlende Zuordnungen beisteuern. Ein optionaler
+`usecmap`-Operator vor den Zuordnungen muss zur eingebetteten Basis passen.
+Abweichende Codebereiche, zyklische oder unauflösbare Verweise, andere
+Schriftkodierungen und Quellbereiche über eine Bytegrenze lassen den
+Befund offen. Bei einem Überlauf des letzten Zielbytes bleibt die Prüfung
+ebenfalls offen.
+
+`6.2.11.7.2-2` prüft U+0000, U+FEFF und U+FFFE in den wirksamen
+Zielwerten verwendeter Zeichencodes, auch in längeren Unicode-Folgen.
+Lokale Zuordnungen haben Vorrang vor geerbten. Bei Überlappungen innerhalb
+einer Karte gilt je Quellcode die zuletzt definierte Zuordnung. Die
+unveränderten Teile eines Bereichs behalten ihren Versatz zum ursprünglichen
+Zielwert. Beide Prüfungen bestehen für alle 57 FeRD/AWV-Rechnungs-PDFs.
 [ISO 32000-1, § 9.10.3](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=303) ·
 [veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-2)
 
-Für überlappende Zuordnungen beschreibt die in ISO 32000-1 referenzierte
-Adobe-CMap-Spezifikation den Vorrang der späteren Definition. In einer
-Gegenprobe mit zwei überlappenden sequenziellen `bfrange`-Einträgen
-wertete veraPDF 1.30.2 die erste Zuordnung aus. Der Unterschied kann
-den Befund zu unzulässigen Unicode-Zielwerten ändern. Die spätere
-Erweiterung muss diese Abweichung ausdrücklich abdecken.
-[Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52)
+Die 14 neuen Vergleichsfälle liefern übereinstimmende Befunde. In weiteren
+Gegenproben gibt veraPDF 1.30.2 einer geerbten Zuordnung den Vorrang oder
+verwendet bei einer Überlappung einen früheren Wert. Diese Unterschiede
+sind als eigene Tests für die PDF/A-Befunde dokumentiert.
+[Adobe CMap-Spezifikation, Abschnitt 5.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=52) ·
+[Abschnitt 5.4 zur Vererbung](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=56)
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
 Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
@@ -395,7 +400,8 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
 Grenzwerte für Objektanzahl, Farbmittel und CID-Werte offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
-Weitere offene Unicode-Fälle betreffen Schriftkodierungen und geerbte CMaps.
+Weitere offene Unicode-Fälle betreffen andere Schriftkodierungen,
+benannte Basis-CMaps und Quellbereiche über eine Bytegrenze.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.
