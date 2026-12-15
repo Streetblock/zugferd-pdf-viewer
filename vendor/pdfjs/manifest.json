@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "52c615c800b01abd138dc36630e436f919f050ea",
+  "commit": "63d97f54d3db1e2ec76f4a22c3fbe1c6022acdec",
   "build": "generic-legacy",
   "files": {
-    "pdf.mjs": "6040e03f3fbdbaeacbbfab4011aaf24dbf898835400043e714e626f2548e24f9",
-    "pdf.worker.mjs": "b35861beed06ddd7014c670ab808eb71c766672735800ee0743830a64bf681ea",
+    "pdf.mjs": "ca6db63a8c481b31cd0805de1919c2a1144cc06912dc6677da5527c978a2ba06",
+    "pdf.worker.mjs": "fb01fe76c91bd0fe6a14add7c6c02dff1df009869e528d0442bfd9340234d890",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",

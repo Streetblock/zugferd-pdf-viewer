@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-323 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+328 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -468,10 +468,14 @@ Rückgaben unmittelbar mit `pop` übernehmen. Die Prozedur darf dabei
 genau die ersten Argumente in ihrer ursprünglichen Reihenfolge zurückgeben
 und keine weiteren Werte auf dem PostScript-Stapel hinterlassen. Die
 Anzeige folgt demselben Type-1-Ersatzverhalten und verwirft die übrigen
-Argumente. Schleifen, externe Abhängigkeiten und mehrdeutige Rückgaben
-bleiben offen.
+Argumente. Bei `repeat` prüft der Worker jeden Durchlauf eines literalen
+Blocks, wenn sich seine Wiederholungszahl als feste nichtnegative Ganzzahl
+nachweisen lässt. Auch Durchläufe eines leeren Blocks zählen zum
+gemeinsamen Analysebudget. Andere Schleifen, unbestimmte Wiederholungszahlen,
+externe Abhängigkeiten und mehrdeutige Rückgaben bleiben offen.
 [Adobe Type 1 Font Format, Abschnitte 6.4 und 8.3–8.4](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=55) ·
-[Type 1 Font Format Supplement, Abschnitt 2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5015.Type1_Supp.pdf#page=7)
+[Type 1 Font Format Supplement, Abschnitt 2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5015.Type1_Supp.pdf#page=7) ·
+[PostScript Language Reference, `repeat`](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=659)
 
 Sechs zusätzliche Referenzfälle stimmen in den verglichenen Regeln mit
 veraPDF 1.30.2 überein. In separaten Gegenproben besteht die
@@ -493,6 +497,11 @@ zwischen den Endpunkten sowie veränderte oder nicht sicher bestimmbare
 Neun weitere Referenzfälle prüfen belegbare Verzweigungen und vollständige,
 teilweise oder leere Rückgaben. Separate Gegenproben halten den Befund unter
 anderem bei abweichenden Argumenten, verzögerten `pop`-Befehlen und
+überschrittenen Analysegrenzen offen.
+
+Fünf weitere Referenzfälle prüfen `repeat` mit festen Wiederholungszahlen,
+darunter verschachtelte Blöcke und Teilrückgaben. Separate Gegenproben halten
+den Befund bei unbekannten oder unzulässigen Wiederholungszahlen und bei
 überschrittenen Analysegrenzen offen.
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
