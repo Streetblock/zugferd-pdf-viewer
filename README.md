@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 292 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 298 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -766,8 +766,10 @@ der originalen Symbol- oder Macintosh-`cmap`. Für die Unicode-Prüfung
 braucht jeder verwendete Code eine explizite `ToUnicode`-Zuordnung.
 Bei eingebetteten Type-1-Schriften liest der Worker den binären
 `eexec`-Abschnitt und prüft, ob ausgewählte Glyphen in `CharStrings`
-definiert sind. Die Ausführung der Glyphenumrisse bleibt offen.
-[Adobe Type 1 Font Format](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=67)
+definiert sind. Für sichtbare Glyphen verfolgt er die Pfadoperationen,
+Operanden und Aufrufe lokaler Subroutinen bis zum Ende des Programms.
+Nicht eindeutig nachvollziehbare Operationen lassen den Befund offen.
+[Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
 auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.

@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-292 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+298 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -427,8 +427,26 @@ und `/Length3`. Er entschlüsselt den `eexec`-Abschnitt und liest die
 darin definierten `CharStrings`. Ein belegter Eintrag bestätigt die
 Glyphendefinition. Der Worker erkennt auch die verbreitete bedingte
 StemSnap-Hinweisdeklaration in URW-Schriften anhand ihrer Syntax.
-Die Ausführung der Glyphenumrisse und ihrer Subroutinen bleibt offen.
 [Adobe Type 1 Font Format, Abschnitte 2.4 und 7](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=67)
+
+Für sichtbare Type-1-Glyphen verfolgt der Worker den entschlüsselten
+CharString bis zum Programmende. Er prüft Operandenstapel, Metrik- und
+Pfadbefehle, lokale `callsubr`-Aufrufe und gültige Rücksprünge. Fehlende
+aufgerufene Subroutinen, fehlerhafte Operanden und ungültige Abschlüsse
+führen zu einem Glyphenbefund. Die Analyse bleibt bei mehrdeutigen
+Operationen und überschrittenem Analysebudget offen. Sie folgt nur
+Subroutinen, die beim Prüfen des verwendeten Glyphenprogramms erreicht werden.
+Bei der erkannten URW-Hint-Ersetzung prüft der Worker beide möglichen
+Subroutinen. Das angeforderte Ziel darf nur Hints setzen, die Ersatzroutine
+kehrt ohne Änderung zurück. Die vollständige Ausführung von Flex,
+`seac`-Kompositionen und anderen `OtherSubrs` bleibt offen.
+[Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
+
+Sechs zusätzliche Referenzfälle stimmen in den verglichenen Regeln mit
+veraPDF 1.30.2 überein. In separaten Gegenproben besteht die
+Glyphenprüfung bei veraPDF trotz fehlender aufgerufener Subroutine,
+falscher Operandenanzahl oder fehlendem `endchar`. Der Viewer meldet dafür
+einen Verstoß.
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
 Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.

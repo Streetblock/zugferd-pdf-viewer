@@ -693,6 +693,68 @@ export function makePdfaOriginalGlyphReferenceCases(xml) {
     return makePdfaOriginalGlyphCases(xml).filter(({ file }) => !originalGlyphReferenceDifferences.has(file));
 }
 
+export function makePdfaType1OutlineCases(xml) {
+    const width = [0, 600, 'hsbw'];
+    const start = [...width, 20, 0, 'rmoveto'];
+    const lines = [480, 0, 'rlineto', -240, 700, 'rlineto', -240, -700, 'rlineto'];
+    const end = ['closepath', 'endchar'];
+    const lineOutline = [...start, ...lines, ...end];
+    const missingSubr = [...start, 1, 'callsubr', ...end];
+    const urwHintCall = [4, 1, 3, 'callothersubr', 'pop', 'callsubr'];
+    const urwOutline = [...width, ...urwHintCall, ...lineOutline.slice(width.length)];
+    const urwHints = { urwHintReplacement: true, subrs: [null, null, null, ['return'], [0, 20, 'hstem', 'return']] };
+    const cases = [
+        ['outline-type1-contour.pdf', [...width, 40, 2, 'div', 0, 'rmoveto',
+            160, 170, 160, 170, 160, -340, 'rrcurveto', -480, 0, 'rlineto', ...end]],
+        ['outline-type1-nested-subrs.pdf', [...start, 480, 0, 0, 'callsubr', ...end], {
+            subrs: [['rlineto', -240, 700, 1, 'callsubr', 'return'],
+                ['rlineto', -240, -700, 'rlineto', 'return']],
+        }],
+        ['outline-type1-subr-ends-glyph.pdf', [...start, 0, 'callsubr'], { subrs: [[...lines, ...end]] }],
+        ['outline-type1-unreferenced-invalid-subr.pdf', lineOutline, { subrs: [['rlineto']] }],
+        ['outline-type1-unreferenced-invalid-glyph.pdf', lineOutline, {
+            names: ['A', 'B'], charstrings: { B: [...start, 'rlineto', ...end] },
+        }],
+        ['outline-type1-missing-subr.pdf', missingSubr, { subrs: [['return']] }, 'fail'],
+        ['outline-type1-missing-return.pdf', [...start, 0, 'callsubr', ...end],
+            { subrs: [lines] }, 'fail'],
+        ['outline-type1-missing-endchar.pdf', [...start, ...lines, 'closepath'], {}, 'fail'],
+        ['outline-type1-trailing-after-endchar.pdf', [...lineOutline, 0], {}, 'fail'],
+        ['outline-type1-trailing-after-return.pdf', [...start, 0, 'callsubr', ...end],
+            { subrs: [[...lines, 'return', 0]] }, 'fail'],
+        ['outline-type1-wrong-line-arity.pdf', [...start, 480, 'rlineto', ...end], {}, 'fail'],
+        ['outline-type1-return-in-glyph.pdf', [...start, ...lines, 'return'], {}, 'fail'],
+        ['outline-type1-dynamic-othersubrs.pdf', [...start, ...lines,
+            0, 1, 3, 'callothersubr', 'pop', 'callsubr', ...end], { subrs: [['return']] }, 'unknown'],
+        ['outline-type1-urw-hint-replacement.pdf', urwOutline, urwHints],
+        ['outline-type1-urw-hint-with-path.pdf', urwOutline, {
+            ...urwHints, subrs: [...urwHints.subrs.slice(0, 4), [0, 20, 'rmoveto', 'return']],
+        }, 'fail'],
+        ['outline-type1-urw-hint-leftover-operands.pdf', [...width, ...urwHintCall, 'rmoveto', ...lines, ...end], {
+            ...urwHints, subrs: [...urwHints.subrs.slice(0, 4), [20, 0, 'return']],
+        }, 'fail'],
+        ['outline-type1-seac.pdf', [...width, 0, 60, 130, 65, 194, 'seac'], {}, 'unknown'],
+        ['outline-type1-invisible-invalid-glyph.pdf', missingSubr, { subrs: [['return']] }, 'not-applicable', 3],
+    ];
+    return cases.map(([file, program, { charstrings, ...font } = {}, glyph = 'pass', mode = 0]) => ({
+        file, name: file, profile: '3u',
+        bytes: makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true, mode, simpleSubtype: 'Type1', simpleEncoding: null,
+            simpleProgram: { key: 'FontFile', ...makeNativeType1({
+                ...font, charstrings: { ...charstrings, A: program },
+            }) },
+        }),
+        expect: { '6.2.11.4.1-2': glyph, '6.2.11.8-1': 'pass', [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' },
+    }));
+}
+
+export function makePdfaType1OutlineReferenceCases(xml) {
+    // veraPDF 1.30.2 accepts every CharStrings entry in these samples. The
+    // separate Node and browser tests assert contour failures, open dynamic
+    // programs and the invisible-text exemption for the other cases.
+    return makePdfaType1OutlineCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
+}
+
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps
 // and gives existing entries precedence over later sequential ranges.
 const referenceCMapDifferences = new Set([

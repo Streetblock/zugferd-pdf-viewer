@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.195
- * pdfjsBuild = 1431f85dc
+ * pdfjsVersion = 6.4.196
+ * pdfjsBuild = a6e9a2838
  */
 /******/ var __webpack_modules__ = ({
 
@@ -31495,6 +31495,9 @@ function decrypt(data, key, discardNumber) {
 function decryptType1Eexec(data) {
   return decrypt(data, EEXEC_ENCRYPT_KEY, 4);
 }
+function decryptType1CharString(data, lenIV) {
+  return decrypt(data, CHAR_STRS_ENCRYPT_KEY, lenIV);
+}
 function decryptAscii(data, key, discardNumber) {
   const c1 = 52845,
     c2 = 22719;
@@ -31599,7 +31602,7 @@ class Type1Parser {
     if (lenIV === -1) {
       return bytes;
     }
-    return decrypt(bytes, CHAR_STRS_ENCRYPT_KEY, lenIV);
+    return decryptType1CharString(bytes, lenIV);
   }
   extractFontProgram(properties) {
     const stream = this.stream;
@@ -67481,7 +67484,7 @@ const GLYPH_NAME = /^[\w.-]{1,127}$/;
 const PS_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i;
 const PS_SPACE = /[\0\t\n\f\r ]/;
 const PS_ENCODING_WORDS = new Set(["/StandardEncoding", "/array", "/begin", "/bind", "/currentdict", "/currentfile", "/def", "/dict", "/dup", "/eexec", "/end", "/exch", "/for", "/index", "/noaccess", "/put", "/readonly"]);
-const STEM_SNAP_WORDS = new Set(["/copy", "/exec", "/get", "/if", "/ifelse", "/known", "/lt", "/pop", "/systemdict", "/true"]);
+const PRIVATE_HINT_WORDS = new Set(["/copy", "/exec", "/get", "/if", "/ifelse", "/known", "/lt", "/not", "/pop", "/systemdict", "/true"]);
 const MAX_STEM_SNAP_VALUES = 12;
 const MAX_TYPE1_HEADER = 128 * 1024;
 const MAX_TYPE1_EEXEC = 4 * 1024 * 1024;
@@ -67489,7 +67492,7 @@ const MAX_TYPE1_TRAILER = 4096;
 const MAX_TYPE1_ENTRIES = 65_535;
 const PRIVATE_LITERALS = new Set(["/BlueFuzz", "/BlueScale", "/BlueShift", "/BlueValues", "/ExpansionFactor", "/FamilyBlues", "/FamilyOtherBlues", "/ForceBold", "/ForceBoldThreshold", "/LanguageGroup", "/MinFeature", "/OtherBlues", "/RndStemUp", "/StdHW", "/StdVW", "/StemSnapH", "/StemSnapV", "/UniqueID", "/password"]);
 const PRIVATE_OPERATORS = new Map([["/RD", ["string", "currentfile", "exch", "readstring", "pop"]], ["/-|", ["string", "currentfile", "exch", "readstring", "pop"]], ["/ND", ["noaccess", "def"]], ["/|-", ["noaccess", "def"]], ["/NP", ["noaccess", "put"]], ["/|", ["noaccess", "put"]]]);
-function type1Lexer(text) {
+function type1Lexer(text, bytes = null) {
   let pos = 0;
   const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|[[\]{}]|[^\0\t\n\f\r ()%[\]{}<>/]+|\/[^\0\t\n\f\r ()%[\]{}<>/]+/gy;
   function read() {
@@ -67539,12 +67542,14 @@ function type1Lexer(text) {
       pos = start;
       return false;
     },
-    skipCharString(length) {
-      if (text[pos] !== " " || pos + 1 + length > text.length) {
-        return false;
+    readCharString(length) {
+      const start = pos + 1;
+      const end = start + length;
+      if (!bytes || text[pos] !== " " || end > bytes.length) {
+        return null;
       }
-      pos += 1 + length;
-      return true;
+      pos = end;
+      return bytes.subarray(start, end);
     }
   };
 }
@@ -67571,7 +67576,7 @@ function readType1Encoding(bytes, length1, requireFontName = false) {
   if (!tokens) {
     return null;
   }
-  const shadowsOperator = key => PS_ENCODING_WORDS.has(key) || requireFontName && STEM_SNAP_WORDS.has(key);
+  const shadowsOperator = key => PS_ENCODING_WORDS.has(key) || requireFontName && PRIVATE_HINT_WORDS.has(key);
   let at = 0;
   function take(...expected) {
     if (!expected.every((token, i) => tokens[at + i] === token)) {
@@ -67683,27 +67688,51 @@ function takeType1Def(lexer) {
 }
 function readType1OtherSubrs(lexer) {
   if (!lexer.take("[")) {
-    return false;
+    return null;
   }
+  let count = 0;
+  let firstThreeEmpty = true;
+  let hintReplacement = false;
   while (lexer.take("{")) {
-    let depth = 1;
-    while (depth) {
-      const token = lexer.read();
-      if (!token || depth > 16) {
-        return false;
-      }
-      if (token === "{") {
-        depth++;
-      } else if (token === "}") {
-        depth--;
-      }
+    if (++count > MAX_TYPE1_ENTRIES) {
+      return null;
     }
+    const empty = lexer.take("}");
+    if (count <= 3) {
+      firstThreeEmpty &&= empty;
+    }
+    const knownHint = !empty && count === 4 && firstThreeEmpty && takeUrwHintReplacement(lexer);
+    if (!empty && !knownHint && !skipType1LiteralProcedure(lexer)) {
+      return null;
+    }
+    hintReplacement ||= knownHint;
     if (!lexer.take("executeonly")) {
       lexer.take("bind");
       lexer.take("executeonly");
     }
   }
-  return lexer.take("]") && takeType1Def(lexer);
+  return lexer.take("]") && takeType1Def(lexer) ? {
+    count,
+    hintReplacement
+  } : null;
+}
+function skipType1LiteralProcedure(lexer) {
+  let depth = 1;
+  while (depth) {
+    const token = lexer.read();
+    if (!token || depth > 16) {
+      return false;
+    }
+    if (token === "{") {
+      depth++;
+    } else if (token === "}") {
+      depth--;
+    }
+  }
+  return true;
+}
+function takeUrwHintReplacement(lexer) {
+  return lexer.take("systemdict", "/internaldict", "known", "not", "{", "pop", "3", "}", "{", "1183615869", "systemdict", "/internaldict", "get", "exec", "dup", "/startlock", "known", "{", "/startlock", "get", "exec", "}", "{", "dup", "/strtlck", "known", "{", "/strtlck", "get", "exec", "}", "{", "pop", "3", "}", "ifelse", "}", "ifelse", "}", "ifelse", "}");
 }
 function readType1NumericItems(lexer, close, limit) {
   for (let count = 0; PS_NUMBER.test(lexer.peek()); count++) {
@@ -67727,10 +67756,10 @@ function readType1Literal(lexer, key) {
   }
   return (PS_NUMBER.test(first) || first === "true" || first === "false") && takeType1Def(lexer);
 }
-function skipType1CharString(lexer, aliases, lenIV) {
+function readType1CharString(lexer, aliases, lenIV) {
   const length = readType1Count(lexer);
   const operator = lexer.read();
-  return length > lenIV && (operator === "RD" || operator === "-|") && aliases.has(`/${operator}`) && lexer.skipCharString(length);
+  return length > lenIV && (operator === "RD" || operator === "-|") && aliases.has(`/${operator}`) ? lexer.readCharString(length) : null;
 }
 function finishType1Entry(lexer, aliases, names, operator) {
   const name = lexer.peek();
@@ -67743,31 +67772,39 @@ function finishType1Entry(lexer, aliases, names, operator) {
 function readType1Subrs(lexer, aliases, lenIV) {
   const count = readType1Count(lexer);
   if (count < 0 || !lexer.take("array")) {
-    return false;
+    return null;
   }
-  const seen = new Set();
+  const subrs = new Map();
   while (lexer.take("dup")) {
     const index = readType1Count(lexer);
-    if (index < 0 || index >= count || seen.has(index) || !skipType1CharString(lexer, aliases, lenIV) || !finishType1Entry(lexer, aliases, ["NP", "|"], "put")) {
-      return false;
+    if (index < 0 || index >= count || subrs.has(index)) {
+      return null;
     }
-    seen.add(index);
+    const bytes = readType1CharString(lexer, aliases, lenIV);
+    if (!bytes || !finishType1Entry(lexer, aliases, ["NP", "|"], "put")) {
+      return null;
+    }
+    subrs.set(index, bytes);
   }
-  return finishType1Entry(lexer, aliases, ["ND", "|-"], "def");
+  return finishType1Entry(lexer, aliases, ["ND", "|-"], "def") ? subrs : null;
 }
 function readType1CharStrings(lexer, aliases, lenIV) {
   const count = readType1Count(lexer);
   if (count < 1 || !lexer.take("dict", "dup", "begin")) {
     return null;
   }
-  const glyphs = new Set();
+  const glyphs = new Map();
   while (!lexer.take("end")) {
     const key = lexer.read();
     const name = key?.slice(1);
-    if (glyphs.size >= count || key?.[0] !== "/" || !GLYPH_NAME.test(name) || glyphs.has(name) || PRIVATE_OPERATORS.has(key) || PS_ENCODING_WORDS.has(key) || !skipType1CharString(lexer, aliases, lenIV) || !finishType1Entry(lexer, aliases, ["ND", "|-"], "def")) {
+    if (glyphs.size >= count || key?.[0] !== "/" || !GLYPH_NAME.test(name) || glyphs.has(name) || PRIVATE_OPERATORS.has(key) || PS_ENCODING_WORDS.has(key)) {
       return null;
     }
-    glyphs.add(name);
+    const bytes = readType1CharString(lexer, aliases, lenIV);
+    if (!bytes || !finishType1Entry(lexer, aliases, ["ND", "|-"], "def")) {
+      return null;
+    }
+    glyphs.set(name, bytes);
   }
   return glyphs;
 }
@@ -67778,6 +67815,8 @@ function readType1Private(lexer) {
   const aliases = new Set();
   const keys = new Set();
   let lenIV = 4;
+  let subrs = null;
+  let otherSubrs = null;
   while (!lexer.take("2", "index", "/CharStrings")) {
     const key = lexer.read();
     if (!key?.startsWith("/") || keys.has(key)) {
@@ -67801,11 +67840,13 @@ function readType1Private(lexer) {
         return null;
       }
     } else if (key === "/Subrs") {
-      if (!readType1Subrs(lexer, aliases, lenIV)) {
+      subrs = readType1Subrs(lexer, aliases, lenIV);
+      if (!subrs) {
         return null;
       }
     } else if (key === "/OtherSubrs") {
-      if (!readType1OtherSubrs(lexer)) {
+      otherSubrs = readType1OtherSubrs(lexer);
+      if (!otherSubrs) {
         return null;
       }
     } else if (!PRIVATE_LITERALS.has(key) || !readType1Literal(lexer, key)) {
@@ -67821,9 +67862,15 @@ function readType1Private(lexer) {
     return null;
   }
   lexer.take("noaccess");
-  return lexer.take("put", "dup", "/FontName", "get", "exch", "definefont", "pop", "mark", "currentfile", "closefile") && lexer.read() === null ? glyphs : null;
+  return lexer.take("put", "dup", "/FontName", "get", "exch", "definefont", "pop", "mark", "currentfile", "closefile") && lexer.read() === null ? {
+    glyphs,
+    subrs: subrs ?? new Map(),
+    lenIV,
+    otherSubrsCount: otherSubrs?.count ?? null,
+    otherSubrsHintReplacement: otherSubrs?.hintReplacement ?? false
+  } : null;
 }
-function readPdfAType1Glyphs(bytes, length1, length2, length3) {
+function readPdfAType1Program(bytes, length1, length2, length3) {
   if (!Number.isInteger(length1) || !Number.isInteger(length2) || !Number.isInteger(length3) || length1 <= 0 || length2 <= 4 || length2 > MAX_TYPE1_EEXEC || length3 < 0 || length3 > MAX_TYPE1_TRAILER || length1 + length2 + length3 !== bytes.length || !readType1Encoding(bytes, length1, true)) {
     return null;
   }
@@ -67839,8 +67886,12 @@ function readPdfAType1Glyphs(bytes, length1, length2, length3) {
   if (PS_SPACE.test(firstBytes[0]) || /^[\da-f]{4}$/i.test(firstBytes)) {
     return null;
   }
-  const text = bytesToString(decryptType1Eexec(encrypted));
-  return readType1Private(type1Lexer(text));
+  const decoded = decryptType1Eexec(encrypted);
+  return readType1Private(type1Lexer(bytesToString(decoded), decoded));
+}
+function readPdfAType1Glyphs(bytes, length1, length2, length3) {
+  const program = readPdfAType1Program(bytes, length1, length2, length3);
+  return program && new Set(program.glyphs.keys());
 }
 function readCffIndex(bytes, view, offset) {
   const count = view.getUint16(offset);
@@ -68168,6 +68219,250 @@ function readPdfAType1Encoding(bytes, format, length1) {
     }
     throw error;
   }
+}
+
+;// ./src/core/pdfa_type1_charstring_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+const MAX_STACK = 24;
+const MAX_SUBR_DEPTH = 10;
+const MAX_OPERAND = 32000;
+const MAX_COORDINATE = 2000;
+const MAX_STEPS = 16384;
+const ESCAPE = 12 << 8;
+const DOTSECTION = ESCAPE + 0;
+const VSTEM3 = ESCAPE + 1;
+const HSTEM3 = ESCAPE + 2;
+const SEAC = ESCAPE + 6;
+const SBW = ESCAPE + 7;
+const DIV = ESCAPE + 12;
+const CALLOTHERSUBR = ESCAPE + 16;
+const ARITY = new Map([[1, 2], [3, 2], [4, 1], [5, 2], [6, 1], [7, 1], [8, 6], [9, 0], [13, 2], [14, 0], [21, 2], [22, 1], [30, 4], [31, 4], [DOTSECTION, 0], [VSTEM3, 6], [HSTEM3, 6], [SEAC, 5], [SBW, 4]]);
+function readNumber(frame, first) {
+  const {
+    bytes
+  } = frame;
+  if (first < 247) {
+    return first - 139;
+  }
+  const size = first === 255 ? 4 : 1;
+  if (frame.offset + size > bytes.length) {
+    return NaN;
+  }
+  const next = bytes[frame.offset++];
+  if (first < 251) {
+    return (first - 247) * 256 + next + 108;
+  }
+  if (first < 255) {
+    return -((first - 251) * 256 + next + 108);
+  }
+  return next << 24 | bytes[frame.offset++] << 16 | bytes[frame.offset++] << 8 | bytes[frame.offset++];
+}
+function movePoint(point, dx, dy) {
+  point.x += dx;
+  point.y += dy;
+  return Math.abs(point.x) <= MAX_COORDINATE && Math.abs(point.y) <= MAX_COORDINATE;
+}
+function isHint(operator) {
+  return operator === 1 || operator === 3 || operator === VSTEM3 || operator === HSTEM3;
+}
+function checkPath(operator, args, point) {
+  switch (operator) {
+    case 4:
+    case 7:
+      return movePoint(point, 0, args[0]);
+    case 6:
+    case 22:
+      return movePoint(point, args[0], 0);
+    case 5:
+    case 21:
+      return movePoint(point, args[0], args[1]);
+    case 8:
+      return movePoint(point, args[0], args[1]) && movePoint(point, args[2], args[3]) && movePoint(point, args[4], args[5]);
+    case 30:
+      return movePoint(point, 0, args[0]) && movePoint(point, args[1], args[2]) && movePoint(point, args[3], 0);
+    case 31:
+      return movePoint(point, args[0], 0) && movePoint(point, args[1], args[2]) && movePoint(point, 0, args[3]);
+    case 9:
+      return true;
+  }
+  return false;
+}
+function inspectPdfAType1CharString(bytes, getSubr, {
+  otherSubrsCount,
+  otherSubrsHintReplacement = false,
+  budget
+} = {}) {
+  const frames = [{
+    bytes,
+    offset: 0,
+    index: null,
+    hintsOnly: false
+  }];
+  const activeSubrs = new Set();
+  const stack = [];
+  const point = {
+    x: 0,
+    y: 0
+  };
+  let hasWidth = false;
+  let hasPathPoint = false;
+  let dotsection = false;
+  for (let steps = 0; steps < MAX_STEPS; steps++) {
+    if (budget) {
+      if (budget.remaining <= 0) {
+        return "unknown";
+      }
+      budget.remaining--;
+    }
+    const frame = frames.at(-1);
+    if (frame.offset >= frame.bytes.length) {
+      return "fail";
+    }
+    const first = frame.bytes[frame.offset++];
+    if (first >= 32) {
+      const number = readNumber(frame, first);
+      if (!Number.isFinite(number) || stack.length === MAX_STACK) {
+        return "fail";
+      }
+      stack.push(number);
+      continue;
+    }
+    let operator = first;
+    if (first === 12) {
+      if (frame.offset === frame.bytes.length) {
+        return "fail";
+      }
+      operator = ESCAPE + frame.bytes[frame.offset++];
+    }
+    if (operator === DIV) {
+      if (stack.length < 2) {
+        return "fail";
+      }
+      const divisor = stack.pop();
+      const dividend = stack.pop();
+      if (divisor === 0) {
+        return "fail";
+      }
+      const quotient = dividend / divisor;
+      if (!Number.isFinite(quotient) || dividend !== 0 && quotient === 0) {
+        return "unknown";
+      }
+      if (Math.abs(quotient) >= MAX_OPERAND && Math.max(Math.abs(divisor), Math.abs(dividend)) > MAX_OPERAND) {
+        return "fail";
+      }
+      stack.push(quotient);
+      continue;
+    }
+    if (operator === 11) {
+      if (frame.index === null || frame.offset !== frame.bytes.length || frame.hintsOnly && !frames.at(-2).hintsOnly && stack.length !== 0) {
+        return "fail";
+      }
+      activeSubrs.delete(frame.index);
+      frames.pop();
+      continue;
+    }
+    if (frame.hintsOnly && operator !== 10 && !isHint(operator)) {
+      return "fail";
+    }
+    if (operator === 10 || operator === CALLOTHERSUBR) {
+      let index = stack.pop();
+      if (!Number.isInteger(index) || index < 0 || index > MAX_OPERAND) {
+        return "fail";
+      }
+      const hintReplacement = operator === CALLOTHERSUBR;
+      if (hintReplacement) {
+        const count = stack.pop();
+        if (!hasWidth || !Number.isInteger(count) || count < 0 || count > stack.length || Number.isInteger(otherSubrsCount) && index >= otherSubrsCount) {
+          return "fail";
+        }
+        if (index !== 3 || !otherSubrsHintReplacement) {
+          return "unknown";
+        }
+        if (count !== 1) {
+          return "fail";
+        }
+        if (stack.length !== 1 || frame.bytes[frame.offset] !== 12 || frame.bytes[frame.offset + 1] !== 17 || frame.bytes[frame.offset + 2] !== 10) {
+          return "unknown";
+        }
+        const fallback = getSubr(3);
+        if (!fallback || fallback.length !== 1 || fallback[0] !== 11) {
+          return "unknown";
+        }
+        index = stack.pop();
+        if (!Number.isInteger(index) || index < 3 || index > MAX_OPERAND) {
+          return "fail";
+        }
+        frame.offset += 3;
+      }
+      if (activeSubrs.has(index) || frames.length > MAX_SUBR_DEPTH) {
+        return "fail";
+      }
+      const subr = getSubr(index);
+      if (subr === undefined) {
+        return "fail";
+      }
+      if (subr === null) {
+        return "unknown";
+      }
+      activeSubrs.add(index);
+      frames.push({
+        bytes: subr,
+        offset: 0,
+        index,
+        hintsOnly: hintReplacement || frame.hintsOnly
+      });
+      continue;
+    }
+    if (stack.length !== ARITY.get(operator)) {
+      return "fail";
+    }
+    if (stack.some(value => Math.abs(value) > MAX_OPERAND)) {
+      return "fail";
+    }
+    if (operator === 13 || operator === SBW) {
+      if (hasWidth || !movePoint(point, stack[0], operator === SBW ? stack[1] : 0)) {
+        return "fail";
+      }
+      hasWidth = true;
+    } else if (!hasWidth) {
+      return "fail";
+    } else if (operator === 14 || operator === SEAC) {
+      if (dotsection || frames.some(item => item.offset !== item.bytes.length)) {
+        return "fail";
+      }
+      if (operator === 14) {
+        return "pass";
+      }
+      const [,,, base, accent] = stack;
+      if (!Number.isInteger(base) || !StandardEncoding[base] || !Number.isInteger(accent) || !StandardEncoding[accent]) {
+        return "fail";
+      }
+      return "unknown";
+    } else if (operator === DOTSECTION) {
+      if (!hasPathPoint) {
+        return "fail";
+      }
+      dotsection = !dotsection;
+    } else if (!isHint(operator)) {
+      const isMove = operator === 4 || operator === 21 || operator === 22;
+      if (!isMove && !hasPathPoint || !checkPath(operator, stack, point)) {
+        return "fail";
+      }
+      hasPathPoint = true;
+    }
+    stack.length = 0;
+  }
+  return "unknown";
 }
 
 ;// ./src/core/pdfa_stream_inspection.js
@@ -69302,6 +69597,8 @@ async function inspectPdfAXRef(stream, {
 
 
 
+
+
 const EMBEDDED = "6.2.11.4.1-1";
 const GLYPH = "6.2.11.4.1-2";
 const NOTDEF = "6.2.11.8-1";
@@ -69320,6 +69617,7 @@ const pdfa_font_inspection_RANK = {
 const pdfa_font_inspection_MAX_DEPTH = 32;
 const pdfa_font_inspection_MAX_VISITS = 8192;
 const MAX_OPERATORS = 200_000;
+const MAX_TYPE1_OPERATIONS = 2_000_000;
 const MAX_GLYPHS = 500_000;
 const MAX_BYTES = 4 * 1024 * 1024;
 const TOTAL_BYTES = 16 * 1024 * 1024;
@@ -69354,6 +69652,9 @@ class PdfAFontInspection {
     this.encodingMaps = new Map();
     this.namedEncodingMaps = new Map();
     this.cidUnicodeTables = new Map();
+    this.type1Budget = {
+      remaining: MAX_TYPE1_OPERATIONS
+    };
     this.fonts = new Map();
     this.visits = 0;
     this.operators = 0;
@@ -70090,16 +70391,43 @@ class PdfAFontInspection {
     const {
       names
     } = info.encodingInfo;
-    const glyphs = readPdfAType1Glyphs(bytes, length1, length2, length3);
-    return code => {
+    const program = readPdfAType1Program(bytes, length1, length2, length3);
+    const decodedSubrs = new Map();
+    const outlineByName = new Map();
+    const getSubr = index => {
+      const encrypted = program.subrs.get(index);
+      if (!encrypted) {
+        return undefined;
+      }
+      if (!decodedSubrs.has(index)) {
+        decodedSubrs.set(index, decryptType1CharString(encrypted, program.lenIV));
+      }
+      return decodedSubrs.get(index);
+    };
+    return (code, inspectOutline) => {
       const name = names[code] || nativeNames?.[code];
       if (!name) {
         return null;
       }
       const notdef = name === ".notdef";
+      const glyph = program?.glyphs.get(name);
+      const present = program ? !notdef && glyph !== undefined : undefined;
+      let outline;
+      if (present && inspectOutline) {
+        if (!outlineByName.has(name)) {
+          const result = inspectPdfAType1CharString(decryptType1CharString(glyph, program.lenIV), getSubr, {
+            otherSubrsCount: program.otherSubrsCount,
+            otherSubrsHintReplacement: program.otherSubrsHintReplacement,
+            budget: this.type1Budget
+          });
+          outlineByName.set(name, result);
+        }
+        outline = outlineByName.get(name);
+      }
       return {
-        present: glyphs ? !notdef && glyphs.has(name) : undefined,
-        notdef
+        present,
+        notdef,
+        outline
       };
     };
   }
@@ -70299,7 +70627,7 @@ class PdfAFontInspection {
         if (info.inspectSimpleGlyphs && info.simpleGlyph === undefined) {
           info.simpleGlyph = await this.readSimpleGlyphs(info);
         }
-        const glyph = info.simpleGlyph?.(code);
+        const glyph = info.simpleGlyph?.(code, visible);
         const name = info.symbolic ? null : info.encodingInfo?.names[code];
         if (name === ".notdef" || glyph?.notdef) {
           this.note(NOTDEF, "fail", path, "The original font encoding selects .notdef for the shown character.");
@@ -70312,6 +70640,12 @@ class PdfAFontInspection {
         }
         if (visible && type3) {
           await this.showType3(name, font, state, path, depth);
+        } else if (glyph?.outline) {
+          this.note(GLYPH, glyph.outline, path, {
+            pass: "The original Type 1 outline and its called subroutines have a verified execution path.",
+            fail: "The original Type 1 outline or a called subroutine is invalid.",
+            unknown: "The original Type 1 outline and its called subroutines could not be verified."
+          }[glyph.outline]);
         } else if (visible && glyph?.present !== undefined) {
           this.note(GLYPH, glyph.present ? "pass" : "fail", path, glyph.present ? "The original embedded font program defines the selected glyph." : "The original embedded font program does not define a usable glyph for the shown character.");
         } else if (program?.status === "pass") {
@@ -81745,7 +82079,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.195";
+    const workerVersion = "6.4.196";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

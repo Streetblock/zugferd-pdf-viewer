@@ -148,7 +148,26 @@ function cipher(bytes, initial) {
     }));
 }
 
-export function makeNativeType1({ encoding = 'StandardEncoding def', names = ['A', 'space'], conditionalStemSnap = false } = {}) {
+const type1Commands = {
+    hstem: [1], rlineto: [5], rrcurveto: [8], closepath: [9], callsubr: [10], return: [11],
+    seac: [12, 6], div: [12, 12], callothersubr: [12, 16], pop: [12, 17],
+    hsbw: [13], endchar: [14], rmoveto: [21],
+};
+
+function nativeType1CharString(program) {
+    const bytes = program.flatMap(item => {
+        if (typeof item === 'number') return number(item);
+        const command = type1Commands[item];
+        if (!command) throw new RangeError(`Unexpected synthetic Type 1 command ${item}.`);
+        return command;
+    });
+    return cipher(Buffer.from([1, 2, 3, 4, ...bytes]), 4330);
+}
+
+export function makeNativeType1({
+    encoding = 'StandardEncoding def', names = ['A', 'space'], conditionalStemSnap = false, charstrings = {}, subrs = [],
+    urwHintReplacement = false,
+} = {}) {
     const clear = Buffer.from(`%!PS-AdobeFont-1.0: PdfaTest 1.0
 11 dict begin
 /FontName /PdfaTest def
@@ -165,20 +184,32 @@ currentfile eexec
             + '{1183615869 systemdict /internaldict get exec /StemSnapLength 2 copy known\n'
             + '{get 12 lt} {pop pop true} ifelse} {true} ifelse {pop [40 48]} if def\n'
         : '';
-    const start = Buffer.from(`1234dup /Private ${conditionalStemSnap ? 9 : 8} dict dup begin\n`
+    const otherSubrs = urwHintReplacement
+        ? '/OtherSubrs [{} {} {} {systemdict /internaldict known not {pop 3}\n'
+            + '{1183615869 systemdict /internaldict get exec dup /startlock known {/startlock get exec}\n'
+            + '{dup /strtlck known {/strtlck get exec} {pop 3} ifelse} ifelse} ifelse} executeonly] noaccess def\n'
+        : '';
+    const privateCapacity = 8 + Number(conditionalStemSnap) + Number(urwHintReplacement);
+    const start = Buffer.from(`1234dup /Private ${privateCapacity} dict dup begin\n`
         + '/RD {string currentfile exch readstring pop} executeonly def\n'
         + '/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n'
-        + '/lenIV 4 def\n/BlueValues [] def\n' + stemSnap + '/Subrs 0 array ND\n'
-        + `2 index /CharStrings ${names.length + 1} dict dup begin\n`);
+        + '/lenIV 4 def\n/BlueValues [] def\n' + stemSnap + otherSubrs + `/Subrs ${subrs.length} array`);
+    const subrsHeader = Buffer.from(subrs.length ? '\n' : ' ');
+    const subroutines = subrs.flatMap((program, index) => {
+        if (!program) return [];
+        const subroutine = nativeType1CharString(program);
+        return [Buffer.from(`dup ${index} ${subroutine.length} RD `), subroutine, Buffer.from(' NP\n')];
+    });
+    const charstringsHeader = Buffer.from(`ND\n2 index /CharStrings ${names.length + 1} dict dup begin\n`);
     const character = name => {
-        const path = name === 'space' ? [] : [20, 0].flatMap(number).concat(21,
-            ...[480, 0].flatMap(number), 5, ...[-240, 700].flatMap(number), 5,
-            ...[-240, -700].flatMap(number), 5, 9);
-        const glyph = cipher(Buffer.from([1, 2, 3, 4, ...[0, 600].flatMap(number), 13, ...path, 14]), 4330);
+        const path = name === 'space' ? []
+            : [20, 0, 'rmoveto', 480, 0, 'rlineto', -240, 700, 'rlineto', -240, -700, 'rlineto', 'closepath'];
+        const glyph = nativeType1CharString(charstrings[name] ?? [0, 600, 'hsbw', ...path, 'endchar']);
         return Buffer.concat([Buffer.from(`/${name} ${glyph.length} RD `), glyph, Buffer.from(' ND\n')]);
     };
     const end = Buffer.from('end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n');
-    const privateBytes = cipher(Buffer.concat([start, ...['.notdef', ...names].map(character), end]), 55665);
+    const privateBytes = cipher(Buffer.concat([start, subrsHeader, ...subroutines, charstringsHeader,
+        ...['.notdef', ...names].map(character), end]), 55665);
     const tail = Buffer.from('\n' + '0'.repeat(512) + '\ncleartomark\n');
     return {
         bytes: Buffer.concat([clear, privateBytes, tail]),
