@@ -533,7 +533,7 @@ export function makePdfaNativeFontCases(xml) {
         ['native-ttf-no-encoding-unicode-cmap.pdf', ttf(null, noPdfEncoding), 'unknown', 'unknown'],
         ['native-ttf-symbol-cmap.pdf', ttf([{ ...macCmap, platform: 3 }], {
             ...noPdfEncoding, simpleFlags: 4,
-        }), 'unknown', 'unknown'],
+        }), 'fail', 'pass'],
         ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
         ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'unknown', 'unknown'],
         ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'unknown', 'unknown'],
@@ -591,6 +591,106 @@ const nativeFontReferenceDifferences = new Set([
 
 export function makePdfaNativeFontReferenceCases(xml) {
     return makePdfaNativeFontCases(xml).filter(({ file }) => !nativeFontReferenceDifferences.has(file));
+}
+
+export function makePdfaOriginalGlyphCases(xml) {
+    const unicode = (code, value = '0041') => cidToUnicode(
+        bfchar(`<${code.toString(16).padStart(2, '0')}> <${value}>`), { codespace: simpleCodespace });
+    const symbol = (page, entries = [[65, 1]]) => ({ platform: 3, encoding: 0,
+        mappings: entries.map(([code, gid]) => [(page << 8) | code, gid]) });
+    const mac = { platform: 1, encoding: 0, format: 0, mappings: [[32, 2], [65, 1]] };
+    const ttf = (variants, options = {}) => {
+        const code = options.simpleCode ?? 65;
+        const symbolCodes = variants.filter(({ platform, encoding }) => platform === 3 && encoding === 0)
+            .flatMap(({ mappings }) => mappings.map(([point]) => point));
+        const symbolRange = symbolCodes.length ? [Math.min(...symbolCodes), Math.max(...symbolCodes)] : undefined;
+        const bytes = withTrueTypeCmaps(trueType, variants, { symbolRange });
+        return { simpleFlags: 4, simpleEncoding: null, unicodeCMap: unicode(code),
+            simpleProgram: { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length }, ...options };
+    };
+    const type1 = (program = {}, options = {}) => ({
+        simpleSubtype: 'Type1', simpleEncoding: null,
+        simpleProgram: { key: 'FontFile', ...makeNativeType1(program) }, ...options,
+    });
+    const inconsistentLengths = type1();
+    inconsistentLengths.simpleProgram.lengths = inconsistentLengths.simpleProgram.lengths
+        .replace(/\/Length2 (\d+)/, (_, length) => '/Length2 ' + (Number(length) - 1));
+
+    const cases = [
+        ['glyph-symbolic-ttf-f0.pdf', ttf([symbol(0xf0)])],
+        ['glyph-symbolic-ttf-f1.pdf', ttf([symbol(0xf1)])],
+        ['glyph-symbolic-ttf-f2.pdf', ttf([symbol(0xf2)])],
+        ['glyph-symbolic-ttf-page-zero.pdf', ttf([symbol(0)])],
+        ['glyph-symbolic-ttf-code-zero-maps-to-space.pdf', ttf([symbol(0xf0, [[0, 2]])], {
+            simpleCode: 0, unicodeCMap: unicode(0, '0020'),
+        })],
+        ['glyph-symbolic-ttf-mac-roman.pdf', ttf([mac])],
+        ['glyph-symbolic-ttf-empty-outline.pdf', ttf([symbol(0xf0, [[32, 2]])], {
+            simpleCode: 32, unicodeCMap: unicode(32, '0020'),
+        })],
+        ['glyph-symbolic-ttf-windows-priority.pdf', ttf([mac, symbol(0xf0, [[32, 2]])]), 'fail', 'fail'],
+        ['glyph-symbolic-ttf-explicit-notdef.pdf', ttf([symbol(0xf0, [[32, 2], [65, 0]])]), 'fail', 'fail'],
+        ['glyph-symbolic-ttf-missing-unicode.pdf', ttf([symbol(0xf0)], { unicodeCMap: null }), 'pass', 'pass', 'fail'],
+        ['glyph-symbolic-ttf-unused-unicode.pdf', ttf([symbol(0xf0)], { unicodeCMap: unicode(66) }), 'pass', 'pass', 'fail'],
+        ['glyph-symbolic-ttf-forbidden-unicode.pdf', ttf([symbol(0xf0)], { unicodeCMap: unicode(65, 'FEFF') }),
+            'pass', 'pass', 'pass', 'fail'],
+        ['glyph-symbolic-ttf-invisible.pdf', ttf([symbol(0xf0)], { mode: 3 }), 'not-applicable', 'pass'],
+        ['glyph-symbolic-ttf-ignores-pdf-encoding.pdf', ttf([symbol(0xf0)], {
+            simpleEncoding: '<< /Differences [65 /.notdef] >>',
+        })],
+        ['glyph-symbolic-ttf-no-native-unicode-from-pdf-encoding.pdf', ttf([symbol(0xf0)], {
+            simpleEncoding: '/WinAnsiEncoding', unicodeCMap: null,
+        }), 'pass', 'pass', 'fail'],
+        ['glyph-symbolic-ttf-gid-outside-maxp.pdf', ttf([symbol(0xf0, [[65, 3]])]), 'unknown', 'unknown'],
+        ['glyph-symbolic-ttf-unknown-symbol-page.pdf', ttf([symbol(0xf3)]), 'unknown', 'unknown'],
+        ['glyph-symbolic-ttf-mixed-symbol-pages.pdf', ttf([{ platform: 3, encoding: 0,
+            mappings: [[0xf041, 1], [0xf141, 2]] }]), 'unknown', 'unknown'],
+        ['glyph-symbolic-ttf-duplicate-symbol-record.pdf', ttf([symbol(0xf0), symbol(0xf0)]), 'unknown', 'unknown'],
+        ['glyph-encrypted-type1-native-glyph.pdf', type1()],
+        ['glyph-encrypted-type1-conditional-stem-snap.pdf', type1({ conditionalStemSnap: true })],
+        ['glyph-encrypted-type1-empty-outline.pdf', type1({}, { simpleCode: 32 })],
+        ['glyph-encrypted-type1-custom-encoding.pdf', type1({
+            encoding: '256 array 0 1 255 { 1 index exch /.notdef put } for\ndup 66 /A put\nreadonly def',
+        }, { simpleCode: 66 })],
+        ['glyph-encrypted-type1-pdf-differences.pdf', type1({}, {
+            simpleEncoding: '<< /Differences [66 /A] >>', simpleCode: 66,
+        })],
+        ['glyph-encrypted-type1-glyph-missing.pdf', type1({ names: ['space'] }), 'fail', 'unknown'],
+        ['glyph-encrypted-type1-differences-missing.pdf', type1({}, {
+            simpleEncoding: '<< /Differences [65 /B] >>',
+        }), 'fail', 'unknown'],
+        ['glyph-encrypted-type1-invisible.pdf', type1({}, { mode: 3 }), 'not-applicable', 'pass'],
+        ['glyph-encrypted-type1-explicit-notdef.pdf', type1({}, {
+            simpleEncoding: '<< /Differences [65 /.notdef] >>', unicodeCMap: unicode(65),
+        }), 'fail', 'fail'],
+        ['glyph-encrypted-type1-lengths-inconsistent.pdf', inconsistentLengths, 'unknown', 'unknown'],
+    ];
+    return cases.map(([file, options, glyph = 'pass', notdef = 'pass', coverage = 'pass', value = 'pass']) => ({
+        file, name: file, profile: '3u',
+        bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options }),
+        expect: { '6.2.11.4.1-2': glyph, '6.2.11.8-1': notdef, [unicodeCoverageRule]: coverage, [unicodeValueRule]: value },
+    }));
+}
+
+// Test unsupported or inconclusive inputs independently. veraPDF also treats
+// symbolic GID 0 and the named Type 1 glyphs absent from CharStrings differently.
+const originalGlyphReferenceDifferences = new Set([
+    'glyph-symbolic-ttf-windows-priority.pdf',
+    'glyph-symbolic-ttf-explicit-notdef.pdf',
+    'glyph-symbolic-ttf-invisible.pdf',
+    'glyph-symbolic-ttf-no-native-unicode-from-pdf-encoding.pdf',
+    'glyph-symbolic-ttf-gid-outside-maxp.pdf',
+    'glyph-symbolic-ttf-unknown-symbol-page.pdf',
+    'glyph-symbolic-ttf-mixed-symbol-pages.pdf',
+    'glyph-symbolic-ttf-duplicate-symbol-record.pdf',
+    'glyph-encrypted-type1-glyph-missing.pdf',
+    'glyph-encrypted-type1-differences-missing.pdf',
+    'glyph-encrypted-type1-invisible.pdf',
+    'glyph-encrypted-type1-lengths-inconsistent.pdf',
+]);
+
+export function makePdfaOriginalGlyphReferenceCases(xml) {
+    return makePdfaOriginalGlyphCases(xml).filter(({ file }) => !originalGlyphReferenceDifferences.has(file));
 }
 
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps

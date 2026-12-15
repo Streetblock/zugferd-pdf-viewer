@@ -1926,6 +1926,125 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-f0.pdf",
+      "sha256": "a379a79ab310e970b5d57bedcd058b8d944ba9f8b111733991083a629f2458c2",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-f1.pdf",
+      "sha256": "7d89311f17a9b5804842c0618dca301db5c2def01151de7d3b6095c432c1231c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-f2.pdf",
+      "sha256": "841b22522884bb82e56d77bd8f798075e6abe405aa79f0247fa74658bcd77bee",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-page-zero.pdf",
+      "sha256": "0bf7e32b4d8021bd8a7f2f73668daf70cad5b04a7cb769857014eeb5b5888102",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-code-zero-maps-to-space.pdf",
+      "sha256": "cae37f8022e5433369cfb877135318850195ce1043ca2aef9e5561affb559b54",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-mac-roman.pdf",
+      "sha256": "783fefbc2fe4982a41e373127b926bf07fb3a67a05741a001f5cabf7f03af6ca",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-empty-outline.pdf",
+      "sha256": "b4f3f7d24be56075b88c64516ff62ee3b5ef9b8168df99e3391e733328b3db43",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-missing-unicode.pdf",
+      "sha256": "3408211ce5e84935720ced69352626c5ffa2da7915ca465026cf46df1296fd05",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-unused-unicode.pdf",
+      "sha256": "b3ca61e40719c430db0fb172df31c00d80215fcea02f0ea381489b48c30d2456",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-forbidden-unicode.pdf",
+      "sha256": "17d9bd16428b04eda1a9cfaed89482b543325c276aed5fcdefa4a8ad6abd2596",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "glyph-symbolic-ttf-ignores-pdf-encoding.pdf",
+      "sha256": "3bc5892846fe077ed2b855b4328dee206efc6fd937599f9101589a713bb80519",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-native-glyph.pdf",
+      "sha256": "9463e5bc6535ec0144a60415c1c010d450d8edac0273bde79c44442415bef18c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-empty-outline.pdf",
+      "sha256": "328225882e6942fc3804e18a860d8f9bd18105765f646e378342b8463258c96f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-custom-encoding.pdf",
+      "sha256": "41be1853db15ca9ab65756797bfbfc92ae1a4a49db2322814ce26685333656b1",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-pdf-differences.pdf",
+      "sha256": "def5ab83601c0d64d0dcd3a939a334aaaf2cc533d00219d96d7409f83dd91ac7",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-explicit-notdef.pdf",
+      "sha256": "d7ed106224476912783ba5f09a6092c354dc3639f08df67dcfd2c1743acb8bed",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.4.1-2", "6.2.11.8-1"],
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.8-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "glyph-encrypted-type1-conditional-stem-snap.pdf",
+      "sha256": "e3b87deb56d4b5030be1747627ac34c236e1df1b0d95abf467c0c19995f6c833",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

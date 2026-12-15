@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.194
- * pdfjsBuild = e27c10c3a
+ * pdfjsVersion = 6.4.195
+ * pdfjsBuild = 1431f85dc
  */
 /******/ var __webpack_modules__ = ({
 
@@ -31492,6 +31492,9 @@ function decrypt(data, key, discardNumber) {
   }
   return decrypted;
 }
+function decryptType1Eexec(data) {
+  return decrypt(data, EEXEC_ENCRYPT_KEY, 4);
+}
 function decryptAscii(data, key, discardNumber) {
   const c1 = 52845,
     c2 = 22719;
@@ -31526,7 +31529,7 @@ class Type1Parser {
     if (encrypted) {
       const data = stream.getBytes();
       const isBinary = !((isHexDigit(data[0]) || isWhiteSpace(data[0])) && isHexDigit(data[1]) && isHexDigit(data[2]) && isHexDigit(data[3]) && isHexDigit(data[4]) && isHexDigit(data[5]) && isHexDigit(data[6]) && isHexDigit(data[7]));
-      stream = new Stream(isBinary ? decrypt(data, EEXEC_ENCRYPT_KEY, 4) : decryptAscii(data, EEXEC_ENCRYPT_KEY, 4));
+      stream = new Stream(isBinary ? decryptType1Eexec(data) : decryptAscii(data, EEXEC_ENCRYPT_KEY, 4));
     }
     this.seacAnalysisEnabled = !!seacAnalysisEnabled;
     this.stream = stream;
@@ -67100,8 +67103,16 @@ function readPdfAUnicodeMap(bytes, parent = null, parentName = null) {
 
 
 
+
+
+
+
+
+
+
 const MAX_SFNT_TABLES = 256;
 const MAX_CMAP_RECORDS = 256;
+const WINDOWS_SYMBOL_PAGES = new Set([0x00, 0xf0, 0xf1, 0xf2]);
 const macintosh = new TextDecoder("macintosh");
 const macGlyphNames = MacRomanEncoding.slice();
 for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
@@ -67160,7 +67171,7 @@ function readGlyphCount(tables) {
 function trueTypeGlyphCount(bytes) {
   return readGlyphCount(readSfntTables(bytes));
 }
-function readFormat4(view) {
+function readFormat4(view, windowsSymbol) {
   const count = view.getUint16(6) / 2;
   const startAt = 16 + 2 * count;
   const deltaAt = startAt + 2 * count;
@@ -67170,6 +67181,7 @@ function readFormat4(view) {
     return null;
   }
   let previous = -1;
+  let symbolPage;
   for (let i = 0; i < count; i++) {
     const start = view.getUint16(startAt + 2 * i);
     const end = view.getUint16(14 + 2 * i);
@@ -67178,9 +67190,16 @@ function readFormat4(view) {
     if (start <= previous || end < start || offset && (offset % 2 || firstGlyph < glyphsAt || firstGlyph + 2 * (end - start + 1) > view.byteLength) || i === count - 1 && (start !== 0xffff || end !== 0xffff)) {
       return null;
     }
+    if (windowsSymbol && start !== 0xffff) {
+      const page = start >>> 8;
+      if (!WINDOWS_SYMBOL_PAGES.has(page) || page !== end >>> 8 || symbolPage !== undefined && symbolPage !== page) {
+        return null;
+      }
+      symbolPage = page;
+    }
     previous = end;
   }
-  return code => {
+  function lookup(code) {
     let low = 0;
     let high = count - 1;
     while (low <= high) {
@@ -67202,9 +67221,13 @@ function readFormat4(view) {
       }
     }
     return 0;
-  };
+  }
+  if (!windowsSymbol) {
+    return lookup;
+  }
+  return lookup(0xffff) === 0 ? code => lookup((symbolPage ?? 0) << 8 | code) : null;
 }
-function readCmapSubtable(cmap, offset, mac) {
+function readCmapSubtable(cmap, offset, kind) {
   if (offset + 6 > cmap.byteLength) {
     return null;
   }
@@ -67215,12 +67238,12 @@ function readCmapSubtable(cmap, offset, mac) {
   }
   const view = new DataView(cmap.buffer, cmap.byteOffset + offset, length);
   if (format === 4 && length >= 24 && length % 2 === 0) {
-    return readFormat4(view);
+    return readFormat4(view, kind === "symbol");
   }
-  if (mac && format === 0 && length === 262) {
+  if (kind === "mac" && format === 0 && length === 262) {
     return code => code < 256 ? view.getUint8(6 + code) : 0;
   }
-  if (mac && format === 6 && length >= 10) {
+  if (kind === "mac" && format === 6 && length >= 10) {
     const start = view.getUint16(6);
     const count = view.getUint16(8);
     if (length === 10 + count * 2 && start + count <= 256) {
@@ -67229,7 +67252,7 @@ function readCmapSubtable(cmap, offset, mac) {
   }
   return null;
 }
-function readCmap(cmap, nativeEncoding) {
+function readCmapDirectory(cmap) {
   if (!cmap || cmap.byteLength < 4 || cmap.getUint16(0) !== 0) {
     return null;
   }
@@ -67238,20 +67261,36 @@ function readCmap(cmap, nativeEncoding) {
   if (!count || count > MAX_CMAP_RECORDS || directoryEnd > cmap.byteLength) {
     return null;
   }
-  let mac, windows;
+  let mac, symbol, windows;
   for (let at = 4; at < directoryEnd; at += 8) {
     const platform = cmap.getUint16(at);
     const encoding = cmap.getUint16(at + 2);
     const offset = cmap.getUint32(at + 4);
-    if (nativeEncoding && platform === 3 && encoding === 0) {
-      return null;
-    }
     if (platform === 1 && encoding === 0) {
       mac = mac === undefined ? offset : null;
+    } else if (platform === 3 && encoding === 0) {
+      symbol = symbol === undefined ? offset : null;
     } else if (platform === 3 && encoding === 1) {
       windows = windows === undefined ? offset : null;
     }
   }
+  return {
+    directoryEnd,
+    mac,
+    symbol,
+    windows
+  };
+}
+function readCmap(cmap, nativeEncoding) {
+  const directory = readCmapDirectory(cmap);
+  if (!directory || nativeEncoding && directory.symbol !== undefined) {
+    return null;
+  }
+  const {
+    directoryEnd,
+    mac,
+    windows
+  } = directory;
   const usesMac = nativeEncoding || windows === undefined;
   const offset = usesMac ? mac : windows;
   if (offset === undefined) {
@@ -67260,7 +67299,7 @@ function readCmap(cmap, nativeEncoding) {
   if (offset === null || offset < directoryEnd) {
     return null;
   }
-  const lookup = readCmapSubtable(cmap, offset, usesMac);
+  const lookup = readCmapSubtable(cmap, offset, usesMac ? "mac" : "windows");
   return lookup && {
     lookup,
     usesMac
@@ -67313,9 +67352,7 @@ function readPostGlyphs(post, count) {
   }
   return glyphs;
 }
-function readPdfATrueTypeUnicode(bytes, getName, {
-  nativeEncoding = false
-} = {}) {
+function readOriginalTrueType(bytes) {
   const tables = readSfntTables(bytes);
   const count = readGlyphCount(tables);
   if (!count) {
@@ -67330,6 +67367,53 @@ function readPdfATrueTypeUnicode(bytes, getName, {
     }
     end = table.byteOffset + table.byteLength;
   }
+  return {
+    tables,
+    count
+  };
+}
+function readPdfASymbolicTrueType(bytes) {
+  const source = readOriginalTrueType(bytes);
+  const cmap = source?.tables.get("cmap");
+  const directory = readCmapDirectory(cmap);
+  if (!directory) {
+    return null;
+  }
+  const {
+    directoryEnd,
+    mac,
+    symbol
+  } = directory;
+  const usesMac = symbol === undefined;
+  const offset = usesMac ? mac : symbol;
+  if (!Number.isInteger(offset) || offset < directoryEnd) {
+    return null;
+  }
+  const lookup = readCmapSubtable(cmap, offset, usesMac ? "mac" : "symbol");
+  if (!lookup) {
+    return null;
+  }
+  return {
+    glyphIndex(code) {
+      if (!Number.isInteger(code) || code < 0 || code > 255) {
+        return null;
+      }
+      const gid = lookup(code);
+      return gid < source.count ? gid : null;
+    }
+  };
+}
+function readPdfATrueTypeUnicode(bytes, getName, {
+  nativeEncoding = false
+} = {}) {
+  const source = readOriginalTrueType(bytes);
+  if (!source) {
+    return null;
+  }
+  const {
+    tables,
+    count
+  } = source;
   const cmap = readCmap(tables.get("cmap"), nativeEncoding);
   if (cmap === null || nativeEncoding && !cmap) {
     return null;
@@ -67369,6 +67453,721 @@ function readPdfATrueTypeUnicode(bytes, getName, {
     }
     return postGid ? String.fromCodePoint(unicode) : undefined;
   };
+}
+
+;// ./src/core/pdfa_type1_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const GLYPH_NAME = /^[\w.-]{1,127}$/;
+const PS_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i;
+const PS_SPACE = /[\0\t\n\f\r ]/;
+const PS_ENCODING_WORDS = new Set(["/StandardEncoding", "/array", "/begin", "/bind", "/currentdict", "/currentfile", "/def", "/dict", "/dup", "/eexec", "/end", "/exch", "/for", "/index", "/noaccess", "/put", "/readonly"]);
+const STEM_SNAP_WORDS = new Set(["/copy", "/exec", "/get", "/if", "/ifelse", "/known", "/lt", "/pop", "/systemdict", "/true"]);
+const MAX_STEM_SNAP_VALUES = 12;
+const MAX_TYPE1_HEADER = 128 * 1024;
+const MAX_TYPE1_EEXEC = 4 * 1024 * 1024;
+const MAX_TYPE1_TRAILER = 4096;
+const MAX_TYPE1_ENTRIES = 65_535;
+const PRIVATE_LITERALS = new Set(["/BlueFuzz", "/BlueScale", "/BlueShift", "/BlueValues", "/ExpansionFactor", "/FamilyBlues", "/FamilyOtherBlues", "/ForceBold", "/ForceBoldThreshold", "/LanguageGroup", "/MinFeature", "/OtherBlues", "/RndStemUp", "/StdHW", "/StdVW", "/StemSnapH", "/StemSnapV", "/UniqueID", "/password"]);
+const PRIVATE_OPERATORS = new Map([["/RD", ["string", "currentfile", "exch", "readstring", "pop"]], ["/-|", ["string", "currentfile", "exch", "readstring", "pop"]], ["/ND", ["noaccess", "def"]], ["/|-", ["noaccess", "def"]], ["/NP", ["noaccess", "put"]], ["/|", ["noaccess", "put"]]]);
+function type1Lexer(text) {
+  let pos = 0;
+  const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|[[\]{}]|[^\0\t\n\f\r ()%[\]{}<>/]+|\/[^\0\t\n\f\r ()%[\]{}<>/]+/gy;
+  function read() {
+    while (pos < text.length) {
+      if (text[pos] === "(") {
+        let depth = 1;
+        do {
+          if (++pos >= text.length) {
+            return undefined;
+          }
+          if (text[pos] === "\\") {
+            pos++;
+          } else if (text[pos] === "(") {
+            depth++;
+          } else if (text[pos] === ")") {
+            depth--;
+          }
+        } while (depth);
+        pos++;
+        return "(string)";
+      }
+      lexer.lastIndex = pos;
+      const token = lexer.exec(text)?.[0];
+      if (!token) {
+        return undefined;
+      }
+      pos = lexer.lastIndex;
+      if (!PS_SPACE.test(token[0]) && token[0] !== "%") {
+        return token;
+      }
+    }
+    return null;
+  }
+  return {
+    read,
+    peek() {
+      const start = pos;
+      const token = read();
+      pos = start;
+      return token;
+    },
+    take(...expected) {
+      const start = pos;
+      if (expected.every(value => read() === value)) {
+        return true;
+      }
+      pos = start;
+      return false;
+    },
+    skipCharString(length) {
+      if (text[pos] !== " " || pos + 1 + length > text.length) {
+        return false;
+      }
+      pos += 1 + length;
+      return true;
+    }
+  };
+}
+function tokenizeType1Header(header) {
+  const tokens = [];
+  const lexer = type1Lexer(header);
+  for (let token; (token = lexer.read()) !== null;) {
+    if (token === undefined) {
+      return null;
+    }
+    tokens.push(token);
+  }
+  return tokens;
+}
+function readType1Encoding(bytes, length1, requireFontName = false) {
+  if (!Number.isInteger(length1) || length1 <= 0 || length1 > MAX_TYPE1_HEADER || length1 + 4 >= bytes.length) {
+    return null;
+  }
+  const header = bytesToString(bytes.subarray(0, length1));
+  if (!/^%!(?:PS-AdobeFont|FontType1)-1\.\d+:[^\r\n]*(?:\r|\n)/.test(header) || !/[\0\t\n\f\r ]eexec[\0\t\n\f\r ]+$/.test(header)) {
+    return null;
+  }
+  const tokens = tokenizeType1Header(header);
+  if (!tokens) {
+    return null;
+  }
+  const shadowsOperator = key => PS_ENCODING_WORDS.has(key) || requireFontName && STEM_SNAP_WORDS.has(key);
+  let at = 0;
+  function take(...expected) {
+    if (!expected.every((token, i) => tokens[at + i] === token)) {
+      return false;
+    }
+    at += expected.length;
+    return true;
+  }
+  function isLiteral(token) {
+    return token === "(string)" || token === "true" || token === "false" || PS_NUMBER.test(token) || token?.startsWith("/");
+  }
+  function literalValue(depth) {
+    const token = tokens[at++];
+    if (depth > 4) {
+      return false;
+    }
+    if (token === "[" || token === "{") {
+      while (isLiteral(tokens[at])) {
+        at++;
+      }
+      return take(token === "[" ? "]" : "}");
+    }
+    if (/^\d+$/.test(token) && take("dict", "dup", "begin")) {
+      while (tokens[at]?.startsWith("/")) {
+        const key = tokens[at++];
+        if (shadowsOperator(key) || !literalValue(depth + 1) || !takeDef()) {
+          return false;
+        }
+      }
+      return take("end");
+    }
+    return isLiteral(token);
+  }
+  function takeDef() {
+    if (tokens[at] === "readonly" || tokens[at] === "noaccess") {
+      at++;
+    }
+    return take("def");
+  }
+  if (!/^\d+$/.test(tokens[at++]) || !take("dict")) {
+    return null;
+  }
+  const duplicated = take("dup");
+  if (!take("begin")) {
+    return null;
+  }
+  let fontType = null;
+  let fontName = null;
+  let names = null;
+  const keys = new Set();
+  while (tokens[at]?.startsWith("/")) {
+    const key = tokens[at++];
+    if (keys.has(key) || shadowsOperator(key)) {
+      return null;
+    }
+    keys.add(key);
+    if (key === "/Encoding") {
+      if (take("StandardEncoding")) {
+        names = StandardEncoding.map(name => name || ".notdef");
+      } else if (take("256", "array")) {
+        names = new Array(256);
+        if (take("0", "1", "255", "{", "1", "index", "exch", "/.notdef", "put", "}")) {
+          take("bind");
+          if (!take("for")) {
+            return null;
+          }
+          names.fill(".notdef");
+        }
+        while (take("dup")) {
+          const index = tokens[at++];
+          const name = tokens[at++];
+          if (!/^\d{1,3}$/.test(index) || +index > 255 || name?.[0] !== "/" || !GLYPH_NAME.test(name.slice(1)) || !take("put")) {
+            return null;
+          }
+          names[+index] = name.slice(1);
+        }
+      } else {
+        return null;
+      }
+    } else {
+      if (key === "/FontType") {
+        fontType = tokens[at];
+      } else if (key === "/FontName") {
+        fontName = tokens[at];
+      }
+      if (!literalValue(0)) {
+        return null;
+      }
+    }
+    if (!takeDef()) {
+      return null;
+    }
+  }
+  return fontType === "1" && (!requireFontName || /^\/[\x21-\x7e]{1,127}$/.test(fontName)) && (take("currentdict") || duplicated) && take("end", "currentfile", "eexec") && at === tokens.length ? names : null;
+}
+function readType1Count(lexer) {
+  const token = lexer.read();
+  if (!/^\d{1,5}$/.test(token)) {
+    return -1;
+  }
+  const count = Number(token);
+  return count <= MAX_TYPE1_ENTRIES ? count : -1;
+}
+function takeType1Def(lexer) {
+  if (!lexer.take("readonly")) {
+    lexer.take("noaccess");
+  }
+  return lexer.take("def");
+}
+function readType1OtherSubrs(lexer) {
+  if (!lexer.take("[")) {
+    return false;
+  }
+  while (lexer.take("{")) {
+    let depth = 1;
+    while (depth) {
+      const token = lexer.read();
+      if (!token || depth > 16) {
+        return false;
+      }
+      if (token === "{") {
+        depth++;
+      } else if (token === "}") {
+        depth--;
+      }
+    }
+    if (!lexer.take("executeonly")) {
+      lexer.take("bind");
+      lexer.take("executeonly");
+    }
+  }
+  return lexer.take("]") && takeType1Def(lexer);
+}
+function readType1NumericItems(lexer, close, limit) {
+  for (let count = 0; PS_NUMBER.test(lexer.peek()); count++) {
+    if (count === limit) {
+      return false;
+    }
+    lexer.read();
+  }
+  return lexer.take(close);
+}
+function takeStemSnapFallback(lexer) {
+  return lexer.take("systemdict", "/internaldict", "known", "{") && lexer.take("1183615869", "systemdict", "/internaldict", "get", "exec") && lexer.take("/StemSnapLength", "2", "copy", "known") && lexer.take("{", "get", "12", "lt", "}") && lexer.take("{", "pop", "pop", "true", "}", "ifelse", "}") && lexer.take("{", "true", "}", "ifelse", "{", "pop", "[") && readType1NumericItems(lexer, "]", MAX_STEM_SNAP_VALUES) && lexer.take("}", "if");
+}
+function readType1Literal(lexer, key) {
+  const first = lexer.read();
+  if (first === "[" || first === "{") {
+    const stemSnap = key === "/StemSnapH" || key === "/StemSnapV";
+    const close = first === "[" ? "]" : "}";
+    const limit = stemSnap ? MAX_STEM_SNAP_VALUES : MAX_TYPE1_ENTRIES;
+    return readType1NumericItems(lexer, close, limit) && (!stemSnap || lexer.peek() !== "systemdict" || first === "[" && takeStemSnapFallback(lexer)) && takeType1Def(lexer);
+  }
+  return (PS_NUMBER.test(first) || first === "true" || first === "false") && takeType1Def(lexer);
+}
+function skipType1CharString(lexer, aliases, lenIV) {
+  const length = readType1Count(lexer);
+  const operator = lexer.read();
+  return length > lenIV && (operator === "RD" || operator === "-|") && aliases.has(`/${operator}`) && lexer.skipCharString(length);
+}
+function finishType1Entry(lexer, aliases, names, operator) {
+  const name = lexer.peek();
+  if (names.includes(name) && aliases.has(`/${name}`)) {
+    lexer.read();
+    return true;
+  }
+  return lexer.take("noaccess", operator) || lexer.take(operator);
+}
+function readType1Subrs(lexer, aliases, lenIV) {
+  const count = readType1Count(lexer);
+  if (count < 0 || !lexer.take("array")) {
+    return false;
+  }
+  const seen = new Set();
+  while (lexer.take("dup")) {
+    const index = readType1Count(lexer);
+    if (index < 0 || index >= count || seen.has(index) || !skipType1CharString(lexer, aliases, lenIV) || !finishType1Entry(lexer, aliases, ["NP", "|"], "put")) {
+      return false;
+    }
+    seen.add(index);
+  }
+  return finishType1Entry(lexer, aliases, ["ND", "|-"], "def");
+}
+function readType1CharStrings(lexer, aliases, lenIV) {
+  const count = readType1Count(lexer);
+  if (count < 1 || !lexer.take("dict", "dup", "begin")) {
+    return null;
+  }
+  const glyphs = new Set();
+  while (!lexer.take("end")) {
+    const key = lexer.read();
+    const name = key?.slice(1);
+    if (glyphs.size >= count || key?.[0] !== "/" || !GLYPH_NAME.test(name) || glyphs.has(name) || PRIVATE_OPERATORS.has(key) || PS_ENCODING_WORDS.has(key) || !skipType1CharString(lexer, aliases, lenIV) || !finishType1Entry(lexer, aliases, ["ND", "|-"], "def")) {
+      return null;
+    }
+    glyphs.add(name);
+  }
+  return glyphs;
+}
+function readType1Private(lexer) {
+  if (!lexer.take("dup", "/Private") || readType1Count(lexer) < 1 || !lexer.take("dict", "dup", "begin")) {
+    return null;
+  }
+  const aliases = new Set();
+  const keys = new Set();
+  let lenIV = 4;
+  while (!lexer.take("2", "index", "/CharStrings")) {
+    const key = lexer.read();
+    if (!key?.startsWith("/") || keys.has(key)) {
+      return null;
+    }
+    keys.add(key);
+    const body = PRIVATE_OPERATORS.get(key);
+    if (body) {
+      if (!lexer.take("{", ...body, "}")) {
+        return null;
+      }
+      lexer.take("bind");
+      lexer.take("executeonly");
+      if (!lexer.take("def")) {
+        return null;
+      }
+      aliases.add(key);
+    } else if (key === "/lenIV") {
+      lenIV = readType1Count(lexer);
+      if (lenIV < 0 || lenIV > 255 || keys.has("/Subrs") || !takeType1Def(lexer)) {
+        return null;
+      }
+    } else if (key === "/Subrs") {
+      if (!readType1Subrs(lexer, aliases, lenIV)) {
+        return null;
+      }
+    } else if (key === "/OtherSubrs") {
+      if (!readType1OtherSubrs(lexer)) {
+        return null;
+      }
+    } else if (!PRIVATE_LITERALS.has(key) || !readType1Literal(lexer, key)) {
+      return null;
+    }
+  }
+  const glyphs = readType1CharStrings(lexer, aliases, lenIV);
+  if (!glyphs?.has(".notdef") || !lexer.take("end")) {
+    return null;
+  }
+  lexer.take("readonly");
+  if (!lexer.take("put")) {
+    return null;
+  }
+  lexer.take("noaccess");
+  return lexer.take("put", "dup", "/FontName", "get", "exch", "definefont", "pop", "mark", "currentfile", "closefile") && lexer.read() === null ? glyphs : null;
+}
+function readPdfAType1Glyphs(bytes, length1, length2, length3) {
+  if (!Number.isInteger(length1) || !Number.isInteger(length2) || !Number.isInteger(length3) || length1 <= 0 || length2 <= 4 || length2 > MAX_TYPE1_EEXEC || length3 < 0 || length3 > MAX_TYPE1_TRAILER || length1 + length2 + length3 !== bytes.length || !readType1Encoding(bytes, length1, true)) {
+    return null;
+  }
+  if (length3) {
+    const trailer = bytesToString(bytes.subarray(length1 + length2));
+    const match = /^([0\0\t\n\f\r ]*)[\0\t\n\f\r ]cleartomark[\0\t\n\f\r ]*$/.exec(trailer);
+    if (!match || match[1].replaceAll(/[\0\t\n\f\r ]/g, "").length !== 512) {
+      return null;
+    }
+  }
+  const encrypted = bytes.subarray(length1, length1 + length2);
+  const firstBytes = bytesToString(encrypted.subarray(0, 4));
+  if (PS_SPACE.test(firstBytes[0]) || /^[\da-f]{4}$/i.test(firstBytes)) {
+    return null;
+  }
+  const text = bytesToString(decryptType1Eexec(encrypted));
+  return readType1Private(type1Lexer(text));
+}
+function readCffIndex(bytes, view, offset) {
+  const count = view.getUint16(offset);
+  if (!count) {
+    return {
+      count,
+      end: offset + 2
+    };
+  }
+  const width = bytes[offset + 2];
+  const data = offset + 3 + (count + 1) * width;
+  if (!(width >= 1 && width <= 4 && data <= bytes.length)) {
+    return null;
+  }
+  const offsets = new Uint32Array(count + 1);
+  let at = offset + 3;
+  let nonEmpty = true;
+  for (let i = 0; i <= count; i++) {
+    let value = 0;
+    for (let j = 0; j < width; j++) {
+      value = value * 256 + bytes[at++];
+    }
+    if (!i ? value !== 1 : value < offsets[i - 1]) {
+      return null;
+    }
+    if (i && value === offsets[i - 1]) {
+      nonEmpty = false;
+    }
+    offsets[i] = value;
+  }
+  const end = data + offsets[count] - 1;
+  return end <= bytes.length ? {
+    count,
+    end,
+    nonEmpty,
+    get: index => bytes.subarray(data + offsets[index] - 1, data + offsets[index + 1] - 1)
+  } : null;
+}
+function readCffTopDict(dict) {
+  const operators = new Map();
+  const view = new DataView(dict.buffer, dict.byteOffset, dict.length);
+  let operands = [];
+  let at = 0;
+  while (at < dict.length) {
+    let value = dict[at++];
+    if (value <= 21) {
+      if (value === 12) {
+        if (at === dict.length) {
+          return null;
+        }
+        value = 0x0c00 + dict[at++];
+      }
+      if (operators.has(value)) {
+        return null;
+      }
+      operators.set(value, operands);
+      operands = [];
+      continue;
+    }
+    if (value === 28) {
+      value = view.getInt16(at);
+      at += 2;
+    } else if (value === 29) {
+      value = view.getInt32(at);
+      at += 4;
+    } else if (value === 30) {
+      let terminated = false;
+      while (at < dict.length && !terminated) {
+        const nibbles = dict[at++];
+        const high = nibbles >> 4;
+        const low = nibbles & 15;
+        if (high === 13 || high !== 15 && low === 13) {
+          return null;
+        }
+        terminated = high === 15 || low === 15;
+      }
+      if (!terminated) {
+        return null;
+      }
+      value = NaN;
+    } else if (value >= 32 && value <= 246) {
+      value -= 139;
+    } else if (value >= 247 && value <= 254 && at < dict.length) {
+      value = value < 251 ? (value - 247) * 256 + dict[at++] + 108 : -(value - 251) * 256 - dict[at++] - 108;
+    } else {
+      return null;
+    }
+    if (operands.length >= 48) {
+      return null;
+    }
+    operands.push(value);
+  }
+  return operands.length ? null : operators;
+}
+function readCffCharset(bytes, view, offset, count, stringIndex) {
+  if (offset <= 2) {
+    const charset = [ISOAdobeCharset, ExpertCharset, ExpertSubsetCharset][offset];
+    return count <= charset.length ? {
+      glyphs: charset.slice(0, count)
+    } : null;
+  }
+  const glyphs = [".notdef"];
+  const names = new Set(glyphs);
+  let at = offset;
+  const format = bytes[at++];
+  if (format !== 0 && format !== 1 && format !== 2) {
+    return null;
+  }
+  while (glyphs.length < count) {
+    const first = view.getUint16(at);
+    at += 2;
+    let extra = 0;
+    if (format === 1) {
+      extra = view.getUint8(at++);
+    } else if (format === 2) {
+      extra = view.getUint16(at);
+      at += 2;
+    }
+    if (glyphs.length + extra >= count || first + extra > 0xffff) {
+      return null;
+    }
+    for (let sid = first; sid <= first + extra; sid++) {
+      const name = cffGlyphName(sid, stringIndex);
+      if (!name || names.has(name)) {
+        return null;
+      }
+      glyphs.push(name);
+      names.add(name);
+    }
+  }
+  return {
+    glyphs,
+    end: at
+  };
+}
+function cffGlyphName(sid, stringIndex) {
+  if (sid < CFFStandardStrings.length) {
+    return CFFStandardStrings[sid];
+  }
+  const custom = sid - CFFStandardStrings.length;
+  if (custom >= stringIndex.count) {
+    return null;
+  }
+  const bytes = stringIndex.get(custom);
+  const name = bytes.length <= 127 && bytesToString(bytes);
+  return name && GLYPH_NAME.test(name) ? name : null;
+}
+function readCffEncoding(bytes, view, offset, glyphs, stringIndex) {
+  const names = new Array(256).fill(".notdef");
+  const glyphNames = new Set(glyphs);
+  if (offset <= 1) {
+    const predefined = offset ? ExpertEncoding : StandardEncoding;
+    for (let code = 0; code < names.length; code++) {
+      const name = predefined[code];
+      if (glyphNames.has(name)) {
+        names[code] = name;
+      }
+    }
+    return {
+      names
+    };
+  }
+  let at = offset;
+  const format = view.getUint8(at++);
+  const encoding = format & 0x7f;
+  if (encoding !== 0 && encoding !== 1) {
+    return null;
+  }
+  const count = view.getUint8(at++);
+  let gid = 1;
+  for (let i = 0; i < count; i++) {
+    const first = view.getUint8(at++);
+    const last = first + (encoding === 1 ? view.getUint8(at++) : 0);
+    if (last >= 256 || gid + last - first >= glyphs.length) {
+      return null;
+    }
+    for (let code = first; code <= last; code++) {
+      if (names[code] !== ".notdef") {
+        return null;
+      }
+      names[code] = glyphs[gid++];
+    }
+  }
+  if (format & 0x80) {
+    const supplements = view.getUint8(at++);
+    for (let i = 0; i < supplements; i++) {
+      const code = view.getUint8(at++);
+      const name = cffGlyphName(view.getUint16(at), stringIndex);
+      at += 2;
+      if (!glyphNames.has(name) || name === ".notdef" || names[code] !== ".notdef") {
+        return null;
+      }
+      names[code] = name;
+    }
+  }
+  return {
+    names,
+    end: at
+  };
+}
+function readType1CEncoding(bytes) {
+  const headerSize = bytes[2];
+  if (bytes[0] !== 1 || bytes[1] !== 0 || !(headerSize >= 4 && headerSize < bytes.length) || !(bytes[3] >= 1 && bytes[3] <= 4)) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const nameIndex = readCffIndex(bytes, view, headerSize);
+  if (nameIndex?.count !== 1 || !nameIndex.nonEmpty) {
+    return null;
+  }
+  const dictIndex = readCffIndex(bytes, view, nameIndex.end);
+  if (dictIndex?.count !== 1 || !dictIndex.nonEmpty) {
+    return null;
+  }
+  const stringIndex = readCffIndex(bytes, view, dictIndex.end);
+  const subrIndex = stringIndex && readCffIndex(bytes, view, stringIndex.end);
+  const dict = readCffTopDict(dictIndex.get(0));
+  if (!subrIndex || !dict || dict.has(0x0c1e) || dict.has(0x0c14) || dict.has(0x0c15)) {
+    return null;
+  }
+  function offset(op, builtin, fallback) {
+    const operands = dict.get(op);
+    if (!operands) {
+      return fallback;
+    }
+    const [value] = operands;
+    return operands.length === 1 && Number.isInteger(value) && (value >= 0 && value <= builtin || value >= subrIndex.end && value < bytes.length) ? value : null;
+  }
+  const charsetOffset = offset(15, 2, 0);
+  const encodingOffset = offset(16, 1, 0);
+  const charStringsOffset = offset(17, -1, null);
+  if (charsetOffset === null || encodingOffset === null || charStringsOffset === null) {
+    return null;
+  }
+  const charStrings = readCffIndex(bytes, view, charStringsOffset);
+  if (!charStrings?.nonEmpty) {
+    return null;
+  }
+  const charset = readCffCharset(bytes, view, charsetOffset, charStrings.count, stringIndex);
+  const encoding = charset && readCffEncoding(bytes, view, encodingOffset, charset.glyphs, stringIndex);
+  if (!encoding) {
+    return null;
+  }
+  const ranges = [[charStringsOffset, charStrings.end]];
+  if (charset.end !== undefined) {
+    ranges.push([charsetOffset, charset.end]);
+  }
+  if (encoding.end !== undefined) {
+    ranges.push([encodingOffset, encoding.end]);
+  }
+  const privateDict = dict.get(18);
+  if (privateDict) {
+    const [size, start] = privateDict;
+    if (privateDict.length !== 2 || !Number.isInteger(size) || size < 0 || !Number.isInteger(start) || start < subrIndex.end || start + size > bytes.length) {
+      return null;
+    }
+    if (size) {
+      ranges.push([start, start + size]);
+    }
+  }
+  ranges.sort((first, second) => first[0] - second[0]);
+  return ranges.some(([start], i) => i > 0 && start < ranges[i - 1][1]) ? null : encoding.names;
+}
+function openTypeCff(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  if (view.getUint32(0) !== 0x4f54544f) {
+    return null;
+  }
+  const count = view.getUint16(4);
+  const directoryEnd = 12 + count * 16;
+  if (!count || count > 256 || directoryEnd > bytes.length) {
+    return null;
+  }
+  const tables = new Map();
+  const ranges = [];
+  for (let record = 12; record < directoryEnd; record += 16) {
+    const tag = view.getUint32(record);
+    const start = view.getUint32(record + 8);
+    const size = view.getUint32(record + 12);
+    if (tables.has(tag) || start < directoryEnd || start % 4 || start + size > bytes.length) {
+      return null;
+    }
+    const end = start + size;
+    tables.set(tag, {
+      start,
+      end
+    });
+    if (size) {
+      ranges.push({
+        start,
+        end
+      });
+    }
+  }
+  ranges.sort((first, second) => first.start - second.start);
+  if (ranges.some(({
+    start
+  }, i) => i > 0 && start < ranges[i - 1].end)) {
+    return null;
+  }
+  const cff = tables.get(0x43464620);
+  const cmap = tables.get(0x636d6170);
+  if (!cff || !cmap || cmap.end - cmap.start < 4 || view.getUint16(cmap.start) !== 0) {
+    return null;
+  }
+  const cmapRecords = view.getUint16(cmap.start + 2);
+  return cmapRecords > 0 && 4 + cmapRecords * 8 <= cmap.end - cmap.start ? bytes.subarray(cff.start, cff.end) : null;
+}
+function readPdfAType1Encoding(bytes, format, length1) {
+  try {
+    if (format === "Type1") {
+      return readType1Encoding(bytes, length1);
+    }
+    if (format === "Type1C") {
+      return readType1CEncoding(bytes);
+    }
+    if (format === "OpenType") {
+      const cff = openTypeCff(bytes);
+      return cff && readType1CEncoding(cff);
+    }
+    return null;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 ;// ./src/core/pdfa_stream_inspection.js
@@ -68465,495 +69264,6 @@ async function inspectPdfAXRef(stream, {
   return inspection.finish();
 }
 
-;// ./src/core/pdfa_type1_inspection.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const GLYPH_NAME = /^[\w.-]{1,127}$/;
-const PS_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i;
-const PS_SPACE = /[\0\t\n\f\r ]/;
-const PS_ENCODING_WORDS = new Set(["/StandardEncoding", "/array", "/begin", "/bind", "/currentdict", "/currentfile", "/def", "/dict", "/dup", "/eexec", "/end", "/exch", "/for", "/index", "/noaccess", "/put", "/readonly"]);
-const MAX_TYPE1_HEADER = 128 * 1024;
-function tokenizeType1Header(header) {
-  const tokens = [];
-  const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|[[\]{}]|[^\0\t\n\f\r ()%[\]{}<>/]+|\/[^\0\t\n\f\r ()%[\]{}<>/]+/gy;
-  while (lexer.lastIndex < header.length) {
-    let start = lexer.lastIndex;
-    if (header[start] === "(") {
-      let depth = 1;
-      while (++start < header.length && depth) {
-        if (header[start] === "\\") {
-          start++;
-        } else if (header[start] === "(") {
-          depth++;
-        } else if (header[start] === ")") {
-          depth--;
-        }
-      }
-      if (depth) {
-        return null;
-      }
-      tokens.push("(string)");
-      lexer.lastIndex = start;
-      continue;
-    }
-    const token = lexer.exec(header)?.[0];
-    if (!token) {
-      return null;
-    }
-    if (!PS_SPACE.test(token[0]) && token[0] !== "%") {
-      tokens.push(token);
-    }
-  }
-  return tokens;
-}
-function readType1Encoding(bytes, length1) {
-  if (!Number.isInteger(length1) || length1 <= 0 || length1 > MAX_TYPE1_HEADER || length1 + 4 >= bytes.length) {
-    return null;
-  }
-  const header = bytesToString(bytes.subarray(0, length1));
-  if (!/^%!(?:PS-AdobeFont|FontType1)-1\.\d+:[^\r\n]*(?:\r|\n)/.test(header) || !/[\0\t\n\f\r ]eexec[\0\t\n\f\r ]+$/.test(header)) {
-    return null;
-  }
-  const tokens = tokenizeType1Header(header);
-  if (!tokens) {
-    return null;
-  }
-  let at = 0;
-  function take(...expected) {
-    if (!expected.every((token, i) => tokens[at + i] === token)) {
-      return false;
-    }
-    at += expected.length;
-    return true;
-  }
-  function isLiteral(token) {
-    return token === "(string)" || token === "true" || token === "false" || PS_NUMBER.test(token) || token?.startsWith("/");
-  }
-  function literalValue(depth) {
-    const token = tokens[at++];
-    if (depth > 4) {
-      return false;
-    }
-    if (token === "[" || token === "{") {
-      while (isLiteral(tokens[at])) {
-        at++;
-      }
-      return take(token === "[" ? "]" : "}");
-    }
-    if (/^\d+$/.test(token) && take("dict", "dup", "begin")) {
-      while (tokens[at]?.startsWith("/")) {
-        const key = tokens[at++];
-        if (PS_ENCODING_WORDS.has(key) || !literalValue(depth + 1) || !takeDef()) {
-          return false;
-        }
-      }
-      return take("end");
-    }
-    return isLiteral(token);
-  }
-  function takeDef() {
-    if (tokens[at] === "readonly" || tokens[at] === "noaccess") {
-      at++;
-    }
-    return take("def");
-  }
-  if (!/^\d+$/.test(tokens[at++]) || !take("dict")) {
-    return null;
-  }
-  const duplicated = take("dup");
-  if (!take("begin")) {
-    return null;
-  }
-  let fontType = null;
-  let names = null;
-  const keys = new Set();
-  while (tokens[at]?.startsWith("/")) {
-    const key = tokens[at++];
-    if (keys.has(key) || PS_ENCODING_WORDS.has(key)) {
-      return null;
-    }
-    keys.add(key);
-    if (key === "/Encoding") {
-      if (take("StandardEncoding")) {
-        names = StandardEncoding.map(name => name || ".notdef");
-      } else if (take("256", "array")) {
-        names = new Array(256);
-        if (take("0", "1", "255", "{", "1", "index", "exch", "/.notdef", "put", "}")) {
-          take("bind");
-          if (!take("for")) {
-            return null;
-          }
-          names.fill(".notdef");
-        }
-        while (take("dup")) {
-          const index = tokens[at++];
-          const name = tokens[at++];
-          if (!/^\d{1,3}$/.test(index) || +index > 255 || name?.[0] !== "/" || !GLYPH_NAME.test(name.slice(1)) || !take("put")) {
-            return null;
-          }
-          names[+index] = name.slice(1);
-        }
-      } else {
-        return null;
-      }
-    } else {
-      if (key === "/FontType") {
-        fontType = tokens[at];
-      }
-      if (!literalValue(0)) {
-        return null;
-      }
-    }
-    if (!takeDef()) {
-      return null;
-    }
-  }
-  return fontType === "1" && (take("currentdict") || duplicated) && take("end", "currentfile", "eexec") && at === tokens.length ? names : null;
-}
-function readCffIndex(bytes, view, offset) {
-  const count = view.getUint16(offset);
-  if (!count) {
-    return {
-      count,
-      end: offset + 2
-    };
-  }
-  const width = bytes[offset + 2];
-  const data = offset + 3 + (count + 1) * width;
-  if (!(width >= 1 && width <= 4 && data <= bytes.length)) {
-    return null;
-  }
-  const offsets = new Uint32Array(count + 1);
-  let at = offset + 3;
-  let nonEmpty = true;
-  for (let i = 0; i <= count; i++) {
-    let value = 0;
-    for (let j = 0; j < width; j++) {
-      value = value * 256 + bytes[at++];
-    }
-    if (!i ? value !== 1 : value < offsets[i - 1]) {
-      return null;
-    }
-    if (i && value === offsets[i - 1]) {
-      nonEmpty = false;
-    }
-    offsets[i] = value;
-  }
-  const end = data + offsets[count] - 1;
-  return end <= bytes.length ? {
-    count,
-    end,
-    nonEmpty,
-    get: index => bytes.subarray(data + offsets[index] - 1, data + offsets[index + 1] - 1)
-  } : null;
-}
-function readCffTopDict(dict) {
-  const operators = new Map();
-  const view = new DataView(dict.buffer, dict.byteOffset, dict.length);
-  let operands = [];
-  let at = 0;
-  while (at < dict.length) {
-    let value = dict[at++];
-    if (value <= 21) {
-      if (value === 12) {
-        if (at === dict.length) {
-          return null;
-        }
-        value = 0x0c00 + dict[at++];
-      }
-      if (operators.has(value)) {
-        return null;
-      }
-      operators.set(value, operands);
-      operands = [];
-      continue;
-    }
-    if (value === 28) {
-      value = view.getInt16(at);
-      at += 2;
-    } else if (value === 29) {
-      value = view.getInt32(at);
-      at += 4;
-    } else if (value === 30) {
-      let terminated = false;
-      while (at < dict.length && !terminated) {
-        const nibbles = dict[at++];
-        const high = nibbles >> 4;
-        const low = nibbles & 15;
-        if (high === 13 || high !== 15 && low === 13) {
-          return null;
-        }
-        terminated = high === 15 || low === 15;
-      }
-      if (!terminated) {
-        return null;
-      }
-      value = NaN;
-    } else if (value >= 32 && value <= 246) {
-      value -= 139;
-    } else if (value >= 247 && value <= 254 && at < dict.length) {
-      value = value < 251 ? (value - 247) * 256 + dict[at++] + 108 : -(value - 251) * 256 - dict[at++] - 108;
-    } else {
-      return null;
-    }
-    if (operands.length >= 48) {
-      return null;
-    }
-    operands.push(value);
-  }
-  return operands.length ? null : operators;
-}
-function readCffCharset(bytes, view, offset, count, stringIndex) {
-  if (offset <= 2) {
-    const charset = [ISOAdobeCharset, ExpertCharset, ExpertSubsetCharset][offset];
-    return count <= charset.length ? {
-      glyphs: charset.slice(0, count)
-    } : null;
-  }
-  const glyphs = [".notdef"];
-  const names = new Set(glyphs);
-  let at = offset;
-  const format = bytes[at++];
-  if (format !== 0 && format !== 1 && format !== 2) {
-    return null;
-  }
-  while (glyphs.length < count) {
-    const first = view.getUint16(at);
-    at += 2;
-    let extra = 0;
-    if (format === 1) {
-      extra = view.getUint8(at++);
-    } else if (format === 2) {
-      extra = view.getUint16(at);
-      at += 2;
-    }
-    if (glyphs.length + extra >= count || first + extra > 0xffff) {
-      return null;
-    }
-    for (let sid = first; sid <= first + extra; sid++) {
-      const name = cffGlyphName(sid, stringIndex);
-      if (!name || names.has(name)) {
-        return null;
-      }
-      glyphs.push(name);
-      names.add(name);
-    }
-  }
-  return {
-    glyphs,
-    end: at
-  };
-}
-function cffGlyphName(sid, stringIndex) {
-  if (sid < CFFStandardStrings.length) {
-    return CFFStandardStrings[sid];
-  }
-  const custom = sid - CFFStandardStrings.length;
-  if (custom >= stringIndex.count) {
-    return null;
-  }
-  const bytes = stringIndex.get(custom);
-  const name = bytes.length <= 127 && bytesToString(bytes);
-  return name && GLYPH_NAME.test(name) ? name : null;
-}
-function readCffEncoding(bytes, view, offset, glyphs, stringIndex) {
-  const names = new Array(256).fill(".notdef");
-  const glyphNames = new Set(glyphs);
-  if (offset <= 1) {
-    const predefined = offset ? ExpertEncoding : StandardEncoding;
-    for (let code = 0; code < names.length; code++) {
-      const name = predefined[code];
-      if (glyphNames.has(name)) {
-        names[code] = name;
-      }
-    }
-    return {
-      names
-    };
-  }
-  let at = offset;
-  const format = view.getUint8(at++);
-  const encoding = format & 0x7f;
-  if (encoding !== 0 && encoding !== 1) {
-    return null;
-  }
-  const count = view.getUint8(at++);
-  let gid = 1;
-  for (let i = 0; i < count; i++) {
-    const first = view.getUint8(at++);
-    const last = first + (encoding === 1 ? view.getUint8(at++) : 0);
-    if (last >= 256 || gid + last - first >= glyphs.length) {
-      return null;
-    }
-    for (let code = first; code <= last; code++) {
-      if (names[code] !== ".notdef") {
-        return null;
-      }
-      names[code] = glyphs[gid++];
-    }
-  }
-  if (format & 0x80) {
-    const supplements = view.getUint8(at++);
-    for (let i = 0; i < supplements; i++) {
-      const code = view.getUint8(at++);
-      const name = cffGlyphName(view.getUint16(at), stringIndex);
-      at += 2;
-      if (!glyphNames.has(name) || name === ".notdef" || names[code] !== ".notdef") {
-        return null;
-      }
-      names[code] = name;
-    }
-  }
-  return {
-    names,
-    end: at
-  };
-}
-function readType1CEncoding(bytes) {
-  const headerSize = bytes[2];
-  if (bytes[0] !== 1 || bytes[1] !== 0 || !(headerSize >= 4 && headerSize < bytes.length) || !(bytes[3] >= 1 && bytes[3] <= 4)) {
-    return null;
-  }
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  const nameIndex = readCffIndex(bytes, view, headerSize);
-  if (nameIndex?.count !== 1 || !nameIndex.nonEmpty) {
-    return null;
-  }
-  const dictIndex = readCffIndex(bytes, view, nameIndex.end);
-  if (dictIndex?.count !== 1 || !dictIndex.nonEmpty) {
-    return null;
-  }
-  const stringIndex = readCffIndex(bytes, view, dictIndex.end);
-  const subrIndex = stringIndex && readCffIndex(bytes, view, stringIndex.end);
-  const dict = readCffTopDict(dictIndex.get(0));
-  if (!subrIndex || !dict || dict.has(0x0c1e) || dict.has(0x0c14) || dict.has(0x0c15)) {
-    return null;
-  }
-  function offset(op, builtin, fallback) {
-    const operands = dict.get(op);
-    if (!operands) {
-      return fallback;
-    }
-    const [value] = operands;
-    return operands.length === 1 && Number.isInteger(value) && (value >= 0 && value <= builtin || value >= subrIndex.end && value < bytes.length) ? value : null;
-  }
-  const charsetOffset = offset(15, 2, 0);
-  const encodingOffset = offset(16, 1, 0);
-  const charStringsOffset = offset(17, -1, null);
-  if (charsetOffset === null || encodingOffset === null || charStringsOffset === null) {
-    return null;
-  }
-  const charStrings = readCffIndex(bytes, view, charStringsOffset);
-  if (!charStrings?.nonEmpty) {
-    return null;
-  }
-  const charset = readCffCharset(bytes, view, charsetOffset, charStrings.count, stringIndex);
-  const encoding = charset && readCffEncoding(bytes, view, encodingOffset, charset.glyphs, stringIndex);
-  if (!encoding) {
-    return null;
-  }
-  const ranges = [[charStringsOffset, charStrings.end]];
-  if (charset.end !== undefined) {
-    ranges.push([charsetOffset, charset.end]);
-  }
-  if (encoding.end !== undefined) {
-    ranges.push([encodingOffset, encoding.end]);
-  }
-  const privateDict = dict.get(18);
-  if (privateDict) {
-    const [size, start] = privateDict;
-    if (privateDict.length !== 2 || !Number.isInteger(size) || size < 0 || !Number.isInteger(start) || start < subrIndex.end || start + size > bytes.length) {
-      return null;
-    }
-    if (size) {
-      ranges.push([start, start + size]);
-    }
-  }
-  ranges.sort((first, second) => first[0] - second[0]);
-  return ranges.some(([start], i) => i > 0 && start < ranges[i - 1][1]) ? null : encoding.names;
-}
-function openTypeCff(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  if (view.getUint32(0) !== 0x4f54544f) {
-    return null;
-  }
-  const count = view.getUint16(4);
-  const directoryEnd = 12 + count * 16;
-  if (!count || count > 256 || directoryEnd > bytes.length) {
-    return null;
-  }
-  const tables = new Map();
-  const ranges = [];
-  for (let record = 12; record < directoryEnd; record += 16) {
-    const tag = view.getUint32(record);
-    const start = view.getUint32(record + 8);
-    const size = view.getUint32(record + 12);
-    if (tables.has(tag) || start < directoryEnd || start % 4 || start + size > bytes.length) {
-      return null;
-    }
-    const end = start + size;
-    tables.set(tag, {
-      start,
-      end
-    });
-    if (size) {
-      ranges.push({
-        start,
-        end
-      });
-    }
-  }
-  ranges.sort((first, second) => first.start - second.start);
-  if (ranges.some(({
-    start
-  }, i) => i > 0 && start < ranges[i - 1].end)) {
-    return null;
-  }
-  const cff = tables.get(0x43464620);
-  const cmap = tables.get(0x636d6170);
-  if (!cff || !cmap || cmap.end - cmap.start < 4 || view.getUint16(cmap.start) !== 0) {
-    return null;
-  }
-  const cmapRecords = view.getUint16(cmap.start + 2);
-  return cmapRecords > 0 && 4 + cmapRecords * 8 <= cmap.end - cmap.start ? bytes.subarray(cff.start, cff.end) : null;
-}
-function readPdfAType1Encoding(bytes, format, length1) {
-  try {
-    if (format === "Type1") {
-      return readType1Encoding(bytes, length1);
-    }
-    if (format === "Type1C") {
-      return readType1CEncoding(bytes);
-    }
-    if (format === "OpenType") {
-      const cff = openTypeCff(bytes);
-      return cff && readType1CEncoding(cff);
-    }
-    return null;
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return null;
-    }
-    throw error;
-  }
-}
-
 ;// ./src/core/pdfa_font_inspection.js
 
 
@@ -69589,8 +69899,11 @@ class PdfAFontInspection {
     }
     const descriptor = isName(type, "TrueType") && this.field(font, "FontDescriptor");
     const flags = descriptor instanceof Dict && this.field(descriptor, "Flags");
-    const nonSymbolic = Number.isInteger(flags) && (flags & (FontFlags.Symbolic | FontFlags.Nonsymbolic)) === FontFlags.Nonsymbolic;
-    const usesNativeType1 = encodingInfo?.implicitBase && (isName(type, "Type1") || isName(type, "MMType1"));
+    const category = Number.isInteger(flags) && flags >= 0 && flags <= 0xffffffff ? flags & (FontFlags.Symbolic | FontFlags.Nonsymbolic) : 0;
+    const nonSymbolic = category === FontFlags.Nonsymbolic;
+    const symbolic = category === FontFlags.Symbolic;
+    const type1 = isName(type, "Type1") || isName(type, "MMType1");
+    const usesNativeType1 = type1 && encodingInfo?.implicitBase;
     const usesNativeTrueType = nonSymbolic && encodingInfo && (encodingInfo.nativeEncoding || encodingInfo.dictionary && (encodingInfo.implicitBase || encodingInfo.baseName === "MacRomanEncoding" || encodingInfo.baseName === "WinAnsiEncoding"));
     return {
       type,
@@ -69604,9 +69917,12 @@ class PdfAFontInspection {
       cidUnicode,
       cidUnicodeComplete,
       nonSymbolic,
+      symbolic,
       usesNativeType1,
       usesNativeTrueType,
+      inspectSimpleGlyphs: symbolic || type1 && (encodingInfo?.predefined || encodingInfo?.implicitBase),
       nativeUnicode: undefined,
+      simpleGlyph: undefined,
       program: null
     };
   }
@@ -69616,7 +69932,7 @@ class PdfAFontInspection {
     }
     let status = "unknown";
     let glyphCount = null;
-    let nativeSource = null;
+    let source = null;
     if (!(info.target instanceof Dict)) {
       return info.program = {
         status,
@@ -69669,13 +69985,17 @@ class PdfAFontInspection {
               }
               if (programPresent) {
                 status = "pass";
-                if ((info.usesNativeType1 || info.usesNativeTrueType) && this.usesSupportedFilter(stream)) {
+                if ((info.usesNativeType1 || info.usesNativeTrueType || info.inspectSimpleGlyphs) && this.usesSupportedFilter(stream)) {
                   const format = key === "FontFile" ? "Type1" : this.field(stream.dict, "Subtype")?.name;
-                  nativeSource = {
+                  source = {
                     bytes,
-                    format,
-                    length1: this.field(stream.dict, "Length1")
+                    format
                   };
+                  if (format === "Type1") {
+                    source.length1 = this.field(stream.dict, "Length1");
+                    source.length2 = this.field(stream.dict, "Length2");
+                    source.length3 = this.field(stream.dict, "Length3");
+                  }
                 }
               }
             }
@@ -69688,26 +70008,32 @@ class PdfAFontInspection {
     return info.program = {
       status,
       glyphCount,
-      nativeSource
+      source
     };
+  }
+  type1Names(source) {
+    if (source.names === undefined) {
+      const {
+        bytes,
+        format,
+        length1
+      } = source;
+      source.names = readPdfAType1Encoding(bytes, format, length1);
+    }
+    return source.names;
   }
   async readNativeUnicode(info) {
     const {
-      nativeSource
+      source
     } = await this.embedded(info);
-    if (!nativeSource) {
+    if (!source) {
       return null;
     }
-    const {
-      bytes,
-      format,
-      length1
-    } = nativeSource;
     const {
       encodingInfo
     } = info;
     if (info.usesNativeTrueType) {
-      const readCode = readPdfATrueTypeUnicode(bytes, code => encodingInfo.names[code], {
+      const readCode = readPdfATrueTypeUnicode(source.bytes, code => encodingInfo.names[code], {
         nativeEncoding: encodingInfo.nativeEncoding
       });
       return readCode && (code => {
@@ -69718,7 +70044,7 @@ class PdfAFontInspection {
         return value === undefined ? "fail" : "pass";
       });
     }
-    const names = readPdfAType1Encoding(bytes, format, length1);
+    const names = this.type1Names(source);
     if (!names) {
       return null;
     }
@@ -69728,6 +70054,53 @@ class PdfAFontInspection {
         return "unknown";
       }
       return isAdobeGlyphName(name) ? "pass" : "fail";
+    };
+  }
+  async readSimpleGlyphs(info) {
+    const {
+      source
+    } = await this.embedded(info);
+    if (!source) {
+      return null;
+    }
+    const {
+      bytes,
+      format,
+      length1,
+      length2,
+      length3
+    } = source;
+    if (info.symbolic) {
+      const cmap = readPdfASymbolicTrueType(bytes);
+      if (!cmap) {
+        return null;
+      }
+      return code => {
+        const gid = cmap.glyphIndex(code);
+        return gid === null ? null : {
+          present: gid !== 0,
+          notdef: gid === 0
+        };
+      };
+    }
+    if (format !== "Type1") {
+      return null;
+    }
+    const nativeNames = info.usesNativeType1 ? this.type1Names(source) : null;
+    const {
+      names
+    } = info.encodingInfo;
+    const glyphs = readPdfAType1Glyphs(bytes, length1, length2, length3);
+    return code => {
+      const name = names[code] || nativeNames?.[code];
+      if (!name) {
+        return null;
+      }
+      const notdef = name === ".notdef";
+      return {
+        present: glyphs ? !notdef && glyphs.has(name) : undefined,
+        notdef
+      };
     };
   }
   showCid(code, info, program, path) {
@@ -69765,6 +70138,7 @@ class PdfAFontInspection {
       encodingInfo,
       type,
       nonSymbolic,
+      symbolic,
       cidUnicode,
       cidUnicodeComplete
     } = info;
@@ -69774,17 +70148,17 @@ class PdfAFontInspection {
       this.note(UNICODE_VALUE, forbidden === undefined ? "pass" : "fail", path, forbidden === undefined ? "The ToUnicode value of the used source code contains no forbidden code point." : `The ToUnicode value of the used source code contains U+${forbidden.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()}.`);
       return;
     }
-    if (!unicode || unicode.map && !unicode.map.contains(code, length)) {
+    if (!unicode || !symbolic && unicode.map && !unicode.map.contains(code, length)) {
       this.unknown(path, "No complete Unicode mapping could be verified for this used source code.", UNICODE_RULES);
       return;
     }
     const name = encodingInfo?.names[code];
-    const declared = encodingInfo?.predefined || encodingInfo?.differencesByCode.has(code);
+    const declared = !symbolic && (encodingInfo?.predefined || encodingInfo?.differencesByCode.has(code));
     const glyphListApplies = isName(type, "Type1") || isName(type, "MMType1") || isName(type, "Type3");
     const fallback = declared && (encodingInfo.predefined || glyphListApplies || nonSymbolic) && isAdobeGlyphName(name);
     const sourceCid = info.identity ? code : cid;
     const cidValue = sourceCid !== undefined ? cidUnicode?.(sourceCid) : undefined;
-    const missing = unicode.needsExplicitMap || cidUnicode && cidUnicodeComplete && cidValue === undefined || nativeStatus === "fail" || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
+    const missing = symbolic || unicode.needsExplicitMap || cidUnicode && cidUnicodeComplete && cidValue === undefined || nativeStatus === "fail" || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
     if (fallback || cidValue || nativeStatus === "pass") {
       let detail = "The original embedded font program establishes the Unicode mapping.";
       if (fallback) {
@@ -69795,7 +70169,7 @@ class PdfAFontInspection {
       this.note(UNICODE, "pass", path, detail);
       this.note(UNICODE_VALUE, "pass", path, "The used code has no explicit ToUnicode value to check.");
     } else if (missing) {
-      this.note(UNICODE, "fail", path, `Used source code <${code.toString(16).padStart(length * 2, "0")}> has no usable Unicode mapping.`);
+      this.note(UNICODE, "fail", path, symbolic ? `Used symbolic TrueType code <${code.toString(16).padStart(2, "0")}> is missing its required ToUnicode mapping.` : `Used source code <${code.toString(16).padStart(length * 2, "0")}> has no usable Unicode mapping.`);
       this.note(UNICODE_VALUE, "pass", path, "The forbidden Unicode value check has no destination for this source code.");
     } else if (cidUnicode || nativeStatus === "unknown") {
       this.unknown(path, cidUnicode ? "The available Adobe CID table could not establish a Unicode value for this used source code." : "The original font program could not establish a unique Unicode value for this used source code.", [UNICODE]);
@@ -69922,16 +70296,24 @@ class PdfAFontInspection {
           }
           continue;
         }
-        const name = info.encodingInfo?.names[code];
-        if (name === ".notdef") {
-          this.note(NOTDEF, "fail", path, "The shown character explicitly references .notdef.");
+        if (info.inspectSimpleGlyphs && info.simpleGlyph === undefined) {
+          info.simpleGlyph = await this.readSimpleGlyphs(info);
+        }
+        const glyph = info.simpleGlyph?.(code);
+        const name = info.symbolic ? null : info.encodingInfo?.names[code];
+        if (name === ".notdef" || glyph?.notdef) {
+          this.note(NOTDEF, "fail", path, "The original font encoding selects .notdef for the shown character.");
         } else if (type3 && name) {
           this.note(NOTDEF, "pass", path, "The Type 3 encoding selects a named glyph.");
+        } else if (glyph?.present) {
+          this.note(NOTDEF, "pass", path, "The original font encoding selects a defined glyph other than .notdef.");
         } else {
           this.unknown(path, "The original simple font mapping was not fully verified.", [NOTDEF]);
         }
         if (visible && type3) {
           await this.showType3(name, font, state, path, depth);
+        } else if (visible && glyph?.present !== undefined) {
+          this.note(GLYPH, glyph.present ? "pass" : "fail", path, glyph.present ? "The original embedded font program defines the selected glyph." : "The original embedded font program does not define a usable glyph for the shown character.");
         } else if (program?.status === "pass") {
           this.unknown(path, "Original glyph validation for this simple font format or encoding is outside this inspection.", [GLYPH]);
         }
@@ -81363,7 +81745,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.194";
+    const workerVersion = "6.4.195";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

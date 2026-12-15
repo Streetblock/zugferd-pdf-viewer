@@ -6,7 +6,7 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases,
-    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaUnicodeCases,
+    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaUnicodeCases,
     makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
 } from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
@@ -149,6 +149,20 @@ test('PDF/A resolves named CMaps and the Adobe CJK character collections', async
 
 test('PDF/A resolves Unicode from the original simple font program', async t => {
     for (const { name, bytes, expect } of makePdfaNativeFontCases(xml)) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                const finding = report.rules.find(rule => rule.id === id);
+                assert.equal(finding?.status, status, JSON.stringify(finding));
+                if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
+            }
+            if (Object.values(expect).includes('fail')) assert.equal(report.status, 'invalid');
+        });
+    }
+});
+
+test('PDF/A checks original glyph selection in symbolic TrueType and encrypted Type 1 programs', async t => {
+    for (const { name, bytes, expect } of makePdfaOriginalGlyphCases(xml)) {
         await t.test(name, async () => {
             const report = await validatePdfA(bytes, { profile: '3u' });
             for (const [id, status] of Object.entries(expect)) {

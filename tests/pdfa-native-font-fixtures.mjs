@@ -23,7 +23,28 @@ function readTables(font) {
     return tables;
 }
 
-export function withTrueTypeCmaps(font, variants, { macAdieresis = false } = {}) {
+function makeTrueTypeFormat4(mappings) {
+    const segments = [...mappings].sort(([a], [b]) => a - b);
+    segments.push([0xffff, 0]);
+    const count = segments.length;
+    const bytes = Buffer.alloc(16 + 8 * count);
+    const selector = Math.floor(Math.log2(count));
+    const searchRange = 2 * 2 ** selector;
+    bytes.writeUInt16BE(4);
+    bytes.writeUInt16BE(bytes.length, 2);
+    bytes.writeUInt16BE(2 * count, 6);
+    bytes.writeUInt16BE(searchRange, 8);
+    bytes.writeUInt16BE(selector, 10);
+    bytes.writeUInt16BE(2 * count - searchRange, 12);
+    for (const [i, [code, gid]] of segments.entries()) {
+        bytes.writeUInt16BE(code, 14 + 2 * i);
+        bytes.writeUInt16BE(code, 16 + 2 * (count + i));
+        bytes.writeUInt16BE((gid - code) & 0xffff, 16 + 2 * (2 * count + i));
+    }
+    return bytes;
+}
+
+export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbolRange } = {}) {
     const tables = readTables(font);
     const baseCmap = tables.find(({ tag }) => tag === 'cmap');
     const format4 = baseCmap.bytes.subarray(baseCmap.bytes.readUInt32BE(8));
@@ -31,9 +52,11 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false } = {})
     records.writeUInt16BE(variants.length, 2);
     const subtables = [];
     let at = records.length;
-    for (const [i, { platform = 3, encoding = 1, format = 4, missingA = false, mappings = [] }] of variants.entries()) {
+    for (const [i, { platform = 3, encoding = 1, format = 4, missingA = false, mappings }] of variants.entries()) {
         let subtable;
-        if (format === 4) {
+        if (format === 4 && mappings) {
+            subtable = makeTrueTypeFormat4(mappings);
+        } else if (format === 4) {
             subtable = Buffer.from(format4);
             if (missingA) {
                 // Move glyph 1 from U+0041 to U+0043, leaving `post` unchanged.
@@ -44,7 +67,7 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false } = {})
         } else {
             subtable = Buffer.alloc(262);
             subtable.writeUInt16BE(subtable.length, 2);
-            for (const [code, gid] of mappings) subtable[6 + code] = gid;
+            for (const [code, gid] of mappings ?? []) subtable[6 + code] = gid;
         }
         const record = 4 + 8 * i;
         records.writeUInt16BE(platform, record);
@@ -54,6 +77,12 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false } = {})
         at += subtable.length;
     }
     baseCmap.bytes = Buffer.concat([records, ...subtables]);
+    if (symbolRange) {
+        const os2 = tables.find(({ tag }) => tag === 'OS/2').bytes;
+        os2.writeUInt16BE(symbolRange[0], 64);
+        os2.writeUInt16BE(symbolRange[1], 66);
+        os2.writeUInt32BE(0x80000000, 78); // Microsoft Symbol codepage.
+    }
     if (macAdieresis) {
         const post = tables.find(({ tag }) => tag === 'post').bytes;
         post.writeUInt16BE(98, 36); // Mac glyph ordering index of Adieresis, GID 1.
@@ -119,7 +148,7 @@ function cipher(bytes, initial) {
     }));
 }
 
-export function makeNativeType1({ encoding = 'StandardEncoding def', names = ['A', 'space'] } = {}) {
+export function makeNativeType1({ encoding = 'StandardEncoding def', names = ['A', 'space'], conditionalStemSnap = false } = {}) {
     const clear = Buffer.from(`%!PS-AdobeFont-1.0: PdfaTest 1.0
 11 dict begin
 /FontName /PdfaTest def
@@ -131,10 +160,15 @@ export function makeNativeType1({ encoding = 'StandardEncoding def', names = ['A
 currentdict end
 currentfile eexec
 `);
-    const start = Buffer.from('1234dup /Private 8 dict dup begin\n'
+    const stemSnap = conditionalStemSnap
+        ? '/StemSnapH [18 22 26 30 34 36 40 44 48 52 54 62] systemdict /internaldict known\n'
+            + '{1183615869 systemdict /internaldict get exec /StemSnapLength 2 copy known\n'
+            + '{get 12 lt} {pop pop true} ifelse} {true} ifelse {pop [40 48]} if def\n'
+        : '';
+    const start = Buffer.from(`1234dup /Private ${conditionalStemSnap ? 9 : 8} dict dup begin\n`
         + '/RD {string currentfile exch readstring pop} executeonly def\n'
         + '/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n'
-        + '/lenIV 4 def\n/BlueValues [] def\n/Subrs 0 array ND\n'
+        + '/lenIV 4 def\n/BlueValues [] def\n' + stemSnap + '/Subrs 0 array ND\n'
         + `2 index /CharStrings ${names.length + 1} dict dup begin\n`);
     const character = name => {
         const path = name === 'space' ? [] : [20, 0].flatMap(number).concat(21,

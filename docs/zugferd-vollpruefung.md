@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-275 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+292 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -421,8 +421,14 @@ PostScript-Kodierungen aus dem Klartextabschnitt vor `eexec`. Bei CFF1 und
 namebasiertem OpenType-CFF ergibt sich der Glyphenname aus der Kodierung,
 dem Zeichensatz und dem zugehörigen CharString-Index. Explizite PDF-
 `/Differences` ersetzen den jeweiligen Eintrag. Der Worker gleicht den
-ermittelten Namen mit der Adobe Glyph List ab. Die Prüfung der verschlüsselten
-Type-1-Glyphenprogramme bleibt offen.
+ermittelten Namen mit der Adobe Glyph List ab. Für binäre Type-1-Programme
+prüft der Worker auch die Originalabschnitte nach `/Length1`, `/Length2`
+und `/Length3`. Er entschlüsselt den `eexec`-Abschnitt und liest die
+darin definierten `CharStrings`. Ein belegter Eintrag bestätigt die
+Glyphendefinition. Der Worker erkennt auch die verbreitete bedingte
+StemSnap-Hinweisdeklaration in URW-Schriften anhand ihrer Syntax.
+Die Ausführung der Glyphenumrisse und ihrer Subroutinen bleibt offen.
+[Adobe Type 1 Font Format, Abschnitte 2.4 und 7](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=67)
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
 Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.
@@ -430,16 +436,34 @@ Das umfasst Microsoft Unicode mit PDF-Glyphennamen, Macintosh Roman und
 den Rückgriff auf nachgewiesene `post`-Glyphennamen. Ein gültiger direkter
 Macintosh-Roman-Code kann auch ohne PDF-`/Encoding` eine Unicode-Zuordnung
 belegen. Die Pflicht zur PDF-Kodierung fällt unter die separate Regel
-`6.2.11.6-2`. Symboltabellen und nicht eindeutig verifizierbare native
-Kodierungen bleiben ohne belegte `ToUnicode`-Zuordnung offen.
+`6.2.11.6-2`. Nicht eindeutig verifizierbare native Kodierungen bleiben
+ohne belegte `ToUnicode`-Zuordnung offen.
 [ISO 32000-1, Abschnitte 9.6.6 und 9.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273) ·
 [OpenType-`cmap`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap) ·
 [OpenType-`post`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/post)
+
+Für symbolische TrueType-Schriften liest der Worker die ursprüngliche
+Windows-Symboltabelle `(3,0)` mit einem belegten Präfix `0x00`, `0xF0`,
+`0xF1` oder `0xF2`. Fehlt sie, kann er die Macintosh-Tabelle `(1,0)` verwenden.
+Der Glyphenindex `0` löst einen `.notdef`-Befund aus. Mehrdeutige oder
+beschädigte Tabellen lassen den Glyphenbefund offen. Ein symbolischer
+Quellcode braucht für die Unicode-Prüfung einen expliziten `ToUnicode`-Wert.
+Das gilt auch bei unsichtbar verwendetem Text.
+[ISO 32000-1, Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274) ·
+[veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
 18 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
 Unicode-Regeln mit veraPDF 1.30.2 überein. Separate Tests halten
 Abweichungen fest, etwa bei fehlenden nativen Zeichenzuordnungen,
 erweiterten Macintosh-Roman-Codes und einem CFF-Supplement.
+
+Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
+17 neue Referenzfälle in den verglichenen Regeln überein. In separaten
+Gegenproben meldet veraPDF bei einem TrueType-Glyphenindex `0` die fehlende
+Glyphe, während der Viewer auch `.notdef` beanstandet. In einer weiteren
+Gegenprobe verwendet veraPDF eine PDF-`/Encoding`-Angabe zur Unicode-Zuordnung
+einer symbolischen Schrift und beanstandet das Feld zugleich nach
+`6.2.11.6-3`. Der Viewer verlangt in diesem Fall `ToUnicode`.
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
 Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
