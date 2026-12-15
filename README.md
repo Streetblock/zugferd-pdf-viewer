@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 257 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 275 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -754,6 +754,13 @@ lassen den Befund offen.
 [ISO 32000-1, Abschnitt 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=301)
 Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten
 [BSD-Lizenz](vendor/pdfjs/ADOBE-GLYPH-LIST.LICENSE).
+Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
+Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
+namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
+Bei nicht-symbolischen TrueType-Schriften prüft er die ursprünglichen
+Microsoft-Unicode- und Macintosh-Roman-`cmap`-Tabellen sowie die Glyphennamen
+aus `post`. Unsichere Zuordnungen bleiben offen.
+[ISO 32000-1, Abschnitt 9.6.6](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273)
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
 auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.

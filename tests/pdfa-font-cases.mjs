@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { makeNativeOpenTypeCff, makeNativeType1, makeNativeType1C, withTrueTypeCmaps } from './pdfa-native-font-fixtures.mjs';
 
 // Original test font drawn for this suite with FontTools FontBuilder.
 // 1000 UPEM, glyph order [.notdef, A, space]. Glyph 0 is a box, glyph 1
@@ -102,12 +103,17 @@ export function makePdfaFontFixture(xml, {
     cidSystemInfo = adobeCidSystemInfo(),
     cidEncodingSystemInfo = adobeCidSystemInfo(),
     simpleEncoding = '/WinAnsiEncoding',
+    simpleCode = 65,
+    simpleFlags = 32,
+    simpleSubtype = 'TrueType',
+    simpleProgram = { bytes: trueType, lengths: '/Length1 ' + trueType.length, key: 'FontFile2' },
     type3Glyph = 'A',
     type3Code = 65,
     type3Encoding = `<< /Type /Encoding /Differences [${type3Code} /${type3Glyph}] >>`,
 } = {}) {
+    const simpleTextCode = font === 'type3' ? type3Code : simpleCode;
     const glyph = font === 'cid' ? `<${cid.toString(16).padStart(4, '0')}>`
-        : font === 'type3' && type3Code !== 65 ? `<${type3Code.toString(16).padStart(2, '0')}>` : '(A)';
+        : simpleTextCode !== 65 ? `<${simpleTextCode.toString(16).padStart(2, '0')}>` : '(A)';
     const text = content ?? `BT /F1 12 Tf ${mode ? mode + ' Tr ' : ''}20 100 Td ${glyph} Tj ET`;
     const gray = '/ColorSpace << /DefaultGray [/CalGray << /WhitePoint [0.95047 1 1.08883] >>] >>';
     const resources = `<< /Font << /F1 ${missingResource ? 99 : 9} 0 R >> ${gray} >>`;
@@ -146,11 +152,13 @@ export function makePdfaFontFixture(xml, {
         if (unicodeCMap) entries.set(15, stream(unicodeCMap, unicodeDictionary, compressed));
     } else if (font === 'simple') {
         const toUnicode = unicodeCMap ? ' /ToUnicode 15 0 R' : '';
-        entries.set(9, `<< /Type /Font /Subtype /TrueType /BaseFont /PdfaTest /Encoding ${simpleEncoding} `
-            + '/FirstChar 65 /LastChar 65 /Widths [600] /FontDescriptor 11 0 R' + toUnicode + ' >>');
-        entries.set(11, '<< /Type /FontDescriptor /FontName /PdfaTest /Flags 32 /FontBBox [0 0 520 700] '
-            + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 13 0 R >>');
-        entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
+        const encoding = simpleEncoding ? ` /Encoding ${simpleEncoding}` : '';
+        const fontFile = simpleProgram ? ` /${simpleProgram.key} 13 0 R` : '';
+        entries.set(9, `<< /Type /Font /Subtype /${simpleSubtype} /BaseFont /PdfaTest${encoding} `
+            + `/FirstChar ${simpleCode} /LastChar ${simpleCode} /Widths [600] /FontDescriptor 11 0 R` + toUnicode + ' >>');
+        entries.set(11, `<< /Type /FontDescriptor /FontName /PdfaTest /Flags ${simpleFlags} /FontBBox [0 0 520 700] `
+            + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80' + fontFile + ' >>');
+        if (simpleProgram) entries.set(13, stream(simpleProgram.bytes, simpleProgram.lengths, compressed));
         if (unicodeCMap) entries.set(15, stream(unicodeCMap, unicodeDictionary, compressed));
     } else {
         entries.set(9, standardFont);
@@ -495,6 +503,94 @@ export function makePdfaCjkReferenceCases(xml) {
 
 export function makePdfaCjkBoundaryCases(xml) {
     return makeCjkCases(xml).filter(({ file }) => referenceCjkDifferences.has(file));
+}
+
+export function makePdfaNativeFontCases(xml) {
+    const unicode = (...rows) => cidToUnicode(bfchar(...rows), { codespace: simpleCodespace });
+    const ttf = (variants, options, tables) => {
+        const bytes = variants ? withTrueTypeCmaps(trueType, variants, tables) : trueType;
+        return { simpleEncoding: '<< /Differences [] >>', simpleProgram: {
+            key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length,
+        }, ...options };
+    };
+    const noPdfEncoding = { simpleEncoding: null };
+    const macCmap = { platform: 1, encoding: 0, format: 0, mappings: [[32, 2], [65, 1], [128, 1]] };
+    const type1 = (options, pdf) => ({ simpleSubtype: 'Type1', ...noPdfEncoding,
+        simpleProgram: { key: 'FontFile', ...makeNativeType1(options) }, ...pdf });
+    const cff = (options, pdf) => ({ simpleSubtype: 'Type1', ...noPdfEncoding,
+        simpleProgram: { key: 'FontFile3', bytes: makeNativeType1C(options), lengths: '/Subtype /Type1C' }, ...pdf });
+    const customEncoding = (...rules) => ({
+        encoding: '256 array 0 1 255 { 1 index exch /.notdef put } for\n'
+            + rules.map(([code, name]) => `dup ${code} /${name} put`).join('\n') + '\nreadonly def',
+    });
+    const cases = [
+        ['native-ttf-unicode-cmap.pdf', ttf()],
+        ['native-ttf-original-space-glyph.pdf', ttf(null, { simpleCode: 32 })],
+        ['native-ttf-original-post-fallback.pdf', ttf([{ missingA: true }])],
+        ['native-ttf-direct-mac-cmap.pdf', ttf([macCmap], noPdfEncoding)],
+        ['native-ttf-direct-mac-extended-code.pdf', ttf([{ ...macCmap, mappings: [[32, 2], [128, 1]] }],
+            { ...noPdfEncoding, simpleCode: 128 }, { macAdieresis: true })],
+        ['native-ttf-no-encoding-unicode-cmap.pdf', ttf(null, noPdfEncoding), 'unknown', 'unknown'],
+        ['native-ttf-symbol-cmap.pdf', ttf([{ ...macCmap, platform: 3 }], {
+            ...noPdfEncoding, simpleFlags: 4,
+        }), 'unknown', 'unknown'],
+        ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
+        ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'unknown', 'unknown'],
+        ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'unknown', 'unknown'],
+        ['native-ttf-explicit-forbidden.pdf', ttf(null, { unicodeCMap: unicode('<41> <FEFF>') }), 'pass', 'fail'],
+        ['native-ttf-declared-differences-coverage.pdf', ttf(null, {
+            simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /B] >>',
+        })],
+        ['native-type1-standard.pdf', type1()],
+        ['native-type1-custom.pdf', type1(customEncoding([66, 'A']), { simpleCode: 66 })],
+        ['native-type1-custom-last-wins.pdf', type1({
+            ...customEncoding([65, 'PrivateGlyph'], [65, 'A']), names: ['PrivateGlyph', 'A'],
+        })],
+        ['native-type1-private-name.pdf', type1({
+            ...customEncoding([65, 'PrivateGlyph']), names: ['PrivateGlyph'],
+        }), 'fail', 'pass'],
+        ['native-type1-notdef.pdf', type1(customEncoding([66, 'A'])), 'fail', 'pass'],
+        ['native-type1-differences-override.pdf', type1(customEncoding([65, 'PrivateGlyph']), {
+            simpleEncoding: '<< /Differences [65 /A] >>',
+        })],
+        ['native-type1-explicit-forbidden.pdf', type1(undefined, { unicodeCMap: unicode('<41> <FFFE>') }), 'pass', 'fail'],
+        ['native-type1c-standard.pdf', cff()],
+        ['native-type1c-expert.pdf', cff({ format: 'expert' }, { simpleCode: 32 })],
+        ['native-type1c-custom-format0.pdf', cff({ format: 0, codes: [66, 65] }, { simpleCode: 66 })],
+        ['native-type1c-custom-format1.pdf', cff({ format: 1 }, { simpleCode: 66 })],
+        ['native-type1c-custom-supplement.pdf', cff({ format: 0, codes: [65], supplement: true }, { simpleCode: 66 })],
+        ['native-type1c-private-name.pdf', cff({ format: 0, privateGlyph: true }), 'fail', 'pass'],
+        ['native-type1c-missing-code.pdf', cff({ format: 0 }, { simpleCode: 67 }), 'fail', 'pass'],
+        ['native-type1c-explicit-forbidden.pdf', cff(undefined, { unicodeCMap: unicode('<41> <0000>') }), 'pass', 'fail'],
+        ['native-opentype-cff.pdf', cff(undefined, { simpleProgram: {
+            key: 'FontFile3', bytes: makeNativeOpenTypeCff(trueType), lengths: '/Subtype /OpenType',
+        } })],
+    ];
+    return cases.map(([file, options, status = 'pass', value = 'pass']) => ({
+        file, name: file, profile: '3u',
+        bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options }),
+        expect: { [unicodeCoverageRule]: status, [unicodeValueRule]: value },
+    }));
+}
+
+// veraPDF 1.30.2 does not recover the direct native Mac Roman mapping as
+// Unicode, gives a usable value to some unmapped codes, and reports a
+// forbidden value for the CFF supplement and the Type 1 .notdef probes.
+const nativeFontReferenceDifferences = new Set([
+    'native-ttf-direct-mac-cmap.pdf',
+    'native-ttf-direct-mac-extended-code.pdf',
+    'native-ttf-no-encoding-unicode-cmap.pdf',
+    'native-ttf-symbol-cmap.pdf',
+    'native-ttf-missing-code.pdf',
+    'native-ttf-no-embedded-program.pdf',
+    'native-ttf-unsupported-cmap-format.pdf',
+    'native-type1-notdef.pdf',
+    'native-type1c-custom-supplement.pdf',
+    'native-type1c-missing-code.pdf',
+]);
+
+export function makePdfaNativeFontReferenceCases(xml) {
+    return makePdfaNativeFontCases(xml).filter(({ file }) => !nativeFontReferenceDifferences.has(file));
 }
 
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps

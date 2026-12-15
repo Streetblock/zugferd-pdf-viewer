@@ -1800,6 +1800,132 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.3.1-1", "6.2.11.7.2-2"],
       "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "native-ttf-unicode-cmap.pdf",
+      "sha256": "8c7cccb786e9cdae43d8052e434e3cf469cb821f46883d9dd7a3a4f083f9f1e6",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-ttf-original-space-glyph.pdf",
+      "sha256": "7c57e9ac2a31608340192964cb9e3d298260a6c6a9f30d2f108e4152fcccaf17",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-ttf-original-post-fallback.pdf",
+      "sha256": "1ef4ad45b29d29ffa733c8f8e39e91e0a0f905b697ab3b61c7a098adb5ef8d77",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-ttf-explicit-forbidden.pdf",
+      "sha256": "dfce1e012ef978e4034f7681d71a3bd66f3742f844143653b9ac73c8867cdf98",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2", "6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "native-ttf-declared-differences-coverage.pdf",
+      "sha256": "f45b04bfcd8aa635642b0aca1330646f74b56d788cffa6819da420fde76b7352",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.4.1-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-standard.pdf",
+      "sha256": "9463e5bc6535ec0144a60415c1c010d450d8edac0273bde79c44442415bef18c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-custom.pdf",
+      "sha256": "41be1853db15ca9ab65756797bfbfc92ae1a4a49db2322814ce26685333656b1",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-custom-last-wins.pdf",
+      "sha256": "1c5f660459c249951805319ef153aca76418ac4af62d1a608cfd4df47fc8d8bb",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-private-name.pdf",
+      "sha256": "189e3cbe54538df4a1f9bb4d0a487545021c7d78da6acfe3f75be64339039d71",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-differences-override.pdf",
+      "sha256": "7bccfc3983e4f0ea6b41df8cb7adc92b8633d39738a39e3c4f4111321545fce0",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1-explicit-forbidden.pdf",
+      "sha256": "e4ea013e9770a7e4234441f81172985cbfe036de30882404097c871862df6be3",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "native-type1c-standard.pdf",
+      "sha256": "6fcd59524aea517de9b54e0ce4eca86f5955c11cab9cf4aab0506a369bc2db3c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1c-expert.pdf",
+      "sha256": "5b3d52cefe553547d794c0ebdba9f064938c58e1698d892806488ec65a71237e",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1c-custom-format0.pdf",
+      "sha256": "d351366b651102e4789e25d24770fdd77de12696071d3054088122ea08f7dd21",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1c-custom-format1.pdf",
+      "sha256": "d7491bb16975dc1b8f750dc2d493eb7456a17d547fdaacdb5475ff8693aac9bb",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1c-private-name.pdf",
+      "sha256": "9d6775bc0d01d17a5f461fe7efecce741b8c0707ac4dee36fb44e2eb61cacec5",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-type1c-explicit-forbidden.pdf",
+      "sha256": "573f11ead96a6480ef37d1260678dbc33b4e89437cbdd952a1b91b307f8bf75c",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.7.2-2"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+    },
+    {
+      "file": "native-opentype-cff.pdf",
+      "sha256": "6e7468da7689355c346b36920ce1001e4ff059e774ed5edcacb30cd8df6609c3",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

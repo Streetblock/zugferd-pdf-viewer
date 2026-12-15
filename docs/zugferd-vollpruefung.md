@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-257 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+275 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -416,6 +416,31 @@ gehört zu den separaten PDF/A-Strukturregeln.
 [Adobe CMap-Ressourcen](https://github.com/adobe-type-tools/cmap-resources/) ·
 [veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
+Für einfache eingebettete Type-1-Schriften liest der Worker deklarative
+PostScript-Kodierungen aus dem Klartextabschnitt vor `eexec`. Bei CFF1 und
+namebasiertem OpenType-CFF ergibt sich der Glyphenname aus der Kodierung,
+dem Zeichensatz und dem zugehörigen CharString-Index. Explizite PDF-
+`/Differences` ersetzen den jeweiligen Eintrag. Der Worker gleicht den
+ermittelten Namen mit der Adobe Glyph List ab. Die Prüfung der verschlüsselten
+Type-1-Glyphenprogramme bleibt offen.
+
+Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
+Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.
+Das umfasst Microsoft Unicode mit PDF-Glyphennamen, Macintosh Roman und
+den Rückgriff auf nachgewiesene `post`-Glyphennamen. Ein gültiger direkter
+Macintosh-Roman-Code kann auch ohne PDF-`/Encoding` eine Unicode-Zuordnung
+belegen. Die Pflicht zur PDF-Kodierung fällt unter die separate Regel
+`6.2.11.6-2`. Symboltabellen und nicht eindeutig verifizierbare native
+Kodierungen bleiben ohne belegte `ToUnicode`-Zuordnung offen.
+[ISO 32000-1, Abschnitte 9.6.6 und 9.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273) ·
+[OpenType-`cmap`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap) ·
+[OpenType-`post`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/post)
+
+18 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
+Unicode-Regeln mit veraPDF 1.30.2 überein. Separate Tests halten
+Abweichungen fest, etwa bei fehlenden nativen Zeichenzuordnungen,
+erweiterten Macintosh-Roman-Codes und einem CFF-Supplement.
+
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
 Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
@@ -434,8 +459,8 @@ jeweiligen Ausnahmen sind separat zu prüfen.
 In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
 Grenzwerte für Objektanzahl, Farbmittel und CID-Werte offen.
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
-Weitere offene Unicode-Fälle betreffen native Schriftkodierungen, nicht
-mitgelieferte CMaps und `bfrange`-Quellbereiche über eine Bytegrenze.
+Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,
+nicht mitgelieferte CMaps und `bfrange`-Quellbereiche über eine Bytegrenze.
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

@@ -31,7 +31,7 @@ import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
 import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
-    makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture,
+    makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture, makePdfaNativeFontCases,
 } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
 import { makePdfaTransparencyCases, makePdfaTransparencyFixture } from '../tests/pdfa-transparency-cases.mjs';
@@ -92,6 +92,9 @@ const simpleForbidden = encodingCases.find(({ file }) => file === 'encoding-simp
 const cjkCases = makePdfaCjkReferenceCases(xml);
 const cjkFallback = cjkCases.find(({ file }) => file === 'cjk-japan1-named-mixed-width.pdf');
 const cjkForbidden = cjkCases.find(({ file }) => file === 'cjk-explicit-forbidden-overrides-table.pdf');
+const nativeFontCases = makePdfaNativeFontCases(xml);
+const nativeFallback = nativeFontCases.find(({ file }) => file === 'native-type1-custom.pdf');
+const nativeForbidden = nativeFontCases.find(({ file }) => file === 'native-type1c-explicit-forbidden.pdf');
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -133,6 +136,8 @@ const cases = [
     [simpleForbidden.file, simpleForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [cjkFallback.file, cjkFallback.bytes, 'unknown', 'pass', 'pass'],
     [cjkForbidden.file, cjkForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
+    [nativeFallback.file, nativeFallback.bytes, 'unknown', 'pass', 'pass'],
+    [nativeForbidden.file, nativeForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -226,9 +231,9 @@ try {
             if (pdfaFailure) assert.ok(failures.includes(pdfaFailure), name);
             else assert.deepEqual(failures, [], name);
             if (name === 'incremental.pdf') assert.equal(report.pdfValidation.pdfA.structureCounts.revisions, 2);
-            if (name === cjkFallback.file || name === cjkForbidden.file) {
-                const { expect } = name === cjkFallback.file ? cjkFallback : cjkForbidden;
-                for (const [id, status] of Object.entries(expect)) {
+            const fontCase = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden].find(({ file }) => file === name);
+            if (fontCase) {
+                for (const [id, status] of Object.entries(fontCase.expect)) {
                     assert.equal(report.pdfValidation.pdfA.rules.find(rule => rule.id === id)?.status, status, id);
                 }
             }
@@ -359,6 +364,7 @@ try {
             .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...[...cjkCases, ...makePdfaCjkBoundaryCases(xml)]
             .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
+        ...nativeFontCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),

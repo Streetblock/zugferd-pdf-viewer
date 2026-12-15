@@ -1,0 +1,202 @@
+// Deterministic font programs for the native PDF/A mapping tests. The
+// outlines are synthetic triangles; no third-party font bytes are used.
+
+function checksum(bytes) {
+    let value = 0;
+    for (let i = 0; i < bytes.length; i += 4) {
+        value = (value + ((bytes[i] << 24) | (bytes[i + 1] << 16)
+            | (bytes[i + 2] << 8) | bytes[i + 3])) >>> 0;
+    }
+    return value;
+}
+
+function readTables(font) {
+    const tableCount = font.readUInt16BE(4);
+    const tables = [];
+    for (let i = 0; i < tableCount; i++) {
+        const record = 12 + i * 16;
+        const tag = font.toString('ascii', record, record + 4);
+        const offset = font.readUInt32BE(record + 8);
+        const length = font.readUInt32BE(record + 12);
+        tables.push({ tag, bytes: Buffer.from(font.subarray(offset, offset + length)) });
+    }
+    return tables;
+}
+
+export function withTrueTypeCmaps(font, variants, { macAdieresis = false } = {}) {
+    const tables = readTables(font);
+    const baseCmap = tables.find(({ tag }) => tag === 'cmap');
+    const format4 = baseCmap.bytes.subarray(baseCmap.bytes.readUInt32BE(8));
+    const records = Buffer.alloc(4 + 8 * variants.length);
+    records.writeUInt16BE(variants.length, 2);
+    const subtables = [];
+    let at = records.length;
+    for (const [i, { platform = 3, encoding = 1, format = 4, missingA = false, mappings = [] }] of variants.entries()) {
+        let subtable;
+        if (format === 4) {
+            subtable = Buffer.from(format4);
+            if (missingA) {
+                // Move glyph 1 from U+0041 to U+0043, leaving `post` unchanged.
+                subtable.writeUInt16BE(67, 16);
+                subtable.writeUInt16BE(67, 24);
+                subtable.writeInt16BE(1 - 67, 30);
+            }
+        } else {
+            subtable = Buffer.alloc(262);
+            subtable.writeUInt16BE(subtable.length, 2);
+            for (const [code, gid] of mappings) subtable[6 + code] = gid;
+        }
+        const record = 4 + 8 * i;
+        records.writeUInt16BE(platform, record);
+        records.writeUInt16BE(encoding, record + 2);
+        records.writeUInt32BE(at, record + 4);
+        subtables.push(subtable);
+        at += subtable.length;
+    }
+    baseCmap.bytes = Buffer.concat([records, ...subtables]);
+    if (macAdieresis) {
+        const post = tables.find(({ tag }) => tag === 'post').bytes;
+        post.writeUInt16BE(98, 36); // Mac glyph ordering index of Adieresis, GID 1.
+    }
+    return sfnt(font.subarray(0, 4), tables);
+}
+
+function sfnt(version, tables) {
+    tables.sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0);
+    const count = tables.length;
+    const selector = Math.floor(Math.log2(count));
+    const searchRange = 16 * 2 ** selector;
+    const header = Buffer.alloc(12 + 16 * count);
+    version.copy(header);
+    header.writeUInt16BE(count, 4);
+    header.writeUInt16BE(searchRange, 6);
+    header.writeUInt16BE(selector, 8);
+    header.writeUInt16BE(16 * count - searchRange, 10);
+    const buffers = [header];
+    let headOffset;
+    let at = header.length;
+    for (const [i, { tag, bytes }] of tables.entries()) {
+        if (tag === 'head') {
+            headOffset = at;
+            bytes.writeUInt32BE(0, 8);
+        }
+        const record = 12 + 16 * i;
+        header.write(tag, record, 4, 'ascii');
+        header.writeUInt32BE(checksum(bytes), record + 4);
+        header.writeUInt32BE(at, record + 8);
+        header.writeUInt32BE(bytes.length, record + 12);
+        const padding = Buffer.alloc((4 - bytes.length % 4) % 4);
+        buffers.push(bytes, padding);
+        at += bytes.length + padding.length;
+    }
+    const result = Buffer.concat(buffers);
+    result.writeUInt32BE((0xb1b0afba - checksum(result)) >>> 0, headOffset + 8);
+    return result;
+}
+
+export function makeNativeOpenTypeCff(font, options) {
+    const tables = readTables(font).filter(({ tag }) => tag !== 'glyf' && tag !== 'loca');
+    const maxp = tables.find(({ tag }) => tag === 'maxp');
+    maxp.bytes = Buffer.from([0, 0, 0x50, 0, 0, 3]); // OpenType CFF maxp 0.5, three glyphs.
+    tables.push({ tag: 'CFF ', bytes: makeNativeType1C(options) });
+    return sfnt(Buffer.from('OTTO'), tables);
+}
+
+function number(value) {
+    if (value >= -107 && value <= 107) return [value + 139];
+    if (value >= 108 && value <= 1131) return [247 + ((value - 108) >> 8), (value - 108) & 255];
+    const complement = -value - 108;
+    if (complement >= 0 && complement <= 1023) return [251 + (complement >> 8), complement & 255];
+    throw new RangeError(`Unexpected synthetic font operand ${value}.`);
+}
+
+function cipher(bytes, initial) {
+    let state = initial;
+    return Buffer.from(bytes.map(byte => {
+        const encrypted = byte ^ (state >> 8);
+        state = ((encrypted + state) * 52845 + 22719) & 0xffff;
+        return encrypted;
+    }));
+}
+
+export function makeNativeType1({ encoding = 'StandardEncoding def', names = ['A', 'space'] } = {}) {
+    const clear = Buffer.from(`%!PS-AdobeFont-1.0: PdfaTest 1.0
+11 dict begin
+/FontName /PdfaTest def
+/FontType 1 def
+/FontMatrix [0.001 0 0 0.001 0 0] readonly def
+/FontBBox [0 0 520 700] readonly def
+/PaintType 0 def
+/Encoding ${encoding}
+currentdict end
+currentfile eexec
+`);
+    const start = Buffer.from('1234dup /Private 8 dict dup begin\n'
+        + '/RD {string currentfile exch readstring pop} executeonly def\n'
+        + '/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n'
+        + '/lenIV 4 def\n/BlueValues [] def\n/Subrs 0 array ND\n'
+        + `2 index /CharStrings ${names.length + 1} dict dup begin\n`);
+    const character = name => {
+        const path = name === 'space' ? [] : [20, 0].flatMap(number).concat(21,
+            ...[480, 0].flatMap(number), 5, ...[-240, 700].flatMap(number), 5,
+            ...[-240, -700].flatMap(number), 5, 9);
+        const glyph = cipher(Buffer.from([1, 2, 3, 4, ...[0, 600].flatMap(number), 13, ...path, 14]), 4330);
+        return Buffer.concat([Buffer.from(`/${name} ${glyph.length} RD `), glyph, Buffer.from(' ND\n')]);
+    };
+    const end = Buffer.from('end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n');
+    const privateBytes = cipher(Buffer.concat([start, ...['.notdef', ...names].map(character), end]), 55665);
+    const tail = Buffer.from('\n' + '0'.repeat(512) + '\ncleartomark\n');
+    return {
+        bytes: Buffer.concat([clear, privateBytes, tail]),
+        lengths: `/Length1 ${clear.length} /Length2 ${privateBytes.length} /Length3 ${tail.length}`,
+    };
+}
+
+function index(objects) {
+    if (!objects.length) return Buffer.alloc(2);
+    const header = Buffer.alloc(objects.length + 4);
+    header.writeUInt16BE(objects.length);
+    header[2] = 1;
+    let offset = 1;
+    for (const [i, object] of objects.entries()) {
+        header[i + 3] = offset;
+        offset += object.length;
+    }
+    header[objects.length + 3] = offset;
+    return Buffer.concat([header, ...objects]);
+}
+
+export function makeNativeType1C({ format = 'standard', codes = [65, 66], privateGlyph = false, supplement = false } = {}) {
+    const header = Buffer.from([1, 0, 4, 4]);
+    const names = index([Buffer.from('PdfaTest')]);
+    const strings = index(privateGlyph ? [Buffer.from('PrivateGlyph')] : []);
+    const subroutines = index([]);
+    const charsets = Buffer.alloc(5);
+    charsets.writeUInt16BE(privateGlyph ? 391 : 34, 1);
+    charsets.writeUInt16BE(1, 3);
+    const encoding = format === 0 ? Buffer.from(supplement
+        ? [0x80, codes.length, ...codes, 1, 66, 0, 34] : [0, codes.length, ...codes])
+        : format === 1 ? Buffer.from([1, codes.length, ...codes.flatMap(code => [code, 0])]) : Buffer.alloc(0);
+    const triangle = Buffer.from([...number(20), ...number(0), 21,
+        ...[480, 0, -240, 700, -240, -700].flatMap(number), 5, 14]);
+    const chars = index([Buffer.from([14]), triangle, Buffer.from([14])]);
+    const privateDict = Buffer.from([...number(600), 20]);
+
+    function integer(value) {
+        return [28, value >> 8, value & 0xff];
+    }
+    function topDictionary(offset) {
+        const charsetOffset = offset + encoding.length;
+        const charStringsOffset = charsetOffset + charsets.length;
+        return index([Buffer.from([
+            ...[0, 0, 520, 700].flatMap(number), 5,
+            ...integer(charsetOffset), 15,
+            ...integer(format === 'standard' ? 0 : format === 'expert' ? 1 : offset), 16,
+            ...integer(charStringsOffset), 17,
+            ...integer(privateDict.length), ...integer(charStringsOffset + chars.length), 18,
+        ])]);
+    }
+    const offset = header.length + names.length + topDictionary(0).length + strings.length + subroutines.length;
+    return Buffer.concat([header, names, topDictionary(offset), strings, subroutines,
+        encoding, charsets, chars, privateDict]);
+}
