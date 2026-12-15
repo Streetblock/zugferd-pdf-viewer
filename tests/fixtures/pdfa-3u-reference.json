@@ -2332,6 +2332,41 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "conditional-othersubr-type1-real-for-step.pdf",
+      "sha256": "e0ce69dc29f2f317ce7c8707daf80c7e0312d148b189c24ba3303a8bf31f68dd",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "conditional-othersubr-type1-real-ascending-endpoint.pdf",
+      "sha256": "a77aa2e3d2c9a5347d140fb2cfbb8cbff80ae5aae353c6e25acc579704277b6f",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "conditional-othersubr-type1-real-descending-endpoint.pdf",
+      "sha256": "35a77e5fb227f0caaefe1efd04a3ac354afeeab76b961db9c50d1c2409ac1528",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "conditional-othersubr-type1-real-start-integer-step.pdf",
+      "sha256": "41c88d70d3a9715e0fc84dbe3c913d9961b1bdf171c33bb0246a081fd8c7c9b8",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "conditional-othersubr-type1-folded-real-for-returns-prefix.pdf",
+      "sha256": "c185c15b127fdfe4e29ffc8617a33f75737b01ae5e0d6bb03c783720f820ba33",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

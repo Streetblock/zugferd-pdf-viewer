@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-333 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+338 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -472,12 +472,18 @@ Argumente. Bei `repeat` prüft der Worker jeden Durchlauf eines literalen
 Blocks, wenn sich seine Wiederholungszahl als feste nichtnegative Ganzzahl
 nachweisen lässt. Auch Durchläufe eines leeren Blocks zählen zum
 gemeinsamen Analysebudget. Bei `for` müssen Start, Schritt und Grenze
-als feste Ganzzahlen nachgewiesen sein. Der Worker prüft auf- und
-absteigende Folgen und legt den jeweiligen Zählerwert auf den Stapel.
-Erreicht die Folge die Grenze, wird dieser Durchlauf mitgeprüft.
-Schrittweite null, reelle oder unbestimmte Schleifenwerte, weitere
-Schleifenoperatoren, externe Abhängigkeiten und mehrdeutige Rückgaben
-bleiben offen.
+feststehen. Der Worker prüft ganzzahlige sowie auf- und absteigende
+reelle Folgen mit binär exakt darstellbaren Werten. Die Analyse liest
+einfache Dezimalliterale ohne Exponent. Reelle Operanden und
+Rechenergebnisse müssen auf dem begrenzten
+Binärraster liegen und in IEEE-754-Binär32 exakt darstellbar sein. Das
+gilt auch für den Zählerwert, mit dem die Schleife endet. Ganzzahlen und
+reelle Werte wie `1.0` bleiben auf dem Stapel typisiert. Bei ganzzahligem
+Start und reellem Schritt müssen die Varianten mit ganzzahligem oder
+reellem erstem Zähler zum selben Stapelergebnis führen. Schrittweite null,
+Rundungsverluste, eine ausschließlich reelle Grenze bei ganzzahligem
+Start und Schritt, unbestimmte Operanden und externe Abhängigkeiten
+lassen den Befund offen.
 [Adobe Type 1 Font Format, Abschnitte 6.4 und 8.3–8.4](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=55) ·
 [Type 1 Font Format Supplement, Abschnitt 2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5015.Type1_Supp.pdf#page=7) ·
 [PostScript Language Reference, `repeat`](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=659) ·
@@ -514,6 +520,11 @@ Fünf Referenzfälle zu `for` decken auf- und absteigende Folgen mit
 erreichter Grenze, leere Bereiche, verschachtelte Schleifen und
 Teilrückgaben ab. Separate Gegenproben prüfen unbestimmte Schleifenwerte,
 veränderte Stapelergebnisse und das gemeinsame Analysebudget der Schleifen.
+
+Fünf weitere Referenzfälle prüfen exakte reelle `for`-Folgen, auch mit
+gemischten Operanden und berechneten Schritten. Separate Gegenproben halten
+den Befund bei Rundungsverlust, uneindeutiger Typumwandlung oder einem
+reellen Wert an einer Stelle mit Ganzzahlpflicht offen.
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
 Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.

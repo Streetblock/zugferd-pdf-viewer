@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.201
- * pdfjsBuild = ced62bdea
+ * pdfjsVersion = 6.4.202
+ * pdfjsBuild = 340574120
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67491,9 +67491,34 @@ const MAX_PROOF_DEPTH = 4;
 const MAX_PROOF_WORK = 96;
 const MAX_UNKNOWN_BRANCHES = 8;
 const MAX_LITERAL_RESULT = 32767;
+const REAL_FRACTION_BITS = 30;
+const REAL_SCALE = 2 ** REAL_FRACTION_BITS;
+const REAL_SCALE_BIGINT = BigInt(REAL_SCALE);
 const UNKNOWN_CONDITION = Symbol();
 const COMPARISON_WORDS = new Set(["eq", "ge", "gt", "le", "lt", "ne"]);
 const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "for", "if", "ifelse", "index", "mul", "neg", "pop", "repeat", "roll", "sub", "true", ...COMPARISON_WORDS]);
+function makeProofReal(value) {
+  if (Math.abs(value) <= MAX_LITERAL_RESULT && Number.isInteger(value * REAL_SCALE) && Math.fround(value) === value) {
+    return {
+      real: value || 0
+    };
+  }
+  return undefined;
+}
+function parseProofReal(token) {
+  const parts = /^([+-]?)(\d{0,5})\.(\d{0,30})$/.exec(token);
+  if (!parts || !(parts[2] || parts[3])) {
+    return undefined;
+  }
+  const [, sign, whole, fraction] = parts;
+  const numerator = BigInt(fraction);
+  const fives = 5n ** BigInt(fraction.length);
+  if (numerator % fives !== 0n) {
+    return undefined;
+  }
+  const value = Number(whole) + Number(numerator / fives) / 2 ** fraction.length;
+  return makeProofReal(sign === "-" ? -value : value);
+}
 function parseType1StackToken(token) {
   if (token === "true" || token === "false") {
     return token === "true";
@@ -67501,7 +67526,7 @@ function parseType1StackToken(token) {
   if (OTHER_SUBR_STACK_WORDS.has(token) && token !== "for" && token !== "if" && token !== "ifelse" && token !== "repeat") {
     return token;
   }
-  return /^[+-]?\d{1,2}$/.test(token) ? Number(token) : undefined;
+  return /^[+-]?\d{1,2}$/.test(token) ? Number(token) : parseProofReal(token);
 }
 function parseProofBlock(tokens, cursor, depth) {
   const operations = [];
@@ -67549,8 +67574,14 @@ function parseProofBlock(tokens, cursor, depth) {
   }
   return depth ? null : operations;
 }
+function isProofReal(value) {
+  return typeof value === "object" && value !== null && "real" in value;
+}
+function knownNumberValue(value) {
+  return isProofReal(value) ? value.real : value;
+}
 function isProofNumber(value) {
-  return typeof value === "number" || typeof value === "symbol" && value !== UNKNOWN_CONDITION;
+  return typeof value === "number" || isProofReal(value) || typeof value === "symbol" && value !== UNKNOWN_CONDITION;
 }
 function compareNumbers(stack, operator) {
   const right = stack.pop();
@@ -67560,11 +67591,13 @@ function compareNumbers(stack, operator) {
   }
   let order = 0;
   if (left !== right) {
-    if (typeof left !== "number" || typeof right !== "number") {
+    const a = knownNumberValue(left);
+    const b = knownNumberValue(right);
+    if (typeof a !== "number" || typeof b !== "number") {
       stack.push(UNKNOWN_CONDITION);
       return true;
     }
-    order = Math.sign(left - right);
+    order = Math.sign(a - b);
   }
   const test = {
     eq: order === 0,
@@ -67592,21 +67625,34 @@ function preserveNumericOperand(stack, operator) {
     stack.push(right);
     return true;
   }
-  if (typeof left !== "number" || typeof right !== "number") {
+  const a = knownNumberValue(left);
+  const b = knownNumberValue(right);
+  if (typeof a !== "number" || typeof b !== "number") {
     return false;
   }
   let value;
   if (operator === "add") {
-    value = left + right;
+    value = a + b;
   } else if (operator === "sub") {
-    value = left - right;
+    value = a - b;
   } else {
-    value = left * right;
+    value = a * b;
   }
   if (Math.abs(value) > MAX_LITERAL_RESULT) {
     return false;
   }
-  stack.push(value);
+  if (isProofReal(left) || isProofReal(right)) {
+    const real = makeProofReal(value);
+    if (!real) {
+      return false;
+    }
+    if (operator === "mul" && BigInt(value * REAL_SCALE) * REAL_SCALE_BIGINT !== BigInt(a * REAL_SCALE) * BigInt(b * REAL_SCALE)) {
+      return false;
+    }
+    stack.push(real);
+  } else {
+    stack.push(value);
+  }
   return true;
 }
 function applyStackProofRule(stack, operator) {
@@ -67672,6 +67718,10 @@ function applyStackProofRule(stack, operator) {
     case "neg":
       {
         const value = stack.pop();
+        if (isProofReal(value)) {
+          stack.push(makeProofReal(-value.real));
+          return true;
+        }
         if (typeof value !== "number") {
           return false;
         }
@@ -67683,7 +67733,10 @@ function applyStackProofRule(stack, operator) {
   }
 }
 function matchingStacks(first, second) {
-  return first.length === second.length && first.every((value, i) => value === second[i]);
+  return first.length === second.length && first.every((value, i) => {
+    const other = second[i];
+    return value === other || isProofReal(value) && isProofReal(other) && value.real === other.real;
+  });
 }
 function proveBranches({
   whenTrue,
@@ -67699,33 +67752,64 @@ function proveBranches({
   const alternate = stack.slice();
   return proveStackEffects(whenTrue, stack, budget) && proveStackEffects(whenFalse, alternate, budget) && matchingStacks(stack, alternate);
 }
+function proveFor(body, stack, budget) {
+  const boundary = stack.pop();
+  const step = stack.pop();
+  const start = stack.pop();
+  const limit = knownNumberValue(boundary);
+  const increment = knownNumberValue(step);
+  const initial = knownNumberValue(start);
+  const realCounters = isProofReal(start) || isProofReal(step);
+  if (![initial, increment, limit].every(value => typeof value === "number") || increment === 0 || !realCounters && isProofReal(boundary)) {
+    return false;
+  }
+  const withinRange = value => increment > 0 ? value <= limit : value >= limit;
+  if (!withinRange(initial)) {
+    return true;
+  }
+  const proveProgression = (target, realFirst) => {
+    let value = initial;
+    let real = realFirst;
+    while (withinRange(value)) {
+      if (--budget.work < 0 || target.length === MAX_PROOF_STACK) {
+        return false;
+      }
+      target.push(real ? {
+        real: value || 0
+      } : value);
+      if (!proveStackEffects(body, target, budget)) {
+        return false;
+      }
+      value += increment;
+      if (realCounters && Math.fround(value) !== value) {
+        return false;
+      }
+      real = realCounters;
+    }
+    return true;
+  };
+  if (realCounters && !isProofReal(start)) {
+    if (--budget.branches < 0) {
+      return false;
+    }
+    const alternate = stack.slice();
+    return proveProgression(stack, true) && proveProgression(alternate, false) && matchingStacks(stack, alternate);
+  }
+  return proveProgression(stack, realCounters);
+}
 function proveLoop({
   loop,
   body
 }, stack, budget) {
-  let count, initial, increment;
   if (loop === "for") {
-    const limit = stack.pop();
-    increment = stack.pop();
-    initial = stack.pop();
-    if (![initial, increment, limit].every(Number.isInteger) || increment === 0) {
-      return false;
-    }
-    count = Math.max(0, Math.floor((limit - initial) / increment) + 1);
-  } else {
-    count = stack.pop();
+    return proveFor(body, stack, budget);
   }
+  const count = stack.pop();
   if (!Number.isInteger(count) || count < 0 || count > budget.work) {
     return false;
   }
   budget.work -= count;
   for (let i = 0; i < count; i++) {
-    if (loop === "for") {
-      if (stack.length === MAX_PROOF_STACK) {
-        return false;
-      }
-      stack.push(initial + i * increment);
-    }
     if (!proveStackEffects(body, stack, budget)) {
       return false;
     }
@@ -67737,7 +67821,7 @@ function proveStackEffects(operations, stack, budget) {
     if (--budget.work < 0) {
       return false;
     }
-    if (typeof operation === "number" || typeof operation === "boolean") {
+    if (typeof operation === "number" || typeof operation === "boolean" || isProofReal(operation)) {
       stack.push(operation);
     } else if (typeof operation === "object") {
       const verified = "loop" in operation ? proveLoop(operation, stack, budget) : proveBranches(operation, stack, budget);
@@ -83283,7 +83367,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.201";
+    const workerVersion = "6.4.202";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 333 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 338 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -772,7 +772,8 @@ Der Worker grenzt bei gefüllten Konturen die Bézier-Extrempunkte ein und
 berücksichtigt erkannte Flex-Abläufe und `seac`-Verschiebungen. Bei `OtherSubrs`
 prüft er unter anderem Counter Control und begrenzte Verzweigungen mit
 `if` oder `ifelse`. Dazu kommen `repeat`-Blöcke mit feststehender
-Wiederholungszahl und `for`-Blöcke mit festen ganzzahligen Schleifenwerten.
+Wiederholungszahl und `for`-Blöcke mit festen ganzzahligen oder binär exakt
+darstellbaren reellen Schleifenwerten.
 Er bestätigt Rückgaben, deren Anzahl, Werte und Reihenfolge dem
 Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.

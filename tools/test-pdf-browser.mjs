@@ -118,10 +118,12 @@ const exactOtherSubrRepeat = type1ConditionalOtherSubrCases.find(({ file }) => f
 const uncertainOtherSubrRepeat = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-empty-repeat-budget.pdf');
 const exactOtherSubrFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-descending-for-negative-endpoint.pdf');
 const uncertainOtherSubrFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-for-endpoint-changes-argument.pdf');
+const exactOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-descending-endpoint.pdf');
+const uncertainOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-for-terminating-step-rounds.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
     symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex,
     validType1Bounds, invalidType1Bounds, exactOtherSubrReturn, uncertainOtherSubrBranch, exactOtherSubrRepeat, uncertainOtherSubrRepeat,
-    exactOtherSubrFor, uncertainOtherSubrFor];
+    exactOtherSubrFor, uncertainOtherSubrFor, exactOtherSubrRealFor, uncertainOtherSubrRealFor];
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -179,6 +181,8 @@ const cases = [
     [uncertainOtherSubrRepeat.file, uncertainOtherSubrRepeat.bytes, 'unknown', 'pass', 'pass'],
     [exactOtherSubrFor.file, exactOtherSubrFor.bytes, 'unknown', 'pass', 'pass'],
     [uncertainOtherSubrFor.file, uncertainOtherSubrFor.bytes, 'unknown', 'pass', 'pass'],
+    [exactOtherSubrRealFor.file, exactOtherSubrRealFor.bytes, 'unknown', 'pass', 'pass'],
+    [uncertainOtherSubrRealFor.file, uncertainOtherSubrRealFor.bytes, 'unknown', 'pass', 'pass'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
