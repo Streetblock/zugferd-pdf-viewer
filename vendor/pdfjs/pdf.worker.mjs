@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.196
- * pdfjsBuild = a6e9a2838
+ * pdfjsVersion = 6.4.197
+ * pdfjsBuild = 2e5ae91cc
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67458,7 +67458,113 @@ function readPdfATrueTypeUnicode(bytes, getName, {
   };
 }
 
+;// ./src/core/calculate_sha256.js
+
+
+
+
+
+
+const calculate_sha256_PARAMS = {
+  get k() {
+    return util_shadow(this, "k", [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  }
+};
+function rotr(x, n) {
+  return x >>> n | x << 32 - n;
+}
+function ch(x, y, z) {
+  return x & y ^ ~x & z;
+}
+function maj(x, y, z) {
+  return x & y ^ x & z ^ y & z;
+}
+function sigma(x) {
+  return rotr(x, 2) ^ rotr(x, 13) ^ rotr(x, 22);
+}
+function sigmaPrime(x) {
+  return rotr(x, 6) ^ rotr(x, 11) ^ rotr(x, 25);
+}
+function littleSigma(x) {
+  return rotr(x, 7) ^ rotr(x, 18) ^ x >>> 3;
+}
+function littleSigmaPrime(x) {
+  return rotr(x, 17) ^ rotr(x, 19) ^ x >>> 10;
+}
+function calculateSHA256(data, offset, length) {
+  let h0 = 0x6a09e667,
+    h1 = 0xbb67ae85,
+    h2 = 0x3c6ef372,
+    h3 = 0xa54ff53a,
+    h4 = 0x510e527f,
+    h5 = 0x9b05688c,
+    h6 = 0x1f83d9ab,
+    h7 = 0x5be0cd19;
+  const paddedLength = Math.ceil((length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLength);
+  let i, j;
+  for (i = 0; i < length; ++i) {
+    padded[i] = data[offset++];
+  }
+  padded[i++] = 0x80;
+  const n = paddedLength - 8;
+  if (i < n) {
+    i = n;
+  }
+  i += 3;
+  padded[i++] = length >>> 29 & 0xff;
+  padded[i++] = length >> 21 & 0xff;
+  padded[i++] = length >> 13 & 0xff;
+  padded[i++] = length >> 5 & 0xff;
+  padded[i++] = length << 3 & 0xff;
+  const w = new Uint32Array(64);
+  const {
+    k
+  } = calculate_sha256_PARAMS;
+  for (i = 0; i < paddedLength;) {
+    for (j = 0; j < 16; ++j) {
+      w[j] = padded[i] << 24 | padded[i + 1] << 16 | padded[i + 2] << 8 | padded[i + 3];
+      i += 4;
+    }
+    for (j = 16; j < 64; ++j) {
+      w[j] = littleSigmaPrime(w[j - 2]) + w[j - 7] + littleSigma(w[j - 15]) + w[j - 16] | 0;
+    }
+    let a = h0,
+      b = h1,
+      c = h2,
+      d = h3,
+      e = h4,
+      f = h5,
+      g = h6,
+      h = h7,
+      t1,
+      t2;
+    for (j = 0; j < 64; ++j) {
+      t1 = h + sigmaPrime(e) + ch(e, f, g) + k[j] + w[j];
+      t2 = sigma(a) + maj(a, b, c);
+      h = g;
+      g = f;
+      f = e;
+      e = d + t1 | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2 | 0;
+    }
+    h0 = h0 + a | 0;
+    h1 = h1 + b | 0;
+    h2 = h2 + c | 0;
+    h3 = h3 + d | 0;
+    h4 = h4 + e | 0;
+    h5 = h5 + f | 0;
+    h6 = h6 + g | 0;
+    h7 = h7 + h | 0;
+  }
+  return new Uint8Array([h0 >> 24 & 0xFF, h0 >> 16 & 0xFF, h0 >> 8 & 0xFF, h0 & 0xFF, h1 >> 24 & 0xFF, h1 >> 16 & 0xFF, h1 >> 8 & 0xFF, h1 & 0xFF, h2 >> 24 & 0xFF, h2 >> 16 & 0xFF, h2 >> 8 & 0xFF, h2 & 0xFF, h3 >> 24 & 0xFF, h3 >> 16 & 0xFF, h3 >> 8 & 0xFF, h3 & 0xFF, h4 >> 24 & 0xFF, h4 >> 16 & 0xFF, h4 >> 8 & 0xFF, h4 & 0xFF, h5 >> 24 & 0xFF, h5 >> 16 & 0xFF, h5 >> 8 & 0xFF, h5 & 0xFF, h6 >> 24 & 0xFF, h6 >> 16 & 0xFF, h6 >> 8 & 0xFF, h6 & 0xFF, h7 >> 24 & 0xFF, h7 >> 16 & 0xFF, h7 >> 8 & 0xFF, h7 & 0xFF]);
+}
+
 ;// ./src/core/pdfa_type1_inspection.js
+
 
 
 
@@ -67485,13 +67591,18 @@ const PS_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i;
 const PS_SPACE = /[\0\t\n\f\r ]/;
 const PS_ENCODING_WORDS = new Set(["/StandardEncoding", "/array", "/begin", "/bind", "/currentdict", "/currentfile", "/def", "/dict", "/dup", "/eexec", "/end", "/exch", "/for", "/index", "/noaccess", "/put", "/readonly"]);
 const PRIVATE_HINT_WORDS = new Set(["/copy", "/exec", "/get", "/if", "/ifelse", "/known", "/lt", "/not", "/pop", "/systemdict", "/true"]);
+const STANDARD_FONT_KEYS = new Set(["/Encoding", "/FSType", "/FontBBox", "/FontInfo", "/FontMatrix", "/FontName", "/FontType", "/PaintType", "/StrokeWidth", "/UniqueID", "/WMode", "/XUID"]);
 const MAX_STEM_SNAP_VALUES = 12;
 const MAX_TYPE1_HEADER = 128 * 1024;
 const MAX_TYPE1_EEXEC = 4 * 1024 * 1024;
 const MAX_TYPE1_TRAILER = 4096;
 const MAX_TYPE1_ENTRIES = 65_535;
+const FIRST_UNASSIGNED_OTHER_SUBR = 32;
 const PRIVATE_LITERALS = new Set(["/BlueFuzz", "/BlueScale", "/BlueShift", "/BlueValues", "/ExpansionFactor", "/FamilyBlues", "/FamilyOtherBlues", "/ForceBold", "/ForceBoldThreshold", "/LanguageGroup", "/MinFeature", "/OtherBlues", "/RndStemUp", "/StdHW", "/StdVW", "/StemSnapH", "/StemSnapV", "/UniqueID", "/password"]);
 const PRIVATE_OPERATORS = new Map([["/RD", ["string", "currentfile", "exch", "readstring", "pop"]], ["/-|", ["string", "currentfile", "exch", "readstring", "pop"]], ["/ND", ["noaccess", "def"]], ["/|-", ["noaccess", "def"]], ["/NP", ["noaccess", "put"]], ["/|", ["noaccess", "put"]]]);
+const CURVE_ONLY_FLEX = [["grestore 16 dict begin pop /fx exch def /fy exch def", "/y6 exch def /x6 exch def /y5 exch def /x5 exch def", "/y4 exch def /x4 exch def /y3 exch def /x3 exch def", "/y2 exch def /x2 exch def /y1 exch def /x1 exch def pop pop", "x1 y1 x2 y2 x3 y3 curveto x4 y4 x5 y5 x6 y6 curveto fy fx end }"].join(" "), "currentpoint gsave newpath moveto }", "currentpoint grestore currentpoint gsave newpath moveto }"].map(procedure => procedure.split(" "));
+const ADOBE_FLEX_TOKEN_COUNT = 1044;
+const ADOBE_FLEX_SHA256 = "938ae739d10f28734ab70f8128ec5488d97893fb9e44b2b89fbf89db1ae58fc6";
 function type1Lexer(text, bytes = null) {
   let pos = 0;
   const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|[[\]{}]|[^\0\t\n\f\r ()%[\]{}<>/]+|\/[^\0\t\n\f\r ()%[\]{}<>/]+/gy;
@@ -67564,7 +67675,18 @@ function tokenizeType1Header(header) {
   }
   return tokens;
 }
-function readType1Encoding(bytes, length1, requireFontName = false) {
+function readType1FontVector(tokens, start, end, size) {
+  if (end - start !== size + 2 || !["[", "{"].includes(tokens[start])) {
+    return null;
+  }
+  const values = tokens.slice(start + 1, end - 1);
+  if (!values.every(token => PS_NUMBER.test(token))) {
+    return null;
+  }
+  const vector = values.map(Number);
+  return vector.every(Number.isFinite) ? vector : null;
+}
+function readType1Header(bytes, length1, requireFontName = false) {
   if (!Number.isInteger(length1) || length1 <= 0 || length1 > MAX_TYPE1_HEADER || length1 + 4 >= bytes.length) {
     return null;
   }
@@ -67626,6 +67748,9 @@ function readType1Encoding(bytes, length1, requireFontName = false) {
   let fontType = null;
   let fontName = null;
   let names = null;
+  let fontBBox = null;
+  let fontMatrix = null;
+  let paintType = null;
   const keys = new Set();
   while (tokens[at]?.startsWith("/")) {
     const key = tokens[at++];
@@ -67657,6 +67782,7 @@ function readType1Encoding(bytes, length1, requireFontName = false) {
         return null;
       }
     } else {
+      const start = at;
       if (key === "/FontType") {
         fontType = tokens[at];
       } else if (key === "/FontName") {
@@ -67665,12 +67791,30 @@ function readType1Encoding(bytes, length1, requireFontName = false) {
       if (!literalValue(0)) {
         return null;
       }
+      if (key === "/FontBBox") {
+        const bbox = readType1FontVector(tokens, start, at, 4);
+        if (bbox && bbox[0] <= bbox[2] && bbox[1] <= bbox[3]) {
+          fontBBox = bbox;
+        }
+      } else if (key === "/FontMatrix") {
+        fontMatrix = readType1FontVector(tokens, start, at, 6);
+      } else if (key === "/PaintType" && at === start + 1) {
+        if (tokens[start] === "0" || tokens[start] === "2") {
+          paintType = Number(tokens[start]);
+        }
+      }
     }
     if (!takeDef()) {
       return null;
     }
   }
-  return fontType === "1" && (!requireFontName || /^\/[\x21-\x7e]{1,127}$/.test(fontName)) && (take("currentdict") || duplicated) && take("end", "currentfile", "eexec") && at === tokens.length ? names : null;
+  return fontType === "1" && (!requireFontName || /^\/[\x21-\x7e]{1,127}$/.test(fontName)) && (take("currentdict") || duplicated) && take("end", "currentfile", "eexec") && at === tokens.length && names ? {
+    encoding: names,
+    fontBBox,
+    fontMatrix,
+    paintType,
+    standardOperators: [...keys].every(key => STANDARD_FONT_KEYS.has(key))
+  } : null;
 }
 function readType1Count(lexer) {
   const token = lexer.read();
@@ -67690,9 +67834,16 @@ function readType1OtherSubrs(lexer) {
   if (!lexer.take("[")) {
     return null;
   }
+  if (lexer.peek() === "systemdict") {
+    return readAdobeFlexOtherSubrs(lexer);
+  }
   let count = 0;
   let firstThreeEmpty = true;
   let hintReplacement = false;
+  let curveOnlyFlex = true;
+  let counterBufferEmpty = false;
+  let counterControl = false;
+  const identity = new Set();
   while (lexer.take("{")) {
     if (++count > MAX_TYPE1_ENTRIES) {
       return null;
@@ -67701,11 +67852,22 @@ function readType1OtherSubrs(lexer) {
     if (count <= 3) {
       firstThreeEmpty &&= empty;
     }
+    const knownFlex = !empty && count <= 3 && curveOnlyFlex && lexer.take(...CURVE_ONLY_FLEX[count - 1]);
+    if (count <= 3) {
+      curveOnlyFlex &&= knownFlex;
+    }
     const knownHint = !empty && count === 4 && firstThreeEmpty && takeUrwHintReplacement(lexer);
-    if (!empty && !knownHint && !skipType1LiteralProcedure(lexer)) {
+    if (count === 13) {
+      counterBufferEmpty = empty;
+    } else if (empty && count > FIRST_UNASSIGNED_OTHER_SUBR) {
+      identity.add(count - 1);
+    }
+    const knownCounter = !empty && count === 14 && counterBufferEmpty && takeCounterControl(lexer);
+    if (!empty && !knownFlex && !knownHint && !knownCounter && !skipType1LiteralProcedure(lexer)) {
       return null;
     }
     hintReplacement ||= knownHint;
+    counterControl ||= knownCounter;
     if (!lexer.take("executeonly")) {
       lexer.take("bind");
       lexer.take("executeonly");
@@ -67713,8 +67875,33 @@ function readType1OtherSubrs(lexer) {
   }
   return lexer.take("]") && takeType1Def(lexer) ? {
     count,
-    hintReplacement
+    hintReplacement,
+    counterControl,
+    identity,
+    flex: count >= 3 && curveOnlyFlex ? "curve-only" : null
   } : null;
+}
+function readAdobeFlexOtherSubrs(lexer) {
+  const tokens = [];
+  for (let i = 0; i < ADOBE_FLEX_TOKEN_COUNT; i++) {
+    const token = lexer.read();
+    if (!token || token.length > 64) {
+      return null;
+    }
+    tokens.push(token);
+  }
+  const bytes = stringToBytes(tokens.join(" "));
+  const digest = Array.from(calculateSHA256(bytes, 0, bytes.length), byte => byte.toString(16).padStart(2, "0")).join("");
+  return digest === ADOBE_FLEX_SHA256 ? {
+    count: 4,
+    hintReplacement: true,
+    counterControl: false,
+    identity: new Set(),
+    flex: "standard"
+  } : null;
+}
+function takeCounterControl(lexer) {
+  return lexer.take("2", "{", "cvi", "{", "pop", "0", "lt", "{", "exit", "}", "if", "}", "loop", "}", "repeat", "}");
 }
 function skipType1LiteralProcedure(lexer) {
   let depth = 1;
@@ -67808,13 +67995,16 @@ function readType1CharStrings(lexer, aliases, lenIV) {
   }
   return glyphs;
 }
-function readType1Private(lexer) {
+function readType1Private(lexer, standardOperators) {
   if (!lexer.take("dup", "/Private") || readType1Count(lexer) < 1 || !lexer.take("dict", "dup", "begin")) {
     return null;
   }
   const aliases = new Set();
   const keys = new Set();
   let lenIV = 4;
+  let blueShift = 7;
+  let languageGroup = null;
+  let rndStemUp = null;
   let subrs = null;
   let otherSubrs = null;
   while (!lexer.take("2", "index", "/CharStrings")) {
@@ -67849,8 +68039,19 @@ function readType1Private(lexer) {
       if (!otherSubrs) {
         return null;
       }
-    } else if (!PRIVATE_LITERALS.has(key) || !readType1Literal(lexer, key)) {
-      return null;
+    } else {
+      const value = lexer.peek();
+      if (!PRIVATE_LITERALS.has(key) || !readType1Literal(lexer, key)) {
+        return null;
+      }
+      if (key === "/BlueShift") {
+        const number = /^\+?\d+$/.test(value) ? Number(value) : NaN;
+        blueShift = Number.isSafeInteger(number) ? number : null;
+      } else if (key === "/LanguageGroup") {
+        languageGroup = value;
+      } else if (key === "/RndStemUp") {
+        rndStemUp = value;
+      }
     }
   }
   const glyphs = readType1CharStrings(lexer, aliases, lenIV);
@@ -67866,12 +68067,20 @@ function readType1Private(lexer) {
     glyphs,
     subrs: subrs ?? new Map(),
     lenIV,
+    blueShift,
     otherSubrsCount: otherSubrs?.count ?? null,
-    otherSubrsHintReplacement: otherSubrs?.hintReplacement ?? false
+    otherSubrsHintReplacement: standardOperators && (otherSubrs?.hintReplacement ?? false),
+    otherSubrsFlex: standardOperators ? otherSubrs?.flex ?? null : null,
+    otherSubrsCounterControl: standardOperators && !!otherSubrs?.counterControl && languageGroup === "1" && rndStemUp === "false",
+    otherSubrsIdentity: otherSubrs?.identity ?? new Set()
   } : null;
 }
 function readPdfAType1Program(bytes, length1, length2, length3) {
-  if (!Number.isInteger(length1) || !Number.isInteger(length2) || !Number.isInteger(length3) || length1 <= 0 || length2 <= 4 || length2 > MAX_TYPE1_EEXEC || length3 < 0 || length3 > MAX_TYPE1_TRAILER || length1 + length2 + length3 !== bytes.length || !readType1Encoding(bytes, length1, true)) {
+  if (!Number.isInteger(length1) || !Number.isInteger(length2) || !Number.isInteger(length3) || length1 <= 0 || length2 <= 4 || length2 > MAX_TYPE1_EEXEC || length3 < 0 || length3 > MAX_TYPE1_TRAILER || length1 + length2 + length3 !== bytes.length) {
+    return null;
+  }
+  const header = readType1Header(bytes, length1, true);
+  if (!header) {
     return null;
   }
   if (length3) {
@@ -67887,7 +68096,15 @@ function readPdfAType1Program(bytes, length1, length2, length3) {
     return null;
   }
   const decoded = decryptType1Eexec(encrypted);
-  return readType1Private(type1Lexer(bytesToString(decoded), decoded));
+  const {
+    standardOperators,
+    ...metadata
+  } = header;
+  const program = readType1Private(type1Lexer(bytesToString(decoded), decoded), standardOperators);
+  return program && {
+    ...metadata,
+    ...program
+  };
 }
 function readPdfAType1Glyphs(bytes, length1, length2, length3) {
   const program = readPdfAType1Program(bytes, length1, length2, length3);
@@ -68203,7 +68420,7 @@ function openTypeCff(bytes) {
 function readPdfAType1Encoding(bytes, format, length1) {
   try {
     if (format === "Type1") {
-      return readType1Encoding(bytes, length1);
+      return readType1Header(bytes, length1)?.encoding ?? null;
     }
     if (format === "Type1C") {
       return readType1CEncoding(bytes);
@@ -68221,7 +68438,52 @@ function readPdfAType1Encoding(bytes, format, length1) {
   }
 }
 
+;// ./src/core/pdfa_type1_counter_inspection.js
+
+
+const MAX_TYPE1_COUNTER_ARGS = 4096;
+const MAX_OPERAND = 32000;
+function checkType1CounterControl(args) {
+  if (args.length > MAX_TYPE1_COUNTER_ARGS) {
+    return "unknown";
+  }
+  if (args.some(value => !Number.isFinite(value) || Math.abs(value) > MAX_OPERAND)) {
+    return "fail";
+  }
+  let at = 0;
+  for (let direction = 0; direction < 2; direction++) {
+    const groups = args[at++];
+    if (!Number.isInteger(groups) || groups < 0 || groups * 2 > args.length - at) {
+      return "fail";
+    }
+    for (let group = 0; group < groups; group++) {
+      let far = 0;
+      let first = true;
+      while (true) {
+        if (at + 2 > args.length) {
+          return "fail";
+        }
+        const edge = far + args[at++];
+        const width = args[at++];
+        const near = edge + Math.min(width, 0);
+        if (!first && near < far) {
+          return "fail";
+        }
+        if (width < 0) {
+          break;
+        }
+        far = edge + width;
+        first = false;
+      }
+    }
+  }
+  return at === args.length ? "pass" : "fail";
+}
+
 ;// ./src/core/pdfa_type1_charstring_inspection.js
+
+
+
 
 
 
@@ -68235,9 +68497,10 @@ function readPdfAType1Encoding(bytes, format, length1) {
 
 const MAX_STACK = 24;
 const MAX_SUBR_DEPTH = 10;
-const MAX_OPERAND = 32000;
+const pdfa_type1_charstring_inspection_MAX_OPERAND = 32000;
 const MAX_COORDINATE = 2000;
 const MAX_STEPS = 16384;
+const FLEX_POINTS = 7;
 const ESCAPE = 12 << 8;
 const DOTSECTION = ESCAPE + 0;
 const VSTEM3 = ESCAPE + 1;
@@ -68246,6 +68509,9 @@ const SEAC = ESCAPE + 6;
 const SBW = ESCAPE + 7;
 const DIV = ESCAPE + 12;
 const CALLOTHERSUBR = ESCAPE + 16;
+const POP = ESCAPE + 17;
+const SETCURRENTPOINT = ESCAPE + 33;
+const FLEX_SUBRS = [[142, 139, 12, 16, 12, 17, 12, 17, 12, 33, 11], [139, 140, 12, 16, 11], [139, 141, 12, 16, 11], [11]];
 const ARITY = new Map([[1, 2], [3, 2], [4, 1], [5, 2], [6, 1], [7, 1], [8, 6], [9, 0], [13, 2], [14, 0], [21, 2], [22, 1], [30, 4], [31, 4], [DOTSECTION, 0], [VSTEM3, 6], [HSTEM3, 6], [SEAC, 5], [SBW, 4]]);
 function readNumber(frame, first) {
   const {
@@ -68275,7 +68541,44 @@ function movePoint(point, dx, dy) {
 function isHint(operator) {
   return operator === 1 || operator === 3 || operator === VSTEM3 || operator === HSTEM3;
 }
-function checkPath(operator, args, point) {
+function isMove(operator) {
+  return operator === 4 || operator === 21 || operator === 22;
+}
+function extendBBox(box, {
+  x,
+  y
+}) {
+  if (!box) {
+    return [x, y, x, y];
+  }
+  box[0] = Math.min(box[0], x);
+  box[1] = Math.min(box[1], y);
+  box[2] = Math.max(box[2], x);
+  box[3] = Math.max(box[3], y);
+  return box;
+}
+function includePoint(bounds, point, endpoint = true) {
+  bounds.controlBBox = extendBBox(bounds.controlBBox, point);
+  if (endpoint) {
+    bounds.endpointBBox = extendBBox(bounds.endpointBBox, point);
+  }
+}
+function curve(point, bounds, dx1, dy1, dx2, dy2, dx3, dy3) {
+  if (!movePoint(point, dx1, dy1)) {
+    return false;
+  }
+  if (bounds) {
+    includePoint(bounds, point, false);
+  }
+  if (!movePoint(point, dx2, dy2)) {
+    return false;
+  }
+  if (bounds) {
+    includePoint(bounds, point, false);
+  }
+  return movePoint(point, dx3, dy3);
+}
+function checkPath(operator, args, point, bounds) {
   switch (operator) {
     case 4:
     case 7:
@@ -68287,19 +68590,104 @@ function checkPath(operator, args, point) {
     case 21:
       return movePoint(point, args[0], args[1]);
     case 8:
-      return movePoint(point, args[0], args[1]) && movePoint(point, args[2], args[3]) && movePoint(point, args[4], args[5]);
+      return curve(point, bounds, ...args);
     case 30:
-      return movePoint(point, 0, args[0]) && movePoint(point, args[1], args[2]) && movePoint(point, args[3], 0);
+      return curve(point, bounds, 0, args[0], args[1], args[2], args[3], 0);
     case 31:
-      return movePoint(point, args[0], 0) && movePoint(point, args[1], args[2]) && movePoint(point, 0, args[3]);
+      return curve(point, bounds, args[0], 0, args[1], args[2], 0, args[3]);
     case 9:
       return true;
   }
   return false;
 }
+function sameCoordinate(left, right) {
+  return Math.abs(left - right) <= 1e-8;
+}
+function withinFlexExtreme(baseline, extreme, control) {
+  if (sameCoordinate(baseline, extreme)) {
+    return sameCoordinate(control, extreme);
+  }
+  return Math.sign(extreme - baseline) * (control - extreme) <= 1e-8;
+}
+function flexHeight(start, points) {
+  const [reference, outerLeft, left, join, right, outerRight, end] = points;
+  if (sameCoordinate(start.y, end.y) && sameCoordinate(reference.y, start.y) && sameCoordinate(reference.x, join.x) && sameCoordinate(left.y, join.y) && sameCoordinate(right.y, join.y) && withinFlexExtreme(start.y, join.y, outerLeft.y) && withinFlexExtreme(start.y, join.y, outerRight.y)) {
+    return Math.abs(join.y - start.y);
+  }
+  if (sameCoordinate(start.x, end.x) && sameCoordinate(reference.x, start.x) && sameCoordinate(reference.y, join.y) && sameCoordinate(left.x, join.x) && sameCoordinate(right.x, join.x) && withinFlexExtreme(start.x, join.x, outerLeft.x) && withinFlexExtreme(start.x, join.x, outerRight.x)) {
+    return Math.abs(join.x - start.x);
+  }
+  return Infinity;
+}
+function verifiedFlexSubrs(getSubr) {
+  return FLEX_SUBRS.every((expected, index) => {
+    const body = getSubr(index);
+    return body?.length === expected.length && expected.every((value, offset) => body[offset] === value);
+  });
+}
+function callFlex(flex, index, count, stack, point, hasPathPoint, bounds, mode, blueShift) {
+  const expected = index === 0 ? 3 : 0;
+  if (count !== expected || stack.length !== count) {
+    return "fail";
+  }
+  if (index === 1) {
+    if (!hasPathPoint || flex.start) {
+      return "fail";
+    }
+    flex.start = {
+      ...point
+    };
+    return null;
+  }
+  if (!flex.start) {
+    return "fail";
+  }
+  if (index === 2) {
+    if (!flex.awaitingCapture || flex.points.length >= FLEX_POINTS) {
+      return "fail";
+    }
+    flex.points.push({
+      ...point
+    });
+    flex.awaitingCapture = false;
+    return null;
+  }
+  const [threshold, x, y] = stack;
+  if (flex.points.length !== FLEX_POINTS || flex.awaitingCapture || !sameCoordinate(point.x, x) || !sameCoordinate(point.y, y) || Math.abs(threshold) > pdfa_type1_charstring_inspection_MAX_OPERAND) {
+    return "fail";
+  }
+  const height = flexHeight(flex.start, flex.points);
+  if (height > 20) {
+    return "fail";
+  }
+  if (!Number.isFinite(blueShift) || mode === "curve-only" && threshold !== 0) {
+    return "unknown";
+  }
+  if (blueShift <= height) {
+    return "fail";
+  }
+  if (bounds) {
+    includePoint(bounds, flex.start);
+    for (let i = 1; i < FLEX_POINTS - 1; i++) {
+      includePoint(bounds, flex.points[i], mode === "curve-only" && i === 3);
+    }
+    includePoint(bounds, point);
+  }
+  stack.length = 0;
+  flex.start = null;
+  flex.points.length = 0;
+  flex.results = [y, x];
+  return null;
+}
 function inspectPdfAType1CharString(bytes, getSubr, {
   otherSubrsCount,
   otherSubrsHintReplacement = false,
+  otherSubrsFlex = null,
+  otherSubrsCounterControl = false,
+  otherSubrsIdentity,
+  blueShift = 7,
+  inspectSeac,
+  onOutline,
   budget
 } = {}) {
   const frames = [{
@@ -68314,9 +68702,23 @@ function inspectPdfAType1CharString(bytes, getSubr, {
     x: 0,
     y: 0
   };
-  let hasWidth = false;
+  const bounds = onOutline ? {
+    controlBBox: null,
+    endpointBBox: null
+  } : null;
+  const flex = {
+    start: null,
+    points: [],
+    awaitingCapture: false,
+    results: null
+  };
+  let flexSubrs;
+  let metrics = null;
   let hasPathPoint = false;
   let dotsection = false;
+  let counterAllowed = false;
+  let counterChunks = null;
+  let counterValues = 0;
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     if (budget) {
       if (budget.remaining <= 0) {
@@ -68331,7 +68733,7 @@ function inspectPdfAType1CharString(bytes, getSubr, {
     const first = frame.bytes[frame.offset++];
     if (first >= 32) {
       const number = readNumber(frame, first);
-      if (!Number.isFinite(number) || stack.length === MAX_STACK) {
+      if (flex.results || !Number.isFinite(number) || stack.length === MAX_STACK) {
         return "fail";
       }
       stack.push(number);
@@ -68343,6 +68745,19 @@ function inspectPdfAType1CharString(bytes, getSubr, {
         return "fail";
       }
       operator = ESCAPE + frame.bytes[frame.offset++];
+    }
+    if (flex.results) {
+      if (operator === POP && flex.results.length) {
+        stack.push(flex.results.pop());
+        continue;
+      }
+      if (operator !== SETCURRENTPOINT || flex.results.length !== 0 || stack.length !== 2) {
+        return "fail";
+      }
+      [point.x, point.y] = stack;
+      stack.length = 0;
+      flex.results = null;
+      continue;
     }
     if (operator === DIV) {
       if (stack.length < 2) {
@@ -68357,7 +68772,7 @@ function inspectPdfAType1CharString(bytes, getSubr, {
       if (!Number.isFinite(quotient) || dividend !== 0 && quotient === 0) {
         return "unknown";
       }
-      if (Math.abs(quotient) >= MAX_OPERAND && Math.max(Math.abs(divisor), Math.abs(dividend)) > MAX_OPERAND) {
+      if (Math.abs(quotient) >= pdfa_type1_charstring_inspection_MAX_OPERAND && Math.max(Math.abs(divisor), Math.abs(dividend)) > pdfa_type1_charstring_inspection_MAX_OPERAND) {
         return "fail";
       }
       stack.push(quotient);
@@ -68376,14 +68791,70 @@ function inspectPdfAType1CharString(bytes, getSubr, {
     }
     if (operator === 10 || operator === CALLOTHERSUBR) {
       let index = stack.pop();
-      if (!Number.isInteger(index) || index < 0 || index > MAX_OPERAND) {
+      if (!Number.isInteger(index) || index < 0 || index > pdfa_type1_charstring_inspection_MAX_OPERAND) {
         return "fail";
       }
       const hintReplacement = operator === CALLOTHERSUBR;
       if (hintReplacement) {
         const count = stack.pop();
-        if (!hasWidth || !Number.isInteger(count) || count < 0 || count > stack.length || Number.isInteger(otherSubrsCount) && index >= otherSubrsCount) {
+        if (!metrics || !Number.isInteger(count) || count < 0 || count > stack.length || Number.isInteger(otherSubrsCount) && index >= otherSubrsCount) {
           return "fail";
+        }
+        if (index < 3) {
+          if (!otherSubrsFlex) {
+            return "unknown";
+          }
+          if (counterChunks) {
+            return "fail";
+          }
+          counterAllowed = false;
+          flexSubrs ??= verifiedFlexSubrs(getSubr);
+          if (!flexSubrs) {
+            return "unknown";
+          }
+          const result = callFlex(flex, index, count, stack, point, hasPathPoint, bounds, otherSubrsFlex, blueShift);
+          if (result) {
+            return result;
+          }
+          continue;
+        }
+        if (flex.start) {
+          return "fail";
+        }
+        if (index === 12 || index === 13) {
+          if (!otherSubrsCounterControl) {
+            return "unknown";
+          }
+          if (!counterAllowed || count !== stack.length || stack.some(value => Math.abs(value) > pdfa_type1_charstring_inspection_MAX_OPERAND)) {
+            return "fail";
+          }
+          counterValues += count;
+          if (counterValues > (/* inlined export .MAX_TYPE1_COUNTER_ARGS */4096)) {
+            return "unknown";
+          }
+          (counterChunks ??= []).push(stack.splice(0));
+          if (index === 13) {
+            const result = checkType1CounterControl(counterChunks.reverse().flat());
+            if (result !== "pass") {
+              return result;
+            }
+            counterChunks = null;
+            counterAllowed = false;
+          }
+          continue;
+        }
+        if (counterChunks) {
+          return "fail";
+        }
+        counterAllowed = false;
+        if (index >= 32 && otherSubrsIdentity?.has(index)) {
+          for (let i = 0; i < count; i++) {
+            if (frame.bytes[frame.offset] !== 12 || frame.bytes[frame.offset + 1] !== 17) {
+              return "unknown";
+            }
+            frame.offset += 2;
+          }
+          continue;
         }
         if (index !== 3 || !otherSubrsHintReplacement) {
           return "unknown";
@@ -68399,7 +68870,7 @@ function inspectPdfAType1CharString(bytes, getSubr, {
           return "unknown";
         }
         index = stack.pop();
-        if (!Number.isInteger(index) || index < 3 || index > MAX_OPERAND) {
+        if (!Number.isInteger(index) || index < 3 || index > pdfa_type1_charstring_inspection_MAX_OPERAND) {
           return "fail";
         }
         frame.offset += 3;
@@ -68426,43 +68897,183 @@ function inspectPdfAType1CharString(bytes, getSubr, {
     if (stack.length !== ARITY.get(operator)) {
       return "fail";
     }
-    if (stack.some(value => Math.abs(value) > MAX_OPERAND)) {
+    if (stack.some(value => Math.abs(value) > pdfa_type1_charstring_inspection_MAX_OPERAND)) {
       return "fail";
     }
     if (operator === 13 || operator === SBW) {
-      if (hasWidth || !movePoint(point, stack[0], operator === SBW ? stack[1] : 0)) {
+      const vertical = operator === SBW;
+      if (metrics || !movePoint(point, stack[0], vertical ? stack[1] : 0)) {
         return "fail";
       }
-      hasWidth = true;
-    } else if (!hasWidth) {
+      metrics = {
+        sbx: point.x,
+        sby: point.y,
+        wx: stack[vertical ? 2 : 1],
+        wy: vertical ? stack[3] : 0
+      };
+      counterAllowed = true;
+      stack.length = 0;
+      continue;
+    }
+    if (!metrics || counterChunks) {
       return "fail";
+    }
+    counterAllowed = false;
+    if (flex.start) {
+      if (!isMove(operator) || flex.awaitingCapture || flex.points.length >= FLEX_POINTS || !checkPath(operator, stack, point, null)) {
+        return "fail";
+      }
+      flex.awaitingCapture = true;
     } else if (operator === 14 || operator === SEAC) {
       if (dotsection || frames.some(item => item.offset !== item.bytes.length)) {
         return "fail";
       }
       if (operator === 14) {
+        if (onOutline) {
+          onOutline({
+            metrics,
+            ...bounds
+          });
+        }
         return "pass";
       }
-      const [,,, base, accent] = stack;
+      const [asb, adx, ady, base, accent] = stack;
       if (!Number.isInteger(base) || !StandardEncoding[base] || !Number.isInteger(accent) || !StandardEncoding[accent]) {
         return "fail";
       }
-      return "unknown";
+      if (hasPathPoint || !inspectSeac) {
+        return "unknown";
+      }
+      const composition = inspectSeac({
+        asb,
+        adx,
+        ady,
+        base,
+        accent,
+        metrics
+      });
+      if (composition.status === "pass" && onOutline) {
+        onOutline({
+          metrics,
+          controlBBox: composition.controlBBox,
+          endpointBBox: composition.endpointBBox
+        });
+      }
+      return composition.status;
     } else if (operator === DOTSECTION) {
       if (!hasPathPoint) {
         return "fail";
       }
       dotsection = !dotsection;
     } else if (!isHint(operator)) {
-      const isMove = operator === 4 || operator === 21 || operator === 22;
-      if (!isMove && !hasPathPoint || !checkPath(operator, stack, point)) {
+      const moving = isMove(operator);
+      if (!moving && !hasPathPoint) {
         return "fail";
+      }
+      const pathBounds = moving || operator === 9 ? null : bounds;
+      if (pathBounds) {
+        includePoint(pathBounds, point);
+      }
+      if (!checkPath(operator, stack, point, pathBounds)) {
+        return "fail";
+      }
+      if (pathBounds) {
+        includePoint(pathBounds, point);
       }
       hasPathPoint = true;
     }
     stack.length = 0;
   }
   return "unknown";
+}
+
+;// ./src/core/pdfa_type1_seac_inspection.js
+
+const CHARACTER_SPACE = [-2000, -2000, 2000, 2000];
+function combineBounds(base, accent, dx, dy) {
+  if (!accent) {
+    return base;
+  }
+  const placed = [accent[0] + dx, accent[1] + dy, accent[2] + dx, accent[3] + dy];
+  if (!base) {
+    return placed;
+  }
+  return [Math.min(base[0], placed[0]), Math.min(base[1], placed[1]), Math.max(base[2], placed[2]), Math.max(base[3], placed[3])];
+}
+function pdfa_type1_seac_inspection_contains(bounds, outline) {
+  return !outline || bounds[0] <= outline[0] && bounds[1] <= outline[1] && bounds[2] >= outline[2] && bounds[3] >= outline[3];
+}
+function inspectPdfAType1Seac({
+  asb,
+  adx,
+  ady,
+  base,
+  accent,
+  metrics
+}, {
+  encoding,
+  glyphs,
+  fontBBox,
+  paintType
+}, inspectComponent) {
+  const baseName = StandardEncoding[base];
+  const accentName = StandardEncoding[accent];
+  if (!baseName || !accentName || !glyphs.has(baseName) || !glyphs.has(accentName)) {
+    return {
+      status: "fail"
+    };
+  }
+  if (!encoding) {
+    return {
+      status: "unknown"
+    };
+  }
+  if (encoding[base] !== baseName || encoding[accent] !== accentName) {
+    return {
+      status: "fail"
+    };
+  }
+  const baseOutline = inspectComponent(baseName);
+  const accentOutline = inspectComponent(accentName);
+  if (baseOutline.status === "fail" || accentOutline.status === "fail") {
+    return {
+      status: "fail"
+    };
+  }
+  if (!baseOutline.metrics || !accentOutline.metrics) {
+    return {
+      status: "unknown"
+    };
+  }
+  const baseMetrics = baseOutline.metrics;
+  if (metrics.sbx !== baseMetrics.sbx || metrics.sby !== baseMetrics.sby || metrics.wx !== baseMetrics.wx || metrics.wy !== baseMetrics.wy || accentOutline.metrics.sbx !== asb) {
+    return {
+      status: "fail"
+    };
+  }
+  if (!fontBBox || paintType !== 0 || metrics.sby !== 0 || accentOutline.metrics.sby !== 0) {
+    return {
+      status: "unknown"
+    };
+  }
+  const dx = metrics.sbx + adx - asb;
+  const endpointBBox = combineBounds(baseOutline.endpointBBox, accentOutline.endpointBBox, dx, ady);
+  const controlBBox = combineBounds(baseOutline.controlBBox, accentOutline.controlBBox, dx, ady);
+  if (!pdfa_type1_seac_inspection_contains(fontBBox, endpointBBox) || !pdfa_type1_seac_inspection_contains(CHARACTER_SPACE, endpointBBox)) {
+    return {
+      status: "fail"
+    };
+  }
+  if (!pdfa_type1_seac_inspection_contains(fontBBox, controlBBox) || !pdfa_type1_seac_inspection_contains(CHARACTER_SPACE, controlBBox)) {
+    return {
+      status: "unknown"
+    };
+  }
+  return {
+    status: "pass",
+    endpointBBox,
+    controlBBox
+  };
 }
 
 ;// ./src/core/pdfa_stream_inspection.js
@@ -69599,6 +70210,7 @@ async function inspectPdfAXRef(stream, {
 
 
 
+
 const EMBEDDED = "6.2.11.4.1-1";
 const GLYPH = "6.2.11.4.1-2";
 const NOTDEF = "6.2.11.8-1";
@@ -70394,6 +71006,16 @@ class PdfAFontInspection {
     const program = readPdfAType1Program(bytes, length1, length2, length3);
     const decodedSubrs = new Map();
     const outlineByName = new Map();
+    const components = new Map();
+    const options = {
+      otherSubrsCount: program?.otherSubrsCount,
+      otherSubrsHintReplacement: program?.otherSubrsHintReplacement,
+      otherSubrsFlex: program?.otherSubrsFlex,
+      otherSubrsCounterControl: program?.otherSubrsCounterControl,
+      otherSubrsIdentity: program?.otherSubrsIdentity,
+      blueShift: program?.blueShift,
+      budget: this.type1Budget
+    };
     const getSubr = index => {
       const encrypted = program.subrs.get(index);
       if (!encrypted) {
@@ -70403,6 +71025,25 @@ class PdfAFontInspection {
         decodedSubrs.set(index, decryptType1CharString(encrypted, program.lenIV));
       }
       return decodedSubrs.get(index);
+    };
+    const inspectComponent = name => {
+      if (!components.has(name)) {
+        let outline;
+        const status = inspectPdfAType1CharString(decryptType1CharString(program.glyphs.get(name), program.lenIV), getSubr, {
+          ...options,
+          inspectSeac: () => ({
+            status: "fail"
+          }),
+          onOutline: componentOutline => {
+            outline = componentOutline;
+          }
+        });
+        components.set(name, {
+          status,
+          ...outline
+        });
+      }
+      return components.get(name);
     };
     return (code, inspectOutline) => {
       const name = names[code] || nativeNames?.[code];
@@ -70416,9 +71057,8 @@ class PdfAFontInspection {
       if (present && inspectOutline) {
         if (!outlineByName.has(name)) {
           const result = inspectPdfAType1CharString(decryptType1CharString(glyph, program.lenIV), getSubr, {
-            otherSubrsCount: program.otherSubrsCount,
-            otherSubrsHintReplacement: program.otherSubrsHintReplacement,
-            budget: this.type1Budget
+            ...options,
+            inspectSeac: args => inspectPdfAType1Seac(args, program, inspectComponent)
           });
           outlineByName.set(name, result);
         }
@@ -74452,7 +75092,7 @@ const calculate_sha_other_PARAMS = {
     return util_shadow(this, "k", [new Word64(0x428a2f98, 0xd728ae22), new Word64(0x71374491, 0x23ef65cd), new Word64(0xb5c0fbcf, 0xec4d3b2f), new Word64(0xe9b5dba5, 0x8189dbbc), new Word64(0x3956c25b, 0xf348b538), new Word64(0x59f111f1, 0xb605d019), new Word64(0x923f82a4, 0xaf194f9b), new Word64(0xab1c5ed5, 0xda6d8118), new Word64(0xd807aa98, 0xa3030242), new Word64(0x12835b01, 0x45706fbe), new Word64(0x243185be, 0x4ee4b28c), new Word64(0x550c7dc3, 0xd5ffb4e2), new Word64(0x72be5d74, 0xf27b896f), new Word64(0x80deb1fe, 0x3b1696b1), new Word64(0x9bdc06a7, 0x25c71235), new Word64(0xc19bf174, 0xcf692694), new Word64(0xe49b69c1, 0x9ef14ad2), new Word64(0xefbe4786, 0x384f25e3), new Word64(0x0fc19dc6, 0x8b8cd5b5), new Word64(0x240ca1cc, 0x77ac9c65), new Word64(0x2de92c6f, 0x592b0275), new Word64(0x4a7484aa, 0x6ea6e483), new Word64(0x5cb0a9dc, 0xbd41fbd4), new Word64(0x76f988da, 0x831153b5), new Word64(0x983e5152, 0xee66dfab), new Word64(0xa831c66d, 0x2db43210), new Word64(0xb00327c8, 0x98fb213f), new Word64(0xbf597fc7, 0xbeef0ee4), new Word64(0xc6e00bf3, 0x3da88fc2), new Word64(0xd5a79147, 0x930aa725), new Word64(0x06ca6351, 0xe003826f), new Word64(0x14292967, 0x0a0e6e70), new Word64(0x27b70a85, 0x46d22ffc), new Word64(0x2e1b2138, 0x5c26c926), new Word64(0x4d2c6dfc, 0x5ac42aed), new Word64(0x53380d13, 0x9d95b3df), new Word64(0x650a7354, 0x8baf63de), new Word64(0x766a0abb, 0x3c77b2a8), new Word64(0x81c2c92e, 0x47edaee6), new Word64(0x92722c85, 0x1482353b), new Word64(0xa2bfe8a1, 0x4cf10364), new Word64(0xa81a664b, 0xbc423001), new Word64(0xc24b8b70, 0xd0f89791), new Word64(0xc76c51a3, 0x0654be30), new Word64(0xd192e819, 0xd6ef5218), new Word64(0xd6990624, 0x5565a910), new Word64(0xf40e3585, 0x5771202a), new Word64(0x106aa070, 0x32bbd1b8), new Word64(0x19a4c116, 0xb8d2d0c8), new Word64(0x1e376c08, 0x5141ab53), new Word64(0x2748774c, 0xdf8eeb99), new Word64(0x34b0bcb5, 0xe19b48a8), new Word64(0x391c0cb3, 0xc5c95a63), new Word64(0x4ed8aa4a, 0xe3418acb), new Word64(0x5b9cca4f, 0x7763e373), new Word64(0x682e6ff3, 0xd6b2b8a3), new Word64(0x748f82ee, 0x5defb2fc), new Word64(0x78a5636f, 0x43172f60), new Word64(0x84c87814, 0xa1f0ab72), new Word64(0x8cc70208, 0x1a6439ec), new Word64(0x90befffa, 0x23631e28), new Word64(0xa4506ceb, 0xde82bde9), new Word64(0xbef9a3f7, 0xb2c67915), new Word64(0xc67178f2, 0xe372532b), new Word64(0xca273ece, 0xea26619c), new Word64(0xd186b8c7, 0x21c0c207), new Word64(0xeada7dd6, 0xcde0eb1e), new Word64(0xf57d4f7f, 0xee6ed178), new Word64(0x06f067aa, 0x72176fba), new Word64(0x0a637dc5, 0xa2c898a6), new Word64(0x113f9804, 0xbef90dae), new Word64(0x1b710b35, 0x131c471b), new Word64(0x28db77f5, 0x23047d84), new Word64(0x32caab7b, 0x40c72493), new Word64(0x3c9ebe0a, 0x15c9bebc), new Word64(0x431d67c4, 0x9c100d4c), new Word64(0x4cc5d4be, 0xcb3e42b6), new Word64(0x597f299c, 0xfc657e2a), new Word64(0x5fcb6fab, 0x3ad6faec), new Word64(0x6c44198c, 0x4a475817)]);
   }
 };
-function ch(result, x, y, z, tmp) {
+function calculate_sha_other_ch(result, x, y, z, tmp) {
   result.assign(x);
   result.and(y);
   tmp.assign(x);
@@ -74460,7 +75100,7 @@ function ch(result, x, y, z, tmp) {
   tmp.and(z);
   result.xor(tmp);
 }
-function maj(result, x, y, z, tmp) {
+function calculate_sha_other_maj(result, x, y, z, tmp) {
   result.assign(x);
   result.and(y);
   tmp.assign(x);
@@ -74470,7 +75110,7 @@ function maj(result, x, y, z, tmp) {
   tmp.and(z);
   result.xor(tmp);
 }
-function sigma(result, x, tmp) {
+function calculate_sha_other_sigma(result, x, tmp) {
   result.assign(x);
   result.rotateRight(28);
   tmp.assign(x);
@@ -74480,7 +75120,7 @@ function sigma(result, x, tmp) {
   tmp.rotateRight(39);
   result.xor(tmp);
 }
-function sigmaPrime(result, x, tmp) {
+function calculate_sha_other_sigmaPrime(result, x, tmp) {
   result.assign(x);
   result.rotateRight(14);
   tmp.assign(x);
@@ -74490,7 +75130,7 @@ function sigmaPrime(result, x, tmp) {
   tmp.rotateRight(41);
   result.xor(tmp);
 }
-function littleSigma(result, x, tmp) {
+function calculate_sha_other_littleSigma(result, x, tmp) {
   result.assign(x);
   result.rotateRight(1);
   tmp.assign(x);
@@ -74500,7 +75140,7 @@ function littleSigma(result, x, tmp) {
   tmp.shiftRight(7);
   result.xor(tmp);
 }
-function littleSigmaPrime(result, x, tmp) {
+function calculate_sha_other_littleSigmaPrime(result, x, tmp) {
   result.assign(x);
   result.rotateRight(19);
   tmp.assign(x);
@@ -74576,9 +75216,9 @@ function calculateSHA512(data, offset, length, mode384 = false) {
     }
     for (j = 16; j < 80; ++j) {
       tmp3 = w[j];
-      littleSigmaPrime(tmp3, w[j - 2], tmp2);
+      calculate_sha_other_littleSigmaPrime(tmp3, w[j - 2], tmp2);
       tmp3.add(w[j - 7]);
-      littleSigma(tmp1, w[j - 15], tmp2);
+      calculate_sha_other_littleSigma(tmp1, w[j - 15], tmp2);
       tmp3.add(tmp1);
       tmp3.add(w[j - 16]);
     }
@@ -74592,14 +75232,14 @@ function calculateSHA512(data, offset, length, mode384 = false) {
     h.assign(h7);
     for (j = 0; j < 80; ++j) {
       t1.assign(h);
-      sigmaPrime(tmp1, e, tmp2);
+      calculate_sha_other_sigmaPrime(tmp1, e, tmp2);
       t1.add(tmp1);
-      ch(tmp1, e, f, g, tmp2);
+      calculate_sha_other_ch(tmp1, e, f, g, tmp2);
       t1.add(tmp1);
       t1.add(k[j]);
       t1.add(w[j]);
-      sigma(t2, a, tmp2);
-      maj(tmp1, a, b, c, tmp2);
+      calculate_sha_other_sigma(t2, a, tmp2);
+      calculate_sha_other_maj(tmp1, a, b, c, tmp2);
       t2.add(tmp1);
       tmp3 = h;
       h = g;
@@ -74647,111 +75287,6 @@ function calculateSHA512(data, offset, length, mode384 = false) {
 }
 function calculateSHA384(data, offset, length) {
   return calculateSHA512(data, offset, length, true);
-}
-
-;// ./src/core/calculate_sha256.js
-
-
-
-
-
-
-const calculate_sha256_PARAMS = {
-  get k() {
-    return util_shadow(this, "k", [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
-  }
-};
-function rotr(x, n) {
-  return x >>> n | x << 32 - n;
-}
-function calculate_sha256_ch(x, y, z) {
-  return x & y ^ ~x & z;
-}
-function calculate_sha256_maj(x, y, z) {
-  return x & y ^ x & z ^ y & z;
-}
-function calculate_sha256_sigma(x) {
-  return rotr(x, 2) ^ rotr(x, 13) ^ rotr(x, 22);
-}
-function calculate_sha256_sigmaPrime(x) {
-  return rotr(x, 6) ^ rotr(x, 11) ^ rotr(x, 25);
-}
-function calculate_sha256_littleSigma(x) {
-  return rotr(x, 7) ^ rotr(x, 18) ^ x >>> 3;
-}
-function calculate_sha256_littleSigmaPrime(x) {
-  return rotr(x, 17) ^ rotr(x, 19) ^ x >>> 10;
-}
-function calculateSHA256(data, offset, length) {
-  let h0 = 0x6a09e667,
-    h1 = 0xbb67ae85,
-    h2 = 0x3c6ef372,
-    h3 = 0xa54ff53a,
-    h4 = 0x510e527f,
-    h5 = 0x9b05688c,
-    h6 = 0x1f83d9ab,
-    h7 = 0x5be0cd19;
-  const paddedLength = Math.ceil((length + 9) / 64) * 64;
-  const padded = new Uint8Array(paddedLength);
-  let i, j;
-  for (i = 0; i < length; ++i) {
-    padded[i] = data[offset++];
-  }
-  padded[i++] = 0x80;
-  const n = paddedLength - 8;
-  if (i < n) {
-    i = n;
-  }
-  i += 3;
-  padded[i++] = length >>> 29 & 0xff;
-  padded[i++] = length >> 21 & 0xff;
-  padded[i++] = length >> 13 & 0xff;
-  padded[i++] = length >> 5 & 0xff;
-  padded[i++] = length << 3 & 0xff;
-  const w = new Uint32Array(64);
-  const {
-    k
-  } = calculate_sha256_PARAMS;
-  for (i = 0; i < paddedLength;) {
-    for (j = 0; j < 16; ++j) {
-      w[j] = padded[i] << 24 | padded[i + 1] << 16 | padded[i + 2] << 8 | padded[i + 3];
-      i += 4;
-    }
-    for (j = 16; j < 64; ++j) {
-      w[j] = calculate_sha256_littleSigmaPrime(w[j - 2]) + w[j - 7] + calculate_sha256_littleSigma(w[j - 15]) + w[j - 16] | 0;
-    }
-    let a = h0,
-      b = h1,
-      c = h2,
-      d = h3,
-      e = h4,
-      f = h5,
-      g = h6,
-      h = h7,
-      t1,
-      t2;
-    for (j = 0; j < 64; ++j) {
-      t1 = h + calculate_sha256_sigmaPrime(e) + calculate_sha256_ch(e, f, g) + k[j] + w[j];
-      t2 = calculate_sha256_sigma(a) + calculate_sha256_maj(a, b, c);
-      h = g;
-      g = f;
-      f = e;
-      e = d + t1 | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = t1 + t2 | 0;
-    }
-    h0 = h0 + a | 0;
-    h1 = h1 + b | 0;
-    h2 = h2 + c | 0;
-    h3 = h3 + d | 0;
-    h4 = h4 + e | 0;
-    h5 = h5 + f | 0;
-    h6 = h6 + g | 0;
-    h7 = h7 + h | 0;
-  }
-  return new Uint8Array([h0 >> 24 & 0xFF, h0 >> 16 & 0xFF, h0 >> 8 & 0xFF, h0 & 0xFF, h1 >> 24 & 0xFF, h1 >> 16 & 0xFF, h1 >> 8 & 0xFF, h1 & 0xFF, h2 >> 24 & 0xFF, h2 >> 16 & 0xFF, h2 >> 8 & 0xFF, h2 & 0xFF, h3 >> 24 & 0xFF, h3 >> 16 & 0xFF, h3 >> 8 & 0xFF, h3 & 0xFF, h4 >> 24 & 0xFF, h4 >> 16 & 0xFF, h4 >> 8 & 0xFF, h4 & 0xFF, h5 >> 24 & 0xFF, h5 >> 16 & 0xFF, h5 >> 8 & 0xFF, h5 & 0xFF, h6 >> 24 & 0xFF, h6 >> 16 & 0xFF, h6 >> 8 & 0xFF, h6 & 0xFF, h7 >> 24 & 0xFF, h7 >> 16 & 0xFF, h7 >> 8 & 0xFF, h7 & 0xFF]);
 }
 
 ;// ./src/core/decrypt_stream.js
@@ -82079,7 +82614,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.196";
+    const workerVersion = "6.4.197";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

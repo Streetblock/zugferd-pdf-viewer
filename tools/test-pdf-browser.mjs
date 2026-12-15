@@ -32,7 +32,7 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture, makePdfaNativeFontCases,
-    makePdfaOriginalGlyphCases, makePdfaType1OutlineCases,
+    makePdfaOriginalGlyphCases, makePdfaType1CompositionCases, makePdfaType1OutlineCases,
 } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
 import { makePdfaTransparencyCases, makePdfaTransparencyFixture } from '../tests/pdfa-transparency-cases.mjs';
@@ -102,8 +102,11 @@ const encryptedType1Glyph = originalGlyphCases.find(({ file }) => file === 'glyp
 const type1OutlineCases = makePdfaType1OutlineCases(xml);
 const validType1Outline = type1OutlineCases.find(({ file }) => file === 'outline-type1-nested-subrs.pdf');
 const invalidType1Outline = type1OutlineCases.find(({ file }) => file === 'outline-type1-missing-subr.pdf');
+const type1CompositionCases = makePdfaType1CompositionCases(xml);
+const validType1Composition = type1CompositionCases.find(({ file }) => file === 'composition-type1-seac.pdf');
+const invalidType1Flex = type1CompositionCases.find(({ file }) => file === 'composition-type1-flex-bad-endpoint.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
-    symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline];
+    symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex];
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -151,6 +154,8 @@ const cases = [
     [encryptedType1Glyph.file, encryptedType1Glyph.bytes, 'unknown', 'pass', 'pass'],
     [validType1Outline.file, validType1Outline.bytes, 'unknown', 'pass', 'pass'],
     [invalidType1Outline.file, invalidType1Outline.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
+    [validType1Composition.file, validType1Composition.bytes, 'unknown', 'pass', 'pass'],
+    [invalidType1Flex.file, invalidType1Flex.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -380,6 +385,7 @@ try {
         ...nativeFontCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...originalGlyphCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...type1OutlineCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
+        ...type1CompositionCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),

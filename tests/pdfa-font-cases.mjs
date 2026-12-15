@@ -733,7 +733,7 @@ export function makePdfaType1OutlineCases(xml) {
         ['outline-type1-urw-hint-leftover-operands.pdf', [...width, ...urwHintCall, 'rmoveto', ...lines, ...end], {
             ...urwHints, subrs: [...urwHints.subrs.slice(0, 4), [20, 0, 'return']],
         }, 'fail'],
-        ['outline-type1-seac.pdf', [...width, 0, 60, 130, 65, 194, 'seac'], {}, 'unknown'],
+        ['outline-type1-seac.pdf', [...width, 0, 60, 130, 65, 194, 'seac'], {}, 'fail'],
         ['outline-type1-invisible-invalid-glyph.pdf', missingSubr, { subrs: [['return']] }, 'not-applicable', 3],
     ];
     return cases.map(([file, program, { charstrings, ...font } = {}, glyph = 'pass', mode = 0]) => ({
@@ -753,6 +753,122 @@ export function makePdfaType1OutlineReferenceCases(xml) {
     // separate Node and browser tests assert contour failures, open dynamic
     // programs and the invisible-text exemption for the other cases.
     return makePdfaType1OutlineCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
+}
+
+export function makePdfaType1CompositionCases(xml) {
+    function glyphCase(file, program, status, simpleCode = 65) {
+        return { file, name: file, profile: '3u', bytes: makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true, simpleSubtype: 'Type1', simpleEncoding: null, simpleCode,
+            simpleProgram: { key: 'FontFile', ...makeNativeType1(program) },
+        }), expect: { '6.2.11.4.1-2': status, '6.2.11.8-1': 'pass', [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' } };
+    }
+    const encoding = '256 array 0 1 255 { 1 index exch /.notdef put } for\n'
+        + 'dup 65 /A put\ndup 66 /Aacute put\ndup 194 /acute put\nreadonly def';
+    const baseWidth = [24, 600, 'hsbw'];
+    const base = [...baseWidth, 0, 0, 'rmoveto', 470, 0, 'rlineto', -235, 620, 'rlineto',
+        -235, -620, 'rlineto', 'closepath', 'endchar'];
+    const accent = [10, 0, 'hsbw', 0, 0, 'rmoveto', 35, 40, 'rlineto', 20, 0, 'rlineto',
+        -35, -40, 'rlineto', 'closepath', 'endchar'];
+    const compose = ({ bearing = 10, x = 270, y = 650 } = {}) => [bearing, x, y, 65, 194, 'seac'];
+    const composite = [...baseWidth, ...compose()];
+    const standardComposite = { encoding, names: ['A', 'acute', 'Aacute'], charstrings: { A: base, acute: accent, Aacute: composite } };
+    const changeComposite = program => ({ ...standardComposite, charstrings: { ...standardComposite.charstrings, Aacute: program } });
+    const flexOtherSubrs = '/OtherSubrs [\n'
+        + '{grestore 16 dict begin pop /fx exch def /fy exch def /y6 exch def /x6 exch def /y5 exch def /x5 exch def\n'
+        + '/y4 exch def /x4 exch def /y3 exch def /x3 exch def /y2 exch def /x2 exch def /y1 exch def /x1 exch def\n'
+        + 'pop pop x1 y1 x2 y2 x3 y3 curveto x4 y4 x5 y5 x6 y6 curveto fy fx end} executeonly\n'
+        + '{currentpoint gsave newpath moveto} executeonly\n'
+        + '{currentpoint grestore currentpoint gsave newpath moveto} executeonly\n'
+        + '] noaccess def\n';
+    const flexWrappers = [
+        [3, 0, 'callothersubr', 'pop', 'pop', 'setcurrentpoint', 'return'],
+        [0, 1, 'callothersubr', 'return'],
+        [0, 2, 'callothersubr', 'return'],
+        ['return'],
+    ];
+    // Two shallow horizontal curves. The first captured point is the reference
+    // point below the join. The next six give the two control triples.
+    const flexDeltas = [[40, 0], [-30, 0], [16, 8], [14, 0], [18, 0], [12, -8], [20, 0]];
+    function flex({ deltas = flexDeltas, x = 170, y = 50, threshold = 0, wrapped = true, declared = true,
+        results = ['pop', 'pop', 'setcurrentpoint'] } = {}) {
+        const begin = wrapped ? [1, 'callsubr'] : [0, 1, 'callothersubr'];
+        const capture = wrapped ? [2, 'callsubr'] : [0, 2, 'callothersubr'];
+        const finish = wrapped ? [0, 'callsubr'] : [3, 0, 'callothersubr', ...results];
+        return { blueShift: 11, otherSubrsDefinition: declared ? flexOtherSubrs : '',
+            subrs: flexWrappers, charstrings: { A: [0, 600, 'hsbw', 80, 50, 'rmoveto', ...begin,
+                ...deltas.flatMap(([dx, dy]) => [dx, dy, 'rmoveto', ...capture]), threshold, x, y, ...finish,
+                0, 100, 'rlineto', -90, 0, 'rlineto', 'closepath', 'endchar',
+            ] } };
+    }
+    const counterDefinition = `/OtherSubrs [${'{} '.repeat(13)}{2 {cvi {pop 0 lt {exit} if} loop} repeat}] noaccess def\n`;
+    const bars = [40, 20, 'rmoveto', 300, 0, 'rlineto', 0, 10, 'rlineto', -300, 0, 'rlineto',
+        0, -10, 'rlineto', 'closepath', 0, 90, 'rmoveto', 300, 0, 'rlineto', 0, 20, 'rlineto',
+        -300, 0, 'rlineto', 0, -20, 'rlineto', 'closepath', 'endchar'];
+    const counterHints = [20, 10, 'hstem', 110, 20, 'hstem'];
+    const counterArgs = [1, 20, 10, 100, -20, 0];
+    function counterCall(index, args) {
+        return [...args, args.length, index, 'callothersubr'];
+    }
+    function counter(calls, { beforeHints = true, active = true } = {}) {
+        const intro = beforeHints ? [...calls, ...counterHints] : [...counterHints, ...calls];
+        return { counterControl: active, otherSubrsDefinition: counterDefinition,
+            charstrings: { A: [0, 600, 'hsbw', ...intro, ...bars] } };
+    }
+    const emptyOtherSubrDefinition = `/OtherSubrs [${'{} '.repeat(33)}] noaccess def\n`;
+    function emptyOtherSubr(pops) {
+        // The second restored operand must select Subr 0. If the order
+        // changes, callsubr instead selects nonexistent Subr 1.
+        return { otherSubrsDefinition: emptyOtherSubrDefinition, subrs: [[20, 'return']], charstrings: {
+            A: [0, 600, 'hsbw', 40, 20, 'rmoveto', 1, 0, 2, 32, 'callothersubr', ...pops,
+                'callsubr', 'rlineto', 100, -20, 'rlineto', 'closepath', 'endchar'],
+        } };
+    }
+
+    return [
+        glyphCase('composition-type1-seac.pdf', standardComposite, 'pass', 66),
+        glyphCase('composition-type1-seac-missing-accent.pdf', { ...standardComposite, names: ['A', 'Aacute'] }, 'fail', 66),
+        glyphCase('composition-type1-seac-accent-reencoded.pdf', { ...standardComposite, encoding: encoding.replace('194', '195') }, 'fail', 66),
+        glyphCase('composition-type1-seac-bad-accent-bearing.pdf', changeComposite([...baseWidth, ...compose({ bearing: 11 })]), 'fail', 66),
+        glyphCase('composition-type1-seac-bad-width.pdf', changeComposite([24, 610, 'hsbw', ...compose()]), 'fail', 66),
+        glyphCase('composition-type1-seac-bad-base-bearing.pdf', changeComposite([25, 600, 'hsbw', ...compose()]), 'fail', 66),
+        glyphCase('composition-type1-seac-accent-outside-fontbbox.pdf', changeComposite([...baseWidth, ...compose({ y: 680 })]), 'fail', 66),
+        glyphCase('composition-type1-seac-invalid-base-outline.pdf', { ...standardComposite,
+            charstrings: { ...standardComposite.charstrings, A: [...baseWidth, 0, 'rlineto', 'endchar'] } }, 'fail', 66),
+        glyphCase('composition-type1-seac-unsupported-accent-outline.pdf', { ...standardComposite,
+            charstrings: { ...standardComposite.charstrings, acute: [10, 0, 'hsbw', 0, 4, 'callothersubr', 'endchar'] } }, 'unknown', 66),
+        glyphCase('composition-type1-unsupported-othersubr.pdf', { charstrings: {
+            A: [...base.slice(0, -1), 0, 4, 'callothersubr', 'endchar'],
+        } }, 'unknown'),
+        glyphCase('composition-type1-flex-wrapper.pdf', flex(), 'pass'),
+        glyphCase('composition-type1-flex-direct.pdf', flex({ wrapped: false }), 'pass'),
+        glyphCase('composition-type1-flex-nonzero-threshold.pdf', flex({ threshold: 50 }), 'unknown'),
+        glyphCase('composition-type1-flex-missing-othersubr.pdf', flex({ declared: false }), 'unknown'),
+        glyphCase('composition-type1-flex-missing-capture.pdf', flex({ deltas: flexDeltas.slice(0, -1), x: 150 }), 'fail'),
+        glyphCase('composition-type1-flex-excess-capture.pdf', flex({ deltas: [...flexDeltas, [0, 0]] }), 'fail'),
+        glyphCase('composition-type1-flex-bad-endpoint.pdf', flex({ x: 169 }), 'fail'),
+        glyphCase('composition-type1-flex-bad-reference-point.pdf', flex({ deltas: [[40, 1], [-30, -1], ...flexDeltas.slice(2)] }), 'fail'),
+        glyphCase('composition-type1-flex-missing-result-pop.pdf', flex({ wrapped: false, results: ['pop', 'setcurrentpoint'] }), 'fail'),
+        glyphCase('composition-type1-counter-single-chunk.pdf', counter(counterCall(13, counterArgs)), 'pass'),
+        glyphCase('composition-type1-counter-split-chunks.pdf', counter([
+            ...counterCall(12, counterArgs.slice(3)), ...counterCall(13, counterArgs.slice(0, 3)),
+        ]), 'pass'),
+        glyphCase('composition-type1-counter-wrong-chunk-order.pdf', counter([
+            ...counterCall(12, counterArgs.slice(0, 3)), ...counterCall(13, counterArgs.slice(3)),
+        ]), 'fail'),
+        glyphCase('composition-type1-counter-missing-final-chunk.pdf', counter(counterCall(12, counterArgs)), 'fail'),
+        glyphCase('composition-type1-counter-no-final-negative-width.pdf', counter(counterCall(13, [1, 20, 10, 100, 20, 0])), 'fail'),
+        glyphCase('composition-type1-counter-after-stem-hints.pdf', counter(counterCall(13, counterArgs), { beforeHints: false }), 'fail'),
+        glyphCase('composition-type1-counter-missing-activation.pdf', counter(counterCall(13, counterArgs), { active: false }), 'unknown'),
+        glyphCase('composition-type1-empty-othersubr-preserves-order.pdf', emptyOtherSubr(['pop', 'pop']), 'pass'),
+        glyphCase('composition-type1-empty-othersubr-missing-pop.pdf', emptyOtherSubr(['pop']), 'unknown'),
+        glyphCase('composition-type1-empty-othersubr-extra-pop.pdf', emptyOtherSubr(['pop', 'pop', 'pop']), 'fail'),
+    ];
+}
+
+export function makePdfaType1CompositionReferenceCases(xml) {
+    // veraPDF 1.30.2 accepts the verified constructions. Keep its weaker
+    // results for invalid or unresolved contours out of the exact agreement run.
+    return makePdfaType1CompositionCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
 }
 
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps

@@ -151,7 +151,7 @@ function cipher(bytes, initial) {
 const type1Commands = {
     hstem: [1], rlineto: [5], rrcurveto: [8], closepath: [9], callsubr: [10], return: [11],
     seac: [12, 6], div: [12, 12], callothersubr: [12, 16], pop: [12, 17],
-    hsbw: [13], endchar: [14], rmoveto: [21],
+    setcurrentpoint: [12, 33], hsbw: [13], endchar: [14], rmoveto: [21],
 };
 
 function nativeType1CharString(program) {
@@ -166,14 +166,14 @@ function nativeType1CharString(program) {
 
 export function makeNativeType1({
     encoding = 'StandardEncoding def', names = ['A', 'space'], conditionalStemSnap = false, charstrings = {}, subrs = [],
-    urwHintReplacement = false,
+    urwHintReplacement = false, otherSubrsDefinition = '', fontBBox = [0, 0, 520, 700], blueShift, counterControl = false,
 } = {}) {
     const clear = Buffer.from(`%!PS-AdobeFont-1.0: PdfaTest 1.0
 11 dict begin
 /FontName /PdfaTest def
 /FontType 1 def
 /FontMatrix [0.001 0 0 0.001 0 0] readonly def
-/FontBBox [0 0 520 700] readonly def
+/FontBBox [${fontBBox.join(' ')}] readonly def
 /PaintType 0 def
 /Encoding ${encoding}
 currentdict end
@@ -188,12 +188,15 @@ currentfile eexec
         ? '/OtherSubrs [{} {} {} {systemdict /internaldict known not {pop 3}\n'
             + '{1183615869 systemdict /internaldict get exec dup /startlock known {/startlock get exec}\n'
             + '{dup /strtlck known {/strtlck get exec} {pop 3} ifelse} ifelse} ifelse} executeonly] noaccess def\n'
-        : '';
-    const privateCapacity = 8 + Number(conditionalStemSnap) + Number(urwHintReplacement);
+        : otherSubrsDefinition;
+    const blueShiftEntry = blueShift === undefined ? '' : `/BlueShift ${blueShift} def\n`;
+    const counterEntries = counterControl ? '/LanguageGroup 1 def\n/RndStemUp false def\n' : '';
+    const privateCapacity = 8 + Number(conditionalStemSnap) + Number(Boolean(otherSubrs))
+        + Number(Boolean(blueShiftEntry)) + 2 * Number(counterControl);
     const start = Buffer.from(`1234dup /Private ${privateCapacity} dict dup begin\n`
         + '/RD {string currentfile exch readstring pop} executeonly def\n'
         + '/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n'
-        + '/lenIV 4 def\n/BlueValues [] def\n' + stemSnap + otherSubrs + `/Subrs ${subrs.length} array`);
+        + '/lenIV 4 def\n/BlueValues [] def\n' + blueShiftEntry + counterEntries + stemSnap + otherSubrs + `/Subrs ${subrs.length} array`);
     const subrsHeader = Buffer.from(subrs.length ? '\n' : ' ');
     const subroutines = subrs.flatMap((program, index) => {
         if (!program) return [];

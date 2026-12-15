@@ -2087,6 +2087,48 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-seac.pdf",
+      "sha256": "f6adb69f278fd892f62360fcd15da5060a5d12c8798abf36e1c10bcb7c8cd9cc",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-flex-wrapper.pdf",
+      "sha256": "b6e5e64915e532636930dd11b1f03990e8dc4e0d0c621163574c0c6fd08b043a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-flex-direct.pdf",
+      "sha256": "3ca86472cd7e698299f073655c700d7c7ce07dcf120a644d8aef18ddfb634603",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-counter-single-chunk.pdf",
+      "sha256": "28c331fb194e262bdf755cfa5093a74c708fa3701463bb66e431826df1076a7c",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-counter-split-chunks.pdf",
+      "sha256": "a557613869b4b948e9b6c9cddb4a4b620a201a72dc989ed4678dce9b43195703",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "composition-type1-empty-othersubr-preserves-order.pdf",
+      "sha256": "efb05da15351e9191846a20be2c95a2180d2e794df89683264e76ff33890a03a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

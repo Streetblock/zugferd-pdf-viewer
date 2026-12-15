@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-298 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+304 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -438,15 +438,40 @@ Operationen und überschrittenem Analysebudget offen. Sie folgt nur
 Subroutinen, die beim Prüfen des verwendeten Glyphenprogramms erreicht werden.
 Bei der erkannten URW-Hint-Ersetzung prüft der Worker beide möglichen
 Subroutinen. Das angeforderte Ziel darf nur Hints setzen, die Ersatzroutine
-kehrt ohne Änderung zurück. Die vollständige Ausführung von Flex,
-`seac`-Kompositionen und anderen `OtherSubrs` bleibt offen.
+kehrt ohne Änderung zurück.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
+
+Für Flex erkennt der Worker belegte Hilfsprozeduren und prüft die vier
+festgelegten lokalen Subroutinen, die sieben Punktaufnahmen, den absoluten
+Endpunkt und die Rückgabe des aktuellen Punkts. Die Adobe-Hilfsprozeduren
+aus Version 1.1 erkennt er am SHA-256-Wert ihrer normalisierten Token.
+Bei `seac` löst er die
+Basis- und Akzentglyphe in der ursprünglichen Schriftkodierung auf und
+prüft ihre Konturen und Metriken. Liegen die Kontrollpunkte beider
+positionierter Konturen innerhalb der `FontBBox`, ist der Platzbedarf
+belegt. Überschreiten nur Kontrollpunkte die Box, bleibt der Befund offen.
+Ein nachweislich außerhalb liegender Konturpunkt ergibt einen Verstoß.
+Mehrdeutige Platzierungen und unklare Konturgrenzen bleiben offen.
+
+Weitere belegte Fälle sind die standardisierte Counter-Control-Folge
+über `OtherSubrs` 12 und 13 sowie nachweislich leere Erweiterungen mit
+vollständiger Rückgabeübernahme. Der Worker prüft die Originaldefinitionen
+und die Aufruf- und Rückgabefolge. Unbekannte oder veränderliche
+PostScript-Prozeduren bleiben offen.
+[Adobe Type 1 Font Format, Abschnitte 6.4 und 8.3–8.4](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=55) ·
+[Type 1 Font Format Supplement, Abschnitt 2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5015.Type1_Supp.pdf#page=7)
 
 Sechs zusätzliche Referenzfälle stimmen in den verglichenen Regeln mit
 veraPDF 1.30.2 überein. In separaten Gegenproben besteht die
 Glyphenprüfung bei veraPDF trotz fehlender aufgerufener Subroutine,
 falscher Operandenanzahl oder fehlendem `endchar`. Der Viewer meldet dafür
 einen Verstoß.
+
+Für Flex, `seac` und weitere `OtherSubrs` stimmen sechs zusätzliche
+Referenzfälle in den verglichenen Regeln mit veraPDF 1.30.2 überein.
+Separate Gegenproben erfassen unter anderem eine fehlende `seac`-Komponente
+und einen inkonsistenten Flex-Endpunkt, bei denen veraPDF die Glyphenprüfung
+bestehen ließ.
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
 Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.
