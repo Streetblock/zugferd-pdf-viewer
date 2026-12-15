@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.200
- * pdfjsBuild = 63d97f54d
+ * pdfjsVersion = 6.4.201
+ * pdfjsBuild = ced62bdea
  */
 /******/ var __webpack_modules__ = ({
 
@@ -8194,7 +8194,7 @@ class FloatingToolbar {
 }
 
 ;// ./src/shared/internal_evt.js
-const INTERNAL_EVT = "f5593e74-4706-47d4-a57b-59e8eef5e64b";
+const INTERNAL_EVT = "aec0e58e-8e83-4150-aea6-d9f73a81e95c";
 const internalOpt = Object.freeze({
   internal: INTERNAL_EVT
 });
@@ -21897,7 +21897,7 @@ function getDocument(src = {}) {
   }
   const docParams = {
     docId,
-    apiVersion: "6.4.200",
+    apiVersion: "6.4.201",
     data,
     password,
     disableAutoFetch,
@@ -23637,8 +23637,8 @@ class InternalRenderTask {
     }
   }
 }
-const api_version = "6.4.200";
-const build = "63d97f54d";
+const api_version = "6.4.201";
+const build = "ced62bdea";
 
 ;// ./node_modules/core-js/modules/es.math.sum-precise.js
 es_math_sum_precise_namespaceFn();

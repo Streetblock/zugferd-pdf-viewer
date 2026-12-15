@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.200
- * pdfjsBuild = 63d97f54d
+ * pdfjsVersion = 6.4.201
+ * pdfjsBuild = ced62bdea
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67493,12 +67493,12 @@ const MAX_UNKNOWN_BRANCHES = 8;
 const MAX_LITERAL_RESULT = 32767;
 const UNKNOWN_CONDITION = Symbol();
 const COMPARISON_WORDS = new Set(["eq", "ge", "gt", "le", "lt", "ne"]);
-const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "if", "ifelse", "index", "mul", "neg", "pop", "repeat", "roll", "sub", "true", ...COMPARISON_WORDS]);
+const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "for", "if", "ifelse", "index", "mul", "neg", "pop", "repeat", "roll", "sub", "true", ...COMPARISON_WORDS]);
 function parseType1StackToken(token) {
   if (token === "true" || token === "false") {
     return token === "true";
   }
-  if (OTHER_SUBR_STACK_WORDS.has(token) && token !== "if" && token !== "ifelse" && token !== "repeat") {
+  if (OTHER_SUBR_STACK_WORDS.has(token) && token !== "for" && token !== "if" && token !== "ifelse" && token !== "repeat") {
     return token;
   }
   return /^[+-]?\d{1,2}$/.test(token) ? Number(token) : undefined;
@@ -67526,9 +67526,10 @@ function parseProofBlock(tokens, cursor, depth) {
       return null;
     }
     const next = tokens[cursor.at++];
-    if (next === "repeat") {
+    if (next === "repeat" || next === "for") {
       operations.push({
-        repeat: body
+        loop: next,
+        body
       });
       continue;
     }
@@ -67698,13 +67699,33 @@ function proveBranches({
   const alternate = stack.slice();
   return proveStackEffects(whenTrue, stack, budget) && proveStackEffects(whenFalse, alternate, budget) && matchingStacks(stack, alternate);
 }
-function proveRepeat(body, stack, budget) {
-  const count = stack.pop();
+function proveLoop({
+  loop,
+  body
+}, stack, budget) {
+  let count, initial, increment;
+  if (loop === "for") {
+    const limit = stack.pop();
+    increment = stack.pop();
+    initial = stack.pop();
+    if (![initial, increment, limit].every(Number.isInteger) || increment === 0) {
+      return false;
+    }
+    count = Math.max(0, Math.floor((limit - initial) / increment) + 1);
+  } else {
+    count = stack.pop();
+  }
   if (!Number.isInteger(count) || count < 0 || count > budget.work) {
     return false;
   }
   budget.work -= count;
   for (let i = 0; i < count; i++) {
+    if (loop === "for") {
+      if (stack.length === MAX_PROOF_STACK) {
+        return false;
+      }
+      stack.push(initial + i * increment);
+    }
     if (!proveStackEffects(body, stack, budget)) {
       return false;
     }
@@ -67719,7 +67740,7 @@ function proveStackEffects(operations, stack, budget) {
     if (typeof operation === "number" || typeof operation === "boolean") {
       stack.push(operation);
     } else if (typeof operation === "object") {
-      const verified = "repeat" in operation ? proveRepeat(operation.repeat, stack, budget) : proveBranches(operation, stack, budget);
+      const verified = "loop" in operation ? proveLoop(operation, stack, budget) : proveBranches(operation, stack, budget);
       if (!verified) {
         return false;
       }
@@ -83262,7 +83283,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.200";
+    const workerVersion = "6.4.201";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }
