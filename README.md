@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 304 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 314 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -768,9 +768,11 @@ Bei eingebetteten Type-1-Schriften liest der Worker den binären
 `eexec`-Abschnitt und prüft, ob ausgewählte Glyphen in `CharStrings`
 definiert sind. Für sichtbare Glyphen verfolgt er die Pfadoperationen,
 Operanden und Aufrufe lokaler Subroutinen bis zum Ende des Programms.
-Die Prüfung umfasst erkannte Flex-Abläufe, `seac`-Kompositionen mit belegbaren
-Grenzen und definierte `OtherSubrs`-Abläufe wie Counter Control. Nicht eindeutig
-nachvollziehbare Operationen lassen den Befund offen.
+Der Worker grenzt bei gefüllten Konturen die Bézier-Extrempunkte ein und
+berücksichtigt erkannte Flex-Abläufe und `seac`-Verschiebungen. Bei `OtherSubrs`
+prüft er unter anderem Counter Control und Prozeduren mit unverändertem
+Argumentstapel. Mehrdeutige Operationen und unentscheidbare Konturgrenzen
+lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker

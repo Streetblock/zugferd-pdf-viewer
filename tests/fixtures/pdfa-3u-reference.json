@@ -2129,6 +2129,76 @@
       "compliant": true,
       "referenceFailures": [],
       "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-seac-curve-inside.pdf",
+      "sha256": "6195a153f76c3b1a650215ea35722cd179436bea9de5e7d80d5f76ec35b63c01",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-seac-curve-touching-edge.pdf",
+      "sha256": "1afc8b278b313828099500661ceef9cc8df346543008c8e4517aec03ec821ef6",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-seac-translated-x-inside.pdf",
+      "sha256": "b2cf5ab57d2aedc173f8b168ab45e65725d41b699a741916f1f7483bb0d2147a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-seac-hvcurve-inside.pdf",
+      "sha256": "7403e8ba18600292c056a8388d72c42d82dff0eee1f0e7271634a3041a5d1f4a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-seac-flex-inside.pdf",
+      "sha256": "8f212e181d4bd72c2c97bc13d5ac91e27ed69b59b786ff89d46137a47397b9cf",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-ordinary-curve-inside.pdf",
+      "sha256": "1ec99e9b72768a8ce1af2135c1f962df191a2f5db5eedcab24779aa5d4578373",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "bounds-type1-unset-fontbbox.pdf",
+      "sha256": "7efaae1c930f7a6fd0f5e9bb7aa0d7ab5d735a9e31ecc76a2af3c45cb62ab610",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "othersubr-type1-discarded-copy.pdf",
+      "sha256": "a044e96ab9e495a1e7f35248fd11611c594dfe21cdc68d830b0b6eb9c0c81043",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "othersubr-type1-undo-roll.pdf",
+      "sha256": "063196dff2c8d2ee1a6d76c335387922c82885dd38feeb2721533d8e5049b70d",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "othersubr-type1-neutral-arithmetic.pdf",
+      "sha256": "ee523cf440e59e95854d5c1e6e26a7623ecf2ba734c756c7afc14050f3a9b36a",
+      "compliant": true,
+      "referenceFailures": [],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     }
   ]
 }

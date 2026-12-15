@@ -6,8 +6,8 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases,
-    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaType1CompositionCases,
-    makePdfaType1OutlineCases, makePdfaUnicodeCases,
+    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaType1BoundsCases,
+    makePdfaType1CompositionCases, makePdfaType1OtherSubrProofCases, makePdfaType1OutlineCases, makePdfaUnicodeCases,
     makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
 } from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
@@ -192,6 +192,20 @@ test('PDF/A follows visible Type 1 contours and only the called static subroutin
 
 test('PDF/A verifies Type 1 composition, Flex and recognized OtherSubrs results', async t => {
     for (const { name, bytes, expect } of makePdfaType1CompositionCases(xml)) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                const finding = report.rules.find(rule => rule.id === id);
+                assert.equal(finding?.status, status, JSON.stringify(finding));
+                if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
+            }
+            if (Object.values(expect).includes('fail')) assert.equal(report.status, 'invalid');
+        });
+    }
+});
+
+test('PDF/A checks Type 1 curve extrema and provable OtherSubrs stack effects', async t => {
+    for (const { name, bytes, expect } of [...makePdfaType1BoundsCases(xml), ...makePdfaType1OtherSubrProofCases(xml)]) {
         await t.test(name, async () => {
             const report = await validatePdfA(bytes, { profile: '3u' });
             for (const [id, status] of Object.entries(expect)) {

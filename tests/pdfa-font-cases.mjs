@@ -755,13 +755,29 @@ export function makePdfaType1OutlineReferenceCases(xml) {
     return makePdfaType1OutlineCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
 }
 
+function makePdfaType1GlyphRuleCase(xml, file, program, status, simpleCode = 65) {
+    return { file, name: file, profile: '3u', bytes: makePdfaFontFixture(xml, {
+        font: 'simple', conformance: 'U', compressed: true, simpleSubtype: 'Type1', simpleEncoding: null, simpleCode,
+        simpleProgram: { key: 'FontFile', ...makeNativeType1(program) },
+    }), expect: { '6.2.11.4.1-2': status, '6.2.11.8-1': 'pass', [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' } };
+}
+
+const type1CurveOnlyFlexOtherSubrs = '/OtherSubrs [\n'
+    + '{grestore 16 dict begin pop /fx exch def /fy exch def /y6 exch def /x6 exch def /y5 exch def /x5 exch def\n'
+    + '/y4 exch def /x4 exch def /y3 exch def /x3 exch def /y2 exch def /x2 exch def /y1 exch def /x1 exch def\n'
+    + 'pop pop x1 y1 x2 y2 x3 y3 curveto x4 y4 x5 y5 x6 y6 curveto fy fx end} executeonly\n'
+    + '{currentpoint gsave newpath moveto} executeonly\n'
+    + '{currentpoint grestore currentpoint gsave newpath moveto} executeonly\n'
+    + '] noaccess def\n';
+const type1FlexWrappers = [
+    [3, 0, 'callothersubr', 'pop', 'pop', 'setcurrentpoint', 'return'],
+    [0, 1, 'callothersubr', 'return'],
+    [0, 2, 'callothersubr', 'return'],
+    ['return'],
+];
+
 export function makePdfaType1CompositionCases(xml) {
-    function glyphCase(file, program, status, simpleCode = 65) {
-        return { file, name: file, profile: '3u', bytes: makePdfaFontFixture(xml, {
-            font: 'simple', conformance: 'U', compressed: true, simpleSubtype: 'Type1', simpleEncoding: null, simpleCode,
-            simpleProgram: { key: 'FontFile', ...makeNativeType1(program) },
-        }), expect: { '6.2.11.4.1-2': status, '6.2.11.8-1': 'pass', [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' } };
-    }
+    const glyphCase = (file, program, status, simpleCode) => makePdfaType1GlyphRuleCase(xml, file, program, status, simpleCode);
     const encoding = '256 array 0 1 255 { 1 index exch /.notdef put } for\n'
         + 'dup 65 /A put\ndup 66 /Aacute put\ndup 194 /acute put\nreadonly def';
     const baseWidth = [24, 600, 'hsbw'];
@@ -773,19 +789,6 @@ export function makePdfaType1CompositionCases(xml) {
     const composite = [...baseWidth, ...compose()];
     const standardComposite = { encoding, names: ['A', 'acute', 'Aacute'], charstrings: { A: base, acute: accent, Aacute: composite } };
     const changeComposite = program => ({ ...standardComposite, charstrings: { ...standardComposite.charstrings, Aacute: program } });
-    const flexOtherSubrs = '/OtherSubrs [\n'
-        + '{grestore 16 dict begin pop /fx exch def /fy exch def /y6 exch def /x6 exch def /y5 exch def /x5 exch def\n'
-        + '/y4 exch def /x4 exch def /y3 exch def /x3 exch def /y2 exch def /x2 exch def /y1 exch def /x1 exch def\n'
-        + 'pop pop x1 y1 x2 y2 x3 y3 curveto x4 y4 x5 y5 x6 y6 curveto fy fx end} executeonly\n'
-        + '{currentpoint gsave newpath moveto} executeonly\n'
-        + '{currentpoint grestore currentpoint gsave newpath moveto} executeonly\n'
-        + '] noaccess def\n';
-    const flexWrappers = [
-        [3, 0, 'callothersubr', 'pop', 'pop', 'setcurrentpoint', 'return'],
-        [0, 1, 'callothersubr', 'return'],
-        [0, 2, 'callothersubr', 'return'],
-        ['return'],
-    ];
     // Two shallow horizontal curves. The first captured point is the reference
     // point below the join. The next six give the two control triples.
     const flexDeltas = [[40, 0], [-30, 0], [16, 8], [14, 0], [18, 0], [12, -8], [20, 0]];
@@ -794,8 +797,8 @@ export function makePdfaType1CompositionCases(xml) {
         const begin = wrapped ? [1, 'callsubr'] : [0, 1, 'callothersubr'];
         const capture = wrapped ? [2, 'callsubr'] : [0, 2, 'callothersubr'];
         const finish = wrapped ? [0, 'callsubr'] : [3, 0, 'callothersubr', ...results];
-        return { blueShift: 11, otherSubrsDefinition: declared ? flexOtherSubrs : '',
-            subrs: flexWrappers, charstrings: { A: [0, 600, 'hsbw', 80, 50, 'rmoveto', ...begin,
+        return { blueShift: 11, otherSubrsDefinition: declared ? type1CurveOnlyFlexOtherSubrs : '',
+            subrs: type1FlexWrappers, charstrings: { A: [0, 600, 'hsbw', 80, 50, 'rmoveto', ...begin,
                 ...deltas.flatMap(([dx, dy]) => [dx, dy, 'rmoveto', ...capture]), threshold, x, y, ...finish,
                 0, 100, 'rlineto', -90, 0, 'rlineto', 'closepath', 'endchar',
             ] } };
@@ -869,6 +872,104 @@ export function makePdfaType1CompositionReferenceCases(xml) {
     // veraPDF 1.30.2 accepts the verified constructions. Keep its weaker
     // results for invalid or unresolved contours out of the exact agreement run.
     return makePdfaType1CompositionCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
+}
+
+export function makePdfaType1BoundsCases(xml) {
+    const encoding = '256 array 0 1 255 { 1 index exch /.notdef put } for\n'
+        + 'dup 65 /A put\ndup 66 /Aacute put\ndup 194 /acute put\nreadonly def';
+    const baseWidth = [24, 600, 'hsbw'];
+    const base = [...baseWidth, 0, 0, 'rmoveto', 470, 0, 'rlineto', -235, 620, 'rlineto',
+        -235, -620, 'rlineto', 'closepath', 'endchar'];
+    const curve = (...operators) => [10, 0, 'hsbw', 0, 0, 'rmoveto', ...operators, 'closepath', 'endchar'];
+    const yCubic = curve(12, 800, 24, 0, 12, -800, 'rrcurveto');
+    const xCubic = curve(300, 10, 0, 20, -300, -10, 'rrcurveto');
+    const nearYMaximum = curve(12, 600, 24, 200, 12, -760, 'rrcurveto');
+    const hv = curve(12, 24, 800, -800, 'hvcurveto');
+    const vh = curve(800, 24, -800, 24, 'vhcurveto');
+    // The second Flex cubic overshoots along x. Its largest control x is
+    // 265, its endpoints are <= 170, and at its midpoint x is 191.875.
+    const flexDeltas = [[40, 0], [-30, 0], [16, 8], [14, 0], [145, 0], [-115, -8], [20, 0]];
+    const flexBase = [...baseWidth, 56, 50, 'rmoveto', 1, 'callsubr',
+        ...flexDeltas.flatMap(([dx, dy]) => [dx, dy, 'rmoveto', 2, 'callsubr']),
+        0, 170, 50, 0, 'callsubr', 0, 100, 'rlineto', -90, 0, 'rlineto', 'closepath', 'endchar'];
+    const smallAccent = [10, 0, 'hsbw', 0, 0, 'rmoveto', 35, 40, 'rlineto', 20, 0, 'rlineto',
+        -35, -40, 'rlineto', 'closepath', 'endchar'];
+    const flex = { base: flexBase, accent: smallAccent, x: 90, y: 200,
+        fontBBox: [0, 0, 220, 700], blueShift: 11, otherSubrsDefinition: type1CurveOnlyFlexOtherSubrs, subrs: type1FlexWrappers };
+
+    function seacBox(file, status, { accent = yCubic, x = 270, y = 90, base: baseProgram = base, ...font } = {}) {
+        return makePdfaType1GlyphRuleCase(xml, file, { encoding, names: ['A', 'acute', 'Aacute'], ...font,
+            charstrings: { '.notdef': [0, 600, 'hsbw', 'endchar'], A: baseProgram, acute: accent,
+                Aacute: [...baseWidth, 10, x, y, 65, 194, 'seac'] },
+        }, status, 66);
+    }
+    const plainOutline = makePdfaType1GlyphRuleCase(xml, 'bounds-type1-unset-fontbbox.pdf', {
+        fontBBox: [0, 0, 0, 0], charstrings: { A: base },
+    }, 'pass');
+    function plainBox(file, bound, status) {
+        return makePdfaType1GlyphRuleCase(xml, file, { fontBBox: [0, 0, 520, bound],
+            charstrings: { '.notdef': [0, 600, 'hsbw', 'endchar'],
+                A: [0, 600, 'hsbw', 20, 0, 'rmoveto', ...yCubic.slice(6)] },
+        }, status);
+    }
+
+    return [
+        seacBox('bounds-type1-seac-curve-inside.pdf', 'pass'),
+        seacBox('bounds-type1-seac-curve-touching-edge.pdf', 'pass', { y: 100 }),
+        seacBox('bounds-type1-seac-unset-fontbbox.pdf', 'fail', { fontBBox: [0, 0, 0, 0] }),
+        seacBox('bounds-type1-seac-y-extremum-outside.pdf', 'fail', { y: 101 }),
+        // This curve's non-dyadic extremum is 533.923766169099116… before the translation.
+        seacBox('bounds-type1-seac-near-uncertain-edge.pdf', 'unknown', {
+            accent: nearYMaximum, y: 100, fontBBox: [0, 0, 520, 633.9237661690992],
+        }),
+        seacBox('bounds-type1-seac-translated-x-inside.pdf', 'pass', { accent: xCubic }),
+        seacBox('bounds-type1-seac-translated-x-outside.pdf', 'fail', { accent: xCubic, x: 300 }),
+        seacBox('bounds-type1-seac-hvcurve-inside.pdf', 'pass', { accent: hv, y: 340 }),
+        seacBox('bounds-type1-seac-vhcurve-outside.pdf', 'fail', { accent: vh, y: 345 }),
+        seacBox('bounds-type1-seac-flex-inside.pdf', 'pass', flex),
+        seacBox('bounds-type1-seac-flex-outside.pdf', 'fail', { ...flex, fontBBox: [0, 0, 180, 700] }),
+        plainBox('bounds-type1-ordinary-curve-inside.pdf', 600, 'pass'),
+        plainBox('bounds-type1-ordinary-curve-outside.pdf', 599, 'fail'),
+        plainOutline,
+    ];
+}
+
+export function makePdfaType1OtherSubrProofCases(xml) {
+    function oneArgument(body, args = [0]) {
+        return { subrs: [[140, 0, 'rlineto', 'return']],
+            otherSubrsDefinition: `/OtherSubrs [${'{} '.repeat(32)}{${body}}] noaccess def\n`,
+            charstrings: { A: [0, 600, 'hsbw', 40, 20, 'rmoveto', ...args, args.length, 32, 'callothersubr',
+                ...args.map(() => 'pop'), 'callsubr', -70, 100, 'rlineto', -70, -100, 'rlineto', 'closepath', 'endchar'],
+            },
+        };
+    }
+    function twoArguments(body) {
+        return { subrs: [[20, 'return']], otherSubrsDefinition: `/OtherSubrs [${'{} '.repeat(32)}{${body}}] noaccess def\n`,
+            // The final restored zero selects the defined subroutine. Reversed
+            // results would select the absent Subr 1 instead.
+            charstrings: { A: [0, 600, 'hsbw', 40, 20, 'rmoveto', 1, 0, 2, 32, 'callothersubr', 'pop', 'pop',
+                'callsubr', 'rlineto', 100, -20, 'rlineto', 'closepath', 'endchar'],
+            },
+        };
+    }
+    return [
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-discarded-copy.pdf', oneArgument('dup pop'), 'pass'),
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-undo-roll.pdf', twoArguments('2 1 roll 2 -1 roll'), 'pass'),
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-neutral-arithmetic.pdf', oneArgument('0 add 1 mul 0 sub'), 'pass'),
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-reorders-results.pdf', twoArguments('exch'), 'unknown'),
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-reads-beyond-arguments.pdf', oneArgument('dup pop', []), 'unknown'),
+        makePdfaType1GlyphRuleCase(xml, 'othersubr-type1-uses-unverified-arithmetic.pdf', oneArgument('1 add 1 sub'), 'unknown'),
+    ];
+}
+
+export function makePdfaType1BoundsReferenceCases(xml) {
+    // The pinned veraPDF checks accept these contours. Keep proven escapes
+    // and numerically inconclusive bounds in the independent test suites.
+    return makePdfaType1BoundsCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
+}
+
+export function makePdfaType1OtherSubrReferenceCases(xml) {
+    return makePdfaType1OtherSubrProofCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
 }
 
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps

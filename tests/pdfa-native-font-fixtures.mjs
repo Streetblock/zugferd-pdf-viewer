@@ -151,7 +151,7 @@ function cipher(bytes, initial) {
 const type1Commands = {
     hstem: [1], rlineto: [5], rrcurveto: [8], closepath: [9], callsubr: [10], return: [11],
     seac: [12, 6], div: [12, 12], callothersubr: [12, 16], pop: [12, 17],
-    setcurrentpoint: [12, 33], hsbw: [13], endchar: [14], rmoveto: [21],
+    setcurrentpoint: [12, 33], hsbw: [13], endchar: [14], rmoveto: [21], vhcurveto: [30], hvcurveto: [31],
 };
 
 function nativeType1CharString(program) {
