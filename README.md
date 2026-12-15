@@ -219,7 +219,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 314 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 323 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -770,9 +770,10 @@ definiert sind. Für sichtbare Glyphen verfolgt er die Pfadoperationen,
 Operanden und Aufrufe lokaler Subroutinen bis zum Ende des Programms.
 Der Worker grenzt bei gefüllten Konturen die Bézier-Extrempunkte ein und
 berücksichtigt erkannte Flex-Abläufe und `seac`-Verschiebungen. Bei `OtherSubrs`
-prüft er unter anderem Counter Control und Prozeduren mit unverändertem
-Argumentstapel. Mehrdeutige Operationen und unentscheidbare Konturgrenzen
-lassen den Befund offen.
+prüft er unter anderem Counter Control und begrenzte Verzweigungen mit
+`if` oder `ifelse`. Er bestätigt Rückgaben, deren Anzahl, Werte und
+Reihenfolge dem Type-1-Ersatzverhalten entsprechen. Mehrdeutige
+Operationen und unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker

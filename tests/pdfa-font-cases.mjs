@@ -972,6 +972,63 @@ export function makePdfaType1OtherSubrReferenceCases(xml) {
     return makePdfaType1OtherSubrProofCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
 }
 
+export function makePdfaType1ConditionalOtherSubrCases(xml) {
+    function glyph(file, body, status, { args = [0], pops = args.length, afterReturn = false } = {}) {
+        const definition = `/OtherSubrs [${'{} '.repeat(32)}{${body}}] noaccess def\n`;
+        const call = [...args, args.length, 32, 'callothersubr'];
+        const restore = new Array(pops).fill('pop');
+        const lineSubr = [140, 0, 'rlineto', 'return'];
+        const start = [0, 600, 'hsbw', 40, 20, 'rmoveto'];
+        const end = [-70, 100, 'rlineto', -70, -100, 'rlineto', 'closepath', 'endchar'];
+        let subrs;
+        let program;
+        if (afterReturn) {
+            subrs = [[...call, 'return'], lineSubr];
+            program = [...start, 0, 'callsubr', ...restore, 'callsubr', ...end];
+        } else if (pops === 2) {
+            subrs = [[20, 'return']];
+            program = [...start, ...call, ...restore, 'callsubr', 'rlineto', 100, -20, 'rlineto', 'closepath', 'endchar'];
+        } else {
+            subrs = [lineSubr];
+            program = [...start, ...call, ...restore, ...(pops === 0 ? [0] : []), 'callsubr', ...end];
+        }
+        return makePdfaType1GlyphRuleCase(xml, file, {
+            otherSubrsDefinition: definition, subrs, charstrings: { A: program },
+        }, status);
+    }
+    return [
+        glyph('conditional-othersubr-type1-literal-true.pdf', 'true {dup pop} {pop} ifelse', 'pass'),
+        glyph('conditional-othersubr-type1-literal-false.pdf', 'false {exch} if', 'pass', { args: [1, 0] }),
+        glyph('conditional-othersubr-type1-literal-comparison.pdf', '2 1 gt {dup pop} {pop} ifelse', 'pass'),
+        glyph('conditional-othersubr-type1-symbolic-arms-preserve-argument.pdf', 'dup 0 lt {0 add} {1 mul} ifelse', 'pass'),
+        glyph('conditional-othersubr-type1-symbolic-if-preserves-argument.pdf', 'dup 0 ne {dup pop} if', 'pass'),
+        glyph('conditional-othersubr-type1-nested-arms-preserve-argument.pdf',
+            'dup 0 lt {dup 0 eq {dup pop} {0 sub} ifelse} {1 mul} ifelse', 'pass'),
+        glyph('conditional-othersubr-type1-arm-discards-argument.pdf', 'dup 0 lt {pop} {dup pop} ifelse', 'unknown'),
+        glyph('conditional-othersubr-type1-arm-reorders-two-arguments.pdf', 'dup 0 lt {exch} {dup pop} ifelse', 'unknown', { args: [1, 0] }),
+        glyph('conditional-othersubr-type1-mixed-type-comparison.pdf', 'dup true eq {dup pop} {0 add} ifelse', 'unknown'),
+        glyph('conditional-othersubr-type1-unverified-repeat.pdf', '2 {dup pop} repeat', 'unknown'),
+        glyph('conditional-othersubr-type1-unverified-dictionary.pdf', 'userdict pop', 'unknown'),
+        glyph('conditional-othersubr-type1-token-limit.pdf', 'dup pop '.repeat(26).trimEnd(), 'unknown'),
+        glyph('conditional-othersubr-type1-depth-limit.pdf', `${'true {'.repeat(5)}dup pop${'} if'.repeat(5)}`, 'unknown'),
+        // Type 1 returns the original args in order. With only one pop the
+        // retained prefix must select Subr 0. Returning the suffix would
+        // select nonexistent Subr 1 instead.
+        glyph('conditional-othersubr-type1-returns-prefix.pdf', 'exch pop', 'pass', { args: [0, 1], pops: 1 }),
+        glyph('conditional-othersubr-type1-both-arms-return-prefix.pdf',
+            'dup 0 lt {exch pop} {exch dup pop pop} ifelse', 'pass', { args: [0, 1], pops: 1 }),
+        glyph('conditional-othersubr-type1-returns-suffix.pdf', 'pop', 'unknown', { args: [0, 1], pops: 1 }),
+        glyph('conditional-othersubr-type1-proven-empty-result.pdf', 'pop', 'pass', { pops: 0 }),
+        glyph('conditional-othersubr-type1-pop-after-return.pdf', 'dup pop', 'unknown', { args: [1], afterReturn: true }),
+    ];
+}
+
+export function makePdfaType1ConditionalOtherSubrReferenceCases(xml) {
+    // veraPDF 1.30.2 accepts the glyph definitions. Keep unresolved branches,
+    // partial return shapes and proof limits in the independent suites.
+    return makePdfaType1ConditionalOtherSubrCases(xml).filter(({ expect }) => expect['6.2.11.4.1-2'] === 'pass');
+}
+
 // veraPDF 1.30.2 gives the parent precedence in these overlapping CMaps
 // and gives existing entries precedence over later sequential ranges.
 const referenceCMapDifferences = new Set([

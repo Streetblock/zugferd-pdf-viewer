@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.198
- * pdfjsBuild = 5545ab3f3
+ * pdfjsVersion = 6.4.199
+ * pdfjsBuild = 52c615c80
  */
 /******/ var __webpack_modules__ = ({
 
@@ -31243,6 +31243,14 @@ const COMMAND_MAP = {
   vhcurveto: [30],
   hvcurveto: [31]
 };
+function countType1ResultPops(bytes, offset, argumentCount) {
+  let count = 0;
+  while (count <= argumentCount && bytes[offset] === 12 && bytes[offset + 1] === 17) {
+    count++;
+    offset += 2;
+  }
+  return count;
+}
 class Type1CharString {
   width = 0;
   lsb = 0;
@@ -31414,6 +31422,12 @@ class Type1CharString {
               this.stack.push(flexArgs[15], flexArgs[16]);
             } else if (subrNumber === 1 && numArgs === 0) {
               this.flexing = true;
+            } else if (subrNumber >= 32 && Number.isInteger(subrNumber) && Number.isInteger(numArgs) && numArgs >= 0 && numArgs <= this.stack.length) {
+              const returned = countType1ResultPops(encoded, i + 1, numArgs);
+              if (returned <= numArgs) {
+                this.stack.length -= numArgs - returned;
+                i += 2 * returned;
+              }
             }
             break;
           case (12 << 8) + 17:
@@ -67469,21 +67483,97 @@ function readPdfATrueTypeUnicode(bytes, getName, {
 
 
 
-const MAX_OTHER_SUBR_OPERATIONS = 24;
+
+const MAX_OTHER_SUBR_TOKENS = 48;
 const MAX_ARGUMENTS = 22;
 const MAX_PROOF_STACK = 48;
+const MAX_PROOF_DEPTH = 4;
+const MAX_PROOF_WORK = 96;
+const MAX_UNKNOWN_BRANCHES = 8;
 const MAX_LITERAL_RESULT = 32767;
-const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "index", "mul", "neg", "pop", "roll", "sub"]);
+const UNKNOWN_CONDITION = Symbol();
+const COMPARISON_WORDS = new Set(["eq", "ge", "gt", "le", "lt", "ne"]);
+const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "if", "ifelse", "index", "mul", "neg", "pop", "roll", "sub", "true", ...COMPARISON_WORDS]);
 function parseType1StackToken(token) {
-  if (OTHER_SUBR_STACK_WORDS.has(token)) {
+  if (token === "true" || token === "false") {
+    return token === "true";
+  }
+  if (OTHER_SUBR_STACK_WORDS.has(token) && token !== "if" && token !== "ifelse") {
     return token;
   }
   return /^[+-]?\d{1,2}$/.test(token) ? Number(token) : undefined;
 }
+function parseProofBlock(tokens, cursor, depth) {
+  const operations = [];
+  while (cursor.at < tokens.length) {
+    const token = tokens[cursor.at++];
+    if (token === "}") {
+      return depth ? operations : null;
+    }
+    if (token !== "{") {
+      const operation = parseType1StackToken(token);
+      if (operation === undefined) {
+        return null;
+      }
+      operations.push(operation);
+      continue;
+    }
+    if (depth >= MAX_PROOF_DEPTH) {
+      return null;
+    }
+    const whenTrue = parseProofBlock(tokens, cursor, depth + 1);
+    if (!whenTrue) {
+      return null;
+    }
+    const next = tokens[cursor.at++];
+    let whenFalse = [];
+    if (next === "{") {
+      whenFalse = parseProofBlock(tokens, cursor, depth + 1);
+      if (!whenFalse || tokens[cursor.at++] !== "ifelse") {
+        return null;
+      }
+    } else if (next !== "if") {
+      return null;
+    }
+    operations.push({
+      whenTrue,
+      whenFalse
+    });
+  }
+  return depth ? null : operations;
+}
+function isProofNumber(value) {
+  return typeof value === "number" || typeof value === "symbol" && value !== UNKNOWN_CONDITION;
+}
+function compareNumbers(stack, operator) {
+  const right = stack.pop();
+  const left = stack.pop();
+  if (!isProofNumber(left) || !isProofNumber(right)) {
+    return false;
+  }
+  let order = 0;
+  if (left !== right) {
+    if (typeof left !== "number" || typeof right !== "number") {
+      stack.push(UNKNOWN_CONDITION);
+      return true;
+    }
+    order = Math.sign(left - right);
+  }
+  const test = {
+    eq: order === 0,
+    ge: order >= 0,
+    gt: order > 0,
+    le: order <= 0,
+    lt: order < 0,
+    ne: order !== 0
+  };
+  stack.push(test[operator]);
+  return true;
+}
 function preserveNumericOperand(stack, operator) {
   const right = stack.pop();
   const left = stack.pop();
-  if (left === undefined || right === undefined) {
+  if (!isProofNumber(left) || !isProofNumber(right)) {
     return false;
   }
   const identity = operator === "mul" ? 1 : 0;
@@ -67513,6 +67603,9 @@ function preserveNumericOperand(stack, operator) {
   return true;
 }
 function applyStackProofRule(stack, operator) {
+  if (COMPARISON_WORDS.has(operator)) {
+    return compareNumbers(stack, operator);
+  }
   switch (operator) {
     case "dup":
       if (!stack.length) {
@@ -67582,11 +67675,34 @@ function applyStackProofRule(stack, operator) {
       return false;
   }
 }
-function preservesArguments(operations, input) {
-  const stack = input.slice();
+function matchingStacks(first, second) {
+  return first.length === second.length && first.every((value, i) => value === second[i]);
+}
+function proveBranches({
+  whenTrue,
+  whenFalse
+}, stack, budget) {
+  const condition = stack.pop();
+  if (typeof condition === "boolean") {
+    return proveStackEffects(condition ? whenTrue : whenFalse, stack, budget);
+  }
+  if (condition !== UNKNOWN_CONDITION || --budget.branches < 0) {
+    return false;
+  }
+  const alternate = stack.slice();
+  return proveStackEffects(whenTrue, stack, budget) && proveStackEffects(whenFalse, alternate, budget) && matchingStacks(stack, alternate);
+}
+function proveStackEffects(operations, stack, budget) {
   for (const operation of operations) {
-    if (typeof operation === "number") {
+    if (--budget.work < 0) {
+      return false;
+    }
+    if (typeof operation === "number" || typeof operation === "boolean") {
       stack.push(operation);
+    } else if (typeof operation === "object") {
+      if (!proveBranches(operation, stack, budget)) {
+        return false;
+      }
     } else if (!applyStackProofRule(stack, operation)) {
       return false;
     }
@@ -67594,18 +67710,33 @@ function preservesArguments(operations, input) {
       return false;
     }
   }
-  return stack.length === input.length && input.every((value, i) => value === stack[i]);
+  return true;
 }
-function type1OtherSubrIdentityMask(operations) {
+function type1OtherSubrStackReturns(tokens) {
+  if (!tokens.length || tokens.length > MAX_OTHER_SUBR_TOKENS) {
+    return null;
+  }
+  const operations = parseProofBlock(tokens, {
+    at: 0
+  }, 0);
+  if (!operations) {
+    return null;
+  }
   const input = [];
-  let mask = 0;
+  const returns = new Int8Array(MAX_ARGUMENTS + 1).fill(-1);
+  let proven = false;
   for (let count = 0; count <= MAX_ARGUMENTS; count++) {
-    if (preservesArguments(operations, input)) {
-      mask |= 1 << count;
+    const stack = input.slice();
+    if (proveStackEffects(operations, stack, {
+      work: MAX_PROOF_WORK,
+      branches: MAX_UNKNOWN_BRANCHES
+    }) && stack.length <= count && matchingStacks(stack, input.slice(count - stack.length))) {
+      returns[count] = stack.length;
+      proven = true;
     }
     input.push(Symbol());
   }
-  return mask;
+  return proven ? returns : null;
 }
 
 ;// ./src/core/calculate_sha256.js
@@ -67997,7 +68128,7 @@ function readType1OtherSubrs(lexer, standardOperators) {
   let counterControl = false;
   let stackProbes = 0;
   const identity = new Set();
-  const stackIdentity = new Map();
+  const stackReturns = new Map();
   while (lexer.take("{")) {
     if (++count > MAX_TYPE1_ENTRIES) {
       return null;
@@ -68022,12 +68153,12 @@ function readType1OtherSubrs(lexer, standardOperators) {
       if (proveStack) {
         stackProbes++;
       }
-      const mask = readType1LiteralProcedure(lexer, proveStack);
-      if (mask === null) {
+      const returns = readType1LiteralProcedure(lexer, proveStack);
+      if (returns === null) {
         return null;
       }
-      if (mask) {
-        stackIdentity.set(count - 1, mask);
+      if (returns) {
+        stackReturns.set(count - 1, returns);
       }
     }
     hintReplacement ||= knownHint;
@@ -68042,7 +68173,7 @@ function readType1OtherSubrs(lexer, standardOperators) {
     hintReplacement,
     counterControl,
     identity,
-    stackIdentity,
+    stackReturns,
     flex: count >= 3 && curveOnlyFlex ? "curve-only" : null
   } : null;
 }
@@ -68070,7 +68201,7 @@ function takeCounterControl(lexer) {
 }
 function readType1LiteralProcedure(lexer, proveStack) {
   let depth = 1;
-  let operations = proveStack ? [] : null;
+  let tokens = proveStack ? [] : null;
   while (depth) {
     const token = lexer.read();
     if (!token || depth > 16) {
@@ -68081,16 +68212,15 @@ function readType1LiteralProcedure(lexer, proveStack) {
     } else if (token === "}") {
       depth--;
     }
-    if (depth && operations) {
-      const operation = parseType1StackToken(token);
-      if (operation === undefined || operations.length === (/* inlined export .MAX_OTHER_SUBR_OPERATIONS */24)) {
-        operations = null;
+    if (depth && tokens) {
+      if (tokens.length === (/* inlined export .MAX_OTHER_SUBR_TOKENS */48)) {
+        tokens = null;
       } else {
-        operations.push(operation);
+        tokens.push(token);
       }
     }
   }
-  return operations ? type1OtherSubrIdentityMask(operations) : 0;
+  return tokens ? type1OtherSubrStackReturns(tokens) ?? undefined : undefined;
 }
 function takeUrwHintReplacement(lexer) {
   return lexer.take("systemdict", "/internaldict", "known", "not", "{", "pop", "3", "}", "{", "1183615869", "systemdict", "/internaldict", "get", "exec", "dup", "/startlock", "known", "{", "/startlock", "get", "exec", "}", "{", "dup", "/strtlck", "known", "{", "/strtlck", "get", "exec", "}", "{", "pop", "3", "}", "ifelse", "}", "ifelse", "}", "ifelse", "}");
@@ -68248,7 +68378,7 @@ function readType1Private(lexer, standardOperators) {
     otherSubrsFlex: standardOperators ? otherSubrs?.flex ?? null : null,
     otherSubrsCounterControl: standardOperators && !!otherSubrs?.counterControl && languageGroup === "1" && rndStemUp === "false",
     otherSubrsIdentity: otherSubrs?.identity ?? new Set(),
-    otherSubrsStackIdentity: stackWordsUnshadowed && otherSubrs?.stackIdentity || new Map()
+    otherSubrsStackReturns: stackWordsUnshadowed && otherSubrs?.stackReturns || new Map()
   } : null;
 }
 function readPdfAType1Program(bytes, length1, length2, length3) {
@@ -68894,6 +69024,7 @@ function checkType1CounterControl(args) {
 
 
 
+
 const MAX_STACK = 24;
 const MAX_SUBR_DEPTH = 10;
 const pdfa_type1_charstring_inspection_MAX_OPERAND = 32000;
@@ -69120,7 +69251,7 @@ function inspectPdfAType1CharString(bytes, getSubr, {
   otherSubrsFlex = null,
   otherSubrsCounterControl = false,
   otherSubrsIdentity,
-  otherSubrsStackIdentity,
+  otherSubrsStackReturns,
   blueShift = 7,
   inspectSeac,
   onOutline,
@@ -69242,11 +69373,17 @@ function inspectPdfAType1CharString(bytes, getSubr, {
       if (!Number.isInteger(index) || index < 0 || index > pdfa_type1_charstring_inspection_MAX_OPERAND) {
         return "fail";
       }
+      if (getType1NumberBounds(numbers, index).some(value => value !== index)) {
+        return "unknown";
+      }
       const hintReplacement = operator === CALLOTHERSUBR;
       if (hintReplacement) {
         const count = stack.pop();
         if (!metrics || !Number.isInteger(count) || count < 0 || count > stack.length || Number.isInteger(otherSubrsCount) && index >= otherSubrsCount) {
           return "fail";
+        }
+        if (getType1NumberBounds(numbers, count).some(value => value !== count)) {
+          return "unknown";
         }
         if (index < 3) {
           if (!otherSubrsFlex) {
@@ -69295,16 +69432,17 @@ function inspectPdfAType1CharString(bytes, getSubr, {
           return "fail";
         }
         counterAllowed = false;
-        if (index >= 32 && (otherSubrsIdentity?.has(index) || ((otherSubrsStackIdentity?.get(index) ?? 0) & 1 << count) !== 0)) {
-          if (getType1NumberBounds(numbers, count).some(value => value !== count) || getType1NumberBounds(numbers, index).some(value => value !== index)) {
+        const expectedReturns = otherSubrsIdentity?.has(index) ? count : otherSubrsStackReturns?.get(index)?.[count] ?? -1;
+        if (index >= 32 && expectedReturns >= 0) {
+          const returned = countType1ResultPops(frame.bytes, frame.offset, count);
+          if (returned > count) {
+            return "fail";
+          }
+          if (returned !== expectedReturns) {
             return "unknown";
           }
-          for (let i = 0; i < count; i++) {
-            if (frame.bytes[frame.offset] !== 12 || frame.bytes[frame.offset + 1] !== 17) {
-              return "unknown";
-            }
-            frame.offset += 2;
-          }
+          stack.length -= count - returned;
+          frame.offset += 2 * returned;
           continue;
         }
         if (index !== 3 || !otherSubrsHintReplacement) {
@@ -69323,6 +69461,9 @@ function inspectPdfAType1CharString(bytes, getSubr, {
         index = stack.pop();
         if (!Number.isInteger(index) || index < 3 || index > pdfa_type1_charstring_inspection_MAX_OPERAND) {
           return "fail";
+        }
+        if (getType1NumberBounds(numbers, index).some(value => value !== index)) {
+          return "unknown";
         }
         frame.offset += 3;
       }
@@ -71494,7 +71635,7 @@ class PdfAFontInspection {
       otherSubrsFlex: program?.otherSubrsFlex,
       otherSubrsCounterControl: program?.otherSubrsCounterControl,
       otherSubrsIdentity: program?.otherSubrsIdentity,
-      otherSubrsStackIdentity: program?.otherSubrsStackIdentity,
+      otherSubrsStackReturns: program?.otherSubrsStackReturns,
       blueShift: program?.blueShift,
       budget: this.type1Budget
     };
@@ -83101,7 +83242,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.198";
+    const workerVersion = "6.4.199";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

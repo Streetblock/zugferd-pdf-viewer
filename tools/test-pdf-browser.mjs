@@ -32,7 +32,8 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture, makePdfaNativeFontCases,
-    makePdfaOriginalGlyphCases, makePdfaType1BoundsCases, makePdfaType1CompositionCases, makePdfaType1OtherSubrProofCases,
+    makePdfaOriginalGlyphCases, makePdfaType1BoundsCases, makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases,
+    makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases,
 } from '../tests/pdfa-font-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
@@ -110,9 +111,12 @@ const type1BoundsCases = makePdfaType1BoundsCases(xml);
 const type1OtherSubrProofCases = makePdfaType1OtherSubrProofCases(xml);
 const validType1Bounds = type1BoundsCases.find(({ file }) => file === 'bounds-type1-seac-curve-touching-edge.pdf');
 const invalidType1Bounds = type1BoundsCases.find(({ file }) => file === 'bounds-type1-ordinary-curve-outside.pdf');
+const type1ConditionalOtherSubrCases = makePdfaType1ConditionalOtherSubrCases(xml);
+const exactOtherSubrReturn = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-returns-prefix.pdf');
+const uncertainOtherSubrBranch = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-arm-discards-argument.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
     symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex,
-    validType1Bounds, invalidType1Bounds];
+    validType1Bounds, invalidType1Bounds, exactOtherSubrReturn, uncertainOtherSubrBranch];
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
@@ -164,6 +168,8 @@ const cases = [
     [invalidType1Flex.file, invalidType1Flex.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
     [validType1Bounds.file, validType1Bounds.bytes, 'unknown', 'pass', 'pass'],
     [invalidType1Bounds.file, invalidType1Bounds.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
+    [exactOtherSubrReturn.file, exactOtherSubrReturn.bytes, 'unknown', 'pass', 'pass'],
+    [uncertainOtherSubrBranch.file, uncertainOtherSubrBranch.bytes, 'unknown', 'pass', 'pass'],
     ['embedded-form-font.pdf', makePdfaFontFixture(xml, { font: 'cid', placement: 'form', compressed: true }),
         'unknown', 'pass', 'pass'],
     ['missing-font-glyph.pdf', makePdfaFontFixture(xml, { font: 'cid', cid: 3 }),
@@ -395,6 +401,7 @@ try {
         ...type1OutlineCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...type1CompositionCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...[...type1BoundsCases, ...type1OtherSubrProofCases].map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
+        ...type1ConditionalOtherSubrCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),

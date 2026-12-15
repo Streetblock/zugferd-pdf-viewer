@@ -118,7 +118,7 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-314 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+323 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -459,11 +459,17 @@ offen. Bei gewöhnlichen Glyphen darf die Schrift eine Nullbox angeben.
 [PostScript Language Reference, Tabelle 5.3](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=339)
 
 Weitere belegte Fälle sind die standardisierte Counter-Control-Folge
-über `OtherSubrs` 12 und 13 sowie Erweiterungen ab Index 32, deren
-Argumentstapel nachweislich unverändert bleibt. Der Worker prüft dafür leere
-Prozeduren, feste Stapeloperationen und neutrale Rechenschritte wie `0 add`.
-Der CharString muss alle Argumente unmittelbar wieder übernehmen. Dynamische
-Prozeduren und mehrdeutige Rückgaben bleiben offen.
+über `OtherSubrs` 12 und 13 sowie Erweiterungen ab Index 32. Der Worker
+prüft leere Prozeduren, feste Stapeloperationen, neutrale Rechenschritte
+und begrenzte `if`- und `ifelse`-Verzweigungen mit literalen Blöcken.
+Bei einer unbestimmten Bedingung muss der Argumentstapel nach beiden
+Zweigen nachweislich gleich sein. Der CharString muss sämtliche belegten
+Rückgaben unmittelbar mit `pop` übernehmen. Die Prozedur darf dabei
+genau die ersten Argumente in ihrer ursprünglichen Reihenfolge zurückgeben
+und keine weiteren Werte auf dem PostScript-Stapel hinterlassen. Die
+Anzeige folgt demselben Type-1-Ersatzverhalten und verwirft die übrigen
+Argumente. Schleifen, externe Abhängigkeiten und mehrdeutige Rückgaben
+bleiben offen.
 [Adobe Type 1 Font Format, Abschnitte 6.4 und 8.3–8.4](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=55) ·
 [Type 1 Font Format Supplement, Abschnitt 2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5015.Type1_Supp.pdf#page=7)
 
@@ -483,6 +489,11 @@ Zehn weitere Referenzfälle prüfen eng umschlossene Konturen und nachweislich
 stapelneutrale Prozeduren. Separate Gegenproben erfassen einen Kurvenüberstand
 zwischen den Endpunkten sowie veränderte oder nicht sicher bestimmbare
 `OtherSubrs`-Rückgaben. veraPDF 1.30.2 meldete dort keinen Glyphenverstoß.
+
+Neun weitere Referenzfälle prüfen belegbare Verzweigungen und vollständige,
+teilweise oder leere Rückgaben. Separate Gegenproben halten den Befund unter
+anderem bei abweichenden Argumenten, verzögerten `pop`-Befehlen und
+überschrittenen Analysegrenzen offen.
 
 Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
 Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.
