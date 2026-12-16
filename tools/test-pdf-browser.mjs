@@ -6,7 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createServer } from '../server.mjs';
-import { assertCleared, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, testInvoiceDisplay, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
@@ -264,6 +264,7 @@ try {
         };
     });
     await testSelectionChanges(page, xml);
+    await testInvoiceDisplay(page, xml);
     for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
         const file = new URL(name, artifactDir); await writeFile(file, bytes);
         await (await page.$('#file-input')).uploadFile(fileURLToPath(file));
@@ -272,6 +273,16 @@ try {
             && !document.querySelector('#download-report').disabled, { timeout: 90000 }, hash);
         assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), overall, name);
         assert.equal(await page.$eval('#validation-details', el => el.open), false, name);
+        if (name === 'good.pdf') {
+            const original = await page.$eval('#open-pdf', async link => {
+                const blob = await (await fetch(link.href)).blob();
+                return [link.checkVisibility(), link.target, blob.type, await window.InvoiceValidation.hash(await blob.arrayBuffer())];
+            });
+            assert.deepEqual(original, [true, '_blank', 'application/pdf', hash]);
+            assert.equal(await page.$eval('#val-payable', el => el.innerText), '119,00 EUR');
+        } else if (name === 'invoice.xml') {
+            assert.equal(await page.$eval('#open-pdf', link => link.hidden && !link.hasAttribute('href')), true);
+        }
         await page.click('#download-report');
         const report = await page.evaluate(async () => JSON.parse(await (await window.testDownload).text()));
         assert.equal(report.sourceSha256, hash, name);

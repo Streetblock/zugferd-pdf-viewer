@@ -30,7 +30,7 @@ function assertXmlResult(report, { name, profile }) {
 
 test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
     const { archiveSha256, pdfs, xmls } = await loadFerd252Samples(archivePath);
-    const harness = await createHarness(t);
+    const harness = await createHarness(t, { checkDisplay: true });
     t.diagnostic(`${pdfs.length} hybrid PDFs and ${xmls.length} standalone XML files; ZIP SHA-256 ${archiveSha256}`);
 
     // At least one publisher sample has different invoice data in the PDF and XML files.

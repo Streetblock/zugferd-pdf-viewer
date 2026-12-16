@@ -4,25 +4,37 @@ import { JSDOM } from 'jsdom';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { createValidator } from '../src/xml-validator/node.mjs';
 
-export async function createHarness(t) {
+export async function createHarness(t, { checkDisplay = false } = {}) {
     const dom = new JSDOM('', { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
     dom.window.TextDecoder = TextDecoder;
     dom.window.eval(await readFile(new URL('../src/validation.js', import.meta.url), 'utf8'));
+    dom.window.eval(await readFile(new URL('../src/lib.js', import.meta.url), 'utf8'));
     const V = dom.window.InvoiceValidation;
     const adapter = { parseXml: V.parse, decodeXml: V.decode, profileOf: V.profile };
     const validator = await createValidator();
     t.after(() => validator.dispose());
 
+    async function validateXml(bytes) {
+        let sourceText;
+        const report = await validator.validateXml(bytes, { onSourceText: text => { sourceText = text; } });
+        if (checkDisplay) {
+            const original = V.decode(bytes);
+            const data = new dom.window.InvoiceXMLParser(sourceText ?? original).parse();
+            assertInvoiceDisplay(V.parse(original), data);
+        }
+        return report;
+    }
+
     return {
         decodeXml: V.decode,
-        validateXml: bytes => validator.validateXml(bytes),
+        validateXml,
         extract: bytes => extractInvoice(bytes, adapter),
         async inspectPdf(bytes) {
             const sourceSha256 = await sha256(bytes);
             const { bytes: xmlBytes, content, pdfReport } = await extractInvoice(bytes, adapter);
             const xmlSha256 = await sha256(xmlBytes);
-            const xmlReport = await validator.validateXml(xmlBytes);
+            const xmlReport = await validateXml(xmlBytes);
             assert.equal(pdfReport.sourceSha256, sourceSha256);
             assert.equal(pdfReport.xmlSha256, xmlSha256);
             assert.equal(xmlReport.sourceSha256, xmlSha256);
@@ -33,6 +45,35 @@ export async function createHarness(t) {
             return { content, pdfReport, xmlReport, summary: V.summary(result) };
         },
     };
+}
+
+// Read the actual header fields independently for every standalone and embedded XML.
+// In particular E07 has a negative balance and X04/X08 start with an undated discount.
+function assertInvoiceDisplay(doc, data) {
+    const first = (node, name) => node.getElementsByTagNameNS('*', name)[0];
+    const text = (node, name) => first(node, name)?.textContent.trim() || null;
+    const type = text(first(doc, 'ExchangedDocument'), 'TypeCode');
+    assert.equal(data.invoiceTypeCode, type);
+    if (type === '380') assert.equal(data.invoiceTypeLabel, 'Rechnung');
+    if (type === '384') assert.equal(data.invoiceTypeLabel, 'Korrekturrechnung');
+
+    const settlement = first(doc, 'ApplicableHeaderTradeSettlement');
+    const sums = first(settlement, 'SpecifiedTradeSettlementHeaderMonetarySummation');
+    assert.equal(data.currency, text(settlement, 'InvoiceCurrencyCode'));
+    assert.equal(data.grandTotalAmount, text(sums, 'GrandTotalAmount'), 'BT-112');
+    assert.equal(data.totalPrepaidAmount, text(sums, 'TotalPrepaidAmount'), 'BT-113');
+    assert.equal(data.roundingAmount, text(sums, 'RoundingAmount'), 'BT-114');
+    assert.equal(data.duePayableAmount, text(sums, 'DuePayableAmount'), 'BT-115');
+
+    const terms = settlement.getElementsByTagNameNS('*', 'SpecifiedTradePaymentTerms');
+    assert.equal(data.paymentTerms.length, terms.length);
+    for (const [i, term] of Array.from(terms).entries()) {
+        const due = first(term, 'DueDateDateTime');
+        const date = due && text(due, 'DateTimeString');
+        assert.equal(data.paymentTerms[i].dueDate, date ? date.replace(/^(\d{4})(\d{2})(\d{2})$/, '$3.$2.$1') : null);
+        assert.equal(data.paymentTerms[i].description, text(term, 'Description'));
+        assert.equal(data.paymentTerms[i].amount, text(term, 'PartialPaymentAmount'));
+    }
 }
 
 export function assertValidXml(report, profile) {

@@ -7,6 +7,131 @@ window.PDFAttachmentExtractor = class PDFAttachmentExtractor {
     }
 };
 
+// German display labels for BT-3 (FeRD 2.5.2, code lists v17b, UNTDID 1001).
+// Profile-specific acceptance belongs to Schematron. Never infer the sign from BT-3.
+const invoiceTypeLabels = new Map([
+    ["71", "Zahlungsaufforderung"],
+    ["80", "Belastung für Waren oder Dienstleistungen"],
+    ["81", "Gutschrift für Waren oder Dienstleistungen"],
+    ["82", "Verbrauchsabrechnung"],
+    ["83", "Gutschrift für finanzielle Anpassungen"],
+    ["84", "Belastung für finanzielle Anpassungen"],
+    ["102", "Steuermitteilung"],
+    ["130", "Rechnungsdatenblatt"],
+    ["202", "Abrechnung zur Direktzahlung"],
+    ["203", "Vorläufige Bewertung des Leistungsstands"],
+    ["204", "Bewertung des Leistungsstands"],
+    ["211", "Antrag auf Abschlagszahlung"],
+    ["218", "Schlusszahlungsanforderung nach Fertigstellung"],
+    ["219", "Zahlungsanforderung für fertiggestellte Einheiten"],
+    ["261", "Kaufmännische Gutschrift im Gutschriftverfahren"],
+    ["262", "Sammelgutschrift für Waren oder Dienstleistungen"],
+    ["295", "Rechnung über eine Preisänderung"],
+    ["296", "Gutschrift wegen Preisänderung"],
+    ["308", "Delkredere-Gutschrift"],
+    ["325", "Pro-forma-Rechnung"],
+    ["326", "Teilrechnung"],
+    ["331", "Handelsrechnung mit Packliste"],
+    ["380", "Rechnung"],
+    ["381", "Kaufmännische Gutschrift"],
+    ["382", "Provisionsabrechnung"],
+    ["383", "Belastungsanzeige"],
+    ["384", "Korrekturrechnung"],
+    ["385", "Sammelrechnung"],
+    ["386", "Vorauszahlungsrechnung"],
+    ["387", "Miet- oder Überlassungsrechnung"],
+    ["388", "Steuerrechnung"],
+    ["389", "Gutschrift durch den Leistungsempfänger"],
+    ["390", "Delkredere-Rechnung"],
+    ["393", "Abgetretene Rechnung (Factoring)"],
+    ["394", "Leasingrechnung"],
+    ["395", "Konsignationsrechnung"],
+    ["396", "Gutschrift zu einer abgetretenen Rechnung (Factoring)"],
+    ["420", "Zahlungsgutschrift per OCR-Beleg"],
+    ["456", "Belastungsavis"],
+    ["457", "Storno einer Belastung"],
+    ["458", "Storno einer Gutschrift"],
+    ["471", "Korrekturrechnung im Gutschriftverfahren"],
+    ["472", "Korrekturrechnung bei Factoring"],
+    ["473", "Korrekturrechnung im Gutschriftverfahren bei Factoring"],
+    ["500", "Vorauszahlungsrechnung im Gutschriftverfahren"],
+    ["501", "Rechnung im Gutschriftverfahren bei Factoring"],
+    ["502", "Kaufmännische Gutschrift im Gutschriftverfahren bei Factoring"],
+    ["503", "Gutschrift zur Vorauszahlung"],
+    ["527", "Belastungsanzeige im Gutschriftverfahren"],
+    ["532", "Spediteurgutschrift"],
+    ["553", "Meldung des Spediteurs über Rechnungsabweichungen"],
+    ["575", "Versicherungsrechnung"],
+    ["623", "Spediteurrechnung"],
+    ["633", "Hafengebührenbeleg"],
+    ["751", "Buchungshilfe"],
+    ["780", "Frachtrechnung"],
+    ["817", "Anspruchsmeldung"],
+    ["870", "Konsularrechnung"],
+    ["875", "Abschlagsrechnung (Bau)"],
+    ["876", "Teilschlussrechnung (Bau)"],
+    ["877", "Schlussrechnung (Bau)"],
+    ["935", "Zollrechnung"],
+]);
+
+const ramNamespace = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+const udtNamespace = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
+
+function ciiChildren(node, name, namespace = ramNamespace) {
+    return Array.from(node?.children ?? []).filter(child => child.localName === name && child.namespaceURI === namespace);
+}
+
+function ciiChild(node, name, namespace) {
+    const matches = ciiChildren(node, name, namespace);
+    return matches.length === 1 ? matches[0] : null;
+}
+
+function ciiText(node, name, namespace) {
+    const child = ciiChild(node, name, namespace);
+    return child && !child.childElementCount ? child.textContent.trim() || null : null;
+}
+
+// null means absent. An empty string is present but unusable, and must be
+// shown as such even when the XML validator cannot complete its checks.
+function ciiAmount(parent, name, currency) {
+    const nodes = ciiChildren(parent, name);
+    if (!nodes.length) return null;
+    // Only TaxTotalAmount may also carry a separate accounting currency (BT-111).
+    const candidates = name === "TaxTotalAmount" && nodes.length > 1
+        ? nodes.filter(node => node.getAttribute("currencyID")?.trim() === currency)
+        : nodes;
+    const [node] = candidates;
+    if (candidates.length !== 1 || node.childElementCount) return "";
+    if (node.hasAttribute("currencyID") && node.getAttribute("currencyID").trim() !== currency) return "";
+    return node.textContent.trim();
+}
+
+function paymentDate(parent, name) {
+    if (!ciiChildren(parent, name).length) return null;
+    const date = ciiChild(ciiChild(parent, name), "DateTimeString", udtNamespace);
+    const value = date?.textContent.trim();
+    if (date?.getAttribute("format") !== "102" || date.childElementCount || !/^\d{8}$/.test(value)) return "";
+    const year = value.slice(0, 4), month = value.slice(4, 6), day = value.slice(6);
+    const iso = `${year}-${month}-${day}`;
+    const parsed = new Date(iso + "T00:00:00Z");
+    // A pattern check alone misses impossible dates such as 30 February.
+    if (year === "0000" || isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(iso)) return "";
+    return `${day}.${month}.${year}`;
+}
+
+function paymentAdjustment(term, kind, currency) {
+    const node = ciiChild(term, `ApplicableTradePayment${kind}Terms`);
+    if (!node) return null;
+    return {
+        percent: ciiText(node, "CalculationPercent"),
+        amount: ciiAmount(node, `Actual${kind}Amount`, currency),
+        basis: ciiAmount(node, "BasisAmount", currency),
+        date: paymentDate(node, "BasisDateTime"),
+        period: ciiText(node, "BasisPeriodMeasure"),
+        unit: ciiChild(node, "BasisPeriodMeasure")?.getAttribute("unitCode"),
+    };
+}
+
 window.InvoiceXMLParser = class InvoiceXMLParser {
     constructor(xmlString) {
         this.xmlDoc = window.InvoiceValidation.parse(xmlString);
@@ -142,15 +267,45 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
         return lines.length ? lines.join("\n") : null;
     }
 
+    _readSettlement(settlement) {
+        const currency = ciiText(settlement, "InvoiceCurrencyCode");
+        const totals = ciiChild(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
+        // A dated term can follow an undated discount. Keep the date, amount and
+        // text of each term together, including repeated dates for different terms.
+        const paymentTerms = ciiChildren(settlement, "SpecifiedTradePaymentTerms").map(term => ({
+            dueDate: paymentDate(term, "DueDateDateTime"),
+            description: ciiText(term, "Description"),
+            amount: ciiAmount(term, "PartialPaymentAmount", currency),
+            discount: paymentAdjustment(term, "Discount", currency),
+            penalty: paymentAdjustment(term, "Penalty", currency),
+        }));
+
+        // Keep the XML decimal strings. The gross amount is never a substitute
+        // for the balance, even if an incomplete invoice has no BT-115.
+        return {
+            currency,
+            netAmount: ciiAmount(totals, "TaxBasisTotalAmount", currency),
+            taxAmount: ciiAmount(totals, "TaxTotalAmount", currency),
+            grandTotalAmount: ciiAmount(totals, "GrandTotalAmount", currency), // BT-112
+            totalPrepaidAmount: ciiAmount(totals, "TotalPrepaidAmount", currency), // BT-113
+            roundingAmount: ciiAmount(totals, "RoundingAmount", currency), // BT-114
+            duePayableAmount: ciiAmount(totals, "DuePayableAmount", currency), // BT-115
+            paymentTerms,
+        };
+    }
+
     parse() {
+        const invoiceRoot = this.xmlDoc.documentElement;
+        const invoiceNode = ciiChild(invoiceRoot, "ExchangedDocument", invoiceRoot.namespaceURI);
+        const transaction = ciiChild(invoiceRoot, "SupplyChainTradeTransaction", invoiceRoot.namespaceURI);
+        const settlementNode = ciiChild(transaction, "ApplicableHeaderTradeSettlement");
         const data = {
             invoiceNumber: "Unbekannt",
             invoiceTypeCode: "Unbekannt",
             invoiceTypeLabel: "Unbekannt",
             invoiceTypeDisplay: "Unbekannt",
             issueDate: "Unbekannt",
-            totalAmount: "0.00",
-            currency: "EUR",
+            ...this._readSettlement(settlementNode),
             sellerName: "Unbekannt",
             buyerName: "Unbekannt",
             sellerContactPerson: "Unbekannt",
@@ -164,39 +319,23 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
             buyerVatId: "Unbekannt",
             buyerReference: "Unbekannt",
             paymentMeans: "",
-            dueDate: "Unbekannt",
             iban: "Unbekannt",
             bic: "Unbekannt",
-            netAmount: "Unbekannt",
-            taxAmount: "Unbekannt",
             lineItemCount: "0"
         };
 
-        const invoiceNode = this._findFirstByLocalName(this.xmlDoc, "ExchangedDocument") ||
-                            this._findFirstByLocalName(this.xmlDoc, "Invoice");
         if (invoiceNode) {
             const invoiceNumber =
                 this._getPathText(invoiceNode, ["ID"]) ||
                 this._getPathText(invoiceNode, ["ExchangedDocumentNumber"]);
             if (invoiceNumber) data.invoiceNumber = invoiceNumber;
 
-            const invoiceTypeCode =
-                this._getPathText(invoiceNode, ["TypeCode"]) ||
-                this._getPathText(invoiceNode, ["DocumentTypeCode"]);
+            const invoiceTypeCode = ciiText(invoiceNode, "TypeCode");
             if (invoiceTypeCode) {
-                const normalizedTypeCode = String(invoiceTypeCode).trim();
-                const invoiceTypeLabels = {
-                    "380": "Rechnung",
-                    "381": "Gutschrift",
-                    "382": "Stornorechnung",
-                    "383": "Debit Note",
-                    "384": "Korrekturrechnung"
-                };
-                data.invoiceTypeCode = normalizedTypeCode;
-                data.invoiceTypeLabel = invoiceTypeLabels[normalizedTypeCode] || "Unbekannt";
-                data.invoiceTypeDisplay = data.invoiceTypeLabel !== "Unbekannt"
-                    ? `${data.invoiceTypeCode} = ${data.invoiceTypeLabel}`
-                    : `Code ${data.invoiceTypeCode}`;
+                const label = invoiceTypeLabels.get(invoiceTypeCode);
+                data.invoiceTypeCode = invoiceTypeCode;
+                data.invoiceTypeLabel = label ?? "Unbekannt";
+                data.invoiceTypeDisplay = label ? `${label} (${invoiceTypeCode})` : `Code ${invoiceTypeCode}`;
             }
 
             const issueDate =
@@ -206,35 +345,6 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
                 this._getPathText(invoiceNode, ["DocumentDateTime", "DateTimeString"]);
             if (issueDate) {
                 data.issueDate = this._normalizeDate(issueDate);
-            }
-        }
-
-        const settlementNode = this._findFirstByLocalName(this.xmlDoc, "ApplicableHeaderTradeSettlement") ||
-                               this._findFirstByLocalName(this.xmlDoc, "LegalMonetaryTotal");
-        const invoiceRoot = this._findFirstByLocalName(this.xmlDoc, "Invoice") || this.xmlDoc.documentElement;
-        if (settlementNode) {
-            data.currency = this._getPathText(settlementNode, ['InvoiceCurrencyCode']) ||
-                this._getPathText(invoiceRoot, ['DocumentCurrencyCode']) || 'Unbekannt';
-            const totalCandidates = [
-                ["SpecifiedTradeSettlementHeaderMonetarySummation", "GrandTotalAmount"],
-                ["SpecifiedTradeSettlementHeaderMonetarySummation", "DuePayableAmount"],
-                ["GrandTotalAmount"],
-                ["DuePayableAmount"],
-                ["PayableAmount"]
-            ];
-
-            for (const path of totalCandidates) {
-                const totalText = this._getPathText(settlementNode, path);
-                if (totalText) {
-                    const parsedAmount = Number.parseFloat(totalText.replace(",", "."));
-                    if (!Number.isNaN(parsedAmount)) {
-                        data.totalAmount = parsedAmount.toFixed(2);
-                    } else {
-                        data.totalAmount = totalText;
-                    }
-                    data.currency = this._getPathAttribute(settlementNode, path, "currencyID") || data.currency;
-                    break;
-                }
             }
         }
 
@@ -344,12 +454,6 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
         }
 
         if (settlementNode) {
-            data.dueDate = this._normalizeDate(this._getFirstTextByScopes([settlementNode, invoiceRoot], [
-                ["SpecifiedTradePaymentTerms", "DueDateDateTime", "DateTimeString"],
-                ["SpecifiedTradePaymentTerms", "DueDate"],
-                ["PaymentTerms", "PaymentDueDate"]
-            ])) || data.dueDate;
-
             data.paymentMeans = this._getFirstTextByScopes([settlementNode, invoiceRoot], [
                 ["SpecifiedTradeSettlementPaymentMeans", "TypeCode"],
                 ["PaymentMeans", "PaymentMeansCode"]
@@ -366,33 +470,6 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
                 ["SpecifiedTradeSettlementPaymentMeans", "PayeeFinancialAccount", "FinancialInstitutionBranch", "ID"],
                 ["PaymentMeans", "PayeeFinancialAccount", "FinancialInstitutionBranch", "ID"]
             ]) || data.bic;
-
-            data.netAmount = this._getFirstTextByPaths(settlementNode, [
-                ["SpecifiedTradeSettlementHeaderMonetarySummation", "TaxBasisTotalAmount"],
-                ["SpecifiedTradeSettlementHeaderMonetarySummation", "LineTotalAmount"],
-                ["TaxExclusiveAmount"]
-            ]) || data.netAmount;
-
-            const taxCandidates = this._findAllByLocalName(settlementNode, "ApplicableTradeTax")
-                .map((taxNode) => this._getFirstTextByPaths(taxNode, [
-                    ["CalculatedAmount"],
-                    ["TaxAmount"]
-                ]))
-                .filter(Boolean);
-
-            if (taxCandidates.length > 0) {
-                const sum = taxCandidates.reduce((acc, value) => {
-                    const parsed = Number.parseFloat(value.replace(",", "."));
-                    return Number.isNaN(parsed) ? acc : acc + parsed;
-                }, 0);
-                data.taxAmount = sum.toFixed(2);
-            } else {
-                data.taxAmount = this._getFirstTextByPaths(settlementNode, [
-                    ["SpecifiedTradeSettlementHeaderMonetarySummation", "TaxTotalAmount"],
-                    ["TaxTotalAmount"],
-                    ["TaxAmount"]
-                ]) || data.taxAmount;
-            }
         }
 
         const lineItemTags = [

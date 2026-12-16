@@ -1,20 +1,53 @@
 const PDFAttachmentExtractor = window.PDFAttachmentExtractor;
 const InvoiceXMLParser = window.InvoiceXMLParser;
 
-function normalizeText(value) {
-    return String(value ?? "").trim();
+function formatDisplayAmount(value, currency) {
+    if (value == null) return "Nicht angegeben";
+    // Format decimal digits as written, without converting them to a binary
+    // float, silently rounding excess precision or accepting a numeric prefix.
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(value);
+    if (!match || !(match[2] || match[3])) return "Ungültiger Betrag";
+    const [, sign, whole, fraction = ""] = match;
+    const digits = whole.replace(/^0+(?=\d)/, "") || "0";
+    const first = digits.length % 3 || 3;
+    const grouped = digits.slice(0, first) + digits.slice(first).replace(/\d{3}/g, ".$&");
+    return `${sign}${grouped},${fraction.padEnd(2, "0")} ${currency ?? "(Währung fehlt)"}`;
 }
 
-const displayAmountFormat = new Intl.NumberFormat('de-DE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-});
+function formatAdjustment(label, adjustment, currency) {
+    const { percent, basis, amount, date, period, unit } = adjustment;
+    const details = [percent ? `${percent.replace(".", ",")} % ${label}` : label];
+    if (amount != null) details.push(formatDisplayAmount(amount, currency));
+    if (basis != null) details.push(`Basisbetrag ${formatDisplayAmount(basis, currency)}`);
+    if (date != null) details.push(date ? `Bezugsdatum ${date}` : "Ungültiges Bezugsdatum");
+    if (period) {
+        const suffix = unit === "DAY" ? (period === "1" ? "Tag" : "Tage") : unit;
+        details.push(`Frist ${period.replace(".", ",")} ${suffix ?? ""}`.trim());
+    }
+    return details.join(" · ");
+}
 
-function formatDisplayAmount(value, currency) {
-    const text = normalizeText(value);
-    const amount = text && Number.isFinite(Number(text))
-        ? displayAmountFormat.format(Number(text)) : text;
-    return `${amount} ${currency}`;
+function renderPaymentTerms(terms, currency) {
+    const container = document.getElementById("val-payment-terms");
+    container.replaceChildren();
+    for (const term of terms) {
+        const row = document.createElement("div");
+        const line = (tag, text) => {
+            const element = document.createElement(tag);
+            element.textContent = text;
+            row.append(element);
+        };
+        // A discount may expire before the due date in the same payment term.
+        const heading = [];
+        if (term.dueDate != null) heading.push(term.dueDate ? `Fällig am ${term.dueDate}` : "Ungültiges Fälligkeitsdatum");
+        if (term.amount != null) heading.push(`Teilbetrag ${formatDisplayAmount(term.amount, currency)}`);
+        if (heading.length) line("strong", heading.join(" · "));
+        if (term.description) line("p", term.description);
+        if (term.discount) line("p", formatAdjustment("Skonto", term.discount, currency));
+        if (term.penalty) line("p", formatAdjustment("Verzugszuschlag", term.penalty, currency));
+        if (row.childElementCount) container.append(row);
+    }
+    if (!container.childElementCount) container.textContent = "Nicht angegeben";
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -25,6 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
             this.fileInput = document.getElementById("file-input");
             this.loader = document.getElementById("loader");
             this.invoiceView = document.getElementById("invoice-view");
+            this.pdfLink = document.getElementById("open-pdf");
             this.errorBox = document.getElementById("error-box");
             this.errorText = document.getElementById("error-text");
             this.statusBadge = document.getElementById("status-badge");
@@ -76,6 +110,9 @@ document.addEventListener("DOMContentLoaded", () => {
             this.validationResult = null;
             this.xmlData = null;
             this.invoiceView.hidden = true;
+            if (this.pdfLink.hasAttribute("href")) URL.revokeObjectURL(this.pdfLink.href);
+            this.pdfLink.removeAttribute("href");
+            this.pdfLink.hidden = true;
             this.loader.hidden = true;
             this.errorBox.hidden = true;
             this.dropZone.hidden = false;
@@ -206,7 +243,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
             setText("val-inv-number", data.invoiceNumber);
             setText("val-date", data.issueDate);
-            setText("val-total", formatDisplayAmount(data.totalAmount, data.currency));
+            setText("val-payable", formatDisplayAmount(data.duePayableAmount, data.currency));
+            setText("val-gross", formatDisplayAmount(data.grandTotalAmount, data.currency));
+            setText("val-prepaid", formatDisplayAmount(data.totalPrepaidAmount, data.currency));
+            setText("val-rounding", formatDisplayAmount(data.roundingAmount, data.currency));
+            renderPaymentTerms(data.paymentTerms, data.currency);
             setText("val-invoice-type", data.invoiceTypeDisplay);
             renderPartySummary("val-seller", data.sellerName, [
                 { label: "Ansprechpartner", value: data.sellerContactPerson },
@@ -229,7 +270,6 @@ document.addEventListener("DOMContentLoaded", () => {
             ]);
             setText("val-buyer-reference", data.buyerReference);
             setText("val-payment-means", formatPaymentMeans(data.paymentMeans));
-            setText("val-due-date", data.dueDate);
             setText("val-iban", data.iban);
             setText("val-bic", data.bic);
             setText("val-net-amount", formatDisplayAmount(data.netAmount, data.currency));
@@ -362,6 +402,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 this.xmlData = { bytes: xmlData.bytes, filename: xmlData.filename };
                 this.validationResult = result;
                 this.renderInvoice(invoiceData, xmlData.filename);
+                if (isPdf) {
+                    this.pdfLink.href = URL.createObjectURL(new Blob([originalBytes], { type: "application/pdf" }));
+                    this.pdfLink.hidden = false;
+                }
                 this.renderValidation(result);
                 const localValidator = await this.detectValidator();
                 if (selection !== this.selectionId) return;

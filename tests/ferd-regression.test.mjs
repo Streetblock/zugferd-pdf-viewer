@@ -16,7 +16,7 @@ const comparableXml = content => content.replaceAll('\r\n', '\n');
 
 test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
     const { archiveSha256, pdfs, xmls } = await loadFerdSamples(archivePath);
-    const harness = await createHarness(t);
+    const harness = await createHarness(t, { checkDisplay: true });
     const runtime = JSON.parse(await readFile(new URL('../vendor/pdfjs/manifest.json', import.meta.url), 'utf8'));
     t.diagnostic(`Node ${process.version}; PDF.js ${runtime.commit}`);
     t.diagnostic(`${pdfs.length} hybrid PDFs and ${xmls.length} standalone XML files; ZIP SHA-256 ${archiveSha256}`);

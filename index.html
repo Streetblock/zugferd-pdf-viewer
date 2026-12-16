@@ -67,6 +67,7 @@
                     <div class="validation-actions">
                         <button id="download-report" disabled type="button" class="viewer-button">Prüfbericht (JSON)</button>
                         <button id="download-xml" disabled type="button" class="viewer-button">Original-XML</button>
+                        <a id="open-pdf" hidden target="_blank" rel="noopener noreferrer" class="viewer-button">Original-PDF zum Vergleich öffnen</a>
                     </div>
                 </section>
                 <div class="grid highlights">
@@ -79,13 +80,30 @@
                         </p>
                     </div>
                     <div class="card total">
-                        <p class="card-title">Gesamtbetrag</p>
-                        <p class="highlight-value" id="val-total">-</p>
+                        <p class="card-title">Zahlbetrag laut XML</p>
+                        <p class="highlight-value" id="val-payable">-</p>
                     </div>
                     <div class="card date">
                         <p class="card-title">Rechnungsdatum</p>
                         <p class="highlight-value" id="val-date">-</p>
                     </div>
+                </div>
+
+                <div class="grid settlement">
+                    <section class="panel">
+                        <h4>Rechnungsbeträge</h4>
+                        <dl class="breakdown">
+                            <div><dt>Netto</dt><dd id="val-net-amount"></dd></div>
+                            <div><dt>Steuer</dt><dd id="val-tax-amount"></dd></div>
+                            <div class="gross"><dt>Bruttobetrag</dt><dd id="val-gross"></dd></div>
+                            <div><dt>Vorauszahlungen</dt><dd id="val-prepaid"></dd></div>
+                            <div><dt>Rundungsbetrag</dt><dd id="val-rounding"></dd></div>
+                        </dl>
+                    </section>
+                    <section class="panel">
+                        <h4>Fälligkeiten und Zahlungsbedingungen</h4>
+                        <div id="val-payment-terms"></div>
+                    </section>
                 </div>
 
                 <div class="grid parties divided">
@@ -128,15 +146,18 @@
                             <p class="field-label">Bestell-/Buyer-Reference</p>
                             <p id="val-buyer-reference" class="mono">-</p>
                         </div>
+                        <div class="reference">
+                            <p class="field-label">Rechnungspositionen</p>
+                            <p id="val-line-count">-</p>
+                        </div>
                     </div>
                 </div>
 
-                <div class="grid amounts">
+                <div class="grid payment-info">
                     <div class="card payment">
                         <p class="card-title">Zahlung</p>
                         <div class="values">
                             <p><span class="field-label">Zahlungsart:</span> <span id="val-payment-means">-</span></p>
-                            <p><span class="field-label">Fällig:</span> <span id="val-due-date">-</span></p>
                         </div>
                     </div>
                     <div class="card bank">
@@ -144,14 +165,6 @@
                         <div class="values">
                             <p><span class="field-label">IBAN:</span> <span id="val-iban">-</span></p>
                             <p><span class="field-label">BIC:</span> <span id="val-bic">-</span></p>
-                        </div>
-                    </div>
-                    <div class="card tax">
-                        <p class="card-title">Steuer & Positionen</p>
-                        <div class="values">
-                            <p><span class="field-label">Netto:</span> <span id="val-net-amount">-</span></p>
-                            <p><span class="field-label">Steuer:</span> <span id="val-tax-amount">-</span></p>
-                            <p><span class="field-label">Positionen:</span> <span id="val-line-count">-</span></p>
                         </div>
                     </div>
                 </div>

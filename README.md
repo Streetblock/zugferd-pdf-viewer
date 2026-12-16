@@ -66,10 +66,24 @@ die jeweils angegebenen Profilregeln, nicht pauschal alle EN16931-Ausprägungen.
 Ein unbekanntes Profil oder ein Lade-/Laufzeitfehler kann keine grüne Bestätigung
 erzeugen. Es gibt keinen automatischen Rückfall auf ein anderes Regelpaket.
 
-Der Prüfbereich zeigt zunächst nur Ergebnis, gegebenenfalls die Anzahl der
-Warnungen sowie „Prüfbericht (JSON)“ und „Original-XML“. Ein Klick auf die
+Der Prüfbereich zeigt das Ergebnis, gegebenenfalls die Anzahl der
+Warnungen sowie „Prüfbericht (JSON)“ und „Original-XML“. Bei einer PDF kann
+man auch das lokale Original für den Sichtvergleich öffnen. Ein Klick auf die
 Ergebniszeile öffnet alle Prüfdetails, Fehler, Hinweise und Prüfsummen. Bei jeder
 neuen Dateiauswahl ist der Bereich wieder geschlossen, auch bei Regelfehlern.
+
+Der hervorgehobene **Zahlbetrag** stammt aus `DuePayableAmount` (BT-115).
+Der Viewer zeigt Bruttobetrag (BT-112), Vorauszahlungen (BT-113) und
+Rundungsbetrag (BT-114) separat. Er übernimmt die Vorzeichen aus dem XML.
+Ein fehlender Wert erscheint als „Nicht angegeben“, eine echte Null als
+„0,00“ mit der Rechnungswährung. Bei zwei Steuersummen erscheint die Summe
+in der Rechnungswährung (BT-110).
+
+Die Zahlungsbedingungen stehen in XML-Reihenfolge mit den jeweils zugehörigen
+Terminen, Teilbeträgen und Beschreibungen. Der Viewer berechnet keine Fristen
+aus Freitext. Die deutschen Kurzbezeichnungen der Rechnungsarten (BT-3)
+orientieren sich am FeRD-Paket 2.5.2, Codelisten v17b, Blatt 1001. Der Code
+bleibt sichtbar. Über die Zulässigkeit im Profil entscheiden die Prüfregeln.
 
 Die vorhandene PDF-Extraktion liefert die ursprünglichen XML-Bytes an denselben
 Prüfkern. Mehrere mögliche Rechnungsanhänge führen zum Abbruch. Eine PDF mit gültigem XML und bestandenen PDF-Basisprüfungen zeigt
@@ -204,6 +218,10 @@ sowie XRechnung 2.1 sind außerhalb der
 XML-Regelpakete des Viewers. Die drei XRechnung-3.0-Beispiele pro Dateityp
 müssen nach der festgelegten KoSIT-Konfiguration vom 31.08.2026
 `CII-SR-465` als Fehler melden.
+
+Beide Archivtests vergleichen außerdem die Anzeigedaten mit dem XML der
+jeweiligen Originaldatei. Das umfasst Rechnungsart, Währung, BT-112 bis
+BT-115 sowie die Termine, Texte und Teilbeträge aller Zahlungsbedingungen.
 
 Der [Stand der Vollprüfung und die Prioritäten](docs/zugferd-vollpruefung.md)
 dokumentieren den Abgleich mit den offiziellen Regeln und die noch offenen

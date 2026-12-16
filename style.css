@@ -47,7 +47,13 @@ h1 { font-size: 24px; }
 .date { --accent: #7e22ce; background: #faf5ff; border-color: #f3e8ff; }
 .payment { --accent: #92400e; background: #fffbeb; border-color: #fef3c7; }
 .bank { --accent: #0e7490; background: #ecfeff; border-color: #cffafe; }
-.tax { --accent: #be123c; background: #fff1f2; border-color: #ffe4e6; }
+.breakdown, .breakdown dd { margin: 0; }
+.breakdown > div { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 3px 0; }
+.breakdown dd { margin-left: auto; font-variant-numeric: tabular-nums; }
+.breakdown .gross { border-top: 1px solid #cbd5e1; margin-top: 4px; padding-top: 6px; font-weight: 700; }
+#val-payment-terms > div + div { border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 8px; }
+#val-payment-terms p { white-space: pre-line; }
+#open-pdf { text-decoration: none; }
 .values, .invoice-type { margin-top: 8px; }
 .values, .panel, .party { font-size: 14px; }
 .values > p + p { margin-top: 4px; }
@@ -67,11 +73,10 @@ p.field-label { margin-bottom: 4px; color: #64748b; }
 .invoice-type, .filename { font-size: 12px; }
 @media (min-width: 768px) {
     .highlights { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .parties, .references { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .parties, .references, .settlement, .payment-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
     .party-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .amounts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
     body { padding: 8px; }

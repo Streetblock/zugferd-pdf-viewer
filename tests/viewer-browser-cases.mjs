@@ -14,24 +14,29 @@ export async function assertCleared(page, state) {
             status: get('status-badge').dataset.status ?? null, summary: get('validation-summary').dataset.status ?? null,
             filled: [...fields].filter(el => el.textContent).map(el => el.id),
             disabled: get('download-report').disabled && get('download-xml').disabled,
+            pdfRemoved: get('open-pdf').hidden && !get('open-pdf').hasAttribute('href'),
             details: get('validation-details').open,
         };
     });
     assert.deepEqual(actual, {
         invoice: false, loading: state === 'loading', drop: state !== 'loading',
         error: state === 'error', status: { error: 'fail', loading: 'unknown' }[state] ?? null, summary: null,
-        filled: [], disabled: true, details: false,
+        filled: [], disabled: true, pdfRemoved: true, details: false,
     }, state);
 }
 
-export async function testSelectionChanges(page, xml) {
-    const upload = (data, name) => page.evaluate(([data, name]) => {
+function uploadXml(page, data, name) {
+    return page.evaluate(([data, name]) => {
         const input = document.getElementById('file-input');
         const transfer = new DataTransfer();
         transfer.items.add(new File([data], name, { type: 'application/xml' }));
         input.files = transfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }, [data, name]);
+}
+
+export async function testSelectionChanges(page, xml) {
+    const upload = (data, name) => uploadXml(page, data, name);
     const waitForPass = () => page.waitForFunction(() =>
         document.getElementById('validation-summary').dataset.status === 'pass'
         && !document.getElementById('download-report').disabled);
@@ -91,4 +96,78 @@ export async function testSelectionChanges(page, xml) {
     await cancel();
     await assertCleared(page, 'cancelled');
     console.log('PASS XML display, original download, failed file without CSS, stale read and cancellation.');
+}
+
+export async function testInvoiceDisplay(page, xml) {
+    const show = async (source, name) => {
+        await uploadXml(page, source, name);
+        await page.waitForFunction(name => document.querySelector('#val-filename').textContent === name
+            && !document.querySelector('#download-report').disabled, {}, name);
+    };
+    const text = id => page.$eval('#val-' + id, el => el.innerText);
+    const payable = '<ram:DuePayableAmount>119.00</ram:DuePayableAmount>';
+    const gross = '<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>';
+    const paid = xml.replace(gross, '<ram:RoundingAmount>-0.01</ram:RoundingAmount>' + gross)
+        .replace(payable, '<ram:TotalPrepaidAmount>118.99</ram:TotalPrepaidAmount><ram:DuePayableAmount>0</ram:DuePayableAmount>');
+    await show(paid, 'paid.xml');
+    assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), 'pass');
+    assert.equal(await text('gross'), '119,00 EUR');
+    assert.equal(await text('prepaid'), '118,99 EUR');
+    assert.equal(await text('rounding'), '-0,01 EUR');
+    assert.equal(await text('payable'), '0,00 EUR');
+    assert.equal(await text('payment-terms'), 'Zahlbar innerhalb von 30 Tagen');
+
+    const overpaid = xml.replace('>380<', '>382<').replace(payable,
+        '<ram:TotalPrepaidAmount>1200.00</ram:TotalPrepaidAmount><ram:DuePayableAmount>-1081.00</ram:DuePayableAmount>');
+    await show(overpaid, 'overpaid.xml');
+    assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), 'pass');
+    assert.equal(await text('invoice-type'), 'Provisionsabrechnung (382)');
+    assert.equal(await text('prepaid'), '1.200,00 EUR');
+    assert.equal(await text('payable'), '-1.081,00 EUR');
+    assert.equal(await text('rounding'), 'Nicht angegeben');
+
+    const extended = xml.replace('urn:cen.eu:en16931:2017', 'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended');
+    const terms = '<ram:SpecifiedTradePaymentTerms><ram:Description>Skonto &lt;b&gt;früh&lt;/b&gt;</ram:Description>' +
+        '<ram:ApplicableTradePaymentDiscountTerms><ram:CalculationPercent>2.5</ram:CalculationPercent></ram:ApplicableTradePaymentDiscountTerms>' +
+        '</ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms><ram:Description>Ohne Abzug</ram:Description>' +
+        '<ram:DueDateDateTime><udt:DateTimeString format="102">20261011</udt:DateTimeString></ram:DueDateDateTime>' +
+        '<ram:PartialPaymentAmount>50</ram:PartialPaymentAmount></ram:SpecifiedTradePaymentTerms>' +
+        '<ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime><udt:DateTimeString format="102">20261111</udt:DateTimeString>' +
+        '</ram:DueDateDateTime><ram:PartialPaymentAmount>69</ram:PartialPaymentAmount></ram:SpecifiedTradePaymentTerms>';
+    await show(extended.replace(/<ram:SpecifiedTradePaymentTerms>.*?<\/ram:SpecifiedTradePaymentTerms>/, terms), 'terms.xml');
+    assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), 'pass');
+    assert.deepEqual(await page.$$eval('#val-payment-terms > div', rows =>
+        rows.map(row => Array.from(row.children, el => el.innerText))), [
+        ['Skonto <b>früh</b>', '2,5 % Skonto'], ['Fällig am 11.10.2026 · Teilbetrag 50,00 EUR', 'Ohne Abzug'],
+        ['Fällig am 11.11.2026 · Teilbetrag 69,00 EUR'],
+    ]);
+    assert.equal(await page.$('#val-payment-terms b'), null);
+    const discount = extended.replace(/<ram:SpecifiedTradePaymentTerms>.*?<\/ram:SpecifiedTradePaymentTerms>/,
+        '<ram:SpecifiedTradePaymentTerms><ram:Description>2 Prozent bis 11.09.2026, danach ohne Abzug</ram:Description>' +
+        '<ram:DueDateDateTime><udt:DateTimeString format="102">20260930</udt:DateTimeString></ram:DueDateDateTime>' +
+        '<ram:ApplicableTradePaymentDiscountTerms><ram:BasisDateTime><udt:DateTimeString format="102">20260901</udt:DateTimeString>' +
+        '</ram:BasisDateTime><ram:BasisPeriodMeasure unitCode="DAY">10</ram:BasisPeriodMeasure><ram:CalculationPercent>2.00</ram:CalculationPercent>' +
+        '</ram:ApplicableTradePaymentDiscountTerms></ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms>' +
+        '<ram:ApplicableTradePaymentPenaltyTerms><ram:CalculationPercent>1.99</ram:CalculationPercent></ram:ApplicableTradePaymentPenaltyTerms>' +
+        '</ram:SpecifiedTradePaymentTerms>');
+    await show(discount, 'discount.xml');
+    assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), 'pass');
+    assert.deepEqual(await page.$$eval('#val-payment-terms > div', rows =>
+        rows.map(row => Array.from(row.children, el => el.innerText))), [
+        ['Fällig am 30.09.2026', '2 Prozent bis 11.09.2026, danach ohne Abzug',
+            '2,00 % Skonto · Bezugsdatum 01.09.2026 · Frist 10 Tage'],
+        ['1,99 % Verzugszuschlag'],
+    ]);
+    await show(discount.replace('20260930', '20260230'), 'bad-date.xml');
+    assert.equal(await page.$eval('#val-payment-terms strong', el => el.innerText), 'Ungültiges Fälligkeitsdatum');
+    await show(xml.replace('<ram:DuePayableAmount>', '<ram:DuePayableAmount currencyID="JPY">'), 'mismatch.xml');
+    assert.equal(await text('payable'), 'Ungültiger Betrag');
+    await show(xml.replace(payable, '').replace(gross, '<ram:GrandTotalAmount>9007199254740993.19</ram:GrandTotalAmount>'), 'missing.xml');
+    assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), 'fail');
+    assert.equal(await text('gross'), '9.007.199.254.740.993,19 EUR');
+    assert.equal(await text('payable'), 'Nicht angegeben');
+    assert.equal(await text('prepaid'), 'Nicht angegeben');
+    await show(xml.replace(payable, '<ram:DuePayableAmount>1.23x</ram:DuePayableAmount>'), 'malformed-amount.xml');
+    assert.equal(await text('payable'), 'Ungültiger Betrag');
+    console.log('PASS Browser invoice totals, payment terms, document types, exact and absent values.');
 }
