@@ -7228,13 +7228,14 @@ async function createValidator({ SaxonJS, loadAsset }) {
         disposed = true;
       }
     },
-    async validateXml(input) {
+    async validateXml(input, { onSourceText } = {}) {
       if (disposed) throw new Error("Validator wurde geschlossen.");
       if (busy) throw new Error("Diese Validator-Instanz pr\xFCft bereits eine Datei.");
-      const bytes = typeof input === "string" ? encoder.encode(input) : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-      if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_XML_BYTES) {
+      const source = typeof input === "string" ? encoder.encode(input) : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
+      if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
         throw new Error("XML muss zwischen 1 Byte und 5 MB gro\xDF sein.");
       }
+      const bytes = typeof input === "string" ? source : new Uint8Array(source);
       busy = true;
       let doc, svrl;
       const result = {
@@ -7296,13 +7297,15 @@ async function createValidator({ SaxonJS, loadAsset }) {
           result.status = "invalid";
           return result;
         }
+        const sourceText = doc.toString({ encoding: "utf-8" });
+        onSourceText?.(sourceText);
         result.schematron.stages = [];
         result.customLevels = pack.customLevels || {};
         for (const stage of stages) {
           const transformed = await SaxonJS.transform({
             stylesheetInternal: stage.sef,
             stylesheetBaseURI: base + stage.sefName,
-            sourceText: doc.toString({ encoding: "utf-8" }),
+            sourceText,
             sourceBaseURI: "urn:invoice:input",
             documentPool: stage.documentPool,
             destination: "serialized",

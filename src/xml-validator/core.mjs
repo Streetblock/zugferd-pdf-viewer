@@ -66,14 +66,17 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             if (busy) throw new Error('Prüfung läuft.');
             if (!disposed) { for (const rules of loaded.values()) rules.schema.dispose(); loaded.clear(); disposed = true; }
         },
-        async validateXml(input) {
+        async validateXml(input, { onSourceText } = {}) {
             if (disposed) throw new Error('Validator wurde geschlossen.');
             if (busy) throw new Error('Diese Validator-Instanz prüft bereits eine Datei.');
-            const bytes = typeof input === 'string' ? encoder.encode(input)
+            const source = typeof input === 'string' ? encoder.encode(input)
                 : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-            if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_XML_BYTES) {
+            if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
                 throw new Error('XML muss zwischen 1 Byte und 5 MB groß sein.');
             }
+            // Hash and parse the same snapshot, even if the caller reuses a Buffer
+            // during the first await. Buffer.slice() would still share its memory.
+            const bytes = typeof input === 'string' ? source : new Uint8Array(source);
             busy = true;
             let doc, svrl;
             const result = {
@@ -123,12 +126,16 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     result.status = 'invalid';
                     return result; // Prevent arithmetic/cast failures on schema-invalid data.
                 }
+                // Give the viewer the same serialization used by every Schematron
+                // stage. Keep the invoice itself out of the downloadable report.
+                const sourceText = doc.toString({ encoding: 'utf-8' });
+                onSourceText?.(sourceText);
                 result.schematron.stages = [];
                 result.customLevels = pack.customLevels || {};
                 for (const stage of stages) {
                 const transformed = await SaxonJS.transform({
                     stylesheetInternal: stage.sef, stylesheetBaseURI: base + stage.sefName,
-                    sourceText: doc.toString({ encoding: 'utf-8' }), sourceBaseURI: 'urn:invoice:input',
+                    sourceText, sourceBaseURI: 'urn:invoice:input',
                     documentPool: stage.documentPool,
                     destination: 'serialized', nonInteractive: true
                 }, 'async');

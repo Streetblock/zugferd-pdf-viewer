@@ -38,6 +38,46 @@ test('Original XSD and Schematron run in Node without Java', async t => {
     assert.equal((await active).status, 'valid');
 });
 
+test('Display receives the exact Schematron source without copying the invoice into the report', async t => {
+    const sources = [];
+    const validator = await createCore({
+        SaxonJS: { ...SaxonJS, transform: (options, mode) => {
+            sources.push(options.sourceText);
+            return SaxonJS.transform(options, mode);
+        } },
+        loadAsset: name => readFile(new URL('../rules/' + name, import.meta.url), 'utf8'),
+    });
+    t.after(() => validator.dispose());
+    const input = Buffer.from('\ufeff' + xml.replace('UTF-8', 'UTF-16').replace('TEST-2026-001', 'RE-Müller'), 'utf16le');
+    const displayed = [];
+    const report = await validator.validateXml(input, { onSourceText: text => displayed.push(text) });
+    assert.equal(report.status, 'valid', JSON.stringify(report.issues));
+    assert.equal(displayed.length, 1);
+    assert.match(displayed[0], /RE-Müller/);
+    assert.deepEqual(displayed, sources);
+    assert.equal(Object.hasOwn(report, 'sourceText'), false);
+    assert.equal(report.sourceSha256, createHash('sha256').update(input).digest('hex'));
+});
+
+test('Hash and validation share an immutable snapshot of Buffer, Uint8Array and ArrayBuffer inputs', async t => {
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const offsetBuffer = Buffer.concat([Buffer.from('prefix'), bytes, Buffer.from('suffix')]).subarray(6, 6 + bytes.length);
+    for (const input of [offsetBuffer, new Uint8Array(bytes), new Uint8Array(bytes).buffer]) {
+        const writable = input instanceof ArrayBuffer ? new Uint8Array(input) : input;
+        for (const initiallyValid of [false, true]) {
+            writable[0] = initiallyValid ? bytes[0] : 0x21;
+            const expectedHash = createHash('sha256').update(writable).digest('hex');
+            const pending = validator.validateXml(input);
+            writable[0] = initiallyValid ? 0x21 : bytes[0];
+            const result = await pending;
+            assert.equal(result.sourceSha256, expectedHash);
+            assert.equal(result.status, initiallyValid ? 'valid' : 'invalid');
+            if (!initiallyValid) assert.equal(result.issues[0].stage, 'parse');
+        }
+    }
+});
+
 test('BASIC and EXTENDED select their own complete rule packages', async t => {
     const validator = await createValidator();
     t.after(() => validator.dispose());
