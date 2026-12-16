@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
-import { extractInvoice } from '../src/pdf-validation.mjs';
+import { XmlDocument } from 'libxml2-wasm';
+import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
+import { createValidator } from '../src/xml-validator/node.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
 dom.window.TextEncoder = TextEncoder;
@@ -109,8 +111,66 @@ test('Missing AF/MIME, non-Alternative relation and wrong XML hash cannot pass',
         assert.equal(V.summary(V.applyReport(V.preflight(xml, { isPdf: true }), response, hash)).status, expected);
     }
 });
-test('Original UTF-16 bytes decode correctly', () => {
-    assert.equal(V.decode(new Uint8Array(Buffer.from('\ufeff' + xml.replace('UTF-8', 'UTF-16'), 'utf16le'))), xml.replace('UTF-8', 'UTF-16'));
+test('Display and XML validation agree on original bytes, ignoring declarations in comments and PIs', async t => {
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const invoice = xml.replace('TEST-2026-001', 'RE-Müller');
+    const body = invoice.slice(invoice.indexOf('?>') + 2);
+    const utf16 = invoice.replace('UTF-8', 'UTF-16');
+    const samples = [
+        Buffer.from('<?xml version="1.0"?>\n<!-- <?xml version="1.0" encoding="ISO-8859-1"?> -->' + body),
+        Buffer.from('<!-- <?xml version="1.0" encoding="ISO-8859-1"?> -->' + body),
+        Buffer.from('<?xml-stylesheet encoding="ISO-8859-1"?>' + body),
+        Buffer.from('<!-- <!DOCTYPE fake> <!ENTITY fake "unused"> -->' + body),
+        Buffer.from('\ufeff' + invoice),
+        Buffer.from('\ufeff' + utf16, 'utf16le'),
+        Buffer.from('\ufeff' + utf16, 'utf16le').swap16(),
+        Buffer.from(invoice.replace('UTF-8', 'UTF-16LE'), 'utf16le'),
+        Buffer.from(invoice.replace('UTF-8', 'UTF-16BE'), 'utf16le').swap16(),
+        Buffer.from('<?xml version="1.0"' + ' '.repeat(240) + "encoding = 'ISO-8859-1'?>" + body, 'latin1'),
+        Buffer.from(invoice.replace('UTF-8', 'windows-1252'), 'latin1'),
+    ];
+    for (const bytes of samples) {
+        const content = V.decode(bytes);
+        assert.ok(content.endsWith(body));
+        assert.ok(!content.startsWith('\ufeff'));
+        const displayed = new dom.window.InvoiceXMLParser(content).parse().invoiceNumber;
+        const doc = XmlDocument.fromBuffer(bytes);
+        try {
+            assert.equal(displayed, 'RE-Müller');
+            assert.equal(displayed, doc.get('//*[local-name()="ExchangedDocument"]/*[local-name()="ID"]').content);
+        } finally { doc.dispose(); }
+        const result = { ...V.preflight(content), xmlSha256: await sha256(bytes) };
+        V.applyXmlReport(result, await validator.validateXml(bytes));
+        assert.equal(V.summary(result).status, 'pass', JSON.stringify(result.issues));
+    }
+});
+test('Ambiguous byte signatures, invalid UTF-8 and browser-specific character substitutions fail closed', () => {
+    for (const bytes of [
+        Buffer.from('\ufeff' + xml.replace('UTF-8', 'ISO-8859-1')),
+        Buffer.from('\ufeff' + xml, 'utf16le'),
+        Buffer.from('\ufeff' + xml.replace('UTF-8', 'UTF-16BE'), 'utf16le'),
+        Buffer.from(xml.replace('UTF-8', 'UTF-16')),
+        Buffer.from([0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0]),
+        Buffer.from([0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]),
+        Buffer.from(xml.replace('TEST-2026-001', 'Müller'), 'latin1'),
+        Buffer.from(xml.replace('UTF-8', 'US-ASCII').replace('TEST-2026-001', 'Müller'), 'latin1'),
+        Buffer.from(xml.replace('UTF-8', 'ISO-8859-1').replace('TEST-2026-001', '\x80'), 'latin1'),
+    ]) assert.throws(() => V.decode(bytes));
+});
+test('DTD and entity declarations remain forbidden outside comments, processing instructions and CDATA', () => {
+    const comment = '<!-- <!DOCTYPE fake> <!ENTITY fake "unused"> -->';
+    const pi = '<?test <!DOCTYPE fake> ?>';
+    assert.equal(V.preflight(xml.replace('?>', '?>' + comment + pi)).profileId, profile);
+    assert.equal(V.parse('<x><![CDATA[<!DOCTYPE fake> <!ENTITY fake>]]></x>').documentElement.textContent,
+        '<!DOCTYPE fake> <!ENTITY fake>');
+    for (const declaration of ['<!DOCTYPE x>', '<!DOCTYPE x [<!ENTITY x "test">]>',
+        '<!DOCTYPE x SYSTEM "file:///never-read">', '<!ENTITY x "test">']) {
+        assert.throws(() => V.parse(comment + pi + declaration + '<x/>'), /DTD/);
+    }
+    for (const bad of ['<!-- <!DOCTYPE x><x/>', '<?test <!DOCTYPE x><x/>', '<x><![CDATA[<!ENTITY foo></x>']) {
+        assert.throws(() => V.parse(bad), /wohlgeformt/);
+    }
 });
 test('Multiple invoice attachments fail closed and PDF resources are destroyed', async () => {
     let destroyed = false;

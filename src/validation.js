@@ -7,21 +7,68 @@ window.InvoiceValidation = (() => {
     const text = node => node?.textContent?.trim() || '';
     const check = (id, status, title, detail) => ({ id, status, title, detail });
 
+    function declaredEncoding(xml) {
+        // Only the XML declaration at the very start can specify an encoding.
+        // In particular, <?xml-stylesheet ...?> and comments are ordinary content.
+        if (!/^<\?xml[ \t\r\n]/.test(xml)) return '';
+        const end = xml.indexOf('?>');
+        if (end < 0) throw new Error('Unvollständige XML-Deklaration.');
+        return xml.slice(0, end).match(/[ \t\r\n]encoding[ \t\r\n]*=[ \t\r\n]*(["'])([A-Za-z][A-Za-z0-9._-]*)\1/)?.[2].toLowerCase() || '';
+    }
+
     function decode(bytes) {
         if (typeof bytes === 'string') return bytes;
-        let encoding = 'utf-8';
-        if ((bytes[0] === 255 && bytes[1] === 254) || (bytes[0] === 60 && bytes[1] === 0)) encoding = 'utf-16le';
-        else if ((bytes[0] === 254 && bytes[1] === 255) || (bytes[0] === 0 && bytes[1] === 60)) encoding = 'utf-16be';
-        else {
-            const header = new TextDecoder('ascii').decode(bytes.slice(0, 200));
-            encoding = header.match(/<\?xml[^>]*encoding\s*=\s*["']([^"']+)/i)?.[1] || encoding;
+        if (!ArrayBuffer.isView(bytes)) bytes = new Uint8Array(bytes);
+        const [a, b, c, d] = bytes.subarray(0, 4);
+        if ((a === 0 && b === 0 && (c === 0xfe && d === 0xff || c === 0 && d === 0x3c)) ||
+            ((a === 0xff && b === 0xfe || a === 0x3c && b === 0) && c === 0 && d === 0)) {
+            throw new Error('UTF-32 wird für die XML-Anzeige nicht unterstützt.');
+        }
+        let signature;
+        if (a === 0xff && b === 0xfe || a === 0x3c && b === 0) signature = 'utf-16le';
+        else if (a === 0xfe && b === 0xff || a === 0 && b === 0x3c) signature = 'utf-16be';
+        else if (a === 0xef && b === 0xbb && c === 0xbf) signature = 'utf-8';
+        if (signature) {
+            const xml = new TextDecoder(signature, { fatal: true }).decode(bytes);
+            const declared = declaredEncoding(xml);
+            if (declared && declared !== signature && !(declared === 'utf-16' && signature.startsWith('utf-16'))
+                && !(declared === 'utf8' && signature === 'utf-8')) {
+                throw new Error('XML-Kodierung widerspricht der Byte-Signatur.');
+            }
+            return xml;
+        }
+
+        // The declaration itself is ASCII in all remaining supported encodings.
+        const end = a === 0x3c && b === 0x3f ? bytes.indexOf(0x3e) : -1;
+        const header = end < 0 ? '' : new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end + 1));
+        const encoding = declaredEncoding(header) || 'utf-8';
+        if (!/^(?:utf-?8|(?:us-)?ascii|latin1|iso-?8859-(?:[1-9]|1[013-6])|windows-125[0-8])$/.test(encoding)) {
+            throw new Error('Nicht unterstützte XML-Kodierung: ' + encoding);
+        }
+        // WHATWG TextDecoder maps ASCII and some ISO names to Windows code
+        // pages. Never display characters that libxml2 would interpret differently.
+        if (encoding.endsWith('ascii') && bytes.some(byte => byte >= 0x80) ||
+            /^(?:latin1|iso-?8859-(?:1|9|11))$/.test(encoding) && bytes.some(byte => byte >= 0x80 && byte <= 0x9f)) {
+            throw new Error('XML-Kodierung kann nicht eindeutig angezeigt werden.');
         }
         return new TextDecoder(encoding, { fatal: true }).decode(bytes);
     }
 
+    const literalEnds = { '<!--': '-->', '<![CDATA[': ']]>', '<?': '?>' };
     function parse(xml) {
-        if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XML mit DTD oder Entitäten wird nicht verarbeitet.');
+        // Reject declarations before DOMParser can process them. Skip literal
+        // text using the actual terminator of each comment, CDATA section or PI.
+        const markup = /<!--|<!\[CDATA\[|<\?|<!DOCTYPE|<!ENTITY/g;
+        let token;
+        while ((token = markup.exec(xml))) {
+            const terminator = literalEnds[token[0]];
+            if (!terminator) throw new Error('XML mit DTD oder Entitäten wird nicht verarbeitet.');
+            const end = xml.indexOf(terminator, markup.lastIndex);
+            if (end < 0) throw new Error('XML ist nicht wohlgeformt.');
+            markup.lastIndex = end + terminator.length;
+        }
         const doc = new DOMParser().parseFromString(xml, 'application/xml');
+        if (doc.doctype) throw new Error('XML mit DTD oder Entitäten wird nicht verarbeitet.');
         if (doc.querySelector('parsererror')) throw new Error('XML ist nicht wohlgeformt.');
         return doc;
     }
