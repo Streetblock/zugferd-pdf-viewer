@@ -229,6 +229,31 @@ test('Successful basis checks never certify the PDF/A container', async () => {
     assert.match(V.summary(result).label, /PDF-Basisprüfungen bestanden.*PDF\/A offen/);
 });
 
+test('A PDF/A-4f declaration leaves compliance open without applying PDF/A-3 rules', async () => {
+    // Identification only. This synthetic PDF is not proof of PDF/A-4f compliance.
+    const xmp = xmpFor().replace('pdfaid:part="3"', 'pdfaid:part="4" pdfaid:rev="2020"')
+        .replace('pdfaid:conformance="B"', 'pdfaid:conformance="F"');
+    const pdf = makePdf(xml, { xmp });
+    const data = await extractInvoice(pdf, adapter);
+    assert.equal(status(data, 'pdf'), 'unknown');
+    assert.equal(data.pdfReport.pdfA.profile, '4f');
+    assert.equal(data.pdfReport.pdfA.status, 'unsupported');
+    assert.deepEqual(data.pdfReport.pdfA.rules, []);
+    assert.equal(data.pdfReport.status, 'partial');
+    assert.ok(data.pdfReport.issues.some(i => i.rule === 'PDF-A-UNSUPPORTED' && i.severity === 'warning'));
+    const result = { ...V.preflight(xml, { isPdf: true }), sourceSha256: await sha256(pdf), xmlSha256: await sha256(data.bytes) };
+    V.applyPdfReport(result, data.pdfReport);
+    V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid',
+        xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 1 }, issues: [] });
+    assert.equal(V.summary(result).status, 'unknown');
+    assert.match(V.summary(result).label, /PDF\/A-4f.*nicht unterstützt/);
+    const broken = await extractInvoice(makePdf(xml, { xmp, missingAF: true }), adapter);
+    assert.equal(broken.pdfReport.status, 'invalid');
+    assert.equal(status(broken, 'embedding'), 'fail');
+    const wrongPart = await extractInvoice(makePdf(xml, { xmp: xmp.replace('conformance="F"', 'conformance="E"') }), adapter);
+    assert.equal(status(wrongPart, 'metadata'), 'fail');
+});
+
 test('A proven PDF/A file error remains after successful XML validation', async () => {
     const input = Buffer.concat([makePdf(xml), Buffer.from('trailing data')]);
     const data = await extractInvoice(input, adapter);

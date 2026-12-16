@@ -171,7 +171,10 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             };
             report.metadata.part = one(PDFA, 'part');
             report.metadata.conformance = one(PDFA, 'conformance');
-            if (report.metadata.part !== '3' || !['A', 'B', 'U'].includes(report.metadata.conformance)) add('metadata', 'XMP-PDFA-ID', 'Die XMP-Kennung bezeichnet kein PDF/A-3a, PDF/A-3b oder PDF/A-3u.');
+            const { part, conformance } = report.metadata;
+            if (!(part === '3' && ['A', 'B', 'U'].includes(conformance)) && !(part === '4' && conformance === 'F')) {
+                add('metadata', 'XMP-PDFA-ID', 'Die XMP-Kennung bezeichnet kein PDF/A-3a, PDF/A-3b, PDF/A-3u oder PDF/A-4f.');
+            }
             const namespaces = [FX, ZF, ZF_HISTORICAL].filter(ns => ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel'].some(key => values(xmp, ns, key).length));
             if (namespaces.length !== 1) add('metadata', 'XMP-FORMAT', 'Keine eindeutigen unterstützten Factur-X-/ZUGFeRD-2-Metadaten erkannt.', 'warning');
             else {
@@ -198,9 +201,17 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
     const { part, conformance } = report.metadata;
-    const pdfAProfile = part === '3' && ['A', 'B', 'U'].includes(conformance) ? `3${conformance.toLowerCase()}` : null;
-    const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
-    const pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile: pdfAProfile });
+    // BR-HYBRID-02 permits 4f. A declaration is not proof of conformity, and
+    // applying the PDF/A-3 rules to PDF 2.0 would produce spurious failures.
+    let pdfA;
+    if (part === '4' && conformance === 'F') {
+        pdfA = { profile: '4f', coverage: 'none', status: 'unsupported', rules: [] };
+        add('pdf', 'PDF-A-UNSUPPORTED', 'Die Prüfung von PDF/A-4f wird noch nicht unterstützt.', 'warning');
+    } else {
+        const profile = part === '3' && ['A', 'B', 'U'].includes(conformance) ? `3${conformance.toLowerCase()}` : null;
+        const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
+        pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile });
+    }
     report.pdfA = pdfA;
     for (const rule of pdfA.rules) {
         if (rule.status === 'fail') add('pdf', rule.id, rule.detail, 'error', rule.location);
@@ -208,7 +219,8 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     const applicableRules = pdfA.rules.filter(rule => rule.status !== 'not-applicable');
     const passedRules = applicableRules.filter(rule => rule.status === 'pass').length;
     const failedRules = applicableRules.filter(rule => rule.status === 'fail').length;
-    const pdfADetail = failedRules
+    const pdfADetail = pdfA.status === 'unsupported' ? 'PDF/A-4f ist angegeben. Die Prüfung dieses Profils wird noch nicht unterstützt.'
+        : failedRules
         ? `${failedRules} ${failedRules === 1 ? 'Prüfregel' : 'Prüfregeln'} verletzt. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.`
         : `${passedRules} von ${applicableRules.length} anwendbaren Prüfregeln bestanden. Die Vollprüfung bleibt offen.`;
     const status = stage => report.issues.some(i => i.stage === stage && i.severity === 'error') ? 'fail'
@@ -217,7 +229,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         check('embedding', status('embedding'), 'XML-Einbettung (Basisprüfungen)', `Datei: ${filename}; Beziehung: ${file.relationship?.value || 'fehlt'}. Dateiverweise, Dokumentzuordnung, MIME-Type und exakte XML-Bytes untersucht. Vollständige versionsabhängige Formatregeln bleiben offen.`),
         check('metadata', status('metadata'), 'Metadaten (Basisprüfungen)', `PDF/A-Kennung: ${report.metadata.part || '?'}${report.metadata.conformance || '?'}; Profil: ${report.metadata.ConformanceLevel || '?'}. Kennungen und XML-Abgleich sind kein PDF/A-Konformitätsnachweis.`),
         check('pdf', pdfA.status === 'invalid' ? 'fail' : 'unknown',
-            pdfAProfile ? `PDF/A-${pdfAProfile}-Konformität` : 'PDF/A-3-Konformität', pdfADetail)
+            pdfA.profile ? `PDF/A-${pdfA.profile}-Konformität` : 'PDF/A-3-Konformität', pdfADetail)
     ];
     if (report.issues.some(i => i.severity === 'error')) report.status = 'invalid';
     return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report };
