@@ -14,6 +14,7 @@ const FX = 'urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#';
 const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:1p0#';
 const ZF_HISTORICAL = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
 const XRECHNUNG_30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(name);
 const check = (id, status, title, detail) => ({ id, status, title, detail });
 function values(doc, ns, name) {
     const found = [];
@@ -30,12 +31,77 @@ function values(doc, ns, name) {
     return found;
 }
 
+function requireUniqueStream(file, distinct) {
+    if (distinct > 1) throw new Error('Widersprüchliche XML-Streams hinter den Dateiverweisen: keine eindeutige Rechnungsquelle.');
+    if (!distinct || file.embeddedFiles.some(entry => !entry.stream?.bytes)) {
+        throw new Error('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
+    }
+}
+
+async function selectInvoice(evidence, parseXml, decodeXml) {
+    const namedFiles = new Set();
+    const xmlFiles = new Set();
+    for (const { key, fileId } of evidence.nameTreeEntries ?? []) {
+        if (/\.xml$/i.test(string(key))) xmlFiles.add(fileId);
+        if (!invoiceName(string(key))) continue;
+        if (!fileId) throw new Error('Ein Rechnungsverweis im Namensbaum ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
+        namedFiles.add(fileId);
+    }
+    const hashes = new Map();
+    let selected;
+    for (const file of evidence.files) {
+        const filename = string(file.unicodeFilename) || string(file.filename);
+        const recognized = namedFiles.has(file.id) || invoiceName(filename) || invoiceName(string(file.filename));
+        const xmlName = xmlFiles.has(file.id) || [filename, string(file.filename)].some(name => /\.xml$/i.test(name));
+        // A Filespec can point to different content through F, UF or platform-specific keys.
+        // Inspect every distinct payload until we can rule out a second invoice or prove a conflict.
+        const streams = new Map();
+        for (const entry of file.embeddedFiles) {
+            const bytes = entry.stream?.bytes;
+            const xmlType = /(?:\/|\+)xml$/i.test(entry.stream?.subtype?.value ?? '');
+            if (!bytes) {
+                if (xmlName || xmlType) throw new Error('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
+                continue;
+            }
+            if (!hashes.has(bytes)) hashes.set(bytes, await sha256(bytes));
+            const hash = hashes.get(bytes);
+            streams.set(hash, { bytes, xmlType: xmlType || streams.get(hash)?.xmlType });
+        }
+        if (recognized || (xmlName && !streams.size)) requireUniqueStream(file, streams.size);
+        for (const [xmlSha256, { bytes, xmlType }] of streams) {
+            let content, doc;
+            try {
+                content = decodeXml(bytes);
+                doc = parseXml(content);
+            } catch (error) {
+                if (recognized) throw error;
+                // Unsupported encodings must not make another potential invoice disappear.
+                // Ordinary non-XML attachments (including plain text) are still allowed.
+                if (xmlName || xmlType || /^\s*<\?xml\s/.test(new TextDecoder().decode(bytes.subarray(0, 64)))) {
+                    throw new Error('Ein weiterer XML-Anhang ist nicht sicher lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.', { cause: error });
+                }
+                continue;
+            }
+            if (!recognized) {
+                if (doc.documentElement.localName !== 'CrossIndustryInvoice' || doc.documentElement.namespaceURI !== CII) continue;
+                requireUniqueStream(file, streams.size);
+            }
+            if (selected) throw new Error('Mehrere mögliche Rechnungs-XML-Anhänge gefunden. Keine eindeutige Datenquelle; Prüfung abgebrochen.');
+            selected = { filename, bytes, content, file, doc, xmlSha256 };
+        }
+    }
+    if (!selected) throw new Error('Kein lesbarer Rechnungs-XML-Anhang gefunden. Die PDF-Einbettung konnte nicht geprüft werden.');
+    return { selected, hashes };
+}
+
 export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs } = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('PDF muss zwischen 1 Byte und 20 MB groß sein.');
     if (!parseXml || !decodeXml || !profileOf) throw new Error('XML-Parseradapter für die PDF-Prüfung fehlt.');
+    // Keep a private snapshot across awaits. PDF.js can transfer its own copy to a worker.
+    const source = new Uint8Array(bytes);
     pdfjs ||= await loadPdfRuntime();
-    const sourceSha256 = await sha256(bytes);
-    const task = openPdfDocument(pdfjs, new Uint8Array(bytes));
+    const sourceSha256 = await sha256(source);
+    const task = openPdfDocument(pdfjs, source.slice());
     let evidence, fileInspection;
     try {
         const document = await task.promise;
@@ -47,25 +113,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         }
     } finally { await task.destroy(); }
     if (evidence.version !== 1) throw new Error('Nicht unterstützte PDF-Prüfschnittstelle.');
-    const candidates = [];
-    for (const file of evidence.files) {
-        const filename = string(file.unicodeFilename) || string(file.filename);
-        const recognizedName = /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(filename);
-        const readable = file.embeddedFiles.filter(e => e.stream?.bytes);
-        if (!readable.length) continue;
-        const hashes = await Promise.all(readable.map(e => sha256(e.stream.bytes)));
-        const content = (() => { try { return decodeXml(readable[0].stream.bytes); } catch (error) { if (recognizedName) throw error; return ''; } })();
-        let doc;
-        try { doc = parseXml(content); } catch (error) { if (recognizedName) throw error; continue; }
-        if (!recognizedName && !(doc.documentElement.localName === 'CrossIndustryInvoice' && doc.documentElement.namespaceURI === CII)) continue;
-        if (new Set(hashes).size !== 1) throw new Error('Widersprüchliche XML-Streams hinter den Dateiverweisen F/UF: keine eindeutige Rechnungsquelle.');
-        // Do not silently choose a readable alternate when one mapping is broken.
-        if (readable.length !== file.embeddedFiles.length) throw new Error('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
-        candidates.push({ filename, bytes: readable[0].stream.bytes, content, file, doc, xmlSha256: hashes[0] });
-    }
-    if (!candidates.length) throw new Error('Kein lesbarer Rechnungs-XML-Anhang gefunden. Die PDF-Einbettung konnte nicht geprüft werden.');
-    if (candidates.length !== 1) throw new Error('Mehrere mögliche Rechnungs-XML-Anhänge gefunden. Keine eindeutige Datenquelle; Prüfung abgebrochen.');
-    const selected = candidates[0];
+    const { selected, hashes } = await selectInvoice(evidence, parseXml, decodeXml);
     const { file, filename, doc } = selected;
     const report = { engine: `Streetblock PDF.js ${pdfjs.version} (${pdfjs.build})`, sourceSha256, xmlSha256: selected.xmlSha256,
         checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
@@ -95,7 +143,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         const streams = [];
         for (const entry of item.embeddedFiles) streams.push({ key: entry.key, ref: entry.stream?.ref,
             type: entry.stream?.type, subtype: entry.stream?.subtype, byteLength: entry.stream?.bytes?.length ?? null,
-            sha256: entry.stream?.bytes ? await sha256(entry.stream.bytes) : null });
+            sha256: hashes.get(entry.stream?.bytes) ?? null });
         report.files.push({ ...item, embeddedFiles: streams });
     }
     report.nameTreeEntries = evidence.nameTreeEntries;
@@ -138,6 +186,12 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
                 }[report.profile];
                 if (!expected) add('metadata', 'XMP-PROFILE-UNSUPPORTED', 'Der XMP-Profilabgleich wird für dieses XML-Profil noch nicht unterstützt.', 'warning');
                 else if (report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', `Der XMP-Profilwert entspricht nicht dem für dieses XML-Profil vorgeschriebenen Wert „${expected}“.`);
+                // Factur-X 1.09.2 § 6.2. Reference profiles and legacy ZUGFeRD have separate naming rules.
+                if (expected && ns === FX && report.metadata.Version === '1.0'
+                    && (profileId === 'urn:cen.eu:en16931:2017' || profileId.includes('urn:factur-x.eu:1p0:'))) {
+                    if (filename !== 'factur-x.xml') add('embedding', 'PDF-INVOICE-FILENAME', 'Der Rechnungsanhang muss im Factur-X-Standardprofil factur-x.xml heißen.');
+                    if (report.metadata.DocumentFileName !== 'factur-x.xml') add('metadata', 'XMP-INVOICE-FILENAME', 'Im Factur-X-Standardprofil muss DocumentFileName factur-x.xml lauten.');
+                }
                 const versions = ns !== FX ? ['2p0', '2.0'] : [isXRechnung ? '3.0' : '1.0'];
                 if (!versions.includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese XMP-Formatversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
             }
@@ -146,7 +200,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     const { part, conformance } = report.metadata;
     const pdfAProfile = part === '3' && ['A', 'B', 'U'].includes(conformance) ? `3${conformance.toLowerCase()}` : null;
     const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
-    const pdfA = assessPdfAFile(bytes, { inspection: fileInspection, xmpDocument, xmpSerialization, profile: pdfAProfile });
+    const pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile: pdfAProfile });
     report.pdfA = pdfA;
     for (const rule of pdfA.rules) {
         if (rule.status === 'fail') add('pdf', rule.id, rule.detail, 'error', rule.location);

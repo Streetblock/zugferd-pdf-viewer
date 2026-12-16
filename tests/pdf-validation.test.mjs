@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
-import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
+import { extractInvoice, loadPdfRuntime, sha256 } from '../src/pdf-validation.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
@@ -143,6 +143,72 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
 for (const options of [{ duplicate: true }, { conflicting: true }]) test('Reject ambiguous XML source: ' + JSON.stringify(options), async () => {
     await assert.rejects(extractInvoice(makePdf(xml, options), adapter), /Mehrere|Widersprüchliche/);
 });
+
+test('Hash, extracted invoice and file checks use the same snapshot even if the caller reuses the buffer', async () => {
+    const pdfjs = await loadPdfRuntime();
+    const original = makePdf(xml);
+    const replacement = makePdf(xml.replace('TEST-2026-001', 'TEST-2026-002'));
+    for (const params of [adapter, { ...adapter, pdfjs }]) {
+        const input = Buffer.from(original);
+        const pending = extractInvoice(input, params);
+        input.set(replacement);
+        input[0] = 0;
+        const data = await pending;
+        assert.equal(data.pdfReport.sourceSha256, await sha256(original));
+        assert.equal(data.content, xml);
+        assert.equal(data.pdfReport.pdfA.rules.find(rule => rule.id === '6.1.2-1').status, 'pass');
+    }
+});
+
+function withSupplement({ refs, filename = 'readme.txt', unicode = filename, key = 'readme.txt', mime = 'application#2fxml', payload = xml.replace('TEST-2026-001', 'TEST-2026-002') }) {
+    const bytes = Buffer.from(payload);
+    return appendPdfRevision(makePdf(xml, { extraMime: 'text#2fplain' }), new Map([
+        [7, `<< /Names [(factur-x.xml) 4 0 R (${key}) 8 0 R] >>`],
+        [8, `<< /Type /Filespec /F (${filename}) /UF (${unicode}) /AFRelationship /Supplement /EF << ${refs} >> >>`],
+        [10, `<< /Type /EmbeddedFile /Subtype /${mime} /Length ${bytes.length} >>\nstream\n${bytes.toString('latin1')}\nendstream`],
+    ]));
+}
+
+test('A supplementary Filespec cannot hide a second CII behind a different EF mapping', async () => {
+    for (const refs of ['/F 9 0 R /UF 10 0 R', '/F 10 0 R /UF 9 0 R', '/F 9 0 R /DOS 10 0 R', '/F 9 0 R /Mac 10 0 R', '/F 9 0 R /Unix 10 0 R']) {
+        await assert.rejects(extractInvoice(withSupplement({ refs }), adapter), /Widersprüchliche XML-Streams/, refs);
+    }
+    await assert.rejects(extractInvoice(withSupplement({ refs: '/F 10 0 R /UF 10 0 R' }), adapter), /Mehrere mögliche/);
+    await assert.rejects(extractInvoice(withSupplement({ refs: '/F 10 0 R /UF null' }), adapter), /nicht lesbar/);
+});
+
+test('A possible XML invoice with an unsupported encoding cannot be silently ignored', async () => {
+    for (const encoding of ['cp1252', 'koi8-r', 'Shift_JIS']) {
+        const payload = xml.replace('UTF-8', encoding).replace('TEST-2026-001', 'TEST-2026-002');
+        for (const mime of ['application#2fxml', 'text#2fplain']) {
+            const pdf = withSupplement({ refs: '/F 10 0 R /UF 10 0 R', payload, mime });
+            await assert.rejects(extractInvoice(pdf, adapter), /nicht eindeutig|Mehrere mögliche/);
+        }
+    }
+});
+
+test('An unreadable second invoice is recognized by either filename or its name tree key', async () => {
+    for (const options of [
+        { filename: 'factur-x.xml', unicode: 'readme.txt', refs: '/F null' },
+        { unicode: 'XRECHNUNG.XML', refs: '/UF null' },
+        { key: 'zugferd-invoice.xml', refs: '' },
+        { key: 'other.xml', refs: '/F null' },
+    ]) {
+        await assert.rejects(extractInvoice(withSupplement(options), adapter), /nicht lesbar/);
+    }
+    const unresolved = appendPdfRevision(makePdf(xml), [[7, '<< /Names [(factur-x.xml) 4 0 R (xrechnung.xml) null] >>']]);
+    await assert.rejects(extractInvoice(unresolved, adapter), /Namensbaum ist nicht lesbar/);
+});
+
+test('Different supplementary streams without invoice content remain separate from the invoice', async () => {
+    const data = await extractInvoice(withSupplement({ refs: '/F 9 0 R /UF 10 0 R', payload: '<delivery-note/>' }), adapter);
+    assert.equal(data.content, xml);
+    assert.equal(status(data, 'embedding'), 'pass');
+    const [first, second] = data.pdfReport.files.find(file => file.filename.value === 'readme.txt').embeddedFiles;
+    assert.equal(first.sha256, await sha256(Buffer.from('Supplement')));
+    assert.equal(second.sha256, await sha256(Buffer.from('<delivery-note/>')));
+});
+
 test('PDF findings persist after successful XML validation and reports cannot be rebound', async () => {
     const input = makePdf(xml, { missingAF: true });
     const data = await extractInvoice(input, adapter);
@@ -193,6 +259,33 @@ function renameInvoiceAttachment(pdf, filename) {
         [7, `<< /Names [(${filename}) 4 0 R] >>`],
     ]);
 }
+
+test('Current Factur-X profiles require the exact invoice filename even when XMP agrees', async () => {
+    for (const [profile, id, filename] of [
+        ['MINIMUM', 'urn:factur-x.eu:1p0:minimum', 'other.xml'],
+        ['BASIC WL', 'urn:factur-x.eu:1p0:basicwl', 'other.xml'],
+        ['BASIC', 'urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic', 'zugferd-invoice.xml'],
+        ['EN 16931', 'urn:cen.eu:en16931:2017', 'FACTUR-X.XML'],
+        ['EN16931', 'urn:cen.eu:en16931:2017', 'wrong.xml'],
+        ['EXTENDED', 'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended', 'xrechnung.xml'],
+    ]) {
+        const xmp = xmpFor(profile).replace('factur-x.xml', filename);
+        const source = xml.replace('urn:cen.eu:en16931:2017', id);
+        const data = await extractInvoice(renameInvoiceAttachment(makePdf(source, { xmp }), filename), adapter);
+        assert.equal(status(data, 'metadata'), 'fail', profile);
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-INVOICE-FILENAME'), profile);
+        if (profile === 'EN16931') assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-PROFILE'));
+        assert.equal(status(data, 'embedding'), 'fail', profile);
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'), profile);
+    }
+});
+
+test('An unknown Factur-X version is not judged by current naming rules', async () => {
+    const xmp = xmpFor().replace('factur-x.xml', 'other.xml').replace('fx:Version="1.0"', 'fx:Version="9.9"');
+    const data = await extractInvoice(renameInvoiceAttachment(makePdf(xml, { xmp }), 'other.xml'), adapter);
+    assert.equal(status(data, 'metadata'), 'unknown');
+    assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'));
+});
 
 for (const namespaceVersion of ['1p0', '2p0']) test(`Legacy ZUGFeRD XMP namespace ${namespaceVersion} is recognized`, async () => {
     const namespace = `urn:zugferd:pdfa:CrossIndustryDocument:invoice:${namespaceVersion}#`;
