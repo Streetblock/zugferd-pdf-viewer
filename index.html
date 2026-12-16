@@ -6,55 +6,51 @@
     <title>ZUGFeRD Viewer · EN 16931 prüfen</title>
     <meta name="description" content="Browserbasierter ZUGFeRD-Viewer zum Auslesen von PDF/A-3-Rechnungen direkt aus dem eingebetteten XML-Anhang.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Cpath d='M18 14h18l10 10v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23ffffff'/%3E%3Cpath d='M36 14v10h10' fill='none' stroke='%231e293b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 31h16M24 39h16M24 47h12' stroke='%231e293b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="src/validation.js" defer></script>
     <script src="src/lib.js" defer></script>
     <script src="vendor/SaxonJS2.rt.js" defer></script>
     <script src="app.js" defer></script>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-start p-2 md:p-4 overflow-auto">
-    <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden flex flex-col">
-        <div class="bg-slate-800 text-white px-4 py-3 md:px-6 md:py-4 flex justify-between items-center">
+<body>
+    <div class="viewer">
+        <div class="header">
             <div>
-                <h1 class="text-2xl font-bold flex items-center gap-2">
-                    <span class="material-icons-outlined">description</span>
+                <h1>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/></svg>
                     ZUGFeRD Viewer
                 </h1>
-                <p class="text-slate-400 text-sm mt-1">XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) prüfen</p>
+                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) prüfen</p>
             </div>
-            <div id="status-badge" class="hidden px-3 py-1 rounded-full text-xs font-semibold bg-gray-600">
-                Warte auf Datei...
-            </div>
+            <div id="status-badge" hidden></div>
         </div>
 
-        <div class="p-4 md:p-5">
+        <div class="content">
             <div class="validation-intro">
                 <p id="validator-status" role="status">XSD und Schematron für BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) direkt im Browser. PDF-Einbettung und Metadaten werden lokal auf Basisanforderungen geprüft. Die PDF/A-3-Vollprüfung bleibt offen.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
                 <button id="new-file" type="button" class="viewer-button">Datei auswählen</button>
             </div>
-            <div id="drop-zone" class="border-4 border-dashed border-gray-300 rounded-xl p-6 md:p-8 text-center transition-all cursor-pointer hover:border-gray-400 hover:bg-gray-50 group">
-                <input type="file" id="file-input" class="hidden" accept=".pdf,.xml,application/pdf,application/xml,text/xml">
-                <span class="material-icons-outlined text-6xl text-gray-300 group-hover:text-blue-500 mb-4 transition-colors">cloud_upload</span>
-                <h3 class="text-xl font-semibold text-gray-700">PDF oder Rechnungs-XML hier ablegen</h3>
-                <p class="text-gray-500 mt-2">oder klicken, um eine ZUGFeRD-Rechnung auszuwählen</p>
+            <div id="drop-zone">
+                <input type="file" id="file-input" hidden accept=".pdf,.xml,application/pdf,application/xml,text/xml">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18H6a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 9a4.5 4.5 0 0 1-.5 9H17 M12 21V10 M8 14l4-4 4 4"/></svg>
+                <h3>PDF oder Rechnungs-XML hier ablegen</h3>
+                <p class="muted">oder klicken, um eine ZUGFeRD-Rechnung auszuwählen</p>
             </div>
 
-            <div id="loader" class="hidden flex flex-col items-center justify-center py-8">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-                <p class="mt-4 text-gray-600">Lese Rechnungsdatei …</p>
+            <div id="loader" hidden role="status">
+                <div class="spinner"></div>
+                <p>Lese Rechnungsdatei …</p>
             </div>
 
-            <div id="error-box" class="hidden mt-4 bg-red-50 border-l-4 border-red-500 p-4 rounded shadow-sm">
-                <div class="flex items-center">
-                    <span class="material-icons-outlined text-red-500 mr-2">error</span>
-                    <p class="text-red-700 font-medium" id="error-text">Fehler beim Lesen der Datei.</p>
+            <div id="error-box" hidden role="alert">
+                <div>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6 M12 16v.2"/></svg>
+                    <p id="error-text"></p>
                 </div>
             </div>
 
-            <div id="invoice-view" class="hidden mt-4 space-y-4 md:space-y-5 animate-fade-in">
+            <div id="invoice-view" hidden>
                 <section id="validation-panel" class="validation-panel" aria-labelledby="validation-title">
                     <details id="validation-details">
                     <summary class="validation-toggle">
@@ -69,104 +65,104 @@
                     <p class="validation-caption">Alle Rechnungswerte unten stammen aus dem maßgeblichen XML-Datensatz.</p>
                     </details>
                     <div class="validation-actions">
-                        <button id="download-report" type="button" class="viewer-button">Prüfbericht (JSON)</button>
-                        <button id="download-xml" type="button" class="viewer-button">Original-XML</button>
+                        <button id="download-report" disabled type="button" class="viewer-button">Prüfbericht (JSON)</button>
+                        <button id="download-xml" disabled type="button" class="viewer-button">Original-XML</button>
                     </div>
                 </section>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-                    <div class="bg-blue-50 p-3 md:p-4 rounded-lg border border-blue-100">
-                        <p class="text-blue-600 text-xs font-bold uppercase">Rechnungsnummer</p>
-                        <p class="text-xl font-bold text-gray-800 mt-1" id="val-inv-number">-</p>
-                        <p class="mt-2 text-xs text-gray-500">
-                            <span class="font-semibold">Rechnungsart:</span>
+                <div class="grid highlights">
+                    <div class="card number">
+                        <p class="card-title">Rechnungsnummer</p>
+                        <p class="highlight-value" id="val-inv-number">-</p>
+                        <p class="muted invoice-type">
+                            <span class="field-label">Rechnungsart:</span>
                             <span id="val-invoice-type">-</span>
                         </p>
                     </div>
-                    <div class="bg-green-50 p-3 md:p-4 rounded-lg border border-green-100">
-                        <p class="text-green-600 text-xs font-bold uppercase">Gesamtbetrag</p>
-                        <p class="text-xl font-bold text-gray-800 mt-1" id="val-total">-</p>
+                    <div class="card total">
+                        <p class="card-title">Gesamtbetrag</p>
+                        <p class="highlight-value" id="val-total">-</p>
                     </div>
-                    <div class="bg-purple-50 p-3 md:p-4 rounded-lg border border-purple-100">
-                        <p class="text-purple-600 text-xs font-bold uppercase">Rechnungsdatum</p>
-                        <p class="text-xl font-bold text-gray-800 mt-1" id="val-date">-</p>
+                    <div class="card date">
+                        <p class="card-title">Rechnungsdatum</p>
+                        <p class="highlight-value" id="val-date">-</p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 border-t border-gray-200 pt-4 md:pt-5">
+                <div class="grid parties divided">
                     <div>
-                        <h4 class="font-bold text-gray-700 mb-3 flex items-center gap-2">
-                            <span class="material-icons-outlined text-sm">storefront</span> Verkäufer (Lieferant)
+                        <h4>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v11h16V10 M2 10l2-7h16l2 7a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 M9 21v-6h6v6"/></svg> Verkäufer (Lieferant)
                         </h4>
-                        <div id="val-seller" class="text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-100 h-full">-</div>
+                        <div id="val-seller" class="party">-</div>
                     </div>
                     <div>
-                        <h4 class="font-bold text-gray-700 mb-3 flex items-center gap-2">
-                            <span class="material-icons-outlined text-sm">person</span> Käufer (Empfänger)
+                        <h4>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4 21v-2a8 6 0 0 1 16 0v2z"/></svg> Käufer (Empfänger)
                         </h4>
-                        <div id="val-buyer" class="text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-100 h-full">-</div>
+                        <div id="val-buyer" class="party">-</div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 border-t border-gray-200 pt-4 md:pt-5">
-                    <div class="bg-slate-50 p-4 md:p-5 rounded-xl border border-slate-100">
-                        <h4 class="font-bold text-gray-700 mb-3 md:mb-4 flex items-center gap-2">
-                            <span class="material-icons-outlined text-sm">badge</span> Verkäuferdetails
+                <div class="grid party-details divided">
+                    <div class="panel">
+                        <h4>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v15H3z M9 3h6v4H9z M8 10a2 2 0 1 0 .1 0 M5 17q3-4 6 0 M14 11h4 M14 15h4"/></svg> Verkäuferdetails
                         </h4>
-                        <div id="val-seller-details" class="space-y-4 text-sm"></div>
+                        <div id="val-seller-details" class="fields"></div>
                     </div>
 
-                    <div class="bg-slate-50 p-4 md:p-5 rounded-xl border border-slate-100">
-                        <h4 class="font-bold text-gray-700 mb-3 md:mb-4 flex items-center gap-2">
-                            <span class="material-icons-outlined text-sm">badge</span> Käuferdetails
+                    <div class="panel">
+                        <h4>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v15H3z M9 3h6v4H9z M8 10a2 2 0 1 0 .1 0 M5 17q3-4 6 0 M14 11h4 M14 15h4"/></svg> Käuferdetails
                         </h4>
-                        <div id="val-buyer-details" class="space-y-4 text-sm"></div>
+                        <div id="val-buyer-details" class="fields"></div>
                     </div>
                 </div>
 
-                <div class="bg-slate-50 p-4 md:p-5 rounded-xl border border-slate-100">
-                    <h4 class="font-bold text-gray-700 mb-3 md:mb-4 flex items-center gap-2">
-                        <span class="material-icons-outlined text-sm">bookmark</span> Referenzen
+                <div class="panel">
+                    <h4>
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg> Referenzen
                     </h4>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-sm">
-                        <div class="rounded-lg border border-slate-200 bg-white p-3">
-                            <p class="text-xs font-bold uppercase text-gray-400 mb-1">Bestell-/Buyer-Reference</p>
-                            <p id="val-buyer-reference" class="font-mono text-gray-800 break-all">-</p>
+                    <div class="grid references">
+                        <div class="reference">
+                            <p class="field-label">Bestell-/Buyer-Reference</p>
+                            <p id="val-buyer-reference" class="mono">-</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-4">
-                    <div class="bg-amber-50 p-3 md:p-4 rounded-lg border border-amber-100">
-                        <p class="text-amber-600 text-xs font-bold uppercase">Zahlung</p>
-                        <div class="mt-2 space-y-1 text-sm text-gray-700">
-                            <p><span class="font-semibold">Zahlungsart:</span> <span id="val-payment-means">-</span></p>
-                            <p><span class="font-semibold">Fällig:</span> <span id="val-due-date">-</span></p>
+                <div class="grid amounts">
+                    <div class="card payment">
+                        <p class="card-title">Zahlung</p>
+                        <div class="values">
+                            <p><span class="field-label">Zahlungsart:</span> <span id="val-payment-means">-</span></p>
+                            <p><span class="field-label">Fällig:</span> <span id="val-due-date">-</span></p>
                         </div>
                     </div>
-                    <div class="bg-cyan-50 p-3 md:p-4 rounded-lg border border-cyan-100">
-                        <p class="text-cyan-600 text-xs font-bold uppercase">Bankdaten</p>
-                        <div class="mt-2 space-y-1 text-sm text-gray-700">
-                            <p><span class="font-semibold">IBAN:</span> <span id="val-iban">-</span></p>
-                            <p><span class="font-semibold">BIC:</span> <span id="val-bic">-</span></p>
+                    <div class="card bank">
+                        <p class="card-title">Bankdaten</p>
+                        <div class="values">
+                            <p><span class="field-label">IBAN:</span> <span id="val-iban">-</span></p>
+                            <p><span class="field-label">BIC:</span> <span id="val-bic">-</span></p>
                         </div>
                     </div>
-                    <div class="bg-rose-50 p-3 md:p-4 rounded-lg border border-rose-100">
-                        <p class="text-rose-600 text-xs font-bold uppercase">Steuer & Positionen</p>
-                        <div class="mt-2 space-y-1 text-sm text-gray-700">
-                            <p><span class="font-semibold">Netto:</span> <span id="val-net-amount">-</span></p>
-                            <p><span class="font-semibold">Steuer:</span> <span id="val-tax-amount">-</span></p>
-                            <p><span class="font-semibold">Positionen:</span> <span id="val-line-count">-</span></p>
+                    <div class="card tax">
+                        <p class="card-title">Steuer & Positionen</p>
+                        <div class="values">
+                            <p><span class="field-label">Netto:</span> <span id="val-net-amount">-</span></p>
+                            <p><span class="field-label">Steuer:</span> <span id="val-tax-amount">-</span></p>
+                            <p><span class="field-label">Positionen:</span> <span id="val-line-count">-</span></p>
                         </div>
                     </div>
                 </div>
 
-                <div class="mt-4 pt-4 border-t border-gray-200">
-                    <p class="text-xs text-gray-400">Gefundene XML Datei: <span id="val-filename" class="font-mono text-gray-600"></span></p>
+                <div class="divided filename">
+                    <p class="muted">Gefundene XML Datei: <span id="val-filename" class="mono"></span></p>
                 </div>
             </div>
         </div>
 
-        <div class="bg-gray-100 p-4 text-center text-xs text-gray-500 border-t border-gray-200">
+        <div class="footer">
             <a href="https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html" target="_blank" rel="noopener noreferrer">BMF: E-Rechnung</a> ·
             <a href="https://github.com/ZUGFeRD/mustangproject" target="_blank" rel="noopener noreferrer">Mustangproject</a> · PDF.js
         </div>

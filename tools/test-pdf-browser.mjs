@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createServer } from '../server.mjs';
+import { assertCleared, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
@@ -247,14 +248,22 @@ try {
     await page.setRequestInterception(true);
     page.on('request', request => {
         urls.push({ url: request.url(), method: request.method() });
-        if (request.url().startsWith(base) || request.url().startsWith('data:') || request.url().startsWith('blob:')) request.continue();
+        if (request.url().startsWith(base + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:')) request.continue();
         else request.abort();
     });
     await page.goto(base);
     await page.evaluate(() => {
-        const original = URL.createObjectURL;
-        URL.createObjectURL = blob => { window.testDownload = blob; return original(blob); };
+        // Capture the downloadable payload without writing into the user's Downloads folder.
+        const click = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+            if (this.hasAttribute('download')) {
+                window.testDownload = fetch(this.href).then(response => response.blob());
+                return;
+            }
+            return click.call(this);
+        };
     });
+    await testSelectionChanges(page, xml);
     for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
         const file = new URL(name, artifactDir); await writeFile(file, bytes);
         await (await page.$('#file-input')).uploadFile(fileURLToPath(file));
@@ -264,7 +273,7 @@ try {
         assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), overall, name);
         assert.equal(await page.$eval('#validation-details', el => el.open), false, name);
         await page.click('#download-report');
-        const report = await page.evaluate(async () => JSON.parse(await window.testDownload.text()));
+        const report = await page.evaluate(async () => JSON.parse(await (await window.testDownload).text()));
         assert.equal(report.sourceSha256, hash, name);
         assert.equal(report.xmlValidation.status, 'valid', name);
         assert.equal(report.xmlSha256, await sha256(new TextEncoder().encode(xml)), name);
@@ -372,7 +381,7 @@ try {
     await writeFile(duplicate, makePdf(xml, { duplicate: true }));
     await (await page.$('#file-input')).uploadFile(fileURLToPath(duplicate));
     await page.waitForFunction(() => document.querySelector('#error-text').textContent.includes('Mehrere'), { timeout: 20000 });
-    assert.equal(await page.$eval('#download-report', el => el.disabled), true);
+    await assertCleared(page, 'error');
     const standaloneCases = [
         ...pdfaCases.map(([name, bytes]) => ({ name, bytes })),
         ...makePdfaStructureCases(xml),
@@ -438,7 +447,7 @@ try {
     for (const name of ['90ms-RKSJ-H', 'Adobe-Japan1-UCS2']) {
         assert.ok(urls.some(r => r.url === `${base}/vendor/pdfjs/cmaps/${name}.bcmap`), name);
     }
-    assert.ok(!urls.some(r => /cdnjs.*pdf/.test(r.url)));
+    assert.deepEqual(urls.filter(({ url }) => !url.startsWith(base + '/') && !/^(data|blob):/.test(url)), []);
     assert.ok(!urls.some(r => r.method === 'POST'));
     assert.deepEqual(errors, []);
     console.log('PASS ambiguous upload rejected; local worker; no Java/upload requests; no page errors.');

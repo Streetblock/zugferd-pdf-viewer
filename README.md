@@ -22,7 +22,9 @@ HTTPS bereitstellen. `file://` wird für die Prüfung nicht unterstützt.
 Die Dateiauswahl liest Rechnungen lokal. Der normale Server liefert nur Dateien;
 `/api/validate` ist deaktiviert. Die XML-Engine lädt ausschließlich mitgelieferte
 Regeln und Codelisten. PDF.js und sein Worker werden lokal mitgeliefert.
-Styling, Icons und optionale QR-Bibliotheken stammen von externen Quellen.
+Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
+Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
+Links im Fußbereich öffnen sich erst nach einem Klick.
 
 ## Prüfumfang und Grenzen
 
@@ -78,6 +80,19 @@ PDF-Bild und XML werden nicht inhaltlich abgeglichen. Echtheit von Kennungen,
 steuerliche Sachverhalte und Archivprozesse werden nicht bestätigt. Downloads
 und SHA-256 sind kein revisionssicheres Archiv.
 
+Bei Dateiwechsel, Abbruch oder Lesefehler entfernt der Viewer die bisherigen
+Rechnungsdaten und Prüfmeldungen und sperrt die Downloads. Auch ohne Stylesheet
+bleibt die alte Rechnung ausgeblendet. Verspätete Ergebnisse früherer
+Dateiauswahlen können die aktuelle Anzeige nicht überschreiben.
+
+Für die Schematron-Prüfung und die zugehörige Anzeige verwendet der Viewer
+dieselbe UTF-8-Serialisierung des von libxml2 eingelesenen Dokuments. Bei
+fehlender Profilunterstützung oder abgebrochener Prüfung kann er weiterhin
+lesbare Daten ohne positives Prüfurteil anzeigen. Für die Vorprüfung wird nur
+die tatsächliche XML-Deklaration ausgewertet. Widersprüchliche Byte-Signaturen
+und nicht sicher unterstützte Kodierungen führen zum Abbruch. Prüfsummen und
+XML-Download beziehen sich auf die Originalbytes.
+
 Maximal 5 MiB XML pro Prüfung, 20 MiB Originaldatei im Viewer. DTD/Entitäten
 werden abgelehnt und externe XML-Ressourcen sind deaktiviert. Die erste
 Browserversion läuft im Hauptthread; große Dateien können die Oberfläche kurz
@@ -115,6 +130,10 @@ Browser, auf HTTP-Loopback oder HTTPS:
 
 Die API akzeptiert `Uint8Array`/Node `Buffer`, `ArrayBuffer` und UTF-8-Text.
 Originalbytes sind insbesondere für UTF-16 und andere Kodierungen vorzuziehen.
+Der Prüfkern kopiert veränderliche Eingaben vor dem ersten asynchronen Schritt.
+Der optionale Callback `validateXml(input, { onSourceText })` erhält nach
+erfolgreicher XSD-Prüfung die für Schematron verwendete XML-Zeichenfolge.
+Sie ist kein Bestandteil des zurückgegebenen Berichts.
 `createValidator({ assetBaseUrl })` erlaubt im Browser einen anderen Ablageort
 der Regeln; die URL bezeichnet jetzt den gemeinsamen Ordner `rules/` mit den
 Unterordnern `basic/`, `en16931/`, `extended/`, `xrechnung/`.
@@ -190,8 +209,10 @@ Der [Stand der Vollprüfung und die Prioritäten](docs/zugferd-vollpruefung.md)
 dokumentieren den Abgleich mit den offiziellen Regeln und die noch offenen
 Prüfschritte.
 
-Die Baseline des PDF-Zweigs läuft zusätzlich mit `npm test`. Der bestehende
-Browser-Test prüft die synthetischen PDF-Fixtures in Chromium.
+Die Baseline des PDF-Zweigs läuft zusätzlich mit `npm test`. Der Browser-Test
+prüft die synthetischen PDF-Fixtures in Chromium sowie Dateiwechsel, Abbruch,
+Fehler bei deaktiviertem CSS, verzögerte Dateizugriffe und die XML-Anzeige.
+Er fängt die Downloads im Speicher ab und schlägt bei externen Anfragen fehl.
 
 ```sh
 npm run test:pdf-browser -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE"
@@ -387,21 +408,25 @@ Herkunft, Fork-Commit, SHA-256-Dateihashes und Buildvariante stehen in
 [`vendor/pdfjs/manifest.json`](vendor/pdfjs/manifest.json). Apache-Lizenz und
 Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build wird für Browser
 und Node verwendet.
-Tailwind und die Google-Icon-Schrift werden weiterhin extern geladen; der
-PDF-/XML-Prüfpfad benötigt sie nicht. Browser-Tests blockieren externe Anfragen.
 
 Die drei getrennten Prüfzeilen bedeuten:
 
 - **XML-Einbettung (Basisprüfungen):** eindeutige Rechnungsquelle, F-/UF-Verweise,
   Streamtyp, XML-MIME-Type und Dokument-AF. Exakte XML-Bytes und Original-PDF
-  werden gehasht. Unterschiedliche XML-Streams oder mehrere Rechnungen führen
-  zum Abbruch. Source/Data-Beziehungen und Parser-Reparaturen bleiben offen.
+  werden gehasht. Die Auswahl berücksichtigt alle vom Parser gelieferten
+  EF-Verweise und die Namensbaumeinträge. Mehrere Rechnungen, widersprüchliche
+  Rechnungsstreams und nicht sicher lesbare weitere XML-Kandidaten führen
+  zum Abbruch. Eindeutig erkannte Factur-X-1.0-Standardprofile benötigen
+  `factur-x.xml` in Dateiverweis und XMP. Source/Data-Beziehungen und
+  Parser-Reparaturen bleiben offen.
 - **Metadaten (Basisprüfungen):** wohlgeformtes XMP ohne DTD/Entitäten, PDF/A-3-
   Kennung sowie Dateiname/Profil im Abgleich mit dem tatsächlichen XML. Erkannt
   werden Factur-X-1.0- und ältere ZUGFeRD-Namensräume sowie XRechnung 3.0 CII
   mit Factur-X-Namensraum, Version `3.0` und `xrechnung.xml`. Unbekannte
-  Varianten bleiben offen. Mehrere ZUGFeRD-Ausgaben verwenden dieselben
-  Kennungen.
+  Varianten bleiben offen. Die optionale PDF/A-4f-Kennung nach BR-HYBRID-02
+  wird als `unsupported` gemeldet. Die Bewertung des PDF-Containers bleibt
+  offen. Einbettungs- und XML-Fehler werden weiterhin separat ausgewiesen.
+  Mehrere ZUGFeRD-Ausgaben verwenden dieselben Kennungen.
 - **PDF/A-3-Konformität:** Die Dateiregeln prüfen Header an Byte 0,
   Binärkommentar, Datei-ID, den verbotenen Trailer-Eintrag /Encrypt und zusätzliche
   Daten nach dem letzten erkennbaren EOF. Der Bericht enthält die Regelnummern
