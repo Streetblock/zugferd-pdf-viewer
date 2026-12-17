@@ -2,7 +2,7 @@
 // no new dependency is added to the viewer.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createServer } from '../server.mjs';
@@ -48,9 +48,11 @@ import { makePdfaJpxAlphaCases, makePdfaJpxAlphaFixture } from '../tests/pdfa-jp
 import { makePdfaJpxCodestreamCases, makePdfaJpxCodestreamFixture } from '../tests/pdfa-jpx-codestream-cases.mjs';
 import { makePdfaJpxOpenEndedCases, makePdfaJpxOpenEndedFixture } from '../tests/pdfa-jpx-open-ended-cases.mjs';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
-const fork = process.argv[2];
-const executablePath = process.argv[3] || process.env.PDFJS_TEST_BROWSER;
-if (!fork || !executablePath) throw new Error('Usage: node tools/test-pdf-browser.mjs PDFJS_CHECKOUT CHROME_EXECUTABLE');
+const [fork, browserPath, option, snapshotPath] = process.argv.slice(2);
+const executablePath = browserPath || process.env.PDFJS_TEST_BROWSER;
+if (!fork || !executablePath || (option && (option !== '--snapshot' || !snapshotPath)) || process.argv.length > 6) {
+    throw new Error('Usage: node tools/test-pdf-browser.mjs PDFJS_CHECKOUT CHROME_EXECUTABLE [--snapshot OUTPUT.jsonl]');
+}
 const require = createRequire(import.meta.url);
 const { default: puppeteer } = await import(pathToFileURL(require.resolve('puppeteer', { paths: [path.resolve(fork)] })).href);
 const root = new URL('../', import.meta.url);
@@ -446,14 +448,32 @@ try {
         ...makePdfaJpxCodestreamCases(xml),
         ...makePdfaJpxOpenEndedCases(xml),
     ];
-    for (const { name, bytes, comparisonProfile = '3b' } of standaloneCases) {
+    const snapshot = snapshotPath && await open(snapshotPath, 'wx');
+    let count = 0;
+    async function compare({ name, file, bytes, comparisonProfile = '3b' }) {
+        const label = name ?? file;
         const inBrowser = await page.evaluate(async (input, profile) => {
             const { validatePdfA } = await import('/src/pdfa-validation.mjs');
-            return validatePdfA(new Uint8Array(input), { profile });
-        }, Array.from(bytes), comparisonProfile);
-        assert.deepEqual(inBrowser, await validatePdfA(bytes, { profile: comparisonProfile }), name);
+            return validatePdfA(Uint8Array.from(atob(input), c => c.charCodeAt(0)), { profile });
+        }, Buffer.from(bytes).toString('base64'), comparisonProfile);
+        assert.deepEqual(inBrowser, await validatePdfA(bytes, { profile: comparisonProfile }), label);
+        if (snapshot) {
+            assert.equal(inBrowser.sourceSha256, await sha256(bytes), label);
+            await snapshot.writeFile(JSON.stringify({ name: label, report: inBrowser }) + '\n');
+        }
+        count++;
     }
-    console.log(`PASS Browser and Node agree on ${standaloneCases.length} standalone PDF/A cases.`);
+    try {
+        for (const entry of standaloneCases) await compare(entry);
+        console.log(`PASS Browser and Node agree on ${standaloneCases.length} standalone PDF/A cases.`);
+        if (snapshot) {
+            const { snapshotInputs } = await import('./pdfa-snapshot.mjs');
+            for await (const entry of snapshotInputs()) await compare(entry);
+            console.log(`PASS Snapshot includes ${count} PDF/A reports including reference and invoice PDFs.`);
+        }
+    } finally {
+        await snapshot?.close();
+    }
     assert.ok(urls.some(r => r.url === base + '/vendor/pdfjs/pdf.worker.mjs'));
     for (const name of ['90ms-RKSJ-H', 'Adobe-Japan1-UCS2']) {
         assert.ok(urls.some(r => r.url === `${base}/vendor/pdfjs/cmaps/${name}.bcmap`), name);

@@ -243,6 +243,33 @@ mit installiertem Puppeteer. Alternativ genügt ein Verzeichnis mit
 PDF.js-Dateien. Der Lauf wurde mit Node.js 24.22.3, Chromium 158.0.8127.36
 und Puppeteer 25.10.0 auf Basis von `a3d83b2` geprüft.
 
+### Vollständige PDF/A-Berichte vor und nach einem Umbau vergleichen
+
+Für den Vergleich müssen beide [FeRD-Archive](#ferd-regression-mit-originalmustern)
+vorliegen. Im Viewer vor dem Umbau die Referenzdateien erzeugen und den
+ersten Lauf abschließen. Für den zweiten Lauf nur den zu prüfenden Code oder
+PDF.js-Build wechseln. Testdaten, Testskript und Laufzeitversionen beibehalten.
+
+```sh
+node tools/prepare-pdfa-3u-reference.mjs
+npm run test:pdf-browser -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  --snapshot .test-artifacts/vorher.jsonl
+
+# Nach dem Umbau
+npm run test:pdf-browser -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  --snapshot .test-artifacts/nachher.jsonl
+cmp .test-artifacts/vorher.jsonl .test-artifacts/nachher.jsonl
+```
+
+Jeder Lauf vergleicht zuerst den vollständigen Bericht aus Chromium mit
+dem aus Node. Pro Fall schreibt er den Namen und das Ergebnis von
+`validatePdfA` samt SHA-256 der Eingabe, Regelstatus, Fundstellen, Begründungen
+und Zählern in eine Zeile. Zu den regulären Browserfällen kommen die
+PDF/A-3u-Referenzen und die Original-PDFs beider Archive hinzu. Für die
+Originale ist die jeweils deklarierte PDF/A-Stufe im Test festgelegt.
+Die Berichte bleiben lokal. Das Skript überschreibt keine vorhandene Datei.
+Nur Dateien aus erfolgreich abgeschlossenen Läufen vergleichen.
+
 ### PDF/A-3u mit veraPDF abgleichen
 
 Der optionale Entwicklertest nutzt dieselbe Chromium- und Puppeteer-Einrichtung
