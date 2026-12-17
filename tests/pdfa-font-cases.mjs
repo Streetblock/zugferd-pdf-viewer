@@ -156,7 +156,8 @@ export function makePdfaFontFixture(xml, {
         const fontFile = simpleProgram ? ` /${simpleProgram.key} 13 0 R` : '';
         entries.set(9, `<< /Type /Font /Subtype /${simpleSubtype} /BaseFont /PdfaTest${encoding} `
             + `/FirstChar ${simpleCode} /LastChar ${simpleCode} /Widths [600] /FontDescriptor 11 0 R` + toUnicode + ' >>');
-        entries.set(11, `<< /Type /FontDescriptor /FontName /PdfaTest /Flags ${simpleFlags} /FontBBox [0 0 520 700] `
+        const flags = simpleFlags === null ? '' : ' /Flags ' + simpleFlags;
+        entries.set(11, `<< /Type /FontDescriptor /FontName /PdfaTest${flags} /FontBBox [0 0 520 700] `
             + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80' + fontFile + ' >>');
         if (simpleProgram) entries.set(13, stream(simpleProgram.bytes, simpleProgram.lengths, compressed));
         if (unicodeCMap) entries.set(15, stream(unicodeCMap, unicodeDictionary, compressed));
@@ -537,7 +538,8 @@ export function makePdfaNativeFontCases(xml) {
         }), 'fail', 'pass'],
         ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
         ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'unknown', 'unknown'],
-        ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'unknown', 'unknown'],
+        ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'pass', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-2': 'pass' }],
         ['native-ttf-explicit-forbidden.pdf', ttf(null, { unicodeCMap: unicode('<41> <FEFF>') }), 'pass', 'fail', invalidEncoding],
         ['native-ttf-declared-differences-coverage.pdf', ttf(null, {
             simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /B] >>',
@@ -648,13 +650,74 @@ export function makePdfaTrueTypeCases(xml) {
         }, 'not-applicable', 'pass'],
         ['ToUnicode A cannot supply a missing B glyph', { simpleEncoding: dictionary('65 /B') }, 'pass', 'fail'],
         ['post supplies A when the Windows cmap lacks A', { simpleProgram: program({ missingA: true }) }, 'pass', 'pass'],
-        ['an unsupported Windows cmap leaves the glyph open', { simpleProgram: program({ format: 0 }) }, 'pass', 'unknown'],
+        ['Windows format 0 can establish glyph presence', {
+            simpleProgram: program({ format: 0, mappings: [[65, 1]] }),
+        }, 'pass', 'pass'],
     ];
     return cases.map(([name, options, encoding, glyph]) => ({
         name, bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, unicodeCMap, ...options }),
         expect: { '6.2.11.6-2': encoding, ...(glyph && { '6.2.11.4.1-2': glyph }),
             [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' },
     }));
+}
+
+// Reproduce the flag and glyph-index discrepancies from the extended veraPDF
+// comparison. These inputs also include the corresponding accepted controls.
+export function makePdfaTrueTypeBoundaryCases(xml) {
+    const unicodeCMap = cidToUnicode(bfchar('<41> <0041>'), { codespace: simpleCodespace });
+    const differences = names => `<< /BaseEncoding /WinAnsiEncoding /Differences [${names}] >>`;
+    const encodings = {
+        win: '/WinAnsiEncoding', mac: '/MacRomanEncoding', native: null,
+        diffA: differences('65 /A'), diffB: differences('65 /B'),
+        diffIllegal: differences('65 /PrivateGlyph'), diffApost: differences('65 /A.alt'),
+        diffUniA: differences('65 /uni0041'), diffPrivate: differences('65 /a1'),
+        diffAbsent: '<< /BaseEncoding /WinAnsiEncoding >>', diffEmpty: differences(''),
+        std: '/StandardEncoding', notdefUnused: differences('66 /.notdef'),
+        diffMissingBase: '<< /Differences [] >>', diffNoBaseOrDiff: '<< >>',
+        diffNoNum: differences('/A'), diffIllegalNum: differences('257 /A'),
+        diffSequence: differences('65 /dalethatafpatahatafpatah'),
+    };
+    const cases = [];
+    function add(file, options, expect) {
+        cases.push({ file: 'ttf-' + file + '.pdf', expect,
+            bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options }) });
+    }
+    const implicit = new Set(['diffMissingBase', 'diffNoBaseOrDiff']);
+    const unresolved = new Set(['diffNoNum', 'diffIllegalNum', 'notdefUnused']);
+    const accepted = new Set(['win', 'mac', 'diffA', 'diffB', 'diffAbsent', 'diffEmpty']);
+    for (const [key, simpleEncoding] of Object.entries(encodings)) {
+        const options = { simpleEncoding, unicodeCMap };
+        add('both-flags-' + key, { ...options, simpleFlags: 36 }, {
+            '6.2.11.6-2': 'not-applicable',
+            '6.2.11.6-3': !simpleEncoding ? 'pass' : implicit.has(key) ? 'unknown' : 'fail',
+            '6.2.11.6-4': 'fail', [unicodeCoverageRule]: 'pass',
+        });
+        add('zero-flags-' + key, { ...options, simpleFlags: 0 }, {
+            '6.2.11.6-2': unresolved.has(key) ? 'unknown' : accepted.has(key) ? 'pass' : 'fail',
+            '6.2.11.6-3': 'not-applicable', '6.2.11.6-4': 'not-applicable',
+            ...(key === 'diffB' && { '6.2.11.4.1-2': 'fail' }), [unicodeCoverageRule]: 'pass',
+        });
+    }
+    const programs = [
+        ['outside', [{ mappings: [[65, 3]] }], ['win', 'mac', 'diffEmpty', 'diffA']],
+        ['format0', [{ platform: 3, encoding: 1, format: 0, mappings: [[32, 2], [65, 1], [128, 1]] }],
+            ['diffA', 'diffB', 'diffC']],
+        ['duplicate', [{ missingA: true }, {}], ['diffA', 'diffB', 'diffC']],
+    ];
+    for (const [kind, tables, keys] of programs) {
+        const bytes = withTrueTypeCmaps(trueType, tables);
+        const simpleProgram = { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
+        for (const key of keys) {
+            const simpleEncoding = key === 'diffC' ? differences('65 /C') : encodings[key];
+            const conflict = kind === 'duplicate' && key !== 'diffB';
+            const present = kind === 'format0' && key === 'diffA';
+            add(kind + '-' + key, { simpleEncoding, simpleProgram }, {
+                '6.2.11.4.1-2': conflict ? 'unknown' : present ? 'pass' : 'fail',
+                '6.2.11.6-2': kind === 'outside' ? 'pass' : 'unknown',
+            });
+        }
+    }
+    return cases;
 }
 
 export function makePdfaOriginalGlyphCases(xml) {

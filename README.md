@@ -355,7 +355,7 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 338 Test-PDFs aus zwei unveränderten FeRD-Mustern und
+Der erste Befehl erzeugt 384 Test-PDFs aus zwei unveränderten FeRD-Mustern und
 gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 die expliziten Prüfbefunde der ausgewählten Regeln auf denselben Dateibytes.
@@ -367,6 +367,14 @@ ein Kodierungswörterbuch ohne `/BaseEncoding`. Bei einer weiteren fehlt
 die über `/Differences` ausgewählte Glyphe B. Eine fünfte Datei verbindet
 eine fehlende Basiskodierung mit einem unzulässigen Unicode-Zielwert.
 Die drei Gegenproben verwenden WinAnsi oder MacRoman.
+
+Weitere 46 TrueType-Dateien prüfen unter anderem `/Flags 0` und `/Flags 36`,
+Glyphenindizes außerhalb der Schrift, Windows-Format 0 und doppelte
+`cmap`-Einträge. 35 dieser Dateien hatten zuvor trotz eines veraPDF-Fehlers
+den Status `partial`. Elf Gegenproben sichern die Fälle ab, die veraPDF
+akzeptiert. Das Manifest enthält die vollständige Fehlerliste von veraPDF
+und separat die im Viewer geprüften Einzelregeln. Übereinstimmende
+Ablehnungen können sich in weiteren Einzelbefunden unterscheiden.
 
 Chromium und veraPDF melden denselben Regelfehler, wenn beim synthetischen
 CID-Font die Zuordnung für einen verwendeten Code oder die gesamte ToUnicode-CMap
@@ -626,8 +634,9 @@ Die drei getrennten Prüfzeilen bedeuten:
   Pflichtfelder, definierte Eigenschaften und unterstützte Wertetypen geprüft.
   Die Schriftprüfung folgt Textoperatoren auf Seiten und in erreichbaren
   Form-XObjects. Sie prüft die Einbettung verwendeter Schriftprogramme,
-  das Vorhandensein verwendeter Glyphen, die Kodierung nichtsymbolischer
-  TrueType-Schriften und die Nutzung von .notdef
+  das Vorhandensein verwendeter Glyphen, die Kodierung von TrueType-Schriften,
+  die Zeichensammlungen und Encoding-CMaps von Type-0-Schriften sowie
+  die Nutzung von .notdef
   ([Schriftregeln in veraPDF](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-1)).
   Die Farbprüfung untersucht Output Intents, die Struktur eingebetteter
   ICC-Profile und verwendete Gerätefarbräume
@@ -738,7 +747,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/5d84784016db469157144750c51724817064283a)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/54232f4b65679f87993e0c175bd391d98e35ddf6)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -930,13 +939,25 @@ Unauflösbare Basiskarten und mehrdeutige oder nicht belegbare Kodierungen
 lassen den Befund offen.
 [Lizenz der Adobe-CMaps](vendor/pdfjs/cmaps/LICENSE) ·
 [ISO 32000-1, Abschnitt 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=301)
+
+Bei Type-0-Schriften vergleicht der Worker Registry, Ordering und Supplement
+von CIDFont und Encoding-CMap. Für `Identity-H` und `Identity-V` gilt die
+Ausnahme aus [Regel 6.2.11.3.1-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621131-1).
+Die Bibliothek verwendet die vordefinierten CMaps aus ISO 32000-1:2008,
+Tabellen 118 und 119. Eine zusätzliche CMap wie `UniJIS-UTF32-H` kann
+PDF.js lokal decodieren. Als bloßer Name verletzt sie trotzdem die
+[Einbettungspflicht](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621133-1).
+Für die Basis einer Encoding-CMap in `/UseCMap` prüft der Worker
+[Regel 6.2.11.3.3-3](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621133-3).
+Die Unicode-Zuordnung bleibt ein eigener Befund.
+
 Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten
 [BSD-Lizenz](vendor/pdfjs/ADOBE-GLYPH-LIST.LICENSE).
 Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/5d84784016db469157144750c51724817064283a#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/54232f4b65679f87993e0c175bd391d98e35ddf6#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -960,11 +981,25 @@ meldet der Worker einen Verstoß gegen `6.2.11.8-1`.
 Die Regel `6.2.11.4.1-2` prüft die verwendete Glyphe unabhängig von
 `ToUnicode`. Findet der Worker weder in der unterstützten `cmap` noch
 über den Namen in `post` die ausgewählte Glyphe, meldet er die fehlende
-Abdeckung. Beschädigte oder mehrdeutige Zuordnungen bleiben offen.
+Abdeckung. Ein belegter Index außerhalb des Glyphenbestands ist ein Fehler.
+Bei doppelten Microsoft-Unicode-Einträgen müssen die Tabellen für den
+untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
+können die Glyphenfrage klären. Die für `/Differences` benötigte
+Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
 
-Bei symbolischen TrueType-Schriften ermittelt der Worker die Glyphe aus
-der originalen Symbol- oder Macintosh-`cmap`. Für die Unicode-Prüfung
-braucht jeder verwendete Code eine explizite `ToUnicode`-Zuordnung.
+Bei einfachen TrueType-Schriften entscheidet das Symbolic-Bit in `/Flags`
+über den Prüfpfad. `0` führt zur nichtsymbolischen Prüfung, `36` trotz
+widersprüchlicher Bits zur symbolischen. Fehlende oder unlesbare Flags
+lassen die Einordnung offen. Die [Regeln 6.2.11.6-3 und -4](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-3)
+prüfen die PDF-Kodierung und die Einträge in der eingebetteten `cmap`.
+Bei einer symbolischen Schrift ist eine benannte PDF-Kodierung unzulässig.
+Ein Kodierungswörterbuch ohne auflösbare Basis bleibt hier offen.
+Bei mehreren Einträgen ist Microsoft Symbol (3, 0) erforderlich, auch wenn
+mehrere Einträge denselben Tabellenbereich verwenden. Die Glyphe bestimmt
+der Worker aus der ursprünglichen Symbol- oder Macintosh-Tabelle. Fehlt
+eine nachweisbare Zuordnung, bleibt die Glyphenprüfung offen. Für die
+Unicode-Prüfung braucht jeder Code eine explizite `ToUnicode`-Zuordnung.
+
 Bei eingebetteten Type-1-Schriften liest der Worker den binären
 `eexec`-Abschnitt und prüft, ob ausgewählte Glyphen in `CharStrings`
 definiert sind. Für sichtbare Glyphen verfolgt er die Pfadoperationen,
@@ -980,7 +1015,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/5d84784016db469157144750c51724817064283a#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/54232f4b65679f87993e0c175bd391d98e35ddf6#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.

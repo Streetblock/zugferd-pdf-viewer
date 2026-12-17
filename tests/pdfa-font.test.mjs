@@ -6,7 +6,8 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases,
-    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaTrueTypeCases, makePdfaType1BoundsCases,
+    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases,
+    makePdfaTrueTypeBoundaryCases, makePdfaTrueTypeCases, makePdfaType1BoundsCases,
     makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases, makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases, makePdfaUnicodeCases,
     makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
@@ -167,6 +168,52 @@ test('PDF/A distinguishes simple font Unicode, TrueType encoding and rendered gl
                 assert.equal(report.status, 'invalid');
             }
         });
+    }
+});
+
+test('TrueType flags, duplicate cmaps and original glyph index bounds', async t => {
+    for (const { file, bytes, expect } of makePdfaTrueTypeBoundaryCases(xml)) {
+        await t.test(file, async () => {
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            for (const [id, status] of Object.entries(expect)) {
+                const rule = report.rules.find(item => item.id === id);
+                assert.equal(rule?.status, status, JSON.stringify(rule));
+                if (status === 'fail') assert.match(rule.location, /\/Contents\/Tj$/);
+            }
+            const expected = Object.keys(expect).filter(id => expect[id] === 'fail');
+            assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id).sort(), expected.sort());
+            assert.equal(report.status, expected.length ? 'invalid' : 'partial');
+        });
+    }
+});
+
+test('Unknown TrueType flags stay distinct from zero or contradictory bits', async () => {
+    for (const simpleFlags of [null, '99 0 R', '/Unknown', -1, 0x100000000]) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleFlags, simpleEncoding: '/StandardEncoding' });
+        const report = await validatePdfA(bytes, { profile: '3b' });
+        for (const id of ['6.2.11.6-2', '6.2.11.6-3', '6.2.11.6-4']) {
+            assert.equal(report.rules.find(r => r.id === id).status, 'unknown', id);
+        }
+    }
+});
+
+test('Symbolic TrueType checks apply to invisible text inside forms independently of embedding', async () => {
+    for (const conformance of ['A', 'B', 'U']) {
+        for (const [options, encoding, cmap] of [
+            [{}, 'fail', 'fail'],
+            [{ simpleEncoding: '99 0 R' }, 'unknown', 'fail'],
+            [{ simpleProgram: null }, 'fail', 'not-applicable'],
+            [{ simpleEncoding: null }, 'pass', 'fail'],
+            [{ missingResource: true }, 'unknown', 'unknown'],
+        ]) {
+            const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleFlags: 5, mode: 3,
+                placement: 'form', conformance, ...options });
+            const report = await validatePdfA(bytes, { profile: '3' + conformance.toLowerCase() });
+            for (const [id, expected] of [['6.2.11.6-3', encoding], ['6.2.11.6-4', cmap],
+                ['6.2.11.4.1-1', 'not-applicable'], ['6.2.11.4.1-2', 'not-applicable']]) {
+                assert.equal(report.rules.find(r => r.id === id)?.status, expected, id);
+            }
+        }
     }
 });
 

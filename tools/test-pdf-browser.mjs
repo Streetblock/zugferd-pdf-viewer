@@ -33,7 +33,8 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture, makePdfaNativeFontCases,
-    makePdfaOriginalGlyphCases, makePdfaType1BoundsCases, makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases,
+    makePdfaOriginalGlyphCases, makePdfaTrueTypeBoundaryCases,
+    makePdfaType1BoundsCases, makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases,
     makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases,
 } from '../tests/pdfa-font-cases.mjs';
@@ -98,6 +99,12 @@ const simpleForbidden = encodingCases.find(({ file }) => file === 'encoding-simp
 const cjkCases = makePdfaCjkReferenceCases(xml);
 const cjkFallback = cjkCases.find(({ file }) => file === 'cjk-japan1-named-mixed-width.pdf');
 const cjkForbidden = cjkCases.find(({ file }) => file === 'cjk-explicit-forbidden-overrides-table.pdf');
+const customParent = encodingCases.find(({ file }) => file === 'encoding-cid-three-byte-inherited.pdf');
+const nonstandardName = cjkCases.find(({ file }) => file === 'cjk-japan1-named-four-byte.pdf');
+const boundaryCases = makePdfaTrueTypeBoundaryCases(xml);
+const symbolicEncoding = boundaryCases.find(({ file }) => file === 'ttf-both-flags-win.pdf');
+const symbolicCmap = boundaryCases.find(({ file }) => file === 'ttf-both-flags-native.pdf');
+const outsideGlyph = boundaryCases.find(({ file }) => file === 'ttf-outside-win.pdf');
 const nativeFontCases = makePdfaNativeFontCases(xml);
 const missingTrueTypeBase = nativeFontCases.find(({ file }) => file === 'native-ttf-unicode-cmap.pdf');
 const missingTrueTypeGlyph = nativeFontCases.find(({ file }) => file === 'native-ttf-declared-differences-coverage.pdf');
@@ -126,6 +133,7 @@ const uncertainOtherSubrFor = type1ConditionalOtherSubrCases.find(({ file }) => 
 const exactOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-descending-endpoint.pdf');
 const uncertainOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-for-terminating-step-rounds.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
+    customParent, nonstandardName, symbolicEncoding, symbolicCmap, outsideGlyph,
     missingTrueTypeBase, missingTrueTypeGlyph,
     symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex,
     validType1Bounds, invalidType1Bounds, exactOtherSubrReturn, uncertainOtherSubrBranch, exactOtherSubrRepeat, uncertainOtherSubrRepeat,
@@ -170,6 +178,11 @@ const cases = [
     [inheritedForbidden.file, inheritedForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [simpleForbidden.file, simpleForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [cjkFallback.file, cjkFallback.bytes, 'unknown', 'pass', 'pass'],
+    [customParent.file, customParent.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-3'],
+    [nonstandardName.file, nonstandardName.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-1'],
+    [symbolicEncoding.file, symbolicEncoding.bytes, 'fail', 'pass', 'pass', '6.2.11.6-3'],
+    [symbolicCmap.file, symbolicCmap.bytes, 'fail', 'pass', 'pass', '6.2.11.6-4'],
+    [outsideGlyph.file, outsideGlyph.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
     [cjkForbidden.file, cjkForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [nativeFallback.file, nativeFallback.bytes, 'unknown', 'pass', 'pass'],
     [nativeForbidden.file, nativeForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],

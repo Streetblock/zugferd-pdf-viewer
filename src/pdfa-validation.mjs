@@ -79,9 +79,14 @@ const embeddedFileRules = [
     { id: '6.8-4', clause: '6.8', label: 'Zuordnung eingebetteter Dateien zum Dokument oder einem PDF-Objekt' },
 ];
 const fontRules = [
+    { id: '6.2.11.3.1-1', clause: '6.2.11.3.1', label: 'Übereinstimmung der Zeichensammlungen von CIDFont und CMap' },
+    { id: '6.2.11.3.3-1', clause: '6.2.11.3.3', label: 'Einbettung nicht vordefinierter Encoding-CMaps' },
+    { id: '6.2.11.3.3-3', clause: '6.2.11.3.3', label: 'Zulässige Basis-CMaps für UseCMap' },
     { id: '6.2.11.4.1-1', clause: '6.2.11.4.1', label: 'Einbettung verwendeter Schriftprogramme' },
     { id: '6.2.11.4.1-2', clause: '6.2.11.4.1', label: 'Vorhandensein der verwendeten Glyphen im eingebetteten Schriftprogramm' },
     { id: '6.2.11.6-2', clause: '6.2.11.6', label: 'Kodierung nichtsymbolischer TrueType-Schriften' },
+    { id: '6.2.11.6-3', clause: '6.2.11.6', label: 'Keine PDF-Kodierung für symbolische TrueType-Schriften' },
+    { id: '6.2.11.6-4', clause: '6.2.11.6', label: 'Kodierungstabellen symbolischer TrueType-Schriften' },
     { id: '6.2.11.7.2-1', clause: '6.2.11.7.2', label: 'Unicode-Zuordnung verwendeter Zeichencodes', profiles: ['3a', '3u'] },
     { id: '6.2.11.7.2-2', clause: '6.2.11.7.2', label: 'Zulässige Unicode-Zielwerte verwendeter Zeichencodes', profiles: ['3a', '3u'] },
     { id: '6.2.11.8-1', clause: '6.2.11.8', label: 'Keine Verwendung der Ersatzglyphe .notdef' },

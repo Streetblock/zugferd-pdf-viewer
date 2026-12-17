@@ -1,17 +1,21 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "224271c2fc2d04e2601d2f7bd367c5f580ca7f88",
+  "commit": "9b3048ec2eb1d4be7b8476977cb0960037988c25",
   "build": "generic-legacy",
   "pdfaValidator": {
     "name": "@streetblock/pdfa-validator",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "apiVersion": 1,
     "repository": "https://github.com/Streetblock/pdfa-validator",
-    "commit": "5d84784016db469157144750c51724817064283a",
+    "commit": "54232f4b65679f87993e0c175bd391d98e35ddf6",
     "checks": {
       "type4Calculator": {
         "source": "packages/pdfa-validator/calculator.js",
         "sha256": "8e7254fd5533c7f45ea16947972e03d23cbaa2d117f75a436e9817d87c1bf01d"
+      },
+      "cidSystem": {
+        "source": "packages/pdfa-validator/cid.js",
+        "sha256": "313e0b47dc25c3448b65a2ca79723c0e2139090f66c86562d271f371b2dde9e8"
       },
       "jpxAlpha": {
         "source": "packages/pdfa-validator/jpx.js",
@@ -23,7 +27,7 @@
       },
       "trueType": {
         "source": "packages/pdfa-validator/truetype.js",
-        "sha256": "981709bfac3dd684f32ab19380d44f07fe601956b9076c0bf0a9d545602984fb"
+        "sha256": "7a27205c0026b7224629e1cc4fcb64023fb2d763d8c1f9ff6739e4fdb327f400"
       },
       "type1Geometry": {
         "source": "packages/pdfa-validator/type1_geometry.js",
@@ -40,8 +44,8 @@
     }
   },
   "files": {
-    "pdf.mjs": "ce5b291c3c5fe64ce63ae2545f96f18c9d394ec7a9b786a79639260cfa8fa495",
-    "pdf.worker.mjs": "bd8fb68d6ec606eaa9535d0a02121c26c99be4bcb7538282e84ba1e6522dbb82",
+    "pdf.mjs": "12cfb22a576e15f092b3af61d1bc65524cb6182123cfa05fc6e23e68dbc24f6d",
+    "pdf.worker.mjs": "7ba6cd8f7e678ebce339dd2f3fca9a55686a844ad85b36f4d70f449195645ba3",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",
