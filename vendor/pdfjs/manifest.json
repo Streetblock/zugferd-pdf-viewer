@@ -1,13 +1,13 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "dbc98ae9cfe2f11a5c8042c343ae7e39def266f8",
+  "commit": "315603a1b2a9578a76ae278b74e58852689edd3c",
   "build": "generic-legacy",
   "pdfaValidator": {
     "name": "@streetblock/pdfa-validator",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "apiVersion": 1,
     "repository": "https://github.com/Streetblock/pdfa-validator",
-    "commit": "671b1c6a95a49ca1bab266951abff6e00ec483b3",
+    "commit": "c482e832337ed4a916e2166a0c3f2b56c36d6954",
     "checks": {
       "type4Calculator": {
         "source": "packages/pdfa-validator/calculator.js",
@@ -20,6 +20,10 @@
       "jpxCodestream": {
         "source": "packages/pdfa-validator/jpx_codestream.js",
         "sha256": "355d1f97ca3057acd3df4910c50c7488ebe7b0663485b9012b81aac9ebe989f9"
+      },
+      "trueType": {
+        "source": "packages/pdfa-validator/truetype.js",
+        "sha256": "68130f8e4b8c2602298d808bd52351e050f66b1b4e4761772718958415bf5ff0"
       },
       "type1Geometry": {
         "source": "packages/pdfa-validator/type1_geometry.js",
@@ -36,8 +40,8 @@
     }
   },
   "files": {
-    "pdf.mjs": "2c2b456f11f8b82b6d40686d7a5d5c0bdf8289aa5cf226dd6a98e8489cb2b505",
-    "pdf.worker.mjs": "261967183a961ce80284c320b7c719ad12f8517aa82cdb752cd2baa41f86825a",
+    "pdf.mjs": "66581cadb443cc61b1de69547d41d587d592f270ffad67c97dca39b2ac29bfad",
+    "pdf.worker.mjs": "7966b74ce9b8a80821a9b3e850a8de3e87e281180e046dd35a57166b2da920e5",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",

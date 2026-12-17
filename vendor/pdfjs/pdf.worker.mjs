@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.207
- * pdfjsBuild = dbc98ae9c
+ * pdfjsVersion = 6.4.208
+ * pdfjsBuild = 315603a1b
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67106,10 +67106,7 @@ function readPdfAUnicodeMap(bytes, parent = null, parentName = null) {
   };
 }
 
-;// ./src/core/pdfa_truetype_inspection.js
-
-
-
+;// ./packages/pdfa-validator/truetype.js
 
 
 
@@ -67130,11 +67127,6 @@ function readPdfAUnicodeMap(bytes, parent = null, parentName = null) {
 const MAX_SFNT_TABLES = 256;
 const MAX_CMAP_RECORDS = 256;
 const WINDOWS_SYMBOL_PAGES = new Set([0x00, 0xf0, 0xf1, 0xf2]);
-const macintosh = new TextDecoder("macintosh");
-const macGlyphNames = MacRomanEncoding.slice();
-for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
-  macGlyphNames[code] = name;
-}
 function sfntSignature(bytes) {
   return bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0 || bytes[0] === 0x74 && bytes[1] === 0x72 && bytes[2] === 0x75 && bytes[3] === 0x65;
 }
@@ -67322,7 +67314,7 @@ function readCmap(cmap, nativeEncoding) {
     usesMac
   };
 }
-function readPostGlyphs(post, count) {
+function readPostGlyphs(post, count, standardGlyphNames) {
   if (!post) {
     return new Map();
   }
@@ -67335,13 +67327,21 @@ function readPostGlyphs(post, count) {
   if (version === 0x00030000 && length === 32) {
     return glyphs;
   }
-  if (version === 0x00010000 && length === 32 && count === MacStandardGlyphOrdering.length) {
-    return new Map(MacStandardGlyphOrdering.map((name, gid) => [name, gid]));
+  if (!Array.isArray(standardGlyphNames) || standardGlyphNames.length !== 258) {
+    return null;
+  }
+  for (const name of standardGlyphNames) {
+    if (typeof name !== "string" || !name) {
+      return null;
+    }
+  }
+  if (version === 0x00010000 && length === 32 && count === standardGlyphNames.length) {
+    return new Map(standardGlyphNames.map((name, gid) => [name, gid]));
   }
   if (version !== 0x00020000 || length < 34 + 2 * count || post.getUint16(32) !== count) {
     return null;
   }
-  const standardCount = MacStandardGlyphOrdering.length;
+  const standardCount = standardGlyphNames.length;
   const customNames = [];
   let start = 34 + 2 * count;
   while (start < length && customNames.length + standardCount < 32768) {
@@ -67361,7 +67361,7 @@ function readPostGlyphs(post, count) {
   }
   for (let gid = 0; gid < count; gid++) {
     const index = post.getUint16(34 + gid * 2);
-    const name = index < standardCount ? MacStandardGlyphOrdering[index] : customNames[index - standardCount];
+    const name = index < standardCount ? standardGlyphNames[index] : customNames[index - standardCount];
     if (!name) {
       return null;
     }
@@ -67389,7 +67389,7 @@ function readOriginalTrueType(bytes) {
     count
   };
 }
-function readPdfASymbolicTrueType(bytes) {
+function readSymbolicTrueType(bytes) {
   const source = readOriginalTrueType(bytes);
   const cmap = source?.tables.get("cmap");
   const directory = readCmapDirectory(cmap);
@@ -67420,8 +67420,9 @@ function readPdfASymbolicTrueType(bytes) {
     }
   };
 }
-function readPdfATrueTypeUnicode(bytes, getName, {
-  nativeEncoding = false
+function readTrueTypeMapping(bytes, {
+  nativeEncoding = false,
+  standardGlyphNames
 } = {}) {
   const source = readOriginalTrueType(bytes);
   if (!source) {
@@ -67436,11 +67437,55 @@ function readPdfATrueTypeUnicode(bytes, getName, {
     return null;
   }
   let postGlyphs;
+  return {
+    usesMac: cmap?.usesMac ?? false,
+    glyphIndex(code) {
+      const limit = cmap?.usesMac ? 0xff : 0xffff;
+      if (!Number.isInteger(code) || code < 0 || code > limit) {
+        return null;
+      }
+      const gid = cmap?.lookup(code) ?? 0;
+      return gid < count ? gid : null;
+    },
+    postGlyphIndex(name) {
+      if (postGlyphs === undefined) {
+        postGlyphs = readPostGlyphs(tables.get("post"), count, standardGlyphNames);
+      }
+      if (postGlyphs === null) {
+        return null;
+      }
+      const gid = postGlyphs.get(name);
+      return gid === undefined ? 0 : gid;
+    }
+  };
+}
+
+;// ./src/core/pdfa_truetype_inspection.js
+
+
+
+
+
+const macintosh = new TextDecoder("macintosh");
+const macGlyphNames = MacRomanEncoding.slice();
+for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
+  macGlyphNames[code] = name;
+}
+function readPdfATrueTypeUnicode(bytes, getName, {
+  nativeEncoding = false
+} = {}) {
+  const mapping = readTrueTypeMapping(bytes, {
+    nativeEncoding,
+    standardGlyphNames: MacStandardGlyphOrdering
+  });
+  if (!mapping) {
+    return null;
+  }
   const glyphsUnicode = getGlyphsUnicode();
   return code => {
     if (nativeEncoding) {
-      const gid = cmap.lookup(code);
-      if (gid >= count) {
+      const gid = mapping.glyphIndex(code);
+      if (gid === null) {
         return null;
       }
       return gid && isAdobeGlyphName(macGlyphNames[code]) ? macintosh.decode(Uint8Array.of(code)) : undefined;
@@ -67453,19 +67498,16 @@ function readPdfATrueTypeUnicode(bytes, getName, {
     if (unicode === undefined) {
       return null;
     }
-    const charCode = cmap?.usesMac ? macGlyphNames.indexOf(name) : unicode;
-    const gid = charCode >= 0 ? cmap?.lookup(charCode) : 0;
-    if (gid >= count) {
+    const charCode = mapping.usesMac ? macGlyphNames.indexOf(name) : unicode;
+    const gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
+    if (gid === null) {
       return null;
     }
     if (gid) {
       return String.fromCodePoint(unicode);
     }
-    if (postGlyphs === undefined) {
-      postGlyphs = readPostGlyphs(tables.get("post"), count);
-    }
-    const postGid = postGlyphs?.get(name);
-    if (postGlyphs === null || postGid === null) {
+    const postGid = mapping.postGlyphIndex(name);
+    if (postGid === null) {
       return null;
     }
     return postGid ? String.fromCodePoint(unicode) : undefined;
@@ -71731,7 +71773,7 @@ class PdfAFontInspection {
       length3
     } = source;
     if (info.symbolic) {
-      const cmap = readPdfASymbolicTrueType(bytes);
+      const cmap = readSymbolicTrueType(bytes);
       if (!cmap) {
         return null;
       }
@@ -83365,7 +83407,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.207";
+    const workerVersion = "6.4.208";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

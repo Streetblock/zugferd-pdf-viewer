@@ -728,7 +728,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/671b1c6a95a49ca1bab266951abff6e00ec483b3)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/c482e832337ed4a916e2166a0c3f2b56c36d6954)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -925,9 +925,14 @@ Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten
 Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
-Bei nicht-symbolischen TrueType-Schriften prüft er die ursprünglichen
-Microsoft-Unicode- und Macintosh-Roman-`cmap`-Tabellen sowie die Glyphennamen
-aus `post`. Unsichere Zuordnungen bleiben offen.
+
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/c482e832337ed4a916e2166a0c3f2b56c36d6954#truetype-api-v1)
+liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
+die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
+er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
+und liest bei Bedarf die Glyphennamen aus `post`. PDF.js verbindet diese
+Ergebnisse mit der PDF-Kodierung und der Adobe Glyph List. Unsichere
+Zuordnungen bleiben offen.
 [ISO 32000-1, Abschnitt 9.6.6](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273)
 Bei symbolischen TrueType-Schriften ermittelt der Worker die Glyphe aus
 der originalen Symbol- oder Macintosh-`cmap`. Für die Unicode-Prüfung
@@ -947,7 +952,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/671b1c6a95a49ca1bab266951abff6e00ec483b3#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/c482e832337ed4a916e2166a0c3f2b56c36d6954#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.
