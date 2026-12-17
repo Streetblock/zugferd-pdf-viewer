@@ -102,6 +102,11 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     assert.match(manifest.commit, /^[a-f0-9]{40}$/);
     const validator = manifest.pdfaValidator;
     assert.equal(validator.name, '@streetblock/pdfa-validator');
+    assert.equal(validator.repository, 'https://github.com/Streetblock/pdfa-validator');
+    assert.match(validator.commit, /^[a-f0-9]{40}$/);
+    const notice = await readFile(new URL('../vendor/pdfjs/NOTICE', import.meta.url), 'utf8');
+    assert.ok(notice.includes(validator.repository + '/tree/' + validator.commit));
+    assert.ok(notice.includes(manifest.repository + '/tree/' + manifest.commit));
     assert.equal(validator.version, '0.3.0');
     assert.equal(validator.apiVersion, 1);
     assert.deepEqual(validator.checks.type4Calculator, {

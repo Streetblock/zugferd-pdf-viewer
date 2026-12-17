@@ -7,10 +7,21 @@ const run = promisify(execFile);
 const source = process.argv[2];
 if (!source) throw new Error('Usage: node tools/vendor-pdfjs.mjs PATH_TO_PDFJS_FORK');
 const git = async (...args) => (await run('git', ['-C', source, ...args])).stdout.trim();
-if (await git('status', '--porcelain')) throw new Error('PDF.js working tree must be clean. Commit before building.');
 const commit = await git('rev-parse', 'HEAD');
 const build = path.join(source, 'build/generic-legacy/build');
 const packageRoot = 'packages/pdfa-validator';
+const repository = 'https://github.com/Streetblock/pdfa-validator';
+const entry = await git('ls-tree', 'HEAD', '--', packageRoot);
+const validatorCommit = /^160000 commit ([a-f0-9]{40})\t/.exec(entry)?.[1];
+if (!validatorCommit || await git('config', '-f', '.gitmodules', '--get', 'submodule.' + packageRoot + '.url') !== repository + '.git') {
+    throw new Error('Expected the Streetblock PDF/A validator submodule in PDF.js');
+}
+if (await git('-C', packageRoot, 'rev-parse', 'HEAD').catch(() => null) !== validatorCommit) {
+    throw new Error('Wrong or missing validator checkout. Run git submodule update --init -- ' + packageRoot);
+}
+if (await git('status', '--porcelain', '--ignore-submodules=none')) {
+    throw new Error('PDF.js and validator working trees must be clean. Commit before building.');
+}
 const { name, version, pdfa } = JSON.parse(await readFile(path.join(source, packageRoot, 'package.json')));
 const requiredChecks = [
     'type4Calculator', 'jpxAlpha', 'jpxCodestream',
@@ -33,7 +44,7 @@ for (const [id, file] of Object.entries(pdfa.checks)) {
     }
     checks[id] = { source: relative, sha256: createHash('sha256').update(content).digest('hex') };
 }
-const pdfaValidator = { name, version, apiVersion: pdfa.apiVersion, checks };
+const pdfaValidator = { name, version, apiVersion: pdfa.apiVersion, repository, commit: validatorCommit, checks };
 const destination = new URL('../vendor/pdfjs/', import.meta.url);
 const cmapBuild = path.join(source, 'build/generic-legacy/web/cmaps');
 const cmapDestination = new URL('cmaps/', destination);
@@ -64,6 +75,6 @@ for (const name of await readdir(cmapDestination)) {
 // The vendored license is tracked as binary with CRLF on every platform.
 const license = await readFile(path.join(source, 'LICENSE'), 'utf8');
 await writeFile(new URL('LICENSE', destination), license.replace(/\r?\n/g, '\r\n'));
-await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nBundled in worker: ${name} ${version}, Apache-2.0.\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: npm ci; npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\n`);
+await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nBundled in worker: ${name} ${version}, Apache-2.0.\nValidator source: ${repository}/tree/${validatorCommit}\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: git submodule update --init -- ${packageRoot} && npm ci && npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\n`);
 await writeFile(new URL('manifest.json', destination), JSON.stringify({ repository: 'https://github.com/Streetblock/pdf.js', commit, build: 'generic-legacy', pdfaValidator, files }, null, 2) + '\n');
 console.log('Vendored PDF.js commit ' + commit);

@@ -728,7 +728,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdf.js/tree/b38b01a331ce8486a6e50a9d13ec08b53d2837f8/packages/pdfa-validator)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/671b1c6a95a49ca1bab266951abff6e00ec483b3)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -859,9 +859,16 @@ Die Regeln zur Struktur des Appearance-Wörterbuchs bleiben separat.
 
 ### PDF.js aktualisieren
 
-Im separaten Fork alle Änderungen committen und anschließend bauen:
+Der PDF.js-Fork bindet [Streetblock/pdfa-validator](https://github.com/Streetblock/pdfa-validator)
+als Git-Submodul ein. Änderungen an der Bibliothek zuerst in ihrem eigenen
+Repository veröffentlichen und dann den Verweis auf den neuen Commit im
+Fork aktualisieren und committen. Der fertige Worker enthält die Prüfmodule
+und lädt im Browser keinen Code von GitHub nach.
+
+Im Fork den festgelegten Bibliotheksstand auschecken und den Worker bauen.
 
 ```powershell
+git submodule update --init -- packages/pdfa-validator
 npm ci
 npx gulp generic-legacy
 ```
@@ -874,11 +881,12 @@ npm test
 npm run test:pdf-browser -- "PFAD_ZUM_PDFJS_FORK" "PFAD_ZU_CHROME.EXE"
 ```
 
-Der Import verlangt einen sauberen Fork und prüft, dass der Build zum Commit
-passt. Er gleicht die in der Worker-Source-Map enthaltenen Prüfmodule mit
-dem Paketquelltext ab. Die Source Map bleibt im Build-Verzeichnis. Das
-[Manifest](vendor/pdfjs/manifest.json) hält Paketversion, API-Version,
-Quellpfade und SHA-256 der eingebundenen Prüfmodule fest.
+Der Import prüft den festgelegten Submodul-Commit, beide Arbeitsverzeichnisse
+und die Build-Kennung des Forks. Er gleicht die in der Worker-Source-Map
+enthaltenen Prüfmodule mit dem Paketquelltext ab. Die Source Map bleibt im
+Build-Verzeichnis. Das [Manifest](vendor/pdfjs/manifest.json) hält beide
+Quellrepositories und Commits sowie Paketversion, API-Version, Quellpfade
+und SHA-256 der eingebundenen Prüfmodule fest.
 
 Die Browserprüfung verwendet Puppeteer aus dem vorhandenen Fork und
 prüft echte Uploads, Worker, XML-Regeln und Berichtdownloads anhand gezielter
@@ -939,7 +947,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdf.js/tree/b38b01a331ce8486a6e50a9d13ec08b53d2837f8/packages/pdfa-validator#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/671b1c6a95a49ca1bab266951abff6e00ec483b3#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.
