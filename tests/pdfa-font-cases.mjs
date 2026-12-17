@@ -507,6 +507,7 @@ export function makePdfaCjkBoundaryCases(xml) {
 
 export function makePdfaNativeFontCases(xml) {
     const unicode = (...rows) => cidToUnicode(bfchar(...rows), { codespace: simpleCodespace });
+    const invalidEncoding = { '6.2.11.6-2': 'fail' };
     const ttf = (variants, options, tables) => {
         const bytes = variants ? withTrueTypeCmaps(trueType, variants, tables) : trueType;
         return { simpleEncoding: '<< /Differences [] >>', simpleProgram: {
@@ -524,9 +525,9 @@ export function makePdfaNativeFontCases(xml) {
             + rules.map(([code, name]) => `dup ${code} /${name} put`).join('\n') + '\nreadonly def',
     });
     const cases = [
-        ['native-ttf-unicode-cmap.pdf', ttf()],
-        ['native-ttf-original-space-glyph.pdf', ttf(null, { simpleCode: 32 })],
-        ['native-ttf-original-post-fallback.pdf', ttf([{ missingA: true }])],
+        ['native-ttf-unicode-cmap.pdf', ttf(), 'pass', 'pass', invalidEncoding],
+        ['native-ttf-original-space-glyph.pdf', ttf(null, { simpleCode: 32 }), 'pass', 'pass', invalidEncoding],
+        ['native-ttf-original-post-fallback.pdf', ttf([{ missingA: true }]), 'pass', 'pass', invalidEncoding],
         ['native-ttf-direct-mac-cmap.pdf', ttf([macCmap], noPdfEncoding)],
         ['native-ttf-direct-mac-extended-code.pdf', ttf([{ ...macCmap, mappings: [[32, 2], [128, 1]] }],
             { ...noPdfEncoding, simpleCode: 128 }, { macAdieresis: true })],
@@ -537,10 +538,10 @@ export function makePdfaNativeFontCases(xml) {
         ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
         ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'unknown', 'unknown'],
         ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'unknown', 'unknown'],
-        ['native-ttf-explicit-forbidden.pdf', ttf(null, { unicodeCMap: unicode('<41> <FEFF>') }), 'pass', 'fail'],
+        ['native-ttf-explicit-forbidden.pdf', ttf(null, { unicodeCMap: unicode('<41> <FEFF>') }), 'pass', 'fail', invalidEncoding],
         ['native-ttf-declared-differences-coverage.pdf', ttf(null, {
             simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /B] >>',
-        })],
+        }), 'pass', 'pass', { '6.2.11.6-2': 'pass', '6.2.11.4.1-2': 'fail' }],
         ['native-type1-standard.pdf', type1()],
         ['native-type1-custom.pdf', type1(customEncoding([66, 'A']), { simpleCode: 66 })],
         ['native-type1-custom-last-wins.pdf', type1({
@@ -566,10 +567,10 @@ export function makePdfaNativeFontCases(xml) {
             key: 'FontFile3', bytes: makeNativeOpenTypeCff(trueType), lengths: '/Subtype /OpenType',
         } })],
     ];
-    return cases.map(([file, options, status = 'pass', value = 'pass']) => ({
+    return cases.map(([file, options, status = 'pass', value = 'pass', fontRules]) => ({
         file, name: file, profile: '3u',
         bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options }),
-        expect: { [unicodeCoverageRule]: status, [unicodeValueRule]: value },
+        expect: { [unicodeCoverageRule]: status, [unicodeValueRule]: value, ...fontRules },
     }));
 }
 
@@ -591,6 +592,69 @@ const nativeFontReferenceDifferences = new Set([
 
 export function makePdfaNativeFontReferenceCases(xml) {
     return makePdfaNativeFontCases(xml).filter(({ file }) => !nativeFontReferenceDifferences.has(file));
+}
+
+// Keep these focused probes separate from the pinned veraPDF files and the
+// browser/Node snapshot. Every probe has an explicit, valid ToUnicode map.
+export function makePdfaTrueTypeCases(xml) {
+    const program = (variant, options) => {
+        const bytes = withTrueTypeCmaps(trueType, [variant], options);
+        return { bytes, key: 'FontFile2', lengths: '/Length1 ' + bytes.length };
+    };
+    const mac = program({ platform: 1, encoding: 0, format: 0, mappings: [[65, 1]] });
+    const symbol = program({ platform: 3, encoding: 0, mappings: [[0xf041, 1]] }, { symbolRange: [0xf041, 0xf041] });
+    const dictionary = (names, base = 'WinAnsiEncoding') =>
+        `<< /BaseEncoding /${base} /Differences [${names}] >>`;
+    const unicodeCMap = cidToUnicode(bfchar('<41> <0041>'), { codespace: simpleCodespace });
+    const cases = [
+        ['WinAnsi directly selects A', {}, 'pass', 'pass'],
+        ['MacRoman directly uses a Macintosh cmap', { simpleEncoding: '/MacRomanEncoding', simpleProgram: mac }, 'pass', 'pass'],
+        ['WinAnsi dictionary maps A to an empty space glyph', { simpleEncoding: dictionary('65 /space') }, 'pass', 'pass'],
+        ['MacRoman dictionary without Differences allows a Macintosh cmap', {
+            simpleEncoding: '<< /BaseEncoding /MacRomanEncoding >>', simpleProgram: mac,
+        }, 'pass', 'pass'],
+        ['MacRoman Differences with Windows Unicode', { simpleEncoding: dictionary('65 /A', 'MacRomanEncoding') }, 'pass', 'pass'],
+        ['MacExpert is not a non-symbolic TrueType base', { simpleEncoding: '/MacExpertEncoding' }, 'fail'],
+        ['a native Mac cmap does not replace a missing Encoding', { simpleEncoding: null, simpleProgram: mac }, 'fail'],
+        ['ToUnicode does not legitimize an unknown name', { simpleEncoding: dictionary('65 /PrivateGlyph') }, 'fail'],
+        ['unused Differences names must be in the glyph list', { simpleEncoding: dictionary('66 /PrivateGlyph') }, 'fail'],
+        ['overwritten Differences names must be in the glyph list', {
+            simpleEncoding: dictionary('65 /PrivateGlyph 65 /A'),
+        }, 'fail'],
+        ['a damaged Differences entry cannot hide an illegal base', {
+            simpleEncoding: dictionary('/A', 'MacExpertEncoding'),
+        }, 'fail', 'unknown'],
+        ['a damaged entry cannot hide an earlier illegal name', {
+            simpleEncoding: dictionary('66 /PrivateGlyph 300 /A'),
+        }, 'fail', 'unknown'],
+        ['an unresolved Differences reference leaves lookup open', {
+            simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences 99 0 R >>',
+        }, 'unknown', 'unknown'],
+        ['an unresolved base is distinct from an absent base', {
+            simpleEncoding: '<< /BaseEncoding 99 0 R /Differences [] >>',
+        }, 'unknown', 'unknown'],
+        ['unused .notdef is not evidence that the placeholder was rendered', {
+            simpleEncoding: dictionary('66 /.notdef'),
+        }, 'unknown', 'pass'],
+        ['unused .notdef does not hide a later private name', {
+            simpleEncoding: dictionary('66 /.notdef /PrivateGlyph'),
+        }, 'fail', 'pass'],
+        ['Mac-only cmap with empty Differences', { simpleProgram: mac, simpleEncoding: dictionary('') }, 'fail'],
+        ['Mac-only cmap with Differences', { simpleProgram: mac, simpleEncoding: dictionary('65 /A') }, 'fail'],
+        ['mode 3 still checks Encoding', { mode: 3, simpleEncoding: '<< /Differences [65 /B] >>' }, 'fail', 'not-applicable'],
+        ['mode 3 does not require the absent glyph', { mode: 3, simpleEncoding: dictionary('65 /B') }, 'pass', 'not-applicable'],
+        ['symbolic TrueType uses its own mapping', {
+            simpleFlags: 4, simpleEncoding: null, simpleProgram: symbol,
+        }, 'not-applicable', 'pass'],
+        ['ToUnicode A cannot supply a missing B glyph', { simpleEncoding: dictionary('65 /B') }, 'pass', 'fail'],
+        ['post supplies A when the Windows cmap lacks A', { simpleProgram: program({ missingA: true }) }, 'pass', 'pass'],
+        ['an unsupported Windows cmap leaves the glyph open', { simpleProgram: program({ format: 0 }) }, 'pass', 'unknown'],
+    ];
+    return cases.map(([name, options, encoding, glyph]) => ({
+        name, bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, unicodeCMap, ...options }),
+        expect: { '6.2.11.6-2': encoding, ...(glyph && { '6.2.11.4.1-2': glyph }),
+            [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' },
+    }));
 }
 
 export function makePdfaOriginalGlyphCases(xml) {

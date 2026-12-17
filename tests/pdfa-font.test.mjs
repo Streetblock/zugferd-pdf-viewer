@@ -6,7 +6,7 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases,
-    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaType1BoundsCases,
+    makePdfaFontFixture, makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaTrueTypeCases, makePdfaType1BoundsCases,
     makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases, makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases, makePdfaUnicodeCases,
     makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
@@ -149,8 +149,8 @@ test('PDF/A resolves named CMaps and the Adobe CJK character collections', async
     }
 });
 
-test('PDF/A resolves Unicode from the original simple font program', async t => {
-    for (const { name, bytes, expect } of makePdfaNativeFontCases(xml)) {
+test('PDF/A distinguishes simple font Unicode, TrueType encoding and rendered glyphs', async t => {
+    for (const { name, bytes, expect } of [...makePdfaNativeFontCases(xml), ...makePdfaTrueTypeCases(xml)]) {
         await t.test(name, async () => {
             const report = await validatePdfA(bytes, { profile: '3u' });
             for (const [id, status] of Object.entries(expect)) {
@@ -158,8 +158,35 @@ test('PDF/A resolves Unicode from the original simple font program', async t => 
                 assert.equal(finding?.status, status, JSON.stringify(finding));
                 if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
             }
-            if (Object.values(expect).includes('fail')) assert.equal(report.status, 'invalid');
+            const expected = Object.keys(expect).filter(id => expect[id] === 'fail');
+            if ('6.2.11.6-2' in expect) {
+                const failures = report.rules.filter(rule => rule.status === 'fail').map(rule => rule.id);
+                assert.deepEqual(failures.sort(), expected.sort(), name);
+                assert.equal(report.status, expected.length ? 'invalid' : 'partial');
+            } else if (expected.length) {
+                assert.equal(report.status, 'invalid');
+            }
         });
+    }
+});
+
+test('TrueType .notdef is checked on use even when the encoding evidence is incomplete', async () => {
+    for (const mode of [0, 3]) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', mode,
+            simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /.notdef] >>' });
+        const report = await validatePdfA(bytes, { profile: '3b' });
+        assert.equal(report.rules.find(rule => rule.id === '6.2.11.6-2').status, 'unknown');
+        assert.deepEqual(report.rules.filter(rule => rule.status === 'fail').map(rule => rule.id), ['6.2.11.8-1']);
+    }
+});
+
+test('PDF/A-3a and 3b check non-symbolic TrueType encoding independently of Unicode coverage', async () => {
+    for (const conformance of ['A', 'B']) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', conformance, simpleEncoding: '<< /Differences [] >>' });
+        const report = await validatePdfA(bytes, { profile: '3' + conformance.toLowerCase() });
+        assert.equal(report.rules.find(rule => rule.id === '6.2.11.6-2')?.status, 'fail');
+        assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, conformance === 'B' ? 'not-applicable' : 'pass');
+        assert.equal(report.status, 'invalid');
     }
 });
 

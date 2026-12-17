@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.208
- * pdfjsBuild = 315603a1b
+ * pdfjsVersion = 6.4.210
+ * pdfjsBuild = 224271c2f
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67432,13 +67432,16 @@ function readTrueTypeMapping(bytes, {
     tables,
     count
   } = source;
-  const cmap = readCmap(tables.get("cmap"), nativeEncoding);
+  const table = tables.get("cmap");
+  const preferred = readCmap(table, false);
+  const cmap = nativeEncoding ? readCmap(table, true) : preferred;
   if (cmap === null || nativeEncoding && !cmap) {
     return null;
   }
   let postGlyphs;
   return {
     usesMac: cmap?.usesMac ?? false,
+    hasWindowsUnicode: preferred === null ? null : preferred?.usesMac === false,
     glyphIndex(code) {
       const limit = cmap?.usesMac ? 0xff : 0xffff;
       if (!Number.isInteger(code) || code < 0 || code > limit) {
@@ -67459,21 +67462,279 @@ function readTrueTypeMapping(bytes, {
     }
   };
 }
+function checkTrueTypeEncoding({
+  baseEncoding,
+  hasDifferences,
+  allNamesInGlyphList,
+  embedded,
+  hasWindowsUnicode
+}) {
+  if (baseEncoding !== undefined && baseEncoding !== "WinAnsiEncoding" && baseEncoding !== "MacRomanEncoding") {
+    return {
+      status: "fail",
+      detail: "Encoding or BaseEncoding must be WinAnsiEncoding or MacRomanEncoding."
+    };
+  }
+  if (hasDifferences && allNamesInGlyphList === false) {
+    return {
+      status: "fail",
+      detail: "Differences contains a name outside the Adobe Glyph List."
+    };
+  }
+  if (hasDifferences && embedded && hasWindowsUnicode === false) {
+    return {
+      status: "fail",
+      detail: "Differences requires a Microsoft Unicode (3, 1) cmap in the embedded TrueType program."
+    };
+  }
+  const differencesVerified = hasDifferences === false || hasDifferences === true && allNamesInGlyphList === true && (embedded === false || embedded === true && hasWindowsUnicode === true);
+  if (baseEncoding === undefined || !differencesVerified) {
+    return {
+      status: "unknown",
+      detail: "The original encoding or the required Unicode cmap could not be verified."
+    };
+  }
+  return {
+    status: "pass",
+    detail: "The non-symbolic TrueType encoding meets the PDF/A requirements."
+  };
+}
+
+;// ./packages/pdfa-validator/type1_geometry.js
+
+
+
+const FLOAT = new DataView(new ArrayBuffer(8));
+const MAX_INTERVALS = 128;
+const type1_geometry_MAX_DEPTH = 30;
+const TARGET_GAP = 1e-8;
+function adjacent(value, direction) {
+  if (value === 0) {
+    return direction * Number.MIN_VALUE;
+  }
+  if (!Number.isFinite(value)) {
+    return value * direction > 0 ? value : -direction * Number.MAX_VALUE;
+  }
+  FLOAT.setFloat64(0, value);
+  const hi = FLOAT.getUint32(0);
+  const lo = FLOAT.getUint32(4);
+  if (value > 0 === direction > 0) {
+    FLOAT.setUint32(4, lo + 1);
+    if (lo === 0xffffffff) {
+      FLOAT.setUint32(0, hi + 1);
+    }
+  } else {
+    FLOAT.setUint32(4, lo - 1);
+    if (lo === 0) {
+      FLOAT.setUint32(0, hi - 1);
+    }
+  }
+  return FLOAT.getFloat64(0);
+}
+function roundedAdd(first, second, direction) {
+  const sum = first + second;
+  if (!Number.isFinite(sum)) {
+    if (Number.isNaN(sum)) {
+      return direction * Infinity;
+    }
+    return Number.isFinite(first) && Number.isFinite(second) ? adjacent(sum, direction) : sum;
+  }
+  const roundedSecond = sum - first;
+  const error = first - (sum - roundedSecond) + (second - roundedSecond);
+  return direction * error > 0 ? adjacent(sum, direction) : sum;
+}
+function roundedHalf(value, direction) {
+  const half = value * 0.5;
+  return direction * (value - 2 * half) > 0 ? adjacent(half, direction) : half;
+}
+function average(first, second) {
+  return [roundedHalf(roundedAdd(first[0], second[0], -1), -1), roundedHalf(roundedAdd(first[1], second[1], 1), 1)];
+}
+function getType1NumberBounds(numbers, value) {
+  return numbers.get(value) ?? [value, value];
+}
+function addType1Intervals(first, second) {
+  return [roundedAdd(first[0], second[0], -1), roundedAdd(first[1], second[1], 1)];
+}
+function subtractType1Intervals(first, second) {
+  return addType1Intervals(first, [-second[1], -second[0]]);
+}
+function type1_geometry_record(numbers, value, low, high) {
+  if (low !== value || high !== value) {
+    const [priorLow, priorHigh] = getType1NumberBounds(numbers, value);
+    numbers.set(value, [Math.min(low, priorLow), Math.max(high, priorHigh)]);
+  }
+}
+function recordType1Sum(numbers, sum, first, second) {
+  if (!numbers.has(first) && !numbers.has(second) && Number.isSafeInteger(first) && Number.isSafeInteger(second) && Number.isSafeInteger(sum)) {
+    return;
+  }
+  const a = getType1NumberBounds(numbers, first);
+  const b = getType1NumberBounds(numbers, second);
+  type1_geometry_record(numbers, sum, ...addType1Intervals(a, b));
+}
+function exactQuotient(first, second, value) {
+  if (first === 0) {
+    return true;
+  }
+  if (Number.isSafeInteger(first) && Number.isSafeInteger(second) && first % second === 0) {
+    return true;
+  }
+  const power = Math.floor(Math.log2(Math.abs(second)));
+  return Math.abs(second) === 2 ** power && value * second === first;
+}
+function recordType1Quotient(numbers, value, first, second) {
+  const a = getType1NumberBounds(numbers, first);
+  const b = getType1NumberBounds(numbers, second);
+  if (b[0] <= 0 && b[1] >= 0) {
+    type1_geometry_record(numbers, value, -Infinity, Infinity);
+    return;
+  }
+  let low = Infinity;
+  let high = -Infinity;
+  for (const numerator of a) {
+    for (const divisor of b) {
+      const quotient = numerator / divisor;
+      if (Number.isNaN(quotient)) {
+        type1_geometry_record(numbers, value, -Infinity, Infinity);
+        return;
+      }
+      const exact = exactQuotient(numerator, divisor, quotient);
+      low = Math.min(low, exact ? quotient : adjacent(quotient, -1));
+      high = Math.max(high, exact ? quotient : adjacent(quotient, 1));
+    }
+  }
+  type1_geometry_record(numbers, value, low, high);
+}
+function splitCubic([first, second, third, fourth]) {
+  const left = average(first, second);
+  const middle = average(second, third);
+  const right = average(third, fourth);
+  const leftJoin = average(left, middle);
+  const rightJoin = average(middle, right);
+  const midpoint = average(leftJoin, rightJoin);
+  return [[first, left, leftJoin, midpoint], [midpoint, rightJoin, right, fourth]];
+}
+function monotonicEndpoints(controls) {
+  let rising = true;
+  let falling = true;
+  for (let i = 1; i < controls.length; i++) {
+    rising &&= controls[i - 1][1] <= controls[i][0];
+    falling &&= controls[i - 1][0] >= controls[i][1];
+  }
+  if (rising) {
+    return [controls[0][0], controls[3][1]];
+  }
+  if (falling) {
+    return [controls[3][0], controls[0][1]];
+  }
+  return null;
+}
+function cubicBounds(controls, budget) {
+  let minWitness = Math.min(controls[0][1], controls[3][1]);
+  let maxWitness = Math.max(controls[0][0], controls[3][0]);
+  let minOuter = Infinity;
+  let maxOuter = -Infinity;
+  const pending = [{
+    controls,
+    depth: 0
+  }];
+  let processed = 0;
+  while (pending.length) {
+    const current = pending.pop();
+    const {
+      controls: segment,
+      depth
+    } = current;
+    const monotonic = monotonicEndpoints(segment);
+    const range = monotonic ?? [Math.min(...segment.map(item => item[0])), Math.max(...segment.map(item => item[1]))];
+    if (!monotonic && Number.isFinite(range[0]) && Number.isFinite(range[1]) && depth < type1_geometry_MAX_DEPTH && processed++ < MAX_INTERVALS && (!budget || budget.remaining > 0) && (range[0] < minWitness - TARGET_GAP || range[1] > maxWitness + TARGET_GAP)) {
+      if (budget) {
+        budget.remaining--;
+      }
+      const [left, right] = splitCubic(segment);
+      minWitness = Math.min(minWitness, right[0][1]);
+      maxWitness = Math.max(maxWitness, right[0][0]);
+      pending.push({
+        controls: right,
+        depth: depth + 1
+      }, {
+        controls: left,
+        depth: depth + 1
+      });
+    } else {
+      minOuter = Math.min(minOuter, range[0]);
+      maxOuter = Math.max(maxOuter, range[1]);
+    }
+  }
+  return {
+    minOuter,
+    maxOuter,
+    minWitness,
+    maxWitness
+  };
+}
+function mergeBox(first, second) {
+  return first ? [Math.min(first[0], second[0]), Math.min(first[1], second[1]), Math.max(first[2], second[2]), Math.max(first[3], second[3])] : second;
+}
+function includeType1OutlinePoint(bounds, numbers, point, includeInner) {
+  const [x0, x1] = getType1NumberBounds(numbers, point.x);
+  const [y0, y1] = getType1NumberBounds(numbers, point.y);
+  bounds.outerBBox = mergeBox(bounds.outerBBox, [x0, y0, x1, y1]);
+  if (includeInner) {
+    bounds.innerBBox = mergeBox(bounds.innerBBox, [x1, y1, x0, y0]);
+  }
+}
+function includeType1LineBounds(bounds, numbers, start, end) {
+  const nontrivial = start.x !== end.x || start.y !== end.y;
+  includeType1OutlinePoint(bounds, numbers, start, nontrivial);
+  includeType1OutlinePoint(bounds, numbers, end, nontrivial);
+}
+function includeType1CubicBounds(bounds, numbers, controls, includeInner = true, budget) {
+  const x = cubicBounds(controls.map(point => getType1NumberBounds(numbers, point.x)), budget);
+  const y = cubicBounds(controls.map(point => getType1NumberBounds(numbers, point.y)), budget);
+  bounds.outerBBox = mergeBox(bounds.outerBBox, [x.minOuter, y.minOuter, x.maxOuter, y.maxOuter]);
+  if (includeInner && (x.minOuter !== x.maxOuter || y.minOuter !== y.maxOuter)) {
+    bounds.innerBBox = mergeBox(bounds.innerBBox, [x.minWitness, y.minWitness, x.maxWitness, y.maxWitness]);
+  }
+}
+function translateType1Bounds(box, dx, dy, inner = false) {
+  if (box === null) {
+    return null;
+  }
+  const x = Array.isArray(dx) ? dx : [dx, dx];
+  const y = Array.isArray(dy) ? dy : [dy, dy];
+  const low = inner ? 1 : 0;
+  const direction = inner ? 1 : -1;
+  return [roundedAdd(box[0], x[low], direction), roundedAdd(box[1], y[low], direction), roundedAdd(box[2], x[1 - low], -direction), roundedAdd(box[3], y[1 - low], -direction)];
+}
+function type1_geometry_contains(bounds, outline) {
+  return !outline || bounds[0] <= outline[0] && bounds[1] <= outline[1] && bounds[2] >= outline[2] && bounds[3] >= outline[3];
+}
+function checkType1OutlineBounds(bounds, {
+  innerBBox,
+  outerBBox
+}) {
+  if (!type1_geometry_contains(bounds, innerBBox)) {
+    return "fail";
+  }
+  return type1_geometry_contains(bounds, outerBBox) ? "pass" : "unknown";
+}
 
 ;// ./src/core/pdfa_truetype_inspection.js
 
 
 
 
-
-const macintosh = new TextDecoder("macintosh");
 const macGlyphNames = MacRomanEncoding.slice();
 for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
   macGlyphNames[code] = name;
 }
-function readPdfATrueTypeUnicode(bytes, getName, {
-  nativeEncoding = false
-} = {}) {
+function readPdfATrueType(bytes, {
+  names,
+  nativeEncoding,
+  implicitBase
+}) {
   const mapping = readTrueTypeMapping(bytes, {
     nativeEncoding,
     standardGlyphNames: MacStandardGlyphOrdering
@@ -67482,35 +67743,46 @@ function readPdfATrueTypeUnicode(bytes, getName, {
     return null;
   }
   const glyphsUnicode = getGlyphsUnicode();
-  return code => {
+  const unknown = {
+    unicodeStatus: "unknown"
+  };
+  function resolve(code) {
     if (nativeEncoding) {
       const gid = mapping.glyphIndex(code);
       if (gid === null) {
-        return null;
+        return unknown;
       }
-      return gid && isAdobeGlyphName(macGlyphNames[code]) ? macintosh.decode(Uint8Array.of(code)) : undefined;
+      return {
+        present: gid !== 0,
+        unicodeStatus: gid && isAdobeGlyphName(macGlyphNames[code]) ? "pass" : "fail"
+      };
     }
-    const name = getName(code) || StandardEncoding[code];
+    const name = names[code] || implicitBase && StandardEncoding[code];
     if (!name || name === ".notdef" || !isAdobeGlyphName(name)) {
-      return undefined;
+      return {
+        unicodeStatus: "fail"
+      };
     }
     const unicode = glyphsUnicode[name];
     if (unicode === undefined) {
-      return null;
+      return unknown;
     }
     const charCode = mapping.usesMac ? macGlyphNames.indexOf(name) : unicode;
-    const gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
-    if (gid === null) {
-      return null;
+    let gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
+    if (gid === 0) {
+      gid = mapping.postGlyphIndex(name);
     }
-    if (gid) {
-      return String.fromCodePoint(unicode);
+    return gid === null ? unknown : {
+      present: gid !== 0,
+      unicodeStatus: gid ? "pass" : "fail"
+    };
+  }
+  const cache = [];
+  return {
+    hasWindowsUnicode: mapping.hasWindowsUnicode,
+    lookup(code) {
+      return cache[code] ??= resolve(code);
     }
-    const postGid = mapping.postGlyphIndex(name);
-    if (postGid === null) {
-      return null;
-    }
-    return postGid ? String.fromCodePoint(unicode) : undefined;
   };
 }
 
@@ -68910,227 +69182,6 @@ function readPdfAType1Encoding(bytes, format, length1) {
     }
     throw error;
   }
-}
-
-;// ./packages/pdfa-validator/type1_geometry.js
-
-
-
-const FLOAT = new DataView(new ArrayBuffer(8));
-const MAX_INTERVALS = 128;
-const type1_geometry_MAX_DEPTH = 30;
-const TARGET_GAP = 1e-8;
-function adjacent(value, direction) {
-  if (value === 0) {
-    return direction * Number.MIN_VALUE;
-  }
-  if (!Number.isFinite(value)) {
-    return value * direction > 0 ? value : -direction * Number.MAX_VALUE;
-  }
-  FLOAT.setFloat64(0, value);
-  const hi = FLOAT.getUint32(0);
-  const lo = FLOAT.getUint32(4);
-  if (value > 0 === direction > 0) {
-    FLOAT.setUint32(4, lo + 1);
-    if (lo === 0xffffffff) {
-      FLOAT.setUint32(0, hi + 1);
-    }
-  } else {
-    FLOAT.setUint32(4, lo - 1);
-    if (lo === 0) {
-      FLOAT.setUint32(0, hi - 1);
-    }
-  }
-  return FLOAT.getFloat64(0);
-}
-function roundedAdd(first, second, direction) {
-  const sum = first + second;
-  if (!Number.isFinite(sum)) {
-    if (Number.isNaN(sum)) {
-      return direction * Infinity;
-    }
-    return Number.isFinite(first) && Number.isFinite(second) ? adjacent(sum, direction) : sum;
-  }
-  const roundedSecond = sum - first;
-  const error = first - (sum - roundedSecond) + (second - roundedSecond);
-  return direction * error > 0 ? adjacent(sum, direction) : sum;
-}
-function roundedHalf(value, direction) {
-  const half = value * 0.5;
-  return direction * (value - 2 * half) > 0 ? adjacent(half, direction) : half;
-}
-function average(first, second) {
-  return [roundedHalf(roundedAdd(first[0], second[0], -1), -1), roundedHalf(roundedAdd(first[1], second[1], 1), 1)];
-}
-function getType1NumberBounds(numbers, value) {
-  return numbers.get(value) ?? [value, value];
-}
-function addType1Intervals(first, second) {
-  return [roundedAdd(first[0], second[0], -1), roundedAdd(first[1], second[1], 1)];
-}
-function subtractType1Intervals(first, second) {
-  return addType1Intervals(first, [-second[1], -second[0]]);
-}
-function type1_geometry_record(numbers, value, low, high) {
-  if (low !== value || high !== value) {
-    const [priorLow, priorHigh] = getType1NumberBounds(numbers, value);
-    numbers.set(value, [Math.min(low, priorLow), Math.max(high, priorHigh)]);
-  }
-}
-function recordType1Sum(numbers, sum, first, second) {
-  if (!numbers.has(first) && !numbers.has(second) && Number.isSafeInteger(first) && Number.isSafeInteger(second) && Number.isSafeInteger(sum)) {
-    return;
-  }
-  const a = getType1NumberBounds(numbers, first);
-  const b = getType1NumberBounds(numbers, second);
-  type1_geometry_record(numbers, sum, ...addType1Intervals(a, b));
-}
-function exactQuotient(first, second, value) {
-  if (first === 0) {
-    return true;
-  }
-  if (Number.isSafeInteger(first) && Number.isSafeInteger(second) && first % second === 0) {
-    return true;
-  }
-  const power = Math.floor(Math.log2(Math.abs(second)));
-  return Math.abs(second) === 2 ** power && value * second === first;
-}
-function recordType1Quotient(numbers, value, first, second) {
-  const a = getType1NumberBounds(numbers, first);
-  const b = getType1NumberBounds(numbers, second);
-  if (b[0] <= 0 && b[1] >= 0) {
-    type1_geometry_record(numbers, value, -Infinity, Infinity);
-    return;
-  }
-  let low = Infinity;
-  let high = -Infinity;
-  for (const numerator of a) {
-    for (const divisor of b) {
-      const quotient = numerator / divisor;
-      if (Number.isNaN(quotient)) {
-        type1_geometry_record(numbers, value, -Infinity, Infinity);
-        return;
-      }
-      const exact = exactQuotient(numerator, divisor, quotient);
-      low = Math.min(low, exact ? quotient : adjacent(quotient, -1));
-      high = Math.max(high, exact ? quotient : adjacent(quotient, 1));
-    }
-  }
-  type1_geometry_record(numbers, value, low, high);
-}
-function splitCubic([first, second, third, fourth]) {
-  const left = average(first, second);
-  const middle = average(second, third);
-  const right = average(third, fourth);
-  const leftJoin = average(left, middle);
-  const rightJoin = average(middle, right);
-  const midpoint = average(leftJoin, rightJoin);
-  return [[first, left, leftJoin, midpoint], [midpoint, rightJoin, right, fourth]];
-}
-function monotonicEndpoints(controls) {
-  let rising = true;
-  let falling = true;
-  for (let i = 1; i < controls.length; i++) {
-    rising &&= controls[i - 1][1] <= controls[i][0];
-    falling &&= controls[i - 1][0] >= controls[i][1];
-  }
-  if (rising) {
-    return [controls[0][0], controls[3][1]];
-  }
-  if (falling) {
-    return [controls[3][0], controls[0][1]];
-  }
-  return null;
-}
-function cubicBounds(controls, budget) {
-  let minWitness = Math.min(controls[0][1], controls[3][1]);
-  let maxWitness = Math.max(controls[0][0], controls[3][0]);
-  let minOuter = Infinity;
-  let maxOuter = -Infinity;
-  const pending = [{
-    controls,
-    depth: 0
-  }];
-  let processed = 0;
-  while (pending.length) {
-    const current = pending.pop();
-    const {
-      controls: segment,
-      depth
-    } = current;
-    const monotonic = monotonicEndpoints(segment);
-    const range = monotonic ?? [Math.min(...segment.map(item => item[0])), Math.max(...segment.map(item => item[1]))];
-    if (!monotonic && Number.isFinite(range[0]) && Number.isFinite(range[1]) && depth < type1_geometry_MAX_DEPTH && processed++ < MAX_INTERVALS && (!budget || budget.remaining > 0) && (range[0] < minWitness - TARGET_GAP || range[1] > maxWitness + TARGET_GAP)) {
-      if (budget) {
-        budget.remaining--;
-      }
-      const [left, right] = splitCubic(segment);
-      minWitness = Math.min(minWitness, right[0][1]);
-      maxWitness = Math.max(maxWitness, right[0][0]);
-      pending.push({
-        controls: right,
-        depth: depth + 1
-      }, {
-        controls: left,
-        depth: depth + 1
-      });
-    } else {
-      minOuter = Math.min(minOuter, range[0]);
-      maxOuter = Math.max(maxOuter, range[1]);
-    }
-  }
-  return {
-    minOuter,
-    maxOuter,
-    minWitness,
-    maxWitness
-  };
-}
-function mergeBox(first, second) {
-  return first ? [Math.min(first[0], second[0]), Math.min(first[1], second[1]), Math.max(first[2], second[2]), Math.max(first[3], second[3])] : second;
-}
-function includeType1OutlinePoint(bounds, numbers, point, includeInner) {
-  const [x0, x1] = getType1NumberBounds(numbers, point.x);
-  const [y0, y1] = getType1NumberBounds(numbers, point.y);
-  bounds.outerBBox = mergeBox(bounds.outerBBox, [x0, y0, x1, y1]);
-  if (includeInner) {
-    bounds.innerBBox = mergeBox(bounds.innerBBox, [x1, y1, x0, y0]);
-  }
-}
-function includeType1LineBounds(bounds, numbers, start, end) {
-  const nontrivial = start.x !== end.x || start.y !== end.y;
-  includeType1OutlinePoint(bounds, numbers, start, nontrivial);
-  includeType1OutlinePoint(bounds, numbers, end, nontrivial);
-}
-function includeType1CubicBounds(bounds, numbers, controls, includeInner = true, budget) {
-  const x = cubicBounds(controls.map(point => getType1NumberBounds(numbers, point.x)), budget);
-  const y = cubicBounds(controls.map(point => getType1NumberBounds(numbers, point.y)), budget);
-  bounds.outerBBox = mergeBox(bounds.outerBBox, [x.minOuter, y.minOuter, x.maxOuter, y.maxOuter]);
-  if (includeInner && (x.minOuter !== x.maxOuter || y.minOuter !== y.maxOuter)) {
-    bounds.innerBBox = mergeBox(bounds.innerBBox, [x.minWitness, y.minWitness, x.maxWitness, y.maxWitness]);
-  }
-}
-function translateType1Bounds(box, dx, dy, inner = false) {
-  if (box === null) {
-    return null;
-  }
-  const x = Array.isArray(dx) ? dx : [dx, dx];
-  const y = Array.isArray(dy) ? dy : [dy, dy];
-  const low = inner ? 1 : 0;
-  const direction = inner ? 1 : -1;
-  return [roundedAdd(box[0], x[low], direction), roundedAdd(box[1], y[low], direction), roundedAdd(box[2], x[1 - low], -direction), roundedAdd(box[3], y[1 - low], -direction)];
-}
-function type1_geometry_contains(bounds, outline) {
-  return !outline || bounds[0] <= outline[0] && bounds[1] <= outline[1] && bounds[2] >= outline[2] && bounds[3] >= outline[3];
-}
-function checkType1OutlineBounds(bounds, {
-  innerBBox,
-  outerBBox
-}) {
-  if (!type1_geometry_contains(bounds, innerBBox)) {
-    return "fail";
-  }
-  return type1_geometry_contains(bounds, outerBBox) ? "pass" : "unknown";
 }
 
 ;// ./packages/pdfa-validator/type1_counter.js
@@ -71002,12 +71053,13 @@ async function inspectPdfAXRef(stream, {
 
 const EMBEDDED = "6.2.11.4.1-1";
 const GLYPH = "6.2.11.4.1-2";
+const TTF_ENCODING = "6.2.11.6-2";
 const NOTDEF = "6.2.11.8-1";
 const UNICODE = "6.2.11.7.2-1";
 const UNICODE_VALUE = "6.2.11.7.2-2";
 const UNICODE_RULES = [UNICODE, UNICODE_VALUE];
 const FORBIDDEN_UNICODE_VALUES = ["\u0000", "\uFEFF", "\uFFFE"];
-const pdfa_font_inspection_RULES = [EMBEDDED, GLYPH, NOTDEF, ...UNICODE_RULES];
+const pdfa_font_inspection_RULES = [EMBEDDED, GLYPH, TTF_ENCODING, NOTDEF, ...UNICODE_RULES];
 const UNKNOWN = Symbol("unknown");
 const pdfa_font_inspection_RANK = {
   "not-applicable": 0,
@@ -71384,46 +71436,83 @@ class PdfAFontInspection {
   encoding(font) {
     const value = pdfa_object_inspection_resolve(this.xref, font.getRaw("Encoding"));
     const base = value instanceof Dict ? pdfa_object_inspection_resolve(this.xref, value.getRaw("BaseEncoding")) : value;
+    const evidence = {};
+    if (base === UNREADABLE) {
+      return {
+        mapping: null,
+        evidence
+      };
+    }
     const baseName = base instanceof Name ? base.name : null;
+    evidence.baseEncoding = baseName;
     const table = baseName ? getEncoding(baseName) : null;
     const names = table?.slice() ?? [];
-    const predefined = UNICODE_ENCODINGS.has(baseName);
     const differencesByCode = new Set();
     const dictionary = value instanceof Dict;
     const nativeEncoding = pdfa_font_inspection_absent(value);
-    const implicitBase = pdfa_font_inspection_absent(base) && (dictionary || nativeEncoding);
-    const result = {
+    const mapping = {
       names,
-      predefined,
+      predefined: UNICODE_ENCODINGS.has(baseName),
       differencesByCode,
       dictionary,
       nativeEncoding,
-      implicitBase,
+      implicitBase: pdfa_font_inspection_absent(base) && (dictionary || nativeEncoding),
       baseName
     };
-    if (!(value instanceof Dict)) {
-      return result;
-    }
-    const differences = pdfa_object_inspection_resolve(this.xref, value.getRaw("Differences"));
+    const differences = dictionary ? pdfa_object_inspection_resolve(this.xref, value.getRaw("Differences")) : null;
     if (pdfa_font_inspection_absent(differences)) {
-      return result;
+      evidence.hasDifferences = false;
+      return {
+        mapping,
+        evidence
+      };
     }
-    if (!Array.isArray(differences) || differences.length > 1024) {
-      return null;
+    if (!Array.isArray(differences)) {
+      return {
+        mapping: null,
+        evidence
+      };
+    }
+    evidence.hasDifferences = true;
+    if (differences.length > 1024) {
+      return {
+        mapping: null,
+        evidence
+      };
     }
     let code = -1;
+    let complete = true;
+    let placeholder = false;
     for (const raw of differences) {
       const entry = this.resolve(raw);
       if (Number.isInteger(entry) && entry >= 0 && entry <= 255) {
         code = entry;
-      } else if (entry instanceof Name && code >= 0 && code <= 255) {
-        differencesByCode.add(code);
-        names[code++] = entry.name;
-      } else {
-        return null;
+        continue;
       }
+      if (!(entry instanceof Name)) {
+        complete = false;
+        code = -1;
+        continue;
+      }
+      if (entry.name === ".notdef") {
+        placeholder = true;
+      } else if (!isAdobeGlyphName(entry.name)) {
+        evidence.allNamesInGlyphList = false;
+      }
+      if (code < 0 || code > 255) {
+        complete = false;
+        continue;
+      }
+      differencesByCode.add(code);
+      names[code++] = entry.name;
     }
-    return result;
+    if (complete && !placeholder) {
+      evidence.allNamesInGlyphList ??= true;
+    }
+    return {
+      mapping: complete ? mapping : null,
+      evidence
+    };
   }
   cidSystemInfo(dict) {
     if (!(dict instanceof Dict)) {
@@ -71552,6 +71641,7 @@ class PdfAFontInspection {
       encodingMap = null,
       cidMap = UNKNOWN,
       encodingInfo = null,
+      encodingEvidence = null,
       cidSystem = null,
       cidSystemConflict = false,
       cidUnicode = null,
@@ -71591,7 +71681,10 @@ class PdfAFontInspection {
         }
       }
     } else if (simple) {
-      encodingInfo = this.encoding(font);
+      ({
+        mapping: encodingInfo,
+        evidence: encodingEvidence
+      } = this.encoding(font));
     }
     let unicode = null;
     if (simple) {
@@ -71614,6 +71707,7 @@ class PdfAFontInspection {
       encodingMap,
       cidMap,
       encodingInfo,
+      encodingEvidence,
       unicode,
       cidSystemConflict,
       cidUnicode,
@@ -71623,6 +71717,7 @@ class PdfAFontInspection {
       usesNativeType1,
       usesNativeTrueType,
       inspectSimpleGlyphs: symbolic || type1 && (encodingInfo?.predefined || encodingInfo?.implicitBase),
+      trueType: undefined,
       nativeUnicode: undefined,
       simpleGlyph: undefined,
       program: null
@@ -71687,7 +71782,7 @@ class PdfAFontInspection {
               }
               if (programPresent) {
                 status = "pass";
-                if ((info.usesNativeType1 || info.usesNativeTrueType || info.inspectSimpleGlyphs) && this.usesSupportedFilter(stream)) {
+                if ((info.usesNativeType1 || info.nonSymbolic || info.inspectSimpleGlyphs) && this.usesSupportedFilter(stream)) {
                   const format = key === "FontFile" ? "Type1" : this.field(stream.dict, "Subtype")?.name;
                   source = {
                     bytes,
@@ -71724,27 +71819,50 @@ class PdfAFontInspection {
     }
     return source.names;
   }
-  async readNativeUnicode(info) {
+  async checkTrueType(info, path) {
+    if (info.symbolic) {
+      return;
+    }
+    if (!info.nonSymbolic) {
+      this.unknown(path, "The TrueType font flags could not be resolved unambiguously.", [TTF_ENCODING]);
+      return;
+    }
+    if (info.trueType === undefined) {
+      const {
+        encodingInfo,
+        encodingEvidence
+      } = info;
+      const {
+        source,
+        status
+      } = await this.embedded(info);
+      const reader = source && (info.usesNativeTrueType || encodingInfo?.predefined) ? readPdfATrueType(source.bytes, encodingInfo) : null;
+      let hasWindowsUnicode = reader?.hasWindowsUnicode;
+      if (!encodingInfo && encodingEvidence.hasDifferences && source) {
+        hasWindowsUnicode = readTrueTypeMapping(source.bytes)?.hasWindowsUnicode;
+      }
+      const finding = checkTrueTypeEncoding({
+        ...encodingEvidence,
+        embedded: status === "unknown" ? undefined : status === "pass",
+        hasWindowsUnicode
+      });
+      info.trueType = {
+        reader,
+        finding
+      };
+    }
+    const {
+      status,
+      detail
+    } = info.trueType.finding;
+    this.note(TTF_ENCODING, status, path, detail);
+  }
+  async readType1Unicode(info) {
     const {
       source
     } = await this.embedded(info);
     if (!source) {
       return null;
-    }
-    const {
-      encodingInfo
-    } = info;
-    if (info.usesNativeTrueType) {
-      const readCode = readPdfATrueTypeUnicode(source.bytes, code => encodingInfo.names[code], {
-        nativeEncoding: encodingInfo.nativeEncoding
-      });
-      return readCode && (code => {
-        const value = readCode(code);
-        if (value === null) {
-          return "unknown";
-        }
-        return value === undefined ? "fail" : "pass";
-      });
     }
     const names = this.type1Names(source);
     if (!names) {
@@ -71982,7 +72100,7 @@ class PdfAFontInspection {
       font,
       mode
     } = state;
-    const relevant = mode === 3 ? [NOTDEF, ...UNICODE_RULES] : pdfa_font_inspection_RULES;
+    const relevant = mode === 3 ? [TTF_ENCODING, NOTDEF, ...UNICODE_RULES] : pdfa_font_inspection_RULES;
     if (!(font instanceof Dict)) {
       this.unknown(path, "The font selected for shown text could not be resolved.", relevant);
       return;
@@ -71995,6 +72113,11 @@ class PdfAFontInspection {
     const type3 = isName(info.type, "Type3");
     const composite = isName(info.type, "Type0");
     const visible = mode !== 3 && mode !== UNKNOWN;
+    if (isName(info.type, "TrueType")) {
+      await this.checkTrueType(info, path);
+    } else if (!(info.type instanceof Name)) {
+      this.unknown(path, "The font subtype could not be resolved.", [TTF_ENCODING]);
+    }
     let program = null;
     if (mode === UNKNOWN) {
       this.unknown(path, "The text rendering mode could not be established.", [EMBEDDED, GLYPH]);
@@ -72046,11 +72169,19 @@ class PdfAFontInspection {
         } = encoded;
         i += length;
         const mapped = info.unicode?.map?.lookup(code, length);
-        const usesNative = info.usesNativeTrueType || info.usesNativeType1 && !info.encodingInfo.differencesByCode.has(code);
-        if (mapped === undefined && usesNative && info.unicode && info.nativeUnicode === undefined) {
-          info.nativeUnicode = await this.readNativeUnicode(info);
+        const trueTypeGlyph = info.trueType?.reader?.lookup(code);
+        let nativeStatus;
+        if (mapped === undefined && info.unicode) {
+          if (info.usesNativeTrueType) {
+            nativeStatus = trueTypeGlyph?.unicodeStatus;
+          } else if (info.usesNativeType1 && !info.encodingInfo.differencesByCode.has(code)) {
+            if (info.nativeUnicode === undefined) {
+              info.nativeUnicode = await this.readType1Unicode(info);
+            }
+            nativeStatus = info.nativeUnicode?.(code);
+          }
         }
-        this.showUnicode(encoded, mapped, mapped === undefined && usesNative ? info.nativeUnicode?.(code) : undefined, info, path);
+        this.showUnicode(encoded, mapped, nativeStatus, info, path);
         if (composite) {
           if (!info.cidSystemConflict && (info.identity || cid !== undefined)) {
             this.showCid(info.identity ? code : cid, info, program, path);
@@ -72062,7 +72193,7 @@ class PdfAFontInspection {
         if (info.inspectSimpleGlyphs && info.simpleGlyph === undefined) {
           info.simpleGlyph = await this.readSimpleGlyphs(info);
         }
-        const glyph = info.simpleGlyph?.(code, visible);
+        const glyph = trueTypeGlyph ?? info.simpleGlyph?.(code, visible);
         const name = info.symbolic ? null : info.encodingInfo?.names[code];
         if (name === ".notdef" || glyph?.notdef) {
           this.note(NOTDEF, "fail", path, "The original font encoding selects .notdef for the shown character.");
@@ -83407,7 +83538,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.208";
+    const workerVersion = "6.4.210";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

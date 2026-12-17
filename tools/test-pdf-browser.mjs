@@ -99,6 +99,8 @@ const cjkCases = makePdfaCjkReferenceCases(xml);
 const cjkFallback = cjkCases.find(({ file }) => file === 'cjk-japan1-named-mixed-width.pdf');
 const cjkForbidden = cjkCases.find(({ file }) => file === 'cjk-explicit-forbidden-overrides-table.pdf');
 const nativeFontCases = makePdfaNativeFontCases(xml);
+const missingTrueTypeBase = nativeFontCases.find(({ file }) => file === 'native-ttf-unicode-cmap.pdf');
+const missingTrueTypeGlyph = nativeFontCases.find(({ file }) => file === 'native-ttf-declared-differences-coverage.pdf');
 const nativeFallback = nativeFontCases.find(({ file }) => file === 'native-type1-custom.pdf');
 const nativeForbidden = nativeFontCases.find(({ file }) => file === 'native-type1c-explicit-forbidden.pdf');
 const originalGlyphCases = makePdfaOriginalGlyphCases(xml);
@@ -124,6 +126,7 @@ const uncertainOtherSubrFor = type1ConditionalOtherSubrCases.find(({ file }) => 
 const exactOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-descending-endpoint.pdf');
 const uncertainOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-for-terminating-step-rounds.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
+    missingTrueTypeBase, missingTrueTypeGlyph,
     symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex,
     validType1Bounds, invalidType1Bounds, exactOtherSubrReturn, uncertainOtherSubrBranch, exactOtherSubrRepeat, uncertainOtherSubrRepeat,
     exactOtherSubrFor, uncertainOtherSubrFor, exactOtherSubrRealFor, uncertainOtherSubrRealFor];
@@ -170,6 +173,8 @@ const cases = [
     [cjkForbidden.file, cjkForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
     [nativeFallback.file, nativeFallback.bytes, 'unknown', 'pass', 'pass'],
     [nativeForbidden.file, nativeForbidden.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-2'],
+    [missingTrueTypeBase.file, missingTrueTypeBase.bytes, 'fail', 'pass', 'pass', '6.2.11.6-2'],
+    [missingTrueTypeGlyph.file, missingTrueTypeGlyph.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
     [symbolicMissingUnicode.file, symbolicMissingUnicode.bytes, 'fail', 'pass', 'pass', '6.2.11.7.2-1'],
     [encryptedType1Glyph.file, encryptedType1Glyph.bytes, 'unknown', 'pass', 'pass'],
     [validType1Outline.file, validType1Outline.bytes, 'unknown', 'pass', 'pass'],
