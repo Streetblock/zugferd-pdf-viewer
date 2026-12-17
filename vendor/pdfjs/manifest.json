@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "956daa7b98c6f2f4d264f494e9dfb968276661ca",
+  "commit": "b38b01a331ce8486a6e50a9d13ec08b53d2837f8",
   "build": "generic-legacy",
   "pdfaValidator": {
     "name": "@streetblock/pdfa-validator",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "apiVersion": 1,
     "checks": {
       "type4Calculator": {
@@ -18,12 +18,24 @@
       "jpxCodestream": {
         "source": "packages/pdfa-validator/jpx_codestream.js",
         "sha256": "355d1f97ca3057acd3df4910c50c7488ebe7b0663485b9012b81aac9ebe989f9"
+      },
+      "type1Geometry": {
+        "source": "packages/pdfa-validator/type1_geometry.js",
+        "sha256": "d4fd8a667cd46660ce6b8efc25020b60fe65981c3213c1bb896ac9ded89621f5"
+      },
+      "type1CounterControl": {
+        "source": "packages/pdfa-validator/type1_counter.js",
+        "sha256": "5c86e0b5487511f98bdd70c8d753bcd0a0fcad1ce22b7baeb9919938d7d8f37d"
+      },
+      "type1OtherSubrs": {
+        "source": "packages/pdfa-validator/type1_othersubr.js",
+        "sha256": "6c2077696e073fff61b52136f017e765e3bc18ef47870ddb3a7c2ed28891c563"
       }
     }
   },
   "files": {
-    "pdf.mjs": "cc74ee9bed3e726be493a3dac894972a9a06ef864e9ccf26f2772bdf6516f32d",
-    "pdf.worker.mjs": "8e22ac724f1fbaaf6888aaff5844cc9ac53c9e199c815693f672e1510ee5bf3f",
+    "pdf.mjs": "ed309140d6c51fa38f620756a3b1d9b708f421260c938fb7b750a4a9c9ee69a3",
+    "pdf.worker.mjs": "051e74cd0303fef9a59823857df9933331a0deb2a380cafcdcf0dc56f1ed9617",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",

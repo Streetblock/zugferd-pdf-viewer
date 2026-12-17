@@ -102,7 +102,7 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     assert.match(manifest.commit, /^[a-f0-9]{40}$/);
     const validator = manifest.pdfaValidator;
     assert.equal(validator.name, '@streetblock/pdfa-validator');
-    assert.equal(validator.version, '0.2.0');
+    assert.equal(validator.version, '0.3.0');
     assert.equal(validator.apiVersion, 1);
     assert.deepEqual(validator.checks.type4Calculator, {
         source: 'packages/pdfa-validator/calculator.js',
@@ -115,6 +115,18 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     assert.deepEqual(validator.checks.jpxCodestream, {
         source: 'packages/pdfa-validator/jpx_codestream.js',
         sha256: '355d1f97ca3057acd3df4910c50c7488ebe7b0663485b9012b81aac9ebe989f9',
+    });
+    assert.deepEqual(validator.checks.type1Geometry, {
+        source: 'packages/pdfa-validator/type1_geometry.js',
+        sha256: 'd4fd8a667cd46660ce6b8efc25020b60fe65981c3213c1bb896ac9ded89621f5',
+    });
+    assert.deepEqual(validator.checks.type1CounterControl, {
+        source: 'packages/pdfa-validator/type1_counter.js',
+        sha256: '5c86e0b5487511f98bdd70c8d753bcd0a0fcad1ce22b7baeb9919938d7d8f37d',
+    });
+    assert.deepEqual(validator.checks.type1OtherSubrs, {
+        source: 'packages/pdfa-validator/type1_othersubr.js',
+        sha256: '6c2077696e073fff61b52136f017e765e3bc18ef47870ddb3a7c2ed28891c563',
     });
     for (const [name, hash] of Object.entries(manifest.files)) assert.equal(await sha256(await readFile(new URL('../vendor/pdfjs/' + name, import.meta.url))), hash);
     for (const name of ['index.html', 'app.js']) assert.doesNotMatch(await readFile(new URL('../' + name, import.meta.url), 'utf8'), /cdnjs.*pdf|pdfjsLib/);

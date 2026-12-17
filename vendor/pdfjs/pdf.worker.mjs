@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.205
- * pdfjsBuild = 956daa7b9
+ * pdfjsVersion = 6.4.206
+ * pdfjsBuild = b38b01a33
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67472,7 +67472,7 @@ function readPdfATrueTypeUnicode(bytes, getName, {
   };
 }
 
-;// ./src/core/pdfa_type1_othersubr_inspection.js
+;// ./packages/pdfa-validator/type1_othersubr.js
 
 
 
@@ -67496,7 +67496,8 @@ const REAL_SCALE = 2 ** REAL_FRACTION_BITS;
 const REAL_SCALE_BIGINT = BigInt(REAL_SCALE);
 const UNKNOWN_CONDITION = Symbol();
 const COMPARISON_WORDS = new Set(["eq", "ge", "gt", "le", "lt", "ne"]);
-const OTHER_SUBR_STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "for", "if", "ifelse", "index", "mul", "neg", "pop", "repeat", "roll", "sub", "true", ...COMPARISON_WORDS]);
+const STACK_WORDS = new Set(["add", "copy", "dup", "exch", "false", "for", "if", "ifelse", "index", "mul", "neg", "pop", "repeat", "roll", "sub", "true", ...COMPARISON_WORDS]);
+const OTHER_SUBR_STACK_WORDS = Object.freeze([...STACK_WORDS]);
 function makeProofReal(value) {
   if (Math.abs(value) <= MAX_LITERAL_RESULT && Number.isInteger(value * REAL_SCALE) && Math.fround(value) === value) {
     return {
@@ -67523,7 +67524,7 @@ function parseType1StackToken(token) {
   if (token === "true" || token === "false") {
     return token === "true";
   }
-  if (OTHER_SUBR_STACK_WORDS.has(token) && token !== "for" && token !== "if" && token !== "ifelse" && token !== "repeat") {
+  if (STACK_WORDS.has(token) && token !== "for" && token !== "if" && token !== "ifelse" && token !== "repeat") {
     return token;
   }
   return /^[+-]?\d{1,2}$/.test(token) ? Number(token) : parseProofReal(token);
@@ -68492,7 +68493,7 @@ function readType1Private(lexer, standardOperators) {
     return null;
   }
   lexer.take("noaccess");
-  const stackWordsUnshadowed = [...OTHER_SUBR_STACK_WORDS].every(word => !glyphs.has(word));
+  const stackWordsUnshadowed = OTHER_SUBR_STACK_WORDS.every(word => !glyphs.has(word));
   return lexer.take("put", "dup", "/FontName", "get", "exch", "definefont", "pop", "mark", "currentfile", "closefile") && lexer.read() === null ? {
     glyphs,
     subrs: subrs ?? new Map(),
@@ -68869,13 +68870,13 @@ function readPdfAType1Encoding(bytes, format, length1) {
   }
 }
 
-;// ./src/core/pdfa_type1_geometry_inspection.js
+;// ./packages/pdfa-validator/type1_geometry.js
 
 
 
 const FLOAT = new DataView(new ArrayBuffer(8));
 const MAX_INTERVALS = 128;
-const pdfa_type1_geometry_inspection_MAX_DEPTH = 30;
+const type1_geometry_MAX_DEPTH = 30;
 const TARGET_GAP = 1e-8;
 function adjacent(value, direction) {
   if (value === 0) {
@@ -68928,7 +68929,7 @@ function addType1Intervals(first, second) {
 function subtractType1Intervals(first, second) {
   return addType1Intervals(first, [-second[1], -second[0]]);
 }
-function pdfa_type1_geometry_inspection_record(numbers, value, low, high) {
+function type1_geometry_record(numbers, value, low, high) {
   if (low !== value || high !== value) {
     const [priorLow, priorHigh] = getType1NumberBounds(numbers, value);
     numbers.set(value, [Math.min(low, priorLow), Math.max(high, priorHigh)]);
@@ -68940,7 +68941,7 @@ function recordType1Sum(numbers, sum, first, second) {
   }
   const a = getType1NumberBounds(numbers, first);
   const b = getType1NumberBounds(numbers, second);
-  pdfa_type1_geometry_inspection_record(numbers, sum, ...addType1Intervals(a, b));
+  type1_geometry_record(numbers, sum, ...addType1Intervals(a, b));
 }
 function exactQuotient(first, second, value) {
   if (first === 0) {
@@ -68956,7 +68957,7 @@ function recordType1Quotient(numbers, value, first, second) {
   const a = getType1NumberBounds(numbers, first);
   const b = getType1NumberBounds(numbers, second);
   if (b[0] <= 0 && b[1] >= 0) {
-    pdfa_type1_geometry_inspection_record(numbers, value, -Infinity, Infinity);
+    type1_geometry_record(numbers, value, -Infinity, Infinity);
     return;
   }
   let low = Infinity;
@@ -68965,7 +68966,7 @@ function recordType1Quotient(numbers, value, first, second) {
     for (const divisor of b) {
       const quotient = numerator / divisor;
       if (Number.isNaN(quotient)) {
-        pdfa_type1_geometry_inspection_record(numbers, value, -Infinity, Infinity);
+        type1_geometry_record(numbers, value, -Infinity, Infinity);
         return;
       }
       const exact = exactQuotient(numerator, divisor, quotient);
@@ -68973,7 +68974,7 @@ function recordType1Quotient(numbers, value, first, second) {
       high = Math.max(high, exact ? quotient : adjacent(quotient, 1));
     }
   }
-  pdfa_type1_geometry_inspection_record(numbers, value, low, high);
+  type1_geometry_record(numbers, value, low, high);
 }
 function splitCubic([first, second, third, fourth]) {
   const left = average(first, second);
@@ -69017,7 +69018,7 @@ function cubicBounds(controls, budget) {
     } = current;
     const monotonic = monotonicEndpoints(segment);
     const range = monotonic ?? [Math.min(...segment.map(item => item[0])), Math.max(...segment.map(item => item[1]))];
-    if (!monotonic && Number.isFinite(range[0]) && Number.isFinite(range[1]) && depth < pdfa_type1_geometry_inspection_MAX_DEPTH && processed++ < MAX_INTERVALS && (!budget || budget.remaining > 0) && (range[0] < minWitness - TARGET_GAP || range[1] > maxWitness + TARGET_GAP)) {
+    if (!monotonic && Number.isFinite(range[0]) && Number.isFinite(range[1]) && depth < type1_geometry_MAX_DEPTH && processed++ < MAX_INTERVALS && (!budget || budget.remaining > 0) && (range[0] < minWitness - TARGET_GAP || range[1] > maxWitness + TARGET_GAP)) {
       if (budget) {
         budget.remaining--;
       }
@@ -69077,20 +69078,20 @@ function translateType1Bounds(box, dx, dy, inner = false) {
   const direction = inner ? 1 : -1;
   return [roundedAdd(box[0], x[low], direction), roundedAdd(box[1], y[low], direction), roundedAdd(box[2], x[1 - low], -direction), roundedAdd(box[3], y[1 - low], -direction)];
 }
-function pdfa_type1_geometry_inspection_contains(bounds, outline) {
+function type1_geometry_contains(bounds, outline) {
   return !outline || bounds[0] <= outline[0] && bounds[1] <= outline[1] && bounds[2] >= outline[2] && bounds[3] >= outline[3];
 }
 function checkType1OutlineBounds(bounds, {
   innerBBox,
   outerBBox
 }) {
-  if (!pdfa_type1_geometry_inspection_contains(bounds, innerBBox)) {
+  if (!type1_geometry_contains(bounds, innerBBox)) {
     return "fail";
   }
-  return pdfa_type1_geometry_inspection_contains(bounds, outerBBox) ? "pass" : "unknown";
+  return type1_geometry_contains(bounds, outerBBox) ? "pass" : "unknown";
 }
 
-;// ./src/core/pdfa_type1_counter_inspection.js
+;// ./packages/pdfa-validator/type1_counter.js
 
 
 const MAX_TYPE1_COUNTER_ARGS = 4096;
@@ -69133,7 +69134,6 @@ function checkType1CounterControl(args) {
 }
 
 ;// ./src/core/pdfa_type1_charstring_inspection.js
-
 
 
 
@@ -83365,7 +83365,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.205";
+    const workerVersion = "6.4.206";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

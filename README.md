@@ -312,6 +312,34 @@ Alpha-Modi. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
 Kanaldefinitionen, Masken oder der Codestream-Struktur. `partial` lässt
 die vollständige Konformität offen.
 
+### Type 1 mit veraPDF im Profil 3u vergleichen
+
+Der reguläre Referenzsatz enthält 46 der 121 gezielten Type-1-Fälle.
+Der zusätzliche Lauf prüft auch die übrigen 75 Fälle, darunter beschädigte
+Konturen, unvollständige Counter-Gruppen und mehrdeutige `OtherSubrs`.
+Er nutzt dieselben vollständigen Browser-/Node-Berichte und dieselbe
+lokale veraPDF-CLI wie der JPEG-2000-Vergleich.
+
+```sh
+node tools/compare-type1-reference.mjs .test-artifacts/vorher.jsonl "$VERAPDF" \
+  > .test-artifacts/type1-vorher.json
+node tools/compare-type1-reference.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/type1-nachher.json
+cmp .test-artifacts/type1-vorher.json .test-artifacts/type1-nachher.json
+```
+
+Das Skript prüft die lokalen Regelerwartungen und stellt die Befunde den
+von veraPDF gemeldeten Fehlern gegenüber. Beim Wechsel von `956daa7b9` auf
+`b38b01a33` im PDF.js-Fork waren alle 121 Vergleiche und alle 1.502
+vollständigen Berichte vor und nach der Auslagerung bytegleich.
+
+Für `6.2.11.4.1-2` meldete der Viewer bei der Auslagerung 46-mal `pass`,
+33-mal `fail`, 41-mal `unknown` und einmal `not-applicable`. veraPDF 1.30.2
+akzeptierte 120 der 121 Dateien. Bei `composition-type1-seac-bad-width.pdf`
+meldete veraPDF einen Fehler in `6.2.11.5-1` und der Viewer in
+`6.2.11.4.1-2`. Die übrigen 32 lokalen Fehler betreffen gezielte
+Gegenproben, die veraPDF akzeptierte.
+
 ### PDF/A-3u mit veraPDF abgleichen
 
 Der optionale Entwicklertest nutzt dieselbe Chromium- und Puppeteer-Einrichtung
@@ -700,7 +728,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdf.js/tree/956daa7b98c6f2f4d264f494e9dfb968276661ca/packages/pdfa-validator)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdf.js/tree/b38b01a331ce8486a6e50a9d13ec08b53d2837f8/packages/pdfa-validator)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -910,6 +938,15 @@ Er bestätigt Rückgaben, deren Anzahl, Werte und Reihenfolge dem
 Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
+
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdf.js/tree/b38b01a331ce8486a6e50a9d13ec08b53d2837f8/packages/pdfa-validator#type-1-api-v1)
+berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
+statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
+weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.
+Er prüft, ob gleichnamige Glyphen die unterstützten PostScript-Operatoren
+verdecken, und übergibt die gemeinsamen Rechengrenzen für die Konturprüfung.
+Die Prüfungen laufen im bestehenden Worker ohne zusätzliche Laufzeitabhängigkeiten.
+
 `6.2.11.7.2-2` beanstandet U+0000, U+FEFF und U+FFFE an jeder Stelle einer
 verwendeten Zuordnung. Bei einer vollständig gelesenen CMap prüft der Worker
 auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.
