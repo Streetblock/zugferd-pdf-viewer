@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.204
- * pdfjsBuild = f7fcc42ae
+ * pdfjsVersion = 6.4.205
+ * pdfjsBuild = 956daa7b9
  */
 /******/ var __webpack_modules__ = ({
 
@@ -72586,7 +72586,7 @@ function inspectCalculator(bytes, domain) {
   }
 }
 
-;// ./src/core/pdfa_jpx_inspection.js
+;// ./packages/pdfa-validator/jpx.js
 
 
 
@@ -72613,10 +72613,10 @@ class JpxFinding extends Error {
     this.status = status;
   }
 }
-function pdfa_jpx_inspection_fail(detail) {
+function jpx_fail(detail) {
   throw new JpxFinding("fail", detail);
 }
-function pdfa_jpx_inspection_unknown(detail) {
+function jpx_unknown(detail) {
   throw new JpxFinding("unknown", detail);
 }
 class Jp2HeaderInspection {
@@ -72630,32 +72630,32 @@ class Jp2HeaderInspection {
   }
   boxes(start, end, depth = 0) {
     if (depth > 8) {
-      pdfa_jpx_inspection_unknown("JPEG 2000 box nesting exceeds the inspection limit.");
+      jpx_unknown("JPEG 2000 box nesting exceeds the inspection limit.");
     }
     const boxes = [];
     for (let offset = start; offset < end;) {
       if (++this.boxCount > 1024) {
-        pdfa_jpx_inspection_unknown("JPEG 2000 box count exceeds the inspection limit.");
+        jpx_unknown("JPEG 2000 box count exceeds the inspection limit.");
       }
       if (end - offset < 8) {
-        pdfa_jpx_inspection_fail("A JPEG 2000 box header is truncated.");
+        jpx_fail("A JPEG 2000 box header is truncated.");
       }
       let length = BigInt(this.view.getUint32(offset));
       let header = 8;
       if (length === 1n) {
         if (end - offset < 16) {
-          pdfa_jpx_inspection_fail("An extended JPEG 2000 box header is truncated.");
+          jpx_fail("An extended JPEG 2000 box header is truncated.");
         }
         length = this.view.getBigUint64(offset + 8);
         header = 16;
       } else if (length === 0n) {
         if (depth > 0) {
-          pdfa_jpx_inspection_fail("A zero-length box cannot be contained in the finite JP2 header.");
+          jpx_fail("A zero-length box cannot be contained in the finite JP2 header.");
         }
         length = BigInt(end - offset);
       }
       if (length < BigInt(header) || length > BigInt(end - offset)) {
-        pdfa_jpx_inspection_fail("A JPEG 2000 box length exceeds its enclosing bytes.");
+        jpx_fail("A JPEG 2000 box length exceeds its enclosing bytes.");
       }
       const next = offset + Number(length);
       boxes.push({
@@ -72671,32 +72671,32 @@ class Jp2HeaderInspection {
   one(boxes, type, required = true) {
     const matches = boxes.filter(box => box.type === type);
     if (matches.length > 1 || required && !matches.length) {
-      pdfa_jpx_inspection_fail("The JPEG 2000 header has a missing or duplicate " + type + " box.");
+      jpx_fail("The JPEG 2000 header has a missing or duplicate " + type + " box.");
     }
     return matches[0];
   }
   size(box, length) {
     if (box.end - box.data !== length) {
-      pdfa_jpx_inspection_fail("The " + box.type + " box has an invalid payload length.");
+      jpx_fail("The " + box.type + " box has an invalid payload length.");
     }
   }
   supported(boxes) {
     if (boxes.some(box => EXTENSIONS.has(box.type))) {
-      pdfa_jpx_inspection_unknown("JPX layers, palette mappings or extension boxes are outside this inspection.");
+      jpx_unknown("JPX layers, palette mappings or extension boxes are outside this inspection.");
     }
   }
   color(boxes) {
     const colors = boxes.filter(box => box.type === "colr");
     if (!colors.length) {
-      pdfa_jpx_inspection_fail("The JP2 header has no colour specification box.");
+      jpx_fail("The JP2 header has no colour specification box.");
     }
     if (colors.length > 32) {
-      pdfa_jpx_inspection_unknown("The colour specification count exceeds the inspection limit.");
+      jpx_unknown("The colour specification count exceeds the inspection limit.");
     }
     let count = null;
     for (const box of colors) {
       if (box.end - box.data < 3) {
-        pdfa_jpx_inspection_fail("A colour specification box is truncated.");
+        jpx_fail("A colour specification box is truncated.");
       }
       const method = this.bytes[box.data];
       let components = null;
@@ -72706,16 +72706,16 @@ class Jp2HeaderInspection {
         components = new Map([[16, 3], [17, 1], [18, 3], [12, 4]]).get(enumeration);
       } else if (method === 2) {
         if (box.end - box.data < 3 + 128) {
-          pdfa_jpx_inspection_fail("The JP2 colour profile header is truncated.");
+          jpx_fail("The JP2 colour profile header is truncated.");
         }
         const profile = box.data + 3;
         if (this.word(profile + 36) !== "acsp") {
-          pdfa_jpx_inspection_unknown("The JP2 colour profile signature could not be established.");
+          jpx_unknown("The JP2 colour profile signature could not be established.");
         }
         components = new Map([["GRAY", 1], ["RGB ", 3], ["CMYK", 4]]).get(this.word(profile + 16));
       }
       if (!components || count && count !== components) {
-        pdfa_jpx_inspection_unknown("The effective JPEG 2000 colour channel count is outside this inspection.");
+        jpx_unknown("The effective JPEG 2000 colour channel count is outside this inspection.");
       }
       count = components;
     }
@@ -72724,7 +72724,7 @@ class Jp2HeaderInspection {
   image(header, children, codestream) {
     const info = this.one(children, "ihdr");
     if (children[0] !== info) {
-      pdfa_jpx_inspection_fail("The image header must be the first box inside jp2h.");
+      jpx_fail("The image header must be the first box inside jp2h.");
     }
     this.size(info, 14);
     const height = this.view.getUint32(info.data);
@@ -72732,10 +72732,10 @@ class Jp2HeaderInspection {
     const count = this.view.getUint16(info.data + 8);
     const precision = this.bytes[info.data + 10];
     if (!width || !height || !count || this.bytes[info.data + 11] !== 7) {
-      pdfa_jpx_inspection_fail("The JP2 image dimensions, component count or compression type is invalid.");
+      jpx_fail("The JP2 image dimensions, component count or compression type is invalid.");
     }
     if (count > 64) {
-      pdfa_jpx_inspection_unknown("The JPEG 2000 component count exceeds the inspection limit.");
+      jpx_unknown("The JPEG 2000 component count exceeds the inspection limit.");
     }
     const bpcc = this.one(children, "bpcc", precision === 255);
     let descriptors;
@@ -72744,40 +72744,40 @@ class Jp2HeaderInspection {
       descriptors = this.bytes.subarray(bpcc.data, bpcc.end);
     } else {
       if (bpcc) {
-        pdfa_jpx_inspection_unknown("A per-component precision box with uniform ihdr precision is outside this inspection.");
+        jpx_unknown("A per-component precision box with uniform ihdr precision is outside this inspection.");
       }
       descriptors = new Uint8Array(count).fill(precision);
     }
     if (Array.from(descriptors).some(value => (value & 127) >= 38)) {
-      pdfa_jpx_inspection_fail("The JPEG 2000 sample precision is outside 1 to 38 bits.");
+      jpx_fail("The JPEG 2000 sample precision is outside 1 to 38 bits.");
     }
     if (codestream.offset < header.end) {
-      pdfa_jpx_inspection_fail("The codestream appears before the complete JP2 header.");
+      jpx_fail("The codestream appears before the complete JP2 header.");
     }
     const start = codestream.data;
     const length = codestream.end - start;
     if (length < 42 || this.view.getUint16(start) !== 0xff4f || this.view.getUint16(start + 2) !== 0xff51) {
-      pdfa_jpx_inspection_fail("The first codestream lacks its initial SOC and SIZ markers.");
+      jpx_fail("The first codestream lacks its initial SOC and SIZ markers.");
     }
     const sizLength = this.view.getUint16(start + 4);
     const components = this.view.getUint16(start + 40);
     if (sizLength !== 38 + 3 * components || 4 + sizLength > length) {
-      pdfa_jpx_inspection_fail("The codestream SIZ marker has an invalid length.");
+      jpx_fail("The codestream SIZ marker has an invalid length.");
     }
     const x = this.view.getUint32(start + 8);
     const y = this.view.getUint32(start + 12);
     const xOrigin = this.view.getUint32(start + 16);
     const yOrigin = this.view.getUint32(start + 20);
     if (components !== count || x <= xOrigin || y <= yOrigin || x - xOrigin !== width || y - yOrigin !== height) {
-      pdfa_jpx_inspection_fail("The JP2 image header and codestream dimensions or components disagree.");
+      jpx_fail("The JP2 image header and codestream dimensions or components disagree.");
     }
     if (!this.view.getUint32(start + 24) || !this.view.getUint32(start + 28)) {
-      pdfa_jpx_inspection_fail("The codestream declares an empty tile grid.");
+      jpx_fail("The codestream declares an empty tile grid.");
     }
     for (let i = 0; i < count; i++) {
       const field = start + 42 + 3 * i;
       if (this.bytes[field] !== descriptors[i] || !this.bytes[field + 1] || !this.bytes[field + 2]) {
-        pdfa_jpx_inspection_fail("The JP2 header and SIZ sample descriptors disagree or have invalid sampling.");
+        jpx_fail("The JP2 header and SIZ sample descriptors disagree or have invalid sampling.");
       }
     }
     return {
@@ -72788,20 +72788,20 @@ class Jp2HeaderInspection {
   alpha(box, image, colors) {
     if (!box) {
       if (image.count !== colors) {
-        pdfa_jpx_inspection_fail("The JP2 image has auxiliary channels without a channel definition box.");
+        jpx_fail("The JP2 image has auxiliary channels without a channel definition box.");
       }
       return null;
     }
     const length = box.end - box.data;
     if (length < 2) {
-      pdfa_jpx_inspection_fail("The channel definition box is truncated.");
+      jpx_fail("The channel definition box is truncated.");
     }
     const count = this.view.getUint16(box.data);
     if (!count || length !== 2 + 6 * count) {
-      pdfa_jpx_inspection_fail("The channel definition box has an invalid entry count or length.");
+      jpx_fail("The channel definition box has an invalid entry count or length.");
     }
     if (count > 256) {
-      pdfa_jpx_inspection_unknown("The channel definition count exceeds the inspection limit.");
+      jpx_unknown("The channel definition count exceeds the inspection limit.");
     }
     const channelTypes = new Map(),
       associations = new Map();
@@ -72815,26 +72815,26 @@ class Jp2HeaderInspection {
       const type = this.view.getUint16(offset + 2);
       const association = this.view.getUint16(offset + 4);
       if (channel >= image.count || ![0, 1, 2, 65535].includes(type)) {
-        pdfa_jpx_inspection_fail("A channel definition index or channel type is invalid.");
+        jpx_fail("A channel definition index or channel type is invalid.");
       }
       if (type === 65535 || association === 65535) {
-        pdfa_jpx_inspection_unknown("An unspecified JPEG 2000 channel cannot establish alpha coverage.");
+        jpx_unknown("An unspecified JPEG 2000 channel cannot establish alpha coverage.");
       }
       if (channelTypes.has(channel) && channelTypes.get(channel) !== type) {
-        pdfa_jpx_inspection_unknown("Mixed roles for the same JPEG 2000 channel are outside this inspection.");
+        jpx_unknown("Mixed roles for the same JPEG 2000 channel are outside this inspection.");
       }
       channelTypes.set(channel, type);
       const key = type + "/" + association;
       if (associations.has(key) && associations.get(key) !== channel) {
-        pdfa_jpx_inspection_fail("Different channels have the same type and colour association.");
+        jpx_fail("Different channels have the same type and colour association.");
       }
       associations.set(key, channel);
       if (association > colors) {
-        pdfa_jpx_inspection_fail("A channel definition refers to a colour outside the declared colour space.");
+        jpx_fail("A channel definition refers to a colour outside the declared colour space.");
       }
       if (type === 0) {
         if (!association) {
-          pdfa_jpx_inspection_unknown("The colour channel definitions are ambiguous.");
+          jpx_unknown("The colour channel definitions are ambiguous.");
         }
         ordinary.add(association);
       } else {
@@ -72842,15 +72842,15 @@ class Jp2HeaderInspection {
         alphaColors.add(association);
         alphaType = type;
         if (image.descriptors[channel] & 128) {
-          pdfa_jpx_inspection_fail("JPEG 2000 opacity must use an unsigned sample component.");
+          jpx_fail("JPEG 2000 opacity must use an unsigned sample component.");
         }
       }
     }
     if (alphaChannels.size > 1) {
-      pdfa_jpx_inspection_fail("A PDF image with embedded alpha must have exactly one opacity channel.");
+      jpx_fail("A PDF image with embedded alpha must have exactly one opacity channel.");
     }
     if (ordinary.size !== colors || channelTypes.size !== image.count) {
-      pdfa_jpx_inspection_unknown("The channel definitions do not establish the complete direct component mapping.");
+      jpx_unknown("The channel definitions do not establish the complete direct component mapping.");
     }
     if (!alphaChannels.size) {
       return null;
@@ -72858,7 +72858,7 @@ class Jp2HeaderInspection {
     if (!alphaColors.has(0) && Array.from({
       length: colors
     }, (_, i) => i + 1).some(association => !alphaColors.has(association))) {
-      pdfa_jpx_inspection_fail("The opacity channel does not cover all colour channels.");
+      jpx_fail("The opacity channel does not cover all colour channels.");
     }
     return alphaType;
   }
@@ -72867,11 +72867,11 @@ class Jp2HeaderInspection {
     const signature = this.one(boxes, "jP  ");
     this.size(signature, 4);
     if (boxes[0] !== signature || signature.data !== 8 || signature.end !== 12 || this.view.getUint32(signature.data) !== 0x0d0a870a) {
-      pdfa_jpx_inspection_fail("The JP2 signature box is invalid.");
+      jpx_fail("The JP2 signature box is invalid.");
     }
     const fileType = this.one(boxes, "ftyp");
     if (boxes[1] !== fileType || fileType.end - fileType.data < 12 || (fileType.end - fileType.data) % 4) {
-      pdfa_jpx_inspection_fail("The JP2 file type box has an invalid order or length.");
+      jpx_fail("The JP2 file type box has an invalid order or length.");
     }
     const brands = [];
     for (let offset = fileType.data; offset < fileType.end; offset += 4) {
@@ -72880,7 +72880,7 @@ class Jp2HeaderInspection {
       }
     }
     if (this.word(fileType.data) !== "jp2 " || !brands.includes("jp2 ") || brands.some(brand => brand !== "jp2 ")) {
-      pdfa_jpx_inspection_unknown("JPX brands or other file type extensions are outside this inspection.");
+      jpx_unknown("JPX brands or other file type extensions are outside this inspection.");
     }
     this.supported(boxes);
     const header = this.one(boxes, "jp2h");
@@ -72888,7 +72888,7 @@ class Jp2HeaderInspection {
     this.supported(children);
     const codestreams = boxes.filter(box => box.type === "jp2c");
     if (!codestreams.length) {
-      pdfa_jpx_inspection_fail("The JP2 file contains no codestream box.");
+      jpx_fail("The JP2 file contains no codestream box.");
     }
     const image = this.image(header, children, codestreams[0]);
     return {
@@ -72919,7 +72919,7 @@ class Jp2HeaderInspection {
       };
     }
     if (type !== mode) {
-      pdfa_jpx_inspection_unknown("The embedded opacity type and PDF alpha mode require interpretation outside this inspection.");
+      jpx_unknown("The embedded opacity type and PDF alpha mode require interpretation outside this inspection.");
     }
     return {
       status: "pass",
@@ -72930,10 +72930,10 @@ class Jp2HeaderInspection {
 }
 function headerInspection(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length > 4 * 1024 * 1024) {
-    pdfa_jpx_inspection_unknown("The original JPEG 2000 bytes exceed the supported input limit.");
+    jpx_unknown("The original JPEG 2000 bytes exceed the supported input limit.");
   }
   if (bytes.length >= 2 && bytes[0] === 255 && bytes[1] === 79) {
-    pdfa_jpx_inspection_unknown("A raw JPEG 2000 codestream is outside the supported JP2 wrapper inspection.");
+    jpx_unknown("A raw JPEG 2000 codestream is outside the supported JP2 wrapper inspection.");
   }
   return new Jp2HeaderInspection(bytes);
 }
@@ -72957,7 +72957,7 @@ function getJpxCodestream(bytes) {
 function inspectJpxAlpha(bytes, mode) {
   try {
     if (![0, 1, 2].includes(mode)) {
-      pdfa_jpx_inspection_unknown("The embedded alpha mode could not be established.");
+      jpx_unknown("The embedded alpha mode could not be established.");
     }
     return headerInspection(bytes).inspect(mode);
   } catch (error) {
@@ -72976,7 +72976,7 @@ function inspectJpxAlpha(bytes, mode) {
   }
 }
 
-;// ./src/core/pdfa_jpx_codestream_inspection.js
+;// ./packages/pdfa-validator/jpx_codestream.js
 
 
 
@@ -73011,10 +73011,10 @@ class CodestreamFinding extends Error {
     this.status = status;
   }
 }
-function pdfa_jpx_codestream_inspection_fail(detail) {
+function jpx_codestream_fail(detail) {
   throw new CodestreamFinding("fail", detail);
 }
-function pdfa_jpx_codestream_inspection_unknown(detail) {
+function jpx_codestream_unknown(detail) {
   throw new CodestreamFinding("unknown", detail);
 }
 class CodestreamInspection {
@@ -73035,24 +73035,24 @@ class CodestreamInspection {
   }
   marker(offset) {
     if (offset < 0 || offset + 2 > this.bytes.length) {
-      pdfa_jpx_codestream_inspection_fail("A codestream marker is truncated.");
+      jpx_codestream_fail("A codestream marker is truncated.");
     }
     if (this.bytes[offset] !== 255) {
-      pdfa_jpx_codestream_inspection_fail("A header or declared tile-part boundary does not begin with a marker.");
+      jpx_codestream_fail("A header or declared tile-part boundary does not begin with a marker.");
     }
     return this.view.getUint16(offset);
   }
   segment(offset) {
     if (++this.counts.headerSegments > 8192) {
-      pdfa_jpx_codestream_inspection_unknown("The codestream header segment count exceeds the inspection limit.");
+      jpx_codestream_unknown("The codestream header segment count exceeds the inspection limit.");
     }
     if (offset + 4 > this.bytes.length) {
-      pdfa_jpx_codestream_inspection_fail("A marker segment length is truncated.");
+      jpx_codestream_fail("A marker segment length is truncated.");
     }
     const length = this.view.getUint16(offset + 2);
     const end = offset + 2 + length;
     if (length < 2 || end > this.bytes.length) {
-      pdfa_jpx_codestream_inspection_fail("A marker segment exceeds the original codestream bytes.");
+      jpx_codestream_fail("A marker segment exceeds the original codestream bytes.");
     }
     return {
       data: offset + 4,
@@ -73062,12 +73062,12 @@ class CodestreamInspection {
   }
   exact(segment, length) {
     if (segment.length !== length) {
-      pdfa_jpx_codestream_inspection_fail("A codestream marker segment has an invalid declared length.");
+      jpx_codestream_fail("A codestream marker segment has an invalid declared length.");
     }
   }
   minimum(segment, length) {
     if (segment.length < length) {
-      pdfa_jpx_codestream_inspection_fail("A codestream marker segment is too short.");
+      jpx_codestream_fail("A codestream marker segment is too short.");
     }
   }
   component(segment) {
@@ -73075,7 +73075,7 @@ class CodestreamInspection {
     this.minimum(segment, 2 + size);
     const index = size === 1 ? this.bytes[segment.data] : this.view.getUint16(segment.data);
     if (index >= this.components) {
-      pdfa_jpx_codestream_inspection_fail("A marker segment refers to a component outside SIZ.");
+      jpx_codestream_fail("A marker segment refers to a component outside SIZ.");
     }
     return {
       index,
@@ -73089,7 +73089,7 @@ class CodestreamInspection {
     const start = segment.data + prefix;
     const flags = this.bytes[start];
     if (flags & ~(component ? 1 : 7)) {
-      pdfa_jpx_codestream_inspection_fail("The coding style has reserved flags outside the supported Part 1 syntax.");
+      jpx_codestream_fail("The coding style has reserved flags outside the supported Part 1 syntax.");
     }
     const data = start + (component ? 1 : 5);
     const levels = this.bytes[data];
@@ -73098,20 +73098,20 @@ class CodestreamInspection {
     const style = this.bytes[data + 3],
       wavelet = this.bytes[data + 4];
     if (levels > 32 || width > 8 || height > 8 || width + height > 8 || wavelet > 1) {
-      pdfa_jpx_codestream_inspection_fail("The coding style declares invalid decomposition, code-block or wavelet fields.");
+      jpx_codestream_fail("The coding style declares invalid decomposition, code-block or wavelet fields.");
     }
     if (style & ~63) {
       this.pending = "Extended code-block coding is outside this structural inspection.";
     }
     if (!component && (this.bytes[start + 1] > 4 || !this.view.getUint16(start + 2) || this.bytes[start + 4] > 1)) {
-      pdfa_jpx_codestream_inspection_fail("The default coding style has an invalid progression, layer count or component transform.");
+      jpx_codestream_fail("The default coding style has an invalid progression, layer count or component transform.");
     }
     this.exact(segment, minimum + (flags & 1 ? levels + 1 : 0));
     if (flags & 1) {
       for (let index = 1; index <= levels; index++) {
         const precinct = this.bytes[data + 5 + index];
         if (!(precinct & 15) || !(precinct >> 4)) {
-          pdfa_jpx_codestream_inspection_fail("Non-LL precinct exponents must both be nonzero.");
+          jpx_codestream_fail("Non-LL precinct exponents must both be nonzero.");
         }
       }
     }
@@ -73121,7 +73121,7 @@ class CodestreamInspection {
     this.minimum(segment, 3 + prefix);
     const style = this.bytes[segment.data + prefix] & 31;
     if (style > 2) {
-      pdfa_jpx_codestream_inspection_fail("The quantization marker has an invalid quantization style.");
+      jpx_codestream_fail("The quantization marker has an invalid quantization style.");
     }
     const subbands = 3 * levels + 1;
     let size = 2;
@@ -73137,13 +73137,13 @@ class CodestreamInspection {
       const unit = style === 0 ? 1 : 2;
       const count = available / unit;
       if (!Number.isInteger(count) || count < subbands || count > 97 || count % 3 !== 1) {
-        pdfa_jpx_codestream_inspection_fail("The quantization marker does not contain a complete supported subband entry set.");
+        jpx_codestream_fail("The quantization marker does not contain a complete supported subband entry set.");
       }
     }
     if (style === 0) {
       for (let offset = segment.data + prefix + 1; offset < segment.end; offset++) {
         if (this.bytes[offset] & 7) {
-          pdfa_jpx_codestream_inspection_fail("An unquantized subband descriptor contains reserved low bits.");
+          jpx_codestream_fail("An unquantized subband descriptor contains reserved low bits.");
         }
       }
     }
@@ -73151,12 +73151,12 @@ class CodestreamInspection {
   geometry(segment) {
     this.minimum(segment, 38);
     if (this.view.getUint16(segment.data) !== 0) {
-      pdfa_jpx_codestream_inspection_unknown("JPEG 2000 profile or capability extensions are outside this base-profile inspection.");
+      jpx_codestream_unknown("JPEG 2000 profile or capability extensions are outside this base-profile inspection.");
     }
     const count = this.view.getUint16(segment.data + 34);
     this.exact(segment, 38 + 3 * count);
     if (!count) {
-      pdfa_jpx_codestream_inspection_fail("SIZ has no image components.");
+      jpx_codestream_fail("SIZ has no image components.");
     }
     const x = this.view.getUint32(segment.data + 2);
     const y = this.view.getUint32(segment.data + 6);
@@ -73167,14 +73167,14 @@ class CodestreamInspection {
     const tileOriginX = this.view.getUint32(segment.data + 26);
     const tileOriginY = this.view.getUint32(segment.data + 30);
     if (x <= originX || y <= originY || !tileX || !tileY || tileOriginX > originX || tileOriginY > originY || tileOriginX + tileX <= originX || tileOriginY + tileY <= originY) {
-      pdfa_jpx_codestream_inspection_fail("SIZ declares an invalid image or tile grid.");
+      jpx_codestream_fail("SIZ declares an invalid image or tile grid.");
     }
     this.tileCount = Math.ceil((x - tileOriginX) / tileX) * Math.ceil((y - tileOriginY) / tileY);
     if (this.tileCount > 65535) {
-      pdfa_jpx_codestream_inspection_fail("SIZ declares more tiles than Part 1 tile indices can represent.");
+      jpx_codestream_fail("SIZ declares more tiles than Part 1 tile indices can represent.");
     }
     if (this.tileCount > 4096 || count > 64) {
-      pdfa_jpx_codestream_inspection_unknown("The image tile or component count exceeds the inspection limit.");
+      jpx_codestream_unknown("The image tile or component count exceeds the inspection limit.");
     }
     this.components = count;
   }
@@ -73198,46 +73198,46 @@ class CodestreamInspection {
         };
       }
       if (main && first && marker !== SIZ || [SOC, SOT, SOD, EOC, 0xff91, 0xff92].includes(marker)) {
-        pdfa_jpx_codestream_inspection_fail("A marker occurs in an invalid codestream header position.");
+        jpx_codestream_fail("A marker occurs in an invalid codestream header position.");
       }
       first = false;
       const known = [SIZ, COD, COC, QCD, QCC, RGN, COM].includes(marker) || OPTIONAL.has(marker);
       if (!known) {
-        pdfa_jpx_codestream_inspection_unknown("An extension or unknown marker prevents complete header inspection.");
+        jpx_codestream_unknown("An extension or unknown marker prevents complete header inspection.");
       }
       const segment = this.segment(offset);
       if (segment.end > limit) {
-        pdfa_jpx_codestream_inspection_fail("A marker segment exceeds its enclosing header or tile-part extent.");
+        jpx_codestream_fail("A marker segment exceeds its enclosing header or tile-part extent.");
       }
       if (!main && MAIN_ONLY.has(marker) || main && TILE_ONLY.has(marker) || !main && part > 0 && !LATER_PART.has(marker)) {
-        pdfa_jpx_codestream_inspection_fail("A marker is not permitted in this main or tile-part header.");
+        jpx_codestream_fail("A marker is not permitted in this main or tile-part header.");
       }
       if (marker === SIZ) {
         if (!main || this.components !== undefined) {
-          pdfa_jpx_codestream_inspection_fail("SIZ must occur once immediately after SOC.");
+          jpx_codestream_fail("SIZ must occur once immediately after SOC.");
         }
         this.geometry(segment);
       } else if (marker === COD) {
         if (state.cod !== null) {
-          pdfa_jpx_codestream_inspection_fail("A header contains multiple default coding style markers.");
+          jpx_codestream_fail("A header contains multiple default coding style markers.");
         }
         state.cod = this.coding(segment);
         state.codFlags = this.bytes[segment.data];
       } else if (marker === COC) {
         const component = this.component(segment);
         if (state.coc.has(component.index)) {
-          pdfa_jpx_codestream_inspection_fail("A header contains duplicate component coding style markers.");
+          jpx_codestream_fail("A header contains duplicate component coding style markers.");
         }
         state.coc.set(component.index, this.coding(segment, true));
       } else if (marker === QCD) {
         if (state.qcd) {
-          pdfa_jpx_codestream_inspection_fail("A header contains multiple default quantization markers.");
+          jpx_codestream_fail("A header contains multiple default quantization markers.");
         }
         state.qcd = segment;
       } else if (marker === QCC) {
         const component = this.component(segment);
         if (state.qcc.has(component.index)) {
-          pdfa_jpx_codestream_inspection_fail("A header contains duplicate component quantization markers.");
+          jpx_codestream_fail("A header contains duplicate component quantization markers.");
         }
         state.qcc.set(component.index, {
           segment,
@@ -73247,7 +73247,7 @@ class CodestreamInspection {
         const component = this.component(segment);
         this.exact(segment, 4 + component.size);
         if (state.regions.has(component.index) || this.bytes[segment.data + component.size] !== 0) {
-          pdfa_jpx_codestream_inspection_fail("A region-of-interest marker has invalid style or duplicate component.");
+          jpx_codestream_fail("A region-of-interest marker has invalid style or duplicate component.");
         }
         state.regions.add(component.index);
       } else if (marker === COM) {
@@ -73267,11 +73267,11 @@ class CodestreamInspection {
       }
       offset = segment.end;
     }
-    return pdfa_jpx_codestream_inspection_fail("A codestream header has no terminating tile-part marker.");
+    return jpx_codestream_fail("A codestream header has no terminating tile-part marker.");
   }
   finishHeader(state, main, part) {
     if (main && (state.cod === null || !state.qcd)) {
-      pdfa_jpx_codestream_inspection_fail("The main codestream header requires COD and QCD markers.");
+      jpx_codestream_fail("The main codestream header requires COD and QCD markers.");
     }
     if (state.qcd) {
       this.quantization(state.qcd, 0);
@@ -73280,7 +73280,7 @@ class CodestreamInspection {
       this.quantization(quantization.segment, 0, quantization.prefix);
     }
     if (this.packedMain && this.packedTile) {
-      pdfa_jpx_codestream_inspection_fail("Main-header and tile-header packed packet headers are mutually exclusive.");
+      jpx_codestream_fail("Main-header and tile-header packed packet headers are mutually exclusive.");
     }
     if (main || part > 0) {
       return;
@@ -73317,7 +73317,7 @@ class CodestreamInspection {
         continue;
       }
       if (offset + 1 >= this.bytes.length) {
-        pdfa_jpx_codestream_inspection_fail("The open-ended tile-part ends with an incomplete marker.");
+        jpx_codestream_fail("The open-ended tile-part ends with an incomplete marker.");
       }
       const code = this.bytes[offset + 1];
       if (code <= 0x8f) {
@@ -73327,44 +73327,44 @@ class CodestreamInspection {
       const marker = this.view.getUint16(offset);
       if (marker === EOC) {
         if (offset !== end) {
-          pdfa_jpx_codestream_inspection_fail("EOC occurs before the end of the open-ended final tile-part.");
+          jpx_codestream_fail("EOC occurs before the end of the open-ended final tile-part.");
         }
         return offset;
       }
       if (marker === SOT || marker === SOD) {
-        pdfa_jpx_codestream_inspection_fail("An open-ended tile-part must be final and cannot contain SOT or SOD.");
+        jpx_codestream_fail("An open-ended tile-part must be final and cannot contain SOT or SOD.");
       }
       if (code === 255) {
-        pdfa_jpx_codestream_inspection_unknown("Consecutive FF bytes cannot establish a final marker boundary without interpreting truncated packet data.");
+        jpx_codestream_unknown("Consecutive FF bytes cannot establish a final marker boundary without interpreting truncated packet data.");
       }
       if (marker === SOP) {
         if (!(flags & 2)) {
-          pdfa_jpx_codestream_inspection_fail("SOP is not permitted by the effective tile coding style.");
+          jpx_codestream_fail("SOP is not permitted by the effective tile coding style.");
         }
         if (offset + 6 > end || this.view.getUint16(offset + 2) !== 4) {
-          pdfa_jpx_codestream_inspection_fail("The open-ended tile-part has a truncated SOP or invalid Lsop.");
+          jpx_codestream_fail("The open-ended tile-part has a truncated SOP or invalid Lsop.");
         }
         offset += 6;
         continue;
       }
       if (marker === EPH) {
         if (!(flags & 4)) {
-          pdfa_jpx_codestream_inspection_fail("EPH is not permitted by the effective tile coding style.");
+          jpx_codestream_fail("EPH is not permitted by the effective tile coding style.");
         }
         offset += 2;
         continue;
       }
-      pdfa_jpx_codestream_inspection_unknown("An extension or reserved marker prevents open-ended tile-part framing inspection.");
+      jpx_codestream_unknown("An extension or reserved marker prevents open-ended tile-part framing inspection.");
     }
-    return pdfa_jpx_codestream_inspection_fail("The open-ended tile-part has no terminating EOC marker.");
+    return jpx_codestream_fail("The open-ended tile-part has no terminating EOC marker.");
   }
   inspect() {
     const length = this.bytes.length;
     if (length < 4 || this.marker(0) !== SOC) {
-      pdfa_jpx_codestream_inspection_fail("The codestream must begin with SOC.");
+      jpx_codestream_fail("The codestream must begin with SOC.");
     }
     if (this.view.getUint16(length - 2) !== EOC) {
-      pdfa_jpx_codestream_inspection_fail("The codestream must end with EOC.");
+      jpx_codestream_fail("The codestream must end with EOC.");
     }
     const initial = this.header(2, true);
     let offset = initial.offset;
@@ -73373,11 +73373,11 @@ class CodestreamInspection {
       const marker = this.marker(offset);
       if (marker === EOC) {
         if (offset !== length - 2 || !this.counts.tileParts || this.tiles.size !== this.tileCount) {
-          pdfa_jpx_codestream_inspection_fail("EOC is misplaced or the codestream omits image tiles.");
+          jpx_codestream_fail("EOC is misplaced or the codestream omits image tiles.");
         }
         for (const tile of this.tiles.values()) {
           if (tile.total && tile.next !== tile.total) {
-            pdfa_jpx_codestream_inspection_fail("A tile's declared tile-part count does not match its observed parts.");
+            jpx_codestream_fail("A tile's declared tile-part count does not match its observed parts.");
           }
         }
         this.counts.tiles = this.tiles.size;
@@ -73388,10 +73388,10 @@ class CodestreamInspection {
         };
       }
       if (marker !== SOT) {
-        pdfa_jpx_codestream_inspection_fail("A declared tile-part boundary is not followed by SOT or EOC.");
+        jpx_codestream_fail("A declared tile-part boundary is not followed by SOT or EOC.");
       }
       if (++this.counts.tileParts > 4096) {
-        pdfa_jpx_codestream_inspection_unknown("The tile-part count exceeds the inspection limit.");
+        jpx_codestream_unknown("The tile-part count exceeds the inspection limit.");
       }
       const start = offset;
       const segment = this.segment(offset);
@@ -73401,21 +73401,21 @@ class CodestreamInspection {
       const part = this.bytes[segment.data + 6],
         total = this.bytes[segment.data + 7];
       if (index >= this.tileCount || index === 65535 || part === 255 || size !== 0 && size < 14) {
-        pdfa_jpx_codestream_inspection_fail("The start-of-tile-part marker has invalid index, count or extent.");
+        jpx_codestream_fail("The start-of-tile-part marker has invalid index, count or extent.");
       }
       const tile = this.tiles.get(index) ?? {
         next: 0,
         total: 0
       };
       if (part !== tile.next || total && part >= total || total && tile.total && total !== tile.total) {
-        pdfa_jpx_codestream_inspection_fail("Tile-part indices or declared totals are inconsistent.");
+        jpx_codestream_fail("Tile-part indices or declared totals are inconsistent.");
       }
       tile.next++;
       tile.total ||= total;
       this.tiles.set(index, tile);
       const end = size ? start + size : length - 2;
       if (end > length - 2) {
-        pdfa_jpx_codestream_inspection_fail("A tile-part extent exceeds final EOC.");
+        jpx_codestream_fail("A tile-part extent exceeds final EOC.");
       }
       const parsed = this.header(segment.end, false, part, end);
       offset = parsed.offset + 2;
@@ -73428,11 +73428,11 @@ class CodestreamInspection {
         continue;
       }
       if (end < offset || end > length - 2) {
-        pdfa_jpx_codestream_inspection_fail("A tile-part extent does not contain its header or exceeds final EOC.");
+        jpx_codestream_fail("A tile-part extent does not contain its header or exceeds final EOC.");
       }
       offset = end;
     }
-    return pdfa_jpx_codestream_inspection_fail("The codestream has no final EOC marker.");
+    return jpx_codestream_fail("The codestream has no final EOC marker.");
   }
 }
 function inspectJpxCodestream(bytes) {
@@ -73463,8 +73463,6 @@ function inspectJpxCodestream(bytes) {
 }
 
 ;// ./src/core/pdfa_transparency_inspection.js
-
-
 
 
 
@@ -83367,7 +83365,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.204";
+    const workerVersion = "6.4.205";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

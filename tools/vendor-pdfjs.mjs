@@ -12,8 +12,9 @@ const commit = await git('rev-parse', 'HEAD');
 const build = path.join(source, 'build/generic-legacy/build');
 const packageRoot = 'packages/pdfa-validator';
 const { name, version, pdfa } = JSON.parse(await readFile(path.join(source, packageRoot, 'package.json')));
-if (name !== '@streetblock/pdfa-validator' || pdfa?.apiVersion !== 1 || !pdfa.checks?.type4Calculator) {
-    throw new Error('Expected the Streetblock PDF/A validator API v1 with the Type 4 calculator');
+const requiredChecks = ['type4Calculator', 'jpxAlpha', 'jpxCodestream'];
+if (name !== '@streetblock/pdfa-validator' || pdfa?.apiVersion !== 1 || !requiredChecks.every(id => pdfa.checks?.[id])) {
+    throw new Error('Expected the Streetblock PDF/A validator API v1 with Type 4 and JPEG 2000 checks');
 }
 // A clean checkout alone does not establish which checks went into the worker.
 // Verify the bundled sources before updating any of the distributed files.

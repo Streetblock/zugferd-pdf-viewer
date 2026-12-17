@@ -277,6 +277,41 @@ und der Worker aus `f7fcc42ae` bytegleiche Berichte. Die 1.046 regulären Fälle
 unterschiedlichen Eingabedateien. Der Vergleich belegt unveränderte Befunde
 für diese Testmenge. Die PDF/A-Regelabdeckung bleibt unvollständig.
 
+### JPEG 2000 mit veraPDF im Profil 3b vergleichen
+
+Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Für den separaten
+Vergleich benötigt man die beiden vollständigen Berichte aus dem vorigen
+Abschnitt und die lokale veraPDF-CLI 1.30.2 mit Java.
+
+```sh
+node tools/compare-jpx-reference.mjs .test-artifacts/vorher.jsonl "$VERAPDF" \
+  > .test-artifacts/jpx-vorher.json
+node tools/compare-jpx-reference.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/jpx-nachher.json
+cmp .test-artifacts/jpx-vorher.json .test-artifacts/jpx-nachher.json
+```
+
+Das Skript erzeugt die JPEG-2000-Testdateien erneut im temporären Verzeichnis
+und prüft für jeden Fall den Namen, den SHA-256-Wert, die PDF/A-Stufe und
+die erwarteten lokalen Befunde. Der Bericht stellt die lokalen Befunde dem
+veraPDF-Ergebnis gegenüber. Ein erfolgreicher Lauf erlaubt Unterschiede
+im Prüfumfang. `cmp` zeigt, ob sich die Ergebnisse beim Umbau geändert haben.
+
+Bei der Auslagerung von `f7fcc42ae` nach `956daa7b9` im PDF.js-Fork blieben
+alle 131 Vergleiche bytegleich. Die 43 Alpha-, 54 Codestream- und 34 Fälle
+mit offenem Tile-Part umfassen 128 unterschiedliche PDF-Dateien.
+
+| veraPDF 1.30.2 | Viewer meldet `partial` | Viewer meldet `invalid` |
+|---|---:|---:|
+| PDF/A-3b bestanden | 54 | 62 |
+| PDF/A-3b nicht bestanden | 8 | 7 |
+
+Die acht offenen Fälle betreffen die Regeln `6.2.8.3-1`, `6.2.8.3-5` und
+`6.2.10-2`, etwa bei Filterketten, Grau mit Alpha und widersprüchlichen
+Alpha-Modi. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
+Kanaldefinitionen, Masken oder der Codestream-Struktur. `partial` lässt
+die vollständige Konformität offen.
+
 ### PDF/A-3u mit veraPDF abgleichen
 
 Der optionale Entwicklertest nutzt dieselbe Chromium- und Puppeteer-Einrichtung
@@ -665,6 +700,12 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdf.js/tree/956daa7b98c6f2f4d264f494e9dfb968276661ca/packages/pdfa-validator)
+die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
+`inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
+Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
+im PDF zu. Beide Funktionen arbeiten unabhängig von der Bilddarstellung.
+
 Bei JPEG-2000-Bildern prüft der Worker für /SMaskInData 1 oder 2 die originalen
 JP2-Header, Kanalbeschreibungen und den SIZ-Marker des ersten Codestreams.
 Ein einzelner vorzeichenloser Alphakanal muss alle Farbkanäle abdecken.
@@ -767,14 +808,13 @@ können offen bleiben. Der Worker erzeugt aus dem Stream keine ausführbare
 JavaScript- oder WASM-Funktion.
 [ISO 32000-1, Abschnitt 7.10.5 und Tabelle 42](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf)
 
-Die skalare Typ-4-Analyse läuft im selben Worker als eigenständiges
-[JavaScript-Paket im Fork](https://github.com/Streetblock/pdf.js/tree/f7fcc42aeebb45573d8a958372e1e375a1749905/packages/pdfa-validator).
+Die skalare Typ-4-Analyse liegt im selben JavaScript-Paket wie die JP2-Prüfung.
 `inspectCalculator(bytes, domain)` erhält die dekodierten Bytes und das
 Eingabeintervall. Die Funktion liefert `pass`, `fail` oder `unknown` mit
 Begründung. PDF.js löst die Objekte auf, begrenzt die Dekodierung, prüft
 Domain und Range und ordnet den Befund der Regel und der Fundstelle zu.
 Das Paket hat keine Laufzeitabhängigkeiten. Seine Tests lassen sich im
-Fork mit `node --test packages/pdfa-validator/test/calculator.test.mjs`
+Fork mit `node --test packages/pdfa-validator/test/*.test.mjs`
 ohne PDF.js-Build ausführen.
 
 Für Anmerkungen untersucht der Worker die gespeicherte Normaldarstellung

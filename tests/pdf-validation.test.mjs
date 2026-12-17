@@ -102,11 +102,19 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     assert.match(manifest.commit, /^[a-f0-9]{40}$/);
     const validator = manifest.pdfaValidator;
     assert.equal(validator.name, '@streetblock/pdfa-validator');
-    assert.equal(validator.version, '0.1.0');
+    assert.equal(validator.version, '0.2.0');
     assert.equal(validator.apiVersion, 1);
     assert.deepEqual(validator.checks.type4Calculator, {
         source: 'packages/pdfa-validator/calculator.js',
         sha256: '8e7254fd5533c7f45ea16947972e03d23cbaa2d117f75a436e9817d87c1bf01d',
+    });
+    assert.deepEqual(validator.checks.jpxAlpha, {
+        source: 'packages/pdfa-validator/jpx.js',
+        sha256: '775a1558f61a782c25cb7272cfaeaca6a8dd0fb6337e6b60bead2662068d980f',
+    });
+    assert.deepEqual(validator.checks.jpxCodestream, {
+        source: 'packages/pdfa-validator/jpx_codestream.js',
+        sha256: '355d1f97ca3057acd3df4910c50c7488ebe7b0663485b9012b81aac9ebe989f9',
     });
     for (const [name, hash] of Object.entries(manifest.files)) assert.equal(await sha256(await readFile(new URL('../vendor/pdfjs/' + name, import.meta.url))), hash);
     for (const name of ['index.html', 'app.js']) assert.doesNotMatch(await readFile(new URL('../' + name, import.meta.url), 'utf8'), /cdnjs.*pdf|pdfjsLib/);
