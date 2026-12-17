@@ -9,6 +9,27 @@ if (!source) throw new Error('Usage: node tools/vendor-pdfjs.mjs PATH_TO_PDFJS_F
 const git = async (...args) => (await run('git', ['-C', source, ...args])).stdout.trim();
 if (await git('status', '--porcelain')) throw new Error('PDF.js working tree must be clean. Commit before building.');
 const commit = await git('rev-parse', 'HEAD');
+const build = path.join(source, 'build/generic-legacy/build');
+const packageRoot = 'packages/pdfa-validator';
+const { name, version, pdfa } = JSON.parse(await readFile(path.join(source, packageRoot, 'package.json')));
+if (name !== '@streetblock/pdfa-validator' || pdfa?.apiVersion !== 1 || !pdfa.checks?.type4Calculator) {
+    throw new Error('Expected the Streetblock PDF/A validator API v1 with the Type 4 calculator');
+}
+// A clean checkout alone does not establish which checks went into the worker.
+// Verify the bundled sources before updating any of the distributed files.
+const map = JSON.parse(await readFile(path.join(build, 'pdf.worker.mjs.map')));
+const checks = {};
+for (const [id, file] of Object.entries(pdfa.checks)) {
+    if (!/^[\w-]+\.js$/.test(file)) throw new Error('Unexpected PDF/A check path: ' + file);
+    const relative = packageRoot + '/' + file;
+    const content = await readFile(path.join(source, relative), 'utf8');
+    const matches = map.sources.flatMap((entry, i) => entry.endsWith('/' + relative) ? [i] : []);
+    if (matches.length !== 1 || map.sourcesContent?.[matches[0]] !== content) {
+        throw new Error('PDF.js worker source map does not match ' + relative);
+    }
+    checks[id] = { source: relative, sha256: createHash('sha256').update(content).digest('hex') };
+}
+const pdfaValidator = { name, version, apiVersion: pdfa.apiVersion, checks };
 const destination = new URL('../vendor/pdfjs/', import.meta.url);
 const cmapBuild = path.join(source, 'build/generic-legacy/web/cmaps');
 const cmapDestination = new URL('cmaps/', destination);
@@ -18,7 +39,7 @@ if (!cmapNames.length) throw new Error('No packed Adobe CMaps in PDF.js build');
 await mkdir(destination, { recursive: true });
 const files = {};
 for (const name of ['pdf.mjs', 'pdf.worker.mjs']) {
-    let text = await readFile(path.join(source, 'build/generic-legacy/build', name), 'utf8');
+    let text = await readFile(path.join(build, name), 'utf8');
     if (!text.includes(commit.slice(0, 9))) throw new Error('Build does not match committed PDF.js source: ' + name);
     // Source maps are not distributed. Runtime code remains unchanged.
     text = text.replace(/^\/\/# sourceMappingURL=.*$/gm, '');
@@ -36,7 +57,9 @@ const shippedCmaps = new Set(cmapNames);
 for (const name of await readdir(cmapDestination)) {
     if (isCmap(name) && !shippedCmaps.has(name)) await unlink(new URL(name, cmapDestination));
 }
-await writeFile(new URL('LICENSE', destination), await readFile(path.join(source, 'LICENSE')));
-await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: npm ci; npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\n`);
-await writeFile(new URL('manifest.json', destination), JSON.stringify({ repository: 'https://github.com/Streetblock/pdf.js', commit, build: 'generic-legacy', files }, null, 2) + '\n');
+// The vendored license is tracked as binary with CRLF on every platform.
+const license = await readFile(path.join(source, 'LICENSE'), 'utf8');
+await writeFile(new URL('LICENSE', destination), license.replace(/\r?\n/g, '\r\n'));
+await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nBundled in worker: ${name} ${version}, Apache-2.0.\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: npm ci; npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\n`);
+await writeFile(new URL('manifest.json', destination), JSON.stringify({ repository: 'https://github.com/Streetblock/pdf.js', commit, build: 'generic-legacy', pdfaValidator, files }, null, 2) + '\n');
 console.log('Vendored PDF.js commit ' + commit);

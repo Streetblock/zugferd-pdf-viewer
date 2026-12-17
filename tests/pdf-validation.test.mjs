@@ -100,6 +100,14 @@ test('PDF/A identification checks the prefixes of namespaced XMP properties', as
 test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async () => {
     const manifest = JSON.parse(await readFile(new URL('../vendor/pdfjs/manifest.json', import.meta.url)));
     assert.match(manifest.commit, /^[a-f0-9]{40}$/);
+    const validator = manifest.pdfaValidator;
+    assert.equal(validator.name, '@streetblock/pdfa-validator');
+    assert.equal(validator.version, '0.1.0');
+    assert.equal(validator.apiVersion, 1);
+    assert.deepEqual(validator.checks.type4Calculator, {
+        source: 'packages/pdfa-validator/calculator.js',
+        sha256: '8e7254fd5533c7f45ea16947972e03d23cbaa2d117f75a436e9817d87c1bf01d',
+    });
     for (const [name, hash] of Object.entries(manifest.files)) assert.equal(await sha256(await readFile(new URL('../vendor/pdfjs/' + name, import.meta.url))), hash);
     for (const name of ['index.html', 'app.js']) assert.doesNotMatch(await readFile(new URL('../' + name, import.meta.url), 'utf8'), /cdnjs.*pdf|pdfjsLib/);
 });

@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.202
- * pdfjsBuild = 340574120
+ * pdfjsVersion = 6.4.204
+ * pdfjsBuild = f7fcc42ae
  */
 /******/ var __webpack_modules__ = ({
 
@@ -72077,7 +72077,7 @@ async function inspectPdfAFonts(xref, trusted, usedGlyphs, fetchBuiltInCMap) {
 ;// ./node_modules/core-js/modules/esnext.array.group.js
 esnext_array_group_namespaceFn();
 
-;// ./src/core/pdfa_calculator_inspection.js
+;// ./packages/pdfa-validator/calculator.js
 
 
 
@@ -72106,7 +72106,7 @@ function unknown(detail) {
 function invalid(detail, certain = true) {
   throw new CalculatorFinding(certain ? "fail" : "unknown", detail);
 }
-function pdfa_calculator_inspection_number(lower, upper, type = "real") {
+function calculator_number(lower, upper, type = "real") {
   if (!Number.isFinite(lower) || !Number.isFinite(upper)) {
     unknown("A numeric result could not be bounded finitely.");
   }
@@ -72117,12 +72117,12 @@ function pdfa_calculator_inspection_number(lower, upper, type = "real") {
     type
   };
 }
-const pdfa_calculator_inspection_boolean = value => ({
+const calculator_boolean = value => ({
   kind: "boolean",
   value
 });
-const pdfa_calculator_inspection_exact = value => value.lower === value.upper;
-function pdfa_calculator_inspection_parse(bytes) {
+const calculator_exact = value => value.lower === value.upper;
+function calculator_parse(bytes) {
   if (bytes.length > 65536) {
     unknown("The calculator body exceeds the byte inspection limit.");
   }
@@ -72161,7 +72161,7 @@ function pdfa_calculator_inspection_parse(bytes) {
         }
         type = value >= MIN_INT && value <= MAX_INT ? "int" : "mixed";
       }
-      tokens.push(pdfa_calculator_inspection_number(value, value, type));
+      tokens.push(calculator_number(value, value, type));
     } else if (OPERATORS.has(token)) {
       tokens.push(token);
     } else {
@@ -72232,7 +72232,7 @@ class CalculatorInspection {
   }
   count(state) {
     const value = this.numeric(this.pop(state), state, true);
-    if (!pdfa_calculator_inspection_exact(value)) {
+    if (!calculator_exact(value)) {
       unknown("A calculator stack count depends on its input.");
     }
     return value.lower;
@@ -72284,7 +72284,7 @@ class CalculatorInspection {
       return;
     }
     if (op === "true" || op === "false") {
-      stack.push(pdfa_calculator_inspection_boolean(op === "true"));
+      stack.push(calculator_boolean(op === "true"));
       return;
     }
     if (["copy", "dup", "exch", "index", "pop", "roll"].includes(op)) {
@@ -72334,10 +72334,10 @@ class CalculatorInspection {
   unary(op, value, state) {
     if (op === "not") {
       if (value.kind === "boolean") {
-        return pdfa_calculator_inspection_boolean(value.value === null ? null : !value.value);
+        return calculator_boolean(value.value === null ? null : !value.value);
       }
       this.numeric(value, state, true);
-      return pdfa_calculator_inspection_exact(value) ? pdfa_calculator_inspection_number(~value.lower, ~value.lower, "int") : pdfa_calculator_inspection_number(MIN_INT, MAX_INT, "int");
+      return calculator_exact(value) ? calculator_number(~value.lower, ~value.lower, "int") : calculator_number(MIN_INT, MAX_INT, "int");
     }
     this.numeric(value, state);
     const {
@@ -72346,19 +72346,19 @@ class CalculatorInspection {
       type
     } = value;
     if (op === "cvr") {
-      return pdfa_calculator_inspection_number(lower, upper, "real");
+      return calculator_number(lower, upper, "real");
     }
     if (op === "cvi") {
       if (Math.trunc(lower) < MIN_INT || Math.trunc(upper) > MAX_INT) {
         unknown("Integer conversion exceeds the proven integer range.");
       }
-      return pdfa_calculator_inspection_number(Math.trunc(lower), Math.trunc(upper), "int");
+      return calculator_number(Math.trunc(lower), Math.trunc(upper), "int");
     }
     if (op === "abs") {
-      return pdfa_calculator_inspection_number(lower <= 0 && upper >= 0 ? 0 : Math.min(Math.abs(lower), Math.abs(upper)), Math.max(Math.abs(lower), Math.abs(upper)), this.arithmeticType(type, Math.max(Math.abs(lower), Math.abs(upper))));
+      return calculator_number(lower <= 0 && upper >= 0 ? 0 : Math.min(Math.abs(lower), Math.abs(upper)), Math.max(Math.abs(lower), Math.abs(upper)), this.arithmeticType(type, Math.max(Math.abs(lower), Math.abs(upper))));
     }
     if (op === "neg") {
-      return pdfa_calculator_inspection_number(-upper, -lower, this.arithmeticType(type, -lower));
+      return calculator_number(-upper, -lower, this.arithmeticType(type, -lower));
     }
     const rounding = {
       ceiling: Math.ceil,
@@ -72367,10 +72367,10 @@ class CalculatorInspection {
       truncate: Math.trunc
     };
     if (Object.hasOwn(rounding, op)) {
-      return pdfa_calculator_inspection_number(rounding[op](lower), rounding[op](upper), type);
+      return calculator_number(rounding[op](lower), rounding[op](upper), type);
     }
     if (op === "sin" || op === "cos") {
-      return pdfa_calculator_inspection_number(-1, 1);
+      return calculator_number(-1, 1);
     }
     const minimum = op === "sqrt" ? 0 : Number.MIN_VALUE;
     if (lower < minimum) {
@@ -72384,7 +72384,7 @@ class CalculatorInspection {
       ln: Math.log,
       log: Math.log10
     }[op];
-    return pdfa_calculator_inspection_number(operation(lower), operation(upper));
+    return calculator_number(operation(lower), operation(upper));
   }
   arithmeticType(type, upper, lower = upper) {
     if (type === "int" && (lower < MIN_INT || upper > MAX_INT)) {
@@ -72399,7 +72399,7 @@ class CalculatorInspection {
     if (["and", "or", "xor"].includes(op)) {
       if (left.kind === "boolean" && right.kind === "boolean") {
         if (left.value === null || right.value === null) {
-          return pdfa_calculator_inspection_boolean(null);
+          return calculator_boolean(null);
         }
         const a = left.value,
           b = right.value;
@@ -72408,12 +72408,12 @@ class CalculatorInspection {
           or: a || b,
           xor: a !== b
         };
-        return pdfa_calculator_inspection_boolean(results[op]);
+        return calculator_boolean(results[op]);
       }
       this.numeric(left, state, true);
       this.numeric(right, state, true);
-      if (!pdfa_calculator_inspection_exact(left) || !pdfa_calculator_inspection_exact(right)) {
-        return pdfa_calculator_inspection_number(MIN_INT, MAX_INT, "int");
+      if (!calculator_exact(left) || !calculator_exact(right)) {
+        return calculator_number(MIN_INT, MAX_INT, "int");
       }
       const a = left.lower,
         b = right.lower;
@@ -72423,13 +72423,13 @@ class CalculatorInspection {
         xor: a ^ b
       };
       const result = results[op];
-      return pdfa_calculator_inspection_number(result, result, "int");
+      return calculator_number(result, result, "int");
     }
     this.numeric(left, state, ["mod", "idiv", "bitshift"].includes(op));
     this.numeric(right, state, ["mod", "idiv", "bitshift"].includes(op));
     if (op === "bitshift") {
-      if (!pdfa_calculator_inspection_exact(left) || !pdfa_calculator_inspection_exact(right)) {
-        return pdfa_calculator_inspection_number(MIN_INT, MAX_INT, "int");
+      if (!calculator_exact(left) || !calculator_exact(right)) {
+        return calculator_number(MIN_INT, MAX_INT, "int");
       }
       const amount = right.lower;
       let result = 0;
@@ -72437,25 +72437,25 @@ class CalculatorInspection {
         result = amount >= 0 ? left.lower << amount : left.lower >>> -amount;
       }
       const signed = result | 0;
-      return pdfa_calculator_inspection_number(signed, signed, "int");
+      return calculator_number(signed, signed, "int");
     }
     if (op === "atan") {
-      if (!pdfa_calculator_inspection_exact(left) || !pdfa_calculator_inspection_exact(right)) {
+      if (!calculator_exact(left) || !calculator_exact(right)) {
         unknown("The angle operation depends on its input.");
       }
       if (!left.lower && !right.lower) {
         invalid("atan is undefined when both operands are zero.", state.certain);
       }
       const result = (Math.atan2(left.lower, right.lower) * 180 / Math.PI + 360) % 360;
-      return pdfa_calculator_inspection_number(result, result);
+      return calculator_number(result, result);
     }
     if (op === "exp") {
-      if (!pdfa_calculator_inspection_exact(right)) {
+      if (!calculator_exact(right)) {
         unknown("A variable exponent is outside the supported proof.");
       }
       const exponent = right.lower;
       if (!Number.isInteger(exponent) && left.lower < 0 || exponent < 0 && left.lower <= 0 && left.upper >= 0) {
-        if (pdfa_calculator_inspection_exact(left)) {
+        if (calculator_exact(left)) {
           invalid("The exponentiation has an invalid domain.", state.certain);
         }
         unknown("The exponentiation domain depends on its input.");
@@ -72464,7 +72464,7 @@ class CalculatorInspection {
       if (left.lower <= 0 && left.upper >= 0 && exponent > 0) {
         values.push(0);
       }
-      return pdfa_calculator_inspection_number(Math.min(...values), Math.max(...values));
+      return calculator_number(Math.min(...values), Math.max(...values));
     }
     const a = [left.lower, left.upper],
       b = [right.lower, right.upper];
@@ -72477,11 +72477,11 @@ class CalculatorInspection {
       }
       if (op === "mod") {
         const magnitude = Math.max(Math.abs(right.lower), Math.abs(right.upper)) - 1;
-        return pdfa_calculator_inspection_number(left.lower < 0 ? -magnitude : 0, left.upper > 0 ? magnitude : 0, "int");
+        return calculator_number(left.lower < 0 ? -magnitude : 0, left.upper > 0 ? magnitude : 0, "int");
       }
     }
     if (op === "sub" && left === right) {
-      return pdfa_calculator_inspection_number(0, 0, left.type);
+      return calculator_number(0, 0, left.type);
     }
     const operations = {
       add: (x, y) => x + y,
@@ -72507,7 +72507,7 @@ class CalculatorInspection {
       operandType = "int";
     }
     const type = this.arithmeticType(operandType, upper, lower);
-    return pdfa_calculator_inspection_number(lower, upper, type);
+    return calculator_number(lower, upper, type);
   }
   compare(op, left, right, state) {
     let result = null;
@@ -72520,12 +72520,12 @@ class CalculatorInspection {
         if (left.value !== null && right.value !== null) {
           result = left.value === right.value;
         }
-      } else if (pdfa_calculator_inspection_exact(left) && pdfa_calculator_inspection_exact(right)) {
+      } else if (calculator_exact(left) && calculator_exact(right)) {
         result = left.lower === right.lower;
       } else if (left.upper < right.lower || right.upper < left.lower) {
         result = false;
       }
-      return pdfa_calculator_inspection_boolean(op === "ne" && result !== null ? !result : result);
+      return calculator_boolean(op === "ne" && result !== null ? !result : result);
     }
     this.numeric(left, state);
     this.numeric(right, state);
@@ -72544,14 +72544,14 @@ class CalculatorInspection {
     } else if (left.lower > right.upper) {
       result = false;
     }
-    return pdfa_calculator_inspection_boolean(result);
+    return calculator_boolean(result);
   }
   operations = 8192;
   branches = 0;
 }
 function inspectCalculator(bytes, domain) {
   try {
-    const nodes = pdfa_calculator_inspection_parse(bytes);
+    const nodes = calculator_parse(bytes);
     if (!domain || domain.length !== 2 || !domain.every(Number.isFinite) || domain[0] > domain[1]) {
       return {
         status: "unknown",
@@ -72560,7 +72560,7 @@ function inspectCalculator(bytes, domain) {
     }
     const inspection = new CalculatorInspection();
     const states = inspection.run(nodes, [{
-      stack: [pdfa_calculator_inspection_number(domain[0], domain[1])],
+      stack: [calculator_number(domain[0], domain[1])],
       certain: true
     }]);
     for (const state of states) {
@@ -83367,7 +83367,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.202";
+    const workerVersion = "6.4.204";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

@@ -1,10 +1,21 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "340574120531d1cead1a4745a0eb21c513d87fd1",
+  "commit": "f7fcc42aeebb45573d8a958372e1e375a1749905",
   "build": "generic-legacy",
+  "pdfaValidator": {
+    "name": "@streetblock/pdfa-validator",
+    "version": "0.1.0",
+    "apiVersion": 1,
+    "checks": {
+      "type4Calculator": {
+        "source": "packages/pdfa-validator/calculator.js",
+        "sha256": "8e7254fd5533c7f45ea16947972e03d23cbaa2d117f75a436e9817d87c1bf01d"
+      }
+    }
+  },
   "files": {
-    "pdf.mjs": "4464d4c4c37204278432da17d465b11a070803751d2f005997d2d18fbf1cf0e1",
-    "pdf.worker.mjs": "791fb8cbe6a88d591814ac2cf430eee2ca1b3b61e8f0e0db77d9e5552e7b2f4a",
+    "pdf.mjs": "1c7adf86aeb0195e171197b1cd005b7045da839ca7564e7a8b53d27f9d963397",
+    "pdf.worker.mjs": "3d4773a6721eebce5727f331ad01746d03172e9f8b0509f45d0ebb9ed56fb647",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",

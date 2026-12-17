@@ -270,6 +270,13 @@ Originale ist die jeweils deklarierte PDF/A-Stufe im Test festgelegt.
 Die Berichte bleiben lokal. Das Skript überschreibt keine vorhandene Datei.
 Nur Dateien aus erfolgreich abgeschlossenen Läufen vergleichen.
 
+Beim Auslagern der Typ-4-Analyse ergaben der
+[Ausgangsstand mit bisherigem Worker](https://github.com/Streetblock/zugferd-pdf-viewer/commit/5b4eaaefb0fb889be60b5d51cd1028a3f2b9ec3e)
+und der Worker aus `f7fcc42ae` bytegleiche Berichte. Die 1.046 regulären Fälle,
+338 Referenzfälle und 118 Original-PDFs ergaben 1.502 Berichte zu 1.183
+unterschiedlichen Eingabedateien. Der Vergleich belegt unveränderte Befunde
+für diese Testmenge. Die PDF/A-Regelabdeckung bleibt unvollständig.
+
 ### PDF/A-3u mit veraPDF abgleichen
 
 Der optionale Entwicklertest nutzt dieselbe Chromium- und Puppeteer-Einrichtung
@@ -760,6 +767,16 @@ können offen bleiben. Der Worker erzeugt aus dem Stream keine ausführbare
 JavaScript- oder WASM-Funktion.
 [ISO 32000-1, Abschnitt 7.10.5 und Tabelle 42](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf)
 
+Die skalare Typ-4-Analyse läuft im selben Worker als eigenständiges
+[JavaScript-Paket im Fork](https://github.com/Streetblock/pdf.js/tree/f7fcc42aeebb45573d8a958372e1e375a1749905/packages/pdfa-validator).
+`inspectCalculator(bytes, domain)` erhält die dekodierten Bytes und das
+Eingabeintervall. Die Funktion liefert `pass`, `fail` oder `unknown` mit
+Begründung. PDF.js löst die Objekte auf, begrenzt die Dekodierung, prüft
+Domain und Range und ordnet den Befund der Regel und der Fundstelle zu.
+Das Paket hat keine Laufzeitabhängigkeiten. Seine Tests lassen sich im
+Fork mit `node --test packages/pdfa-validator/test/calculator.test.mjs`
+ohne PDF.js-Build ausführen.
+
 Für Anmerkungen untersucht der Worker die gespeicherte Normaldarstellung
 unter /AP /N mit eigenem Grafikzustand und eigenen Ressourcen. Eine
 Schaltfläche mit gültigem /AS wird in allen gespeicherten Normalzuständen
@@ -790,7 +807,12 @@ npm run test:pdf-browser -- "PFAD_ZUM_PDFJS_FORK" "PFAD_ZU_CHROME.EXE"
 ```
 
 Der Import verlangt einen sauberen Fork und prüft, dass der Build zum Commit
-passt. Die Browserprüfung verwendet Puppeteer aus dem vorhandenen Fork und
+passt. Er gleicht die in der Worker-Source-Map enthaltenen Prüfmodule mit
+dem Paketquelltext ab. Die Source Map bleibt im Build-Verzeichnis. Das
+[Manifest](vendor/pdfjs/manifest.json) hält Paketversion, API-Version,
+Quellpfade und SHA-256 der eingebundenen Prüfmodule fest.
+
+Die Browserprüfung verwendet Puppeteer aus dem vorhandenen Fork und
 prüft echte Uploads, Worker, XML-Regeln und Berichtdownloads anhand gezielter
 Teilbefunde.
 Ein unverändertes PDF/A-3b-Beispiel, gezielt veränderte Fassungen und synthetische
