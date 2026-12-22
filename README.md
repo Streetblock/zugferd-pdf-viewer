@@ -460,7 +460,7 @@ Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
 
 | Fälle | Beobachtung |
 | ---: | --- |
-| 8 | Bei ausdrücklich gewähltem `.notdef` ohne `ToUnicode` melden beide Prüfer `6.2.11.8-1`. veraPDF führt `.notdef` intern mit U+0000 und meldet `6.2.11.7.2-2`. Der Viewer meldet die fehlende Zuordnung nach `6.2.11.7.2-1`. Bei `badGid-notdef.pdf` bleibt außerdem offen, ob eine Glyphe fehlt. Der defekte Index für `A` belegt das für `.notdef` nicht. |
+| 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
 | 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
 | 5 | Ohne Schriftprogramm melden beide Prüfer die fehlende Einbettung. Der Viewer prüft zusätzlich die Namen in `/Differences` gegen die Adobe Glyph List. Nur die Prüfung der Microsoft-Unicode-Tabelle hängt von der Einbettung ab. |
 | 1 | Bei `native-ttf-missing-code.pdf` fehlt dem Code 66 eine belegte Zuordnung in der eingebetteten Schrift. veraPDF leitet aus der impliziten Kodierung den Namen `B` ab. Ob dieser Ersatzname allein für Unicode ausreicht, bleibt ein offener Auslegungsfall. |
@@ -471,6 +471,26 @@ Lesefehler nur bei den zwölf geprüften Dateien und der bytegleichen Probe
 im Hauptvergleich. Fehlt er oder tritt er neu auf, schlägt der Vergleich
 fehl. Die Diagnose ändert weder die PDF/A-Befunde noch die Liste der
 erwarteten Unterschiede.
+
+### Gegenproben zu .notdef
+
+Nach `node tools/prepare-pdfa-3u-reference.mjs` stehen 18 zusätzliche
+Vergleichsfälle bereit. Für jede der acht Schriften wird der Code `0x41`
+einmal auf U+0041 und einmal auf U+0000 abgebildet. Zwei Kontrollen
+trennen den Zielwert von der Glyphenauswahl und dem defekten Index für A.
+
+```sh
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-notdef-reference.json \
+  .test-artifacts/pdfa-notdef-reference "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-notdef-comparison.json
+```
+
+Beide Prüfer lehnen alle 18 Proben ab. Bei 16 stimmen die Fehlerlisten
+überein. Bei den beiden `badGid-notdef-*`-Varianten meldet nur veraPDF
+eine fehlende Glyphe. Zwei Proben mit U+0041 sind bytegleich mit
+`more/default-notdef.pdf` und `more/macOnly-notdef.pdf` aus dem erweiterten
+Vergleich. Die [Erwartungen](tests/fixtures/pdfa-notdef-reference.json)
+werden auch in `npm test` gegen die lokal erzeugten PDFs geprüft.
 
 ### Build und Standardtests
 

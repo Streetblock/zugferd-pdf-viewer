@@ -20,6 +20,7 @@ import {
     makePdfaEncodingReferenceCases,
     makePdfaFontFixture,
     makePdfaNativeFontReferenceCases,
+    makePdfaNotdefReferenceCases,
     makePdfaOriginalGlyphReferenceCases,
     makePdfaTrueTypeBoundaryCases,
     makePdfaTrueTypeComparisonCases,
@@ -104,3 +105,7 @@ for (const [name, bytes] of Object.entries(cases)) await writeFile(new URL(name,
 const extra = new URL('../.test-artifacts/pdfa-truetype-reference/', import.meta.url);
 for (const dir of ['inputs/', 'more/']) await mkdir(new URL(dir, extra), { recursive: true });
 for (const { file, bytes } of makePdfaTrueTypeComparisonCases(invoice)) await writeFile(new URL(file, extra), bytes);
+
+const notdef = new URL('../.test-artifacts/pdfa-notdef-reference/', import.meta.url);
+await mkdir(notdef, { recursive: true });
+for (const { file, bytes } of makePdfaNotdefReferenceCases(invoice)) await writeFile(new URL(file, notdef), bytes);

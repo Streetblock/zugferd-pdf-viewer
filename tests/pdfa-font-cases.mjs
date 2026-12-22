@@ -1404,6 +1404,19 @@ export function makePdfaFontCases(xml) {
     return cases.map(([name, options, expect]) => ({ name, bytes: makePdfaFontFixture(xml, options), expect }));
 }
 
+function trueTypeComparisonPrograms() {
+    const mac = { platform: 1, encoding: 0, format: 0, mappings: [[32, 2], [65, 1], [128, 1]] };
+    function program(...tables) {
+        const bytes = tables.length ? withTrueTypeCmaps(trueType, tables) : trueType;
+        return { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
+    }
+    return {
+        default: program(), post: program({ missingA: true }), macOnly: program(mac),
+        dup: program({ missingA: true }, {}), unsupported: program({ ...mac, platform: 3, encoding: 1 }),
+        macAndWin: program(mac, {}), cOnly: program({ mappings: [[67, 1]] }), badGid: program({ mappings: [[65, 3]] }),
+    };
+}
+
 // Keep the full comparison corpus separate from the selected regression cases.
 // The first matrix varies the original font program, the second supplies an
 // explicit ToUnicode map and varies flags, embedding and rendering mode.
@@ -1416,16 +1429,7 @@ export function makePdfaTrueTypeComparisonCases(xml) {
         cases.push({ file: file + '.pdf', bytes });
     }
     const { inputs, more } = trueTypeComparisonEncodings();
-    const mac = { platform: 1, encoding: 0, format: 0, mappings: [[32, 2], [65, 1], [128, 1]] };
-    function program(...tables) {
-        const bytes = tables.length ? withTrueTypeCmaps(trueType, tables) : trueType;
-        return { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
-    }
-    const programs = {
-        default: program(), post: program({ missingA: true }), macOnly: program(mac),
-        dup: program({ missingA: true }, {}), unsupported: program({ ...mac, platform: 3, encoding: 1 }),
-        macAndWin: program(mac, {}), cOnly: program({ mappings: [[67, 1]] }), badGid: program({ mappings: [[65, 3]] }),
-    };
+    const programs = trueTypeComparisonPrograms();
     const invisible = new Set(['invisible', 'invisibleNoEncoding', 'mode3invalid']);
     for (const [kind, simpleProgram] of Object.entries(programs)) {
         for (const [key, simpleEncoding] of Object.entries(inputs)) {
@@ -1442,5 +1446,31 @@ export function makePdfaTrueTypeComparisonCases(xml) {
             add('more/' + kind + '-' + key, { simpleEncoding, unicodeCMap, ...options });
         }
     }
+    return cases;
+}
+
+// Reuse the eight original fonts. Only text extraction changes between
+// the unmapped inputs and the two mapped controls for each program.
+export function makePdfaNotdefReferenceCases(xml) {
+    const cases = [];
+    const programs = trueTypeComparisonPrograms();
+    const { inputs } = trueTypeComparisonEncodings();
+    function add(file, simpleProgram, simpleEncoding, row, simpleCode = 65) {
+        const bytes = makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true, simpleProgram, simpleEncoding,
+            simpleCode, unicodeCMap: simpleUnicodeMap(row),
+        });
+        cases.push({ file, bytes });
+    }
+    for (const [kind, program] of Object.entries(programs)) {
+        for (const hex of ['0041', '0000']) {
+            add(`${kind}-notdef-${hex}.pdf`, program, inputs.notdef, `<41> <${hex}>`);
+        }
+    }
+    // Isolate a real NUL destination without .notdef, then change which
+    // StandardEncoding slot veraPDF consults in the damaged A program.
+    add('default-A-0000.pdf', programs.default, inputs.diffA, '<41> <0000>');
+    add('badGid-space-notdef.pdf', programs.badGid,
+        '<< /BaseEncoding /WinAnsiEncoding /Differences [32 /.notdef] >>', '<20> <0020>', 32);
     return cases;
 }

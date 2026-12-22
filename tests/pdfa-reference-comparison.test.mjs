@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { makePdfaTrueTypeComparisonCases } from './pdfa-font-cases.mjs';
+import { makePdfaNotdefReferenceCases, makePdfaTrueTypeComparisonCases } from './pdfa-font-cases.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
     checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
 } from '../tools/pdfa-reference-comparison.mjs';
 
 const embedding = '6.2.11.4.1-1', glyph = '6.2.11.4.1-2', encoding = '6.2.11.6-2', notdef = '6.2.11.8-1';
-const unicode = '6.2.11.7.2-1';
+const unicode = '6.2.11.7.2-1', unicodeValue = '6.2.11.7.2-2';
 const fixture = { file: 'sample.pdf', compliant: false, referenceFailures: [encoding, glyph] };
 const gap = { ...fixture, expectedMissingFailures: [glyph], rules: { [glyph]: 'unknown', [encoding]: 'fail' } };
 const clean = { file: 'clean.pdf', compliant: true, referenceFailures: [] };
@@ -30,6 +30,33 @@ test('all pinned PDF/A cases have valid failure expectations', async () => {
     }
 });
 
+// Inspect only the fixed layout of our synthetic probes. The last xref
+// offsets can change when a different glyph or encoding name is inserted.
+function probeBody(bytes) {
+    const xref = bytes.lastIndexOf('\nxref\n');
+    assert.ok(xref > bytes.lastIndexOf('\nendobj\n'));
+    return bytes.toString('latin1', 0, xref);
+}
+
+function probeStream(body, number) {
+    const offset = body.lastIndexOf(`\n${number} 0 obj\n`);
+    assert.ok(offset >= 0, `Missing probe object ${number}`);
+    const object = body.slice(offset);
+    const header = /^\n\d+ 0 obj\n<< \/Length (\d+) [^\n]*\/Filter \/FlateDecode >>\nstream\n/.exec(object);
+    assert.ok(header, `Missing probe stream ${number}`);
+    const start = header[0].length;
+    const compressed = Buffer.from(object.slice(start, start + Number(header[1])), 'latin1');
+    return inflateSync(compressed, { maxOutputLength: 4096 });
+}
+
+function probeTable(font, name) {
+    const directory = font.subarray(12, 12 + 16 * font.readUInt16BE(4));
+    const record = directory.indexOf(name);
+    assert.ok(record >= 0 && record % 16 === 0, name);
+    const start = directory.readUInt32BE(record + 8);
+    return font.subarray(start, start + directory.readUInt32BE(record + 12));
+}
+
 test('StandardEncoding isolates the veraPDF read error from embedding, glyph selection and Unicode', async () => {
     const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url), 'utf8'));
@@ -40,23 +67,10 @@ test('StandardEncoding isolates the veraPDF read error from embedding, glyph sel
     assert.equal(reviewed.length, 12);
     assert.deepEqual(flagged(main.cases).map(entry => entry.sha256), [byName.get('more/nonsymFlag0-std.pdf').sha256]);
 
-    // These synthetic PDFs append one revision. The following xref offsets
-    // shift by one byte because the two encoding names have different lengths.
     const bodies = new Map();
     for (const { file, bytes } of makePdfaTrueTypeComparisonCases(xml)) {
         if (!/-(std|win)\.pdf$/.test(file)) continue;
-        const xref = bytes.lastIndexOf('\nxref\n');
-        assert.ok(xref > bytes.lastIndexOf('\nendobj\n'), file);
-        bodies.set(file, bytes.toString('latin1', 0, xref));
-    }
-    // The generator always uses direct lengths and Flate streams here.
-    function probeStream(body, number) {
-        const object = body.slice(body.lastIndexOf(`\n${number} 0 obj\n`));
-        const header = /^\n\d+ 0 obj\n<< \/Length (\d+) [^\n]*\/Filter \/FlateDecode >>\nstream\n/.exec(object);
-        assert.ok(header, `Missing probe stream ${number}`);
-        const start = header[0].length;
-        const compressed = Buffer.from(object.slice(start, start + Number(header[1])), 'latin1');
-        return inflateSync(compressed, { maxOutputLength: 4096 });
+        bodies.set(file, probeBody(bytes));
     }
     for (const entry of reviewed) {
         const { file, rules } = entry;
@@ -67,10 +81,7 @@ test('StandardEncoding isolates the veraPDF read error from embedding, glyph sel
         assert.equal(body.replace('/Encoding /StandardEncoding', '/Encoding /WinAnsiEncoding'), bodies.get(win.file), file);
         const font = probeStream(body, 13);
         // Check maxp.numGlyphs in the original sfnt, independently of the worker.
-        const directory = font.subarray(12, 12 + 16 * font.readUInt16BE(4));
-        const maxp = directory.indexOf('maxp');
-        assert.ok(maxp >= 0 && maxp % 16 === 0, file);
-        assert.equal(font.readUInt16BE(directory.readUInt32BE(maxp + 8) + 4), 3, file);
+        assert.equal(probeTable(font, 'maxp').readUInt16BE(4), 3, file);
         const text = probeStream(body, 8).toString('ascii');
         assert.match(text, /^BT \/F1 12 Tf (3 Tr )?20 100 Td \(A\) Tj ET$/, file);
         const mode3 = text.includes('3 Tr');
@@ -119,13 +130,9 @@ test('a changed veraPDF encoding diagnostic requires review without suppressing 
     assert.throws(() => checkFailureExpectations({ ...gap, expectedTrueTypeEncodingError: 'true' }), assert.AssertionError);
 });
 
-test('all extended TrueType probes retain their exact bytes, rule outcomes and rejection decisions', async () => {
-    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url), 'utf8'));
-    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
-    const fixtures = makePdfaTrueTypeComparisonCases(xml);
+async function checkTrueTypeProbes(manifest, fixtures) {
     const pinned = new Map(manifest.cases.map(entry => [entry.file, entry]));
     assert.equal(manifest.profile, '3u');
-    assert.equal(fixtures.length, 246);
     assert.equal(pinned.size, manifest.cases.length);
     for (const { file, bytes } of fixtures) {
         const entry = pinned.get(file);
@@ -144,6 +151,95 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
         }
     }
     assert.equal(pinned.size, 0);
+}
+
+test('all extended TrueType probes retain their exact bytes, rule outcomes and rejection decisions', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url), 'utf8'));
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const fixtures = makePdfaTrueTypeComparisonCases(xml);
+    assert.equal(fixtures.length, 246);
+    await checkTrueTypeProbes(manifest, fixtures);
+});
+
+test('eight selected .notdef names have no Unicode destination until ToUnicode supplies one', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const original = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url), 'utf8'));
+    const controls = JSON.parse(await readFile(new URL('fixtures/pdfa-notdef-reference.json', import.meta.url), 'utf8'));
+    const fixtures = makePdfaNotdefReferenceCases(xml);
+    assert.equal(fixtures.length, 18);
+    await checkTrueTypeProbes(controls, fixtures);
+
+    const bodies = new Map([...makePdfaTrueTypeComparisonCases(xml), ...fixtures]
+        .map(({ file, bytes }) => [file, probeBody(bytes)]));
+    const reviewed = original.cases.filter(c => /^inputs\/\w+-notdef\.pdf$/.test(c.file));
+    assert.equal(reviewed.length, 8);
+    const byName = new Map(controls.cases.map(entry => [entry.file, entry]));
+    for (const { file, rules, expectedMissingFailures, expectedAdditionalFailures } of reviewed) {
+        const body = bodies.get(file);
+        assert.match(body, /\/BaseEncoding \/WinAnsiEncoding \/Differences \[65 \/\.notdef\]/, file);
+        assert.doesNotMatch(body, /\/ToUnicode\b/, file);
+        assert.equal(body.replace('65 /.notdef', '65 /A'), bodies.get(file.replace('-notdef.', '-diffA.')), file);
+        const text = probeStream(body, 8);
+        assert.match(text.toString('ascii'), /\(A\) Tj/, file);
+        const font = probeStream(body, 13);
+        // The format 2 post table names glyph zero .notdef. Its short
+        // loca interval is nonempty even in the program with a broken A.
+        const post = probeTable(font, 'post');
+        assert.equal(post.readUInt32BE(0), 0x00020000, file);
+        assert.equal(post.readUInt16BE(34), 0, file);
+        assert.equal(probeTable(font, 'head').readInt16BE(50), 0, file);
+        const loca = probeTable(font, 'loca');
+        assert.equal(loca.readUInt16BE(0), 0, file);
+        assert.equal(loca.readUInt16BE(2) * 2, 24, file);
+        assert.ok(probeTable(font, 'glyf').length >= 24, file);
+        assert.equal(rules[notdef], 'fail', file);
+        assert.equal(rules[unicode], 'fail', file);
+        assert.equal(rules[unicodeValue], 'pass', file);
+        assert.equal(rules[encoding], file === 'inputs/macOnly-notdef.pdf' ? 'fail' : 'unknown', file);
+        const badGid = file === 'inputs/badGid-notdef.pdf';
+        assert.deepEqual(expectedMissingFailures, badGid ? [glyph, unicodeValue] : [unicodeValue], file);
+        assert.deepEqual(expectedAdditionalFailures, [unicode], file);
+        for (const hex of ['0041', '0000']) {
+            const name = file.slice('inputs/'.length, -4) + '-' + hex + '.pdf';
+            const mapped = bodies.get(name);
+            assert.deepEqual(probeStream(mapped, 8), text, name);
+            assert.deepEqual(probeStream(mapped, 13), font, name);
+            assert.ok(mapped.includes('/Differences [65 /.notdef]'), name);
+            assert.ok(mapped.includes('/ToUnicode 15 0 R'), name);
+            assert.ok(probeStream(mapped, 15).toString('ascii').includes(`<41> <${hex}>`), name);
+            const entry = byName.get(name);
+            assert.deepEqual(entry.rules, {
+                ...rules, [unicode]: 'pass', [unicodeValue]: hex === '0000' ? 'fail' : 'pass',
+            }, name);
+            assert.deepEqual(entry.expectedMissingFailures ?? [], badGid ? [glyph] : [], name);
+            assert.deepEqual(entry.expectedAdditionalFailures ?? [], [], name);
+        }
+    }
+
+    // The genuine zero value is independently detectable on a normal A.
+    const nul = 'default-A-0000.pdf';
+    assert.equal(bodies.get(nul), bodies.get('default-notdef-0000.pdf').replace('65 /.notdef', '65 /A'));
+    assert.deepEqual(byName.get(nul).referenceFailures, [unicodeValue]);
+    // With the same broken A entry, veraPDF stops reporting a missing
+    // glyph when another source code explicitly selects the same .notdef.
+    const space = 'badGid-space-notdef.pdf';
+    const font = probeStream(bodies.get(space), 13);
+    assert.deepEqual(font, probeStream(bodies.get('badGid-notdef-0041.pdf'), 13));
+    // The test font has one Microsoft Unicode subtable. Its first format 4
+    // segment maps only U+0041, with idRangeOffset = 0 and idDelta = -62.
+    const cmap = probeTable(font, 'cmap');
+    assert.equal(cmap.readUInt16BE(2), 1);
+    assert.equal(cmap.readUInt32BE(4), 0x00030001);
+    const table = cmap.subarray(cmap.readUInt32BE(8));
+    assert.equal(table.readUInt16BE(0), 4);
+    assert.equal(table.readUInt16BE(6), 4);
+    assert.equal(table.readUInt16BE(14), 65);
+    assert.equal(table.readUInt16BE(20), 65);
+    assert.equal(table.readUInt16BE(28), 0);
+    assert.equal(65 + table.readInt16BE(24), probeTable(font, 'maxp').readUInt16BE(4));
+    assert.ok(bodies.get(space).includes('/Differences [32 /.notdef]'));
+    assert.match(probeStream(bodies.get(space), 8).toString('ascii'), /<20> Tj/);
+    assert.deepEqual(byName.get(space).referenceFailures, [notdef]);
 });
 
 test('the full comparison ignores order and successful rules', () => {
