@@ -1,12 +1,11 @@
 // Optional real-browser test. Reuses the PDF.js checkout's existing Puppeteer;
 // no new dependency is added to the viewer.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
-import { pathToFileURL, fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, testInvoiceDisplay, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerDownload, testInvoiceDisplay, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { launchTestBrowser } from './launch-test-browser.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
@@ -54,8 +53,6 @@ const executablePath = browserPath || process.env.PDFJS_TEST_BROWSER;
 if (!fork || !executablePath || (option && (option !== '--snapshot' || !snapshotPath)) || process.argv.length > 6) {
     throw new Error('Usage: node tools/test-pdf-browser.mjs PDFJS_CHECKOUT CHROME_EXECUTABLE [--snapshot OUTPUT.jsonl]');
 }
-const require = createRequire(import.meta.url);
-const { default: puppeteer } = await import(pathToFileURL(require.resolve('puppeteer', { paths: [path.resolve(fork)] })).href);
 const root = new URL('../', import.meta.url);
 const artifactDir = new URL('.test-artifacts/pdf-browser/', root);
 await mkdir(artifactDir, { recursive: true });
@@ -261,7 +258,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 let browser;
 try {
-    browser = await puppeteer.launch({ executablePath, headless: true });
+    browser = await launchTestBrowser(fork, executablePath);
     const page = await browser.newPage();
     const urls = [], errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -271,9 +268,8 @@ try {
         if (request.url().startsWith(base + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:')) request.continue();
         else request.abort();
     });
-    await page.goto(base);
-    await page.evaluate(() => {
-        // Capture the downloadable payload without writing into the user's Downloads folder.
+    await page.evaluateOnNewDocument(() => {
+        // Inspect the actual Blob in memory, including after a navigation.
         const click = HTMLAnchorElement.prototype.click;
         HTMLAnchorElement.prototype.click = function () {
             if (this.hasAttribute('download')) {
@@ -283,6 +279,7 @@ try {
             return click.call(this);
         };
     });
+    await page.goto(base);
     await testSelectionChanges(page, xml);
     await testInvoiceDisplay(page, xml);
     for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
@@ -303,8 +300,7 @@ try {
         } else if (name === 'invoice.xml') {
             assert.equal(await page.$eval('#open-pdf', link => link.hidden && !link.hasAttribute('href')), true);
         }
-        await page.click('#download-report');
-        const report = await page.evaluate(async () => JSON.parse(await (await window.testDownload).text()));
+        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
         assert.equal(report.sourceSha256, hash, name);
         assert.equal(report.xmlValidation.status, 'valid', name);
         assert.equal(report.xmlSha256, await sha256(new TextEncoder().encode(xml)), name);
@@ -408,6 +404,7 @@ try {
         await writeFile(new URL(name + '.json', artifactDir), JSON.stringify(report, null, 2));
         console.log('PASS browser upload/report: ' + name);
     }
+    console.log('Report directory: ' + fileURLToPath(artifactDir));
     const duplicate = new URL('ambiguous.pdf', artifactDir);
     await writeFile(duplicate, makePdf(xml, { duplicate: true }));
     await (await page.$('#file-input')).uploadFile(fileURLToPath(duplicate));

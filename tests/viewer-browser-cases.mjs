@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
+export async function readViewerDownload(page, selector) {
+    // A missed click must never reuse the previous report or XML.
+    await page.evaluate(() => { delete window.testDownload; });
+    await page.click(selector);
+    return page.evaluate(async () => {
+        if (!window.testDownload) throw new Error('Expected an in-memory viewer download');
+        return (await window.testDownload).text();
+    });
+}
+
 // No reliance on Tailwind or even the local CSS to hide a stale invoice.
 export async function assertCleared(page, state) {
     const actual = await page.evaluate(() => {
@@ -49,11 +59,9 @@ export async function testSelectionChanges(page, xml) {
     await upload(prolog, 'comment.xml');
     await waitForPass();
     assert.equal(await page.$eval('#val-inv-number', el => el.innerText), 'RE-Müller');
-    await page.click('#download-report');
-    const report = await page.evaluate(async () => JSON.parse(await (await window.testDownload).text()));
+    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
     assert.equal(report.xmlValidation.sourceSha256, createHash('sha256').update(prolog).digest('hex'));
-    await page.click('#download-xml');
-    assert.equal(await page.evaluate(async () => (await window.testDownload).text()), prolog);
+    assert.equal(await readViewerDownload(page, '#download-xml'), prolog);
 
     await page.evaluate(() => {
         document.querySelector('#validation-details').open = true;

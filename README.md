@@ -230,7 +230,14 @@ Prüfschritte.
 Die Baseline des PDF-Zweigs läuft zusätzlich mit `npm test`. Der Browser-Test
 prüft die synthetischen PDF-Fixtures in Chromium sowie Dateiwechsel, Abbruch,
 Fehler bei deaktiviertem CSS, verzögerte Dateizugriffe und die XML-Anzeige.
-Er fängt die Downloads im Speicher ab und schlägt bei externen Anfragen fehl.
+Er liest die JSON- und XML-Downloads im Speicher und schlägt bei externen
+Anfragen fehl. Chromium blockiert in diesem Test und im veraPDF-Abgleich
+zusätzlich native Downloads. Diese Einstellung gilt nur für den Testbrowser.
+
+Die erzeugten Testdateien und JSON-Berichte liegen im Git-ignorierten
+Verzeichnis `.test-artifacts/pdf-browser/` im Viewer-Checkout. Ein weiterer
+Lauf ersetzt den Bericht pro Testfall unter demselben Namen. Der Browser-Test
+gibt den Pfad aus. Für einen separaten Vergleichsstand dient `--snapshot`.
 
 ```sh
 npm run test:pdf-browser -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE"

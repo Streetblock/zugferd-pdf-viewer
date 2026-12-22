@@ -3,13 +3,12 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { createServer } from '../server.mjs';
+import { launchTestBrowser } from './launch-test-browser.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -105,8 +104,6 @@ assert.ok(['3a', '3b', '3u'].includes(profile), 'Expected PDF/A profile 3a, 3b o
 assert.match(veraPdfVersion, /^\d+\.\d+\.\d+$/, 'Expected pinned veraPDF version');
 assert.ok(Array.isArray(cases) && cases.length, 'Expected one or more test cases');
 const files = cases.map(testCase => checkFixture(path.resolve(fixtureDir), testCase));
-const require = createRequire(import.meta.url);
-const { default: puppeteer } = await import(pathToFileURL(require.resolve('puppeteer', { paths: [path.resolve(puppeteerDir)] })).href);
 
 const temp = await mkdtemp(path.join(tmpdir(), 'viewer-pdfa-reference-'));
 const server = createServer();
@@ -115,7 +112,7 @@ try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
-    browser = await puppeteer.launch({ executablePath, headless: true });
+    browser = await launchTestBrowser(puppeteerDir, executablePath);
     const page = await browser.newPage();
     let usedWorker = false;
     await page.setRequestInterception(true);
