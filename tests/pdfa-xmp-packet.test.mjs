@@ -74,3 +74,27 @@ test('XMP serialization distinguishes UTF-16 byte signatures and XML declaration
     assert.deepEqual(await check('<?xml version="1.0" encoding="UTF-16"?>' + rdf), ['fail', 'fail']);
     assert.deepEqual(await check('\uFEFF<?xml version="1.0" encoding="UTF-8"?>' + rdf), ['fail', 'fail']);
 });
+
+test('Malformed XML and conflicting RDF subjects do not imply an invalid UTF-8 byte sequence', async () => {
+    const description = '<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="Büro"/>';
+    const valid = rdf.replace('/>', '>' + description + '</rdf:RDF>');
+    for (const xml of [valid.replace('</rdf:RDF>', ''), valid.replace('rdf:about=""', 'rdf:about="" rdf:nodeID="subject"')]) {
+        const page = packet(head('') + xml + footer, '/Page/Metadata');
+        const [serialization, encoding] = await inspectXmpSerialization({ packets: [packet(valid), page], complete: true });
+        assert.equal(serialization.status, 'fail');
+        assert.equal(encoding.status, 'unknown');
+        assert.equal(encoding.location, page.path);
+        assert.match(encoding.detail, /Bytes dieses Pakets sind gültiges UTF-8/);
+    }
+});
+
+test('An actual UTF-8 failure takes precedence over an invalid XMP structure in another stream', async () => {
+    const malformed = packet('<broken>', '/Page/Metadata');
+    const invalid = { path: '/Form/Metadata', bytes: Uint8Array.of(0xc3, 0x28) };
+    for (const packets of [[malformed, invalid], [invalid, malformed]]) {
+        const [, encoding] = await inspectXmpSerialization({ packets, complete: true });
+        assert.equal(encoding.status, 'fail');
+        assert.equal(encoding.location, invalid.path);
+        assert.match(encoding.detail, /unzulässige Bytefolge/);
+    }
+});

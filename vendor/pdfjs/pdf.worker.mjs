@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.211
- * pdfjsBuild = 9b3048ec2
+ * pdfjsVersion = 6.4.213
+ * pdfjsBuild = 39da86f8b
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67451,7 +67451,21 @@ function readOriginalTrueType(bytes) {
     count
   };
 }
-function readSymbolicTrueType(bytes) {
+function verifiedOtherCmaps(cmap, directoryEnd) {
+  const offsets = new Set();
+  for (let at = 4; at < directoryEnd; at += 8) {
+    offsets.add(cmap.getUint32(at + 4));
+  }
+  let end = directoryEnd;
+  for (const offset of [...offsets].sort((a, b) => a - b)) {
+    if (offset < end || !readCmapSubtable(cmap, offset, "windows")) {
+      return false;
+    }
+    end = offset + cmap.getUint16(offset + 2);
+  }
+  return true;
+}
+function inspectNativeTrueType(bytes) {
   const source = readOriginalTrueType(bytes);
   const cmap = source?.tables.get("cmap");
   const directory = readCmapDirectory(cmap);
@@ -67465,6 +67479,11 @@ function readSymbolicTrueType(bytes) {
   } = directory;
   const usesMac = symbol === undefined;
   const offset = usesMac ? mac : symbol;
+  if (offset === undefined) {
+    return verifiedOtherCmaps(cmap, directoryEnd) ? {
+      status: "missing"
+    } : null;
+  }
   if (!Number.isInteger(offset) || offset < directoryEnd) {
     return null;
   }
@@ -67472,15 +67491,25 @@ function readSymbolicTrueType(bytes) {
   if (!lookup) {
     return null;
   }
+  function index(code) {
+    return Number.isInteger(code) && code >= 0 && code <= 255 ? lookup(code) : null;
+  }
   return {
+    status: "mapped",
+    usesMac,
     glyphIndex(code) {
-      if (!Number.isInteger(code) || code < 0 || code > 255) {
-        return null;
-      }
-      const gid = lookup(code);
-      return gid < source.count ? gid : null;
+      const gid = index(code);
+      return gid !== null && gid < source.count ? gid : null;
+    },
+    isGlyphIndexOutOfRange(code) {
+      const gid = index(code);
+      return gid !== null && gid >= source.count;
     }
   };
+}
+function readSymbolicTrueType(bytes) {
+  const result = inspectNativeTrueType(bytes);
+  return result?.status === "mapped" ? result : null;
 }
 function readTrueTypeMapping(bytes, {
   nativeEncoding = false,
@@ -67851,13 +67880,54 @@ const macGlyphNames = MacRomanEncoding.slice();
 for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
   macGlyphNames[code] = name;
 }
+function readPdfANativeTrueType(bytes, {
+  symbolic
+}) {
+  const mapping = inspectNativeTrueType(bytes);
+  if (!mapping) {
+    return null;
+  }
+  if (mapping.status === "missing") {
+    const missing = {
+      present: false,
+      missingMapping: true,
+      unicodeStatus: "fail"
+    };
+    return () => missing;
+  }
+  return code => {
+    const gid = mapping.glyphIndex(code);
+    if (gid === null) {
+      return !symbolic && mapping.isGlyphIndexOutOfRange(code) ? {
+        present: false,
+        unicodeStatus: "unknown"
+      } : null;
+    }
+    let unicodeStatus = "unknown";
+    if (mapping.usesMac) {
+      unicodeStatus = gid && isAdobeGlyphName(macGlyphNames[code]) ? "pass" : "fail";
+    }
+    return {
+      present: gid !== 0,
+      notdef: gid === 0,
+      unicodeStatus
+    };
+  };
+}
 function readPdfATrueType(bytes, {
   names,
   nativeEncoding,
   implicitBase
 }) {
+  if (nativeEncoding) {
+    const lookup = readPdfANativeTrueType(bytes, {
+      symbolic: false
+    });
+    return lookup ? {
+      lookup
+    } : null;
+  }
   const mapping = readTrueTypeMapping(bytes, {
-    nativeEncoding,
     standardGlyphNames: MacStandardGlyphOrdering
   });
   if (!mapping) {
@@ -67872,25 +67942,20 @@ function readPdfATrueType(bytes, {
     unicodeStatus: "unknown"
   };
   function resolve(code) {
-    if (nativeEncoding) {
-      const gid = mapping.glyphIndex(code);
-      if (gid === null) {
-        return mapping.isGlyphIndexOutOfRange(code) ? outside : unknown;
-      }
-      return {
-        present: gid !== 0,
-        unicodeStatus: gid && isAdobeGlyphName(macGlyphNames[code]) ? "pass" : "fail"
-      };
-    }
     const name = names[code] || implicitBase && StandardEncoding[code];
-    if (!name || name === ".notdef" || !isAdobeGlyphName(name)) {
+    if (!name || name === ".notdef") {
       return {
         unicodeStatus: "fail"
       };
     }
-    const unicode = glyphsUnicode[name];
+    const adobeName = isAdobeGlyphName(name);
+    const unicode = adobeName ? glyphsUnicode[name] : undefined;
     if (unicode === undefined) {
-      return unknown;
+      const gid = mapping.postGlyphIndex(name);
+      return {
+        present: gid === null ? undefined : gid !== 0,
+        unicodeStatus: adobeName ? "unknown" : "fail"
+      };
     }
     const charCode = mapping.usesMac ? macGlyphNames.indexOf(name) : unicode;
     let gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
@@ -72100,17 +72165,9 @@ class PdfAFontInspection {
       length3
     } = source;
     if (info.symbolic) {
-      const cmap = readSymbolicTrueType(bytes);
-      if (!cmap) {
-        return null;
-      }
-      return code => {
-        const gid = cmap.glyphIndex(code);
-        return gid === null ? null : {
-          present: gid !== 0,
-          notdef: gid === 0
-        };
-      };
+      return readPdfANativeTrueType(bytes, {
+        symbolic: true
+      });
     }
     if (format !== "Type1") {
       return null;
@@ -72422,7 +72479,8 @@ class PdfAFontInspection {
             unknown: "The original Type 1 outline and its called subroutines could not be verified."
           }[glyph.outline]);
         } else if (visible && glyph?.present !== undefined) {
-          this.note(GLYPH, glyph.present ? "pass" : "fail", path, glyph.present ? "The original embedded font program defines the selected glyph." : "The original embedded font program does not define a usable glyph for the shown character.");
+          const missing = glyph.missingMapping ? "The original TrueType font has neither a Microsoft Symbol (3, 0) nor a Macintosh Roman (1, 0) cmap for the shown character." : "The original embedded font program does not define a usable glyph for the shown character.";
+          this.note(GLYPH, glyph.present ? "pass" : "fail", path, glyph.present ? "The original embedded font program defines the selected glyph." : missing);
         } else if (program?.status === "pass") {
           this.unknown(path, "Original glyph validation for this simple font format or encoding is outside this inspection.", [GLYPH]);
         }
@@ -83747,7 +83805,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.211";
+    const workerVersion = "6.4.213";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

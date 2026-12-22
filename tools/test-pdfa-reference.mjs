@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { createServer } from '../server.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
+import { checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus } from './pdfa-reference-comparison.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -89,7 +90,7 @@ function checkFixture(dir, testCase) {
         && relative !== '..' && !relative.startsWith('..' + path.sep), `Fixture outside directory: ${testCase.file}`);
     assert.match(testCase.sha256, /^[a-f0-9]{64}$/, `SHA-256 for ${relative}`);
     assert.equal(typeof testCase.compliant, 'boolean', `Expected reference compliance for ${relative}`);
-    assert.ok(Array.isArray(testCase.referenceFailures), `Expected reference failures for ${relative}`);
+    checkFailureExpectations(testCase);
     assert.ok(testCase.rules && typeof testCase.rules === 'object' && !Array.isArray(testCase.rules)
         && Object.keys(testCase.rules).length, `Expected browser rule statuses for ${relative}`);
     return file;
@@ -140,21 +141,16 @@ try {
         assert.equal(report.sourceSha256, hash, `Browser SHA-256 for ${testCase.file}`);
         assert.equal(report.profile, profile, `Browser profile for ${testCase.file}`);
 
-        const errors = [];
-        const browserFailures = report.rules.filter(rule => rule.status === 'fail');
-        if (reference.compliant !== testCase.compliant) errors.push('Unexpected veraPDF compliance result');
-        if (reference.compliant && browserFailures.length) errors.push('Browser rejected a veraPDF-compliant fixture');
-        const actualFailedRules = reference.failures.map(rule => rule.id).sort();
-        if (JSON.stringify(actualFailedRules) !== JSON.stringify([...testCase.referenceFailures].sort())) {
-            errors.push('Unexpected veraPDF failing rules');
-        }
+        const { browserFailures, missingFailures, additionalFailures, errors } =
+            comparePdfAFailures(testCase, reference, report);
         const comparedRules = Object.entries(testCase.rules).map(([id, expected]) => {
             assert.ok(['pass', 'fail', 'unknown', 'not-applicable'].includes(expected), `Expected status for ${id}`);
             const browserRule = report.rules.find(rule => rule.id === id) ?? null;
             const referenceRule = reference.rules.get(id) ?? null;
             if (browserRule?.status !== expected) errors.push(`${id}: expected browser ${expected}, got ${browserRule?.status ?? 'absent'}`);
-            if (['pass', 'fail'].includes(expected) && referenceRule?.status !== expected) {
-                errors.push(`${id}: expected veraPDF ${expected}, got ${referenceRule?.status ?? 'absent'}`);
+            const expectedVera = expectedReferenceStatus(testCase, id);
+            if (expectedVera && referenceRule?.status !== expectedVera) {
+                errors.push(`${id}: expected veraPDF ${expectedVera}, got ${referenceRule?.status ?? 'absent'}`);
             }
             return { id, expected, browser: browserRule, veraPdf: referenceRule };
         });
@@ -164,6 +160,8 @@ try {
             reference: { compliant: reference.compliant, profileName: reference.profileName, failures: reference.failures },
             browser: { status: report.status, coverage: report.coverage, failures: browserFailures },
             comparedRules,
+            missingFailures,
+            additionalFailures,
             errors,
         });
     }

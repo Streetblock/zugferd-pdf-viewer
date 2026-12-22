@@ -44,7 +44,7 @@ function makeTrueTypeFormat4(mappings) {
     return bytes;
 }
 
-export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbolRange } = {}) {
+export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbolRange, postName } = {}) {
     const tables = readTables(font);
     const baseCmap = tables.find(({ tag }) => tag === 'cmap');
     const format4 = baseCmap.bytes.subarray(baseCmap.bytes.readUInt32BE(8));
@@ -86,6 +86,15 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbol
     if (macAdieresis) {
         const post = tables.find(({ tag }) => tag === 'post').bytes;
         post.writeUInt16BE(98, 36); // Mac glyph ordering index of Adieresis, GID 1.
+    }
+    if (postName) {
+        const name = Buffer.from(postName, 'ascii');
+        const header = Buffer.alloc(40);
+        header.writeUInt32BE(0x00020000);
+        header.writeUInt16BE(3, 32); // .notdef, custom name, space
+        header.writeUInt16BE(258, 36);
+        header.writeUInt16BE(3, 38);
+        tables.find(({ tag }) => tag === 'post').bytes = Buffer.concat([header, Buffer.from([name.length]), name]);
     }
     return sfnt(font.subarray(0, 4), tables);
 }

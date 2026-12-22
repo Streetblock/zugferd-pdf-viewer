@@ -532,7 +532,8 @@ export function makePdfaNativeFontCases(xml) {
         ['native-ttf-direct-mac-cmap.pdf', ttf([macCmap], noPdfEncoding)],
         ['native-ttf-direct-mac-extended-code.pdf', ttf([{ ...macCmap, mappings: [[32, 2], [128, 1]] }],
             { ...noPdfEncoding, simpleCode: 128 }, { macAdieresis: true })],
-        ['native-ttf-no-encoding-unicode-cmap.pdf', ttf(null, noPdfEncoding), 'unknown', 'unknown'],
+        ['native-ttf-no-encoding-unicode-cmap.pdf', ttf(null, noPdfEncoding), 'fail', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }],
         ['native-ttf-symbol-cmap.pdf', ttf([{ ...macCmap, platform: 3 }], {
             ...noPdfEncoding, simpleFlags: 4,
         }), 'fail', 'pass'],
@@ -582,7 +583,6 @@ export function makePdfaNativeFontCases(xml) {
 const nativeFontReferenceDifferences = new Set([
     'native-ttf-direct-mac-cmap.pdf',
     'native-ttf-direct-mac-extended-code.pdf',
-    'native-ttf-no-encoding-unicode-cmap.pdf',
     'native-ttf-symbol-cmap.pdf',
     'native-ttf-missing-code.pdf',
     'native-ttf-no-embedded-program.pdf',
@@ -618,7 +618,25 @@ export function makePdfaTrueTypeCases(xml) {
         ['MacRoman Differences with Windows Unicode', { simpleEncoding: dictionary('65 /A', 'MacRomanEncoding') }, 'pass', 'pass'],
         ['MacExpert is not a non-symbolic TrueType base', { simpleEncoding: '/MacExpertEncoding' }, 'fail'],
         ['a native Mac cmap does not replace a missing Encoding', { simpleEncoding: null, simpleProgram: mac }, 'fail'],
-        ['ToUnicode does not legitimize an unknown name', { simpleEncoding: dictionary('65 /PrivateGlyph') }, 'fail'],
+        ['ToUnicode does not legitimize an unknown name', { simpleEncoding: dictionary('65 /PrivateGlyph') }, 'fail', 'fail'],
+        ['post supplies the exact private name independently of encoding validity', {
+            simpleEncoding: dictionary('65 /PrivateGlyph'), simpleProgram: program({}, { postName: 'PrivateGlyph' }),
+        }, 'fail', 'pass'],
+        ['post does not normalize suffixes', {
+            simpleEncoding: dictionary('65 /A.alt'), simpleProgram: program({}, { postName: 'A.other' }),
+        }, 'fail', 'fail'],
+        ['an Adobe sequence can select a glyph by its exact post name', {
+            simpleEncoding: dictionary('65 /dalethatafpatah'), simpleProgram: program({}, { postName: 'dalethatafpatah' }),
+        }, 'pass', 'pass'],
+        ['a missing Encoding selects the native Symbol cmap', {
+            simpleEncoding: null, simpleProgram: symbol,
+        }, 'fail', 'pass'],
+        ['a native Symbol format outside the reader stays unresolved', {
+            simpleEncoding: null, simpleProgram: program({ platform: 3, encoding: 0, format: 0 }),
+        }, 'fail', 'unknown'],
+        ['mode 3 does not require the absent native mapping', {
+            simpleEncoding: null, mode: 3,
+        }, 'fail', 'not-applicable'],
         ['unused Differences names must be in the glyph list', { simpleEncoding: dictionary('66 /PrivateGlyph') }, 'fail'],
         ['overwritten Differences names must be in the glyph list', {
             simpleEncoding: dictionary('65 /PrivateGlyph 65 /A'),
@@ -685,9 +703,11 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
     const implicit = new Set(['diffMissingBase', 'diffNoBaseOrDiff']);
     const unresolved = new Set(['diffNoNum', 'diffIllegalNum', 'notdefUnused']);
     const accepted = new Set(['win', 'mac', 'diffA', 'diffB', 'diffAbsent', 'diffEmpty']);
+    const missing = new Set(['native', 'diffB', 'diffIllegal', 'diffApost', 'diffUniA', 'diffPrivate', 'diffSequence']);
     for (const [key, simpleEncoding] of Object.entries(encodings)) {
         const options = { simpleEncoding, unicodeCMap };
         add('both-flags-' + key, { ...options, simpleFlags: 36 }, {
+            '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown',
             '6.2.11.6-2': 'not-applicable',
             '6.2.11.6-3': !simpleEncoding ? 'pass' : implicit.has(key) ? 'unknown' : 'fail',
             '6.2.11.6-4': 'fail', [unicodeCoverageRule]: 'pass',
@@ -695,7 +715,9 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
         add('zero-flags-' + key, { ...options, simpleFlags: 0 }, {
             '6.2.11.6-2': unresolved.has(key) ? 'unknown' : accepted.has(key) ? 'pass' : 'fail',
             '6.2.11.6-3': 'not-applicable', '6.2.11.6-4': 'not-applicable',
-            ...(key === 'diffB' && { '6.2.11.4.1-2': 'fail' }), [unicodeCoverageRule]: 'pass',
+            ...(missing.has(key) && { '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }),
+            ...(key === 'std' && { '6.2.11.4.1-1': 'pass', '6.2.11.8-1': 'unknown' }),
+            [unicodeCoverageRule]: 'pass',
         });
     }
     const programs = [

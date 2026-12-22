@@ -1,8 +1,8 @@
 # Vollständige technische ZUGFeRD-Prüfung
 
-Stand 5. Dezember 2026. `test/ferd-regression` baut auf
-[`feat/local-pdf-inspection` bei `a3d83b2`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/a3d83b2d084626feb3ad84bb5069bfb421860b2a)
-auf. Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2
+Stand der PDF/A-Prüfung vom 22. Dezember 2026 auf
+[`feat/local-pdf-inspection`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/feat/local-pdf-inspection).
+Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2
 im Profil EN16931.
 
 ## Aktueller Stand
@@ -51,7 +51,10 @@ neben dem Viewer-Repo.
 
 Der Viewer verwendet den `generic-legacy`-Build des PDF.js-Forks. Das
 Build-Manifest nennt den zugehörigen Commit und die SHA-256-Werte der API- und
-Worker-Dateien. Der Worker liefert die Extraktion und die lokalen PDF/A-Befunde.
+Worker-Dateien. Es hält auch die eingebundene Version von
+[`Streetblock/pdfa-validator`](https://github.com/Streetblock/pdfa-validator)
+und die Prüfsummen der einzelnen Module fest. Der Worker liefert die
+Extraktion und die lokalen PDF/A-Befunde.
 Für die Entwicklung liefert die veraPDF-Kommandozeile Vergleichsbefunde zu
 ausgewählten Testdateien.
 [Fork-Branch](https://github.com/Streetblock/pdf.js/tree/feat/pdfa-unicode-mapping) ·
@@ -118,7 +121,14 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-338 Fälle mit Chromium und veraPDF 1.30.2. Die Browserregeln `6.6.4-1` bis
+385 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen dieselben
+194 Dateien ab. Für die 191 von veraPDF akzeptierten Dateien meldet der
+Viewer weiterhin `partial`. Bei 382 Dateien stimmen sämtliche Fehlerkennungen
+überein. Die drei dokumentierten Abweichungen betreffen eine unzulässige
+TrueType-Kodierung und zwei defekte XMP-Strukturen. Das Manifest legt
+für jeden dieser Fälle die abweichenden Einzelbefunde fest.
+
+Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
 für das gewählte Ziel zu niedrige Stufe. Die reguläre Viewerprüfung verwendet
 die deklarierte PDF/A-3-Stufe. Der Referenzlauf wählt 3u ausdrücklich.
@@ -532,8 +542,11 @@ Das umfasst Microsoft Unicode mit PDF-Glyphennamen, Macintosh Roman und
 den Rückgriff auf nachgewiesene `post`-Glyphennamen. Ein gültiger direkter
 Macintosh-Roman-Code kann auch ohne PDF-`/Encoding` eine Unicode-Zuordnung
 belegen. Die Pflicht zur PDF-Kodierung fällt unter die separate Regel
-`6.2.11.6-2`. Nicht eindeutig verifizierbare native Kodierungen bleiben
-ohne belegte `ToUnicode`-Zuordnung offen.
+`6.2.11.6-2`. Fehlen PDF-Kodierung, geeignete native Tabelle und
+`ToUnicode` nachweislich, meldet der Worker auch die fehlende
+Unicode-Zuordnung. Bei nicht lesbaren Tabellen bleibt sie offen.
+Ein exakter Name in `post` kann die Glyphenabdeckung auch dann belegen,
+wenn der Name keinem einzelnen Unicode-Wert entspricht.
 [ISO 32000-1, Abschnitte 9.6.6 und 9.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273) ·
 [OpenType-`cmap`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap) ·
 [OpenType-`post`-Spezifikation](https://learn.microsoft.com/en-us/typography/opentype/spec/post)
@@ -541,14 +554,17 @@ ohne belegte `ToUnicode`-Zuordnung offen.
 Für symbolische TrueType-Schriften liest der Worker die ursprüngliche
 Windows-Symboltabelle `(3,0)` mit einem belegten Präfix `0x00`, `0xF0`,
 `0xF1` oder `0xF2`. Fehlt sie, kann er die Macintosh-Tabelle `(1,0)` verwenden.
-Der Glyphenindex `0` löst einen `.notdef`-Befund aus. Mehrdeutige oder
+Fehlen nachweislich beide Tabellen, meldet der Worker für sichtbaren Text
+eine fehlende Glyphenzuordnung nach `6.2.11.4.1-2`. Das belegt keine
+Auswahl von `.notdef`. Der Glyphenindex `0` löst dagegen einen
+`.notdef`-Befund aus. Mehrdeutige oder
 beschädigte Tabellen lassen den Glyphenbefund offen. Ein symbolischer
 Quellcode braucht für die Unicode-Prüfung einen expliziten `ToUnicode`-Wert.
 Das gilt auch bei unsichtbar verwendetem Text.
 [ISO 32000-1, Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274) ·
 [veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
-18 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
+19 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
 Unicode-Regeln mit veraPDF 1.30.2 überein. Separate Tests halten
 Abweichungen fest, etwa bei fehlenden nativen Zeichenzuordnungen,
 erweiterten Macintosh-Roman-Codes und einem CFF-Supplement.
@@ -562,14 +578,14 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 `6.2.11.6-3`. Der Viewer verlangt in diesem Fall `ToUnicode`.
 
 Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 98 davon als eigene Befunde aus. Dieser Abgleich
+Der Viewer gibt derzeit 104 davon als eigene Befunde aus. Dieser Abgleich
 zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
 jeweiligen Ausnahmen sind separat zu prüfen.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 22 |
-| Grafik, Farben und Schriften (6.2) | 58 | 16 |
+| Grafik, Farben und Schriften (6.2) | 58 | 22 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |
