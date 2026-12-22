@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
-export function checkFailureExpectations({ file, compliant, referenceFailures, rules, expectedMissingFailures = [] }) {
+export function checkFailureExpectations({
+    file, compliant, referenceFailures, rules, expectedMissingFailures = [], expectedAdditionalFailures = [],
+}) {
     assert.ok(Array.isArray(referenceFailures), `Expected reference failures for ${file}`);
     const pinned = new Set(referenceFailures);
     assert.equal(pinned.size, referenceFailures.length, `Duplicate reference failure for ${file}`);
@@ -16,10 +18,18 @@ export function checkFailureExpectations({ file, compliant, referenceFailures, r
     }
     assert.ok(compliant || expectedMissingFailures.length < pinned.size,
         `Cannot exempt every reference failure for ${file}`);
+    assert.ok(Array.isArray(expectedAdditionalFailures), `Expected additional failures must be an array for ${file}`);
+    assert.equal(new Set(expectedAdditionalFailures).size, expectedAdditionalFailures.length,
+        `Duplicate expected additional failure for ${file}`);
+    for (const id of expectedAdditionalFailures) {
+        assert.ok(!compliant && !pinned.has(id) && rules?.[id] === 'fail',
+            `Additional failure must be exclusive to the viewer on an already rejected file: ${file} ${id}`);
+    }
 }
 
 export function expectedReferenceStatus(testCase, id) {
     if (testCase.expectedMissingFailures?.includes(id)) return 'fail';
+    if (testCase.expectedAdditionalFailures?.includes(id)) return 'pass';
     const expected = testCase.rules[id];
     return expected === 'pass' || expected === 'fail' ? expected : null;
 }
@@ -34,12 +44,15 @@ export function comparePdfAFailures(testCase, reference, report) {
     const missingFailures = [...referenceIds].filter(id => !browserIds.has(id)).sort();
     const additionalFailures = [...browserIds].filter(id => !referenceIds.has(id)).sort();
     const expectedMissing = [...(testCase.expectedMissingFailures ?? [])].sort();
+    const expectedAdditional = [...(testCase.expectedAdditionalFailures ?? [])].sort();
 
     if (reference.compliant !== testCase.compliant) errors.push('Unexpected veraPDF compliance result');
     if (!isDeepStrictEqual([...referenceIds].sort(), [...testCase.referenceFailures].sort())) {
         errors.push('Unexpected veraPDF failing rules');
     }
-    if (browserIds.size !== browserFailures.length) errors.push('Duplicate browser failure ID');
+    if (new Set(report.rules.map(rule => rule.id)).size !== report.rules.length) {
+        errors.push('Duplicate browser rule ID');
+    }
     if (reference.compliant && (report.status === 'invalid' || browserIds.size)) {
         errors.push('Browser rejected a veraPDF-compliant fixture');
     }
@@ -49,6 +62,8 @@ export function comparePdfAFailures(testCase, reference, report) {
     if (!isDeepStrictEqual(missingFailures, expectedMissing)) {
         errors.push(`Missing browser failures: expected [${expectedMissing}], got [${missingFailures}]`);
     }
-    if (additionalFailures.length) errors.push(`Additional browser failures: ${additionalFailures.join(', ')}`);
+    if (!isDeepStrictEqual(additionalFailures, expectedAdditional)) {
+        errors.push(`Additional browser failures: expected [${expectedAdditional}], got [${additionalFailures}]`);
+    }
     return { browserFailures, missingFailures, additionalFailures, errors };
 }

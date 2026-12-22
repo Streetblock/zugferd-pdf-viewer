@@ -362,20 +362,23 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-3u-reference.json \
   > .test-artifacts/pdfa-3u-comparison.json
 ```
 
-Der erste Befehl erzeugt 385 Test-PDFs aus zwei unveränderten FeRD-Mustern und
-gezielten Varianten. Die Dateihashes und erwarteten Befunde stehen im
+Der erste Befehl erzeugt für den Hauptvergleich 388 Test-PDFs aus zwei
+unveränderten FeRD-Mustern und gezielten Varianten. Die Dateihashes und
+erwarteten Befunde stehen im
 [Testmanifest](tests/fixtures/pdfa-3u-reference.json). Die Auswertung vergleicht
 alle Fehler-IDs und die vorgegebenen Einzelbefunde auf denselben Dateibytes.
 Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
-Bei neun TrueType-Dateien prüft der Abgleich die Kodierung und die
+Bei zwölf TrueType-Dateien prüft der Abgleich die Kodierung und die
 Glyphenabdeckung zusätzlich zur Unicode-Zuordnung. Drei Dateien haben
 ein Kodierungswörterbuch ohne `/BaseEncoding`. Bei einer weiteren fehlt
 die über `/Differences` ausgewählte Glyphe B. Eine fünfte Datei verbindet
 eine fehlende Basiskodierung mit einem unzulässigen Unicode-Zielwert.
 Bei einer sechsten fehlen die PDF-Kodierung, eine geeignete native Tabelle
-und eine explizite Unicode-Zuordnung. Die drei Gegenproben verwenden
-WinAnsi oder MacRoman.
+und eine explizite Unicode-Zuordnung. Zwei Dateien belegen die Glyphen über
+eine native Macintosh-Tabelle, ohne eine Unicode-Quelle im PDF bereitzustellen.
+Eine weitere enthält ein leeres `/Differences`-Array ohne Basiskodierung
+und ohne Schriftprogramm. Die drei Gegenproben verwenden WinAnsi oder MacRoman.
 
 Weitere 46 TrueType-Dateien prüfen unter anderem `/Flags 0` und `/Flags 36`,
 Glyphenindizes außerhalb der Schrift, Windows-Format 0 und doppelte
@@ -385,7 +388,7 @@ akzeptiert. In 24 dieser 46 Dateien erkennt der Worker zusätzlich zur
 fehlerhaften Kodierung eine fehlende Glyphenzuordnung. Bei 19 fehlt die
 native Tabelle, bei fünf der exakte Glyphenname.
 
-Das Manifest hält für drei Dateien unter `expectedMissingFailures` fest,
+Das Hauptmanifest hält für drei Dateien unter `expectedMissingFailures` fest,
 welche Fehler von veraPDF der Viewer nicht bestätigt. Jede zusätzliche
 oder entfallene Abweichung lässt den Test fehlschlagen. Bei einer
 Ablehnung muss mindestens eine Fehler-ID übereinstimmen.
@@ -426,6 +429,45 @@ Querverweisstream ohne abschließenden Zeilenumbruch.
 Dateiobjekten, Seiteninhalten, Form-XObjects und Anmerkungsdarstellungen.
 18 Fälle prüfen physische Objektgrenzen und PDF-Namen mit gültigen oder
 ungültigen UTF-8-Bytes in Separation, DeviceN und Strukturtypen.
+
+### Erweiterter TrueType-Vergleich
+
+`node tools/prepare-pdfa-3u-reference.mjs` erzeugt auch 246 TrueType-Proben
+mit 243 unterschiedlichen Bytefolgen. Die beiden Testreihen variieren unter
+anderem die ursprünglichen Schrifttabellen, die PDF-Kodierung, `ToUnicode`,
+die Einbettung und unsichtbaren Text. Einige Fälle kommen auch im
+Hauptvergleich vor. Die Fallzahlen dürfen daher nicht addiert werden.
+
+```sh
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-truetype-reference.json \
+  .test-artifacts/pdfa-truetype-reference "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-truetype-comparison.json
+```
+
+`npm test` erzeugt die Proben im Speicher und vergleicht den Viewer mit den
+[festgeschriebenen Prüfergebnissen](tests/fixtures/pdfa-truetype-reference.json).
+Der obige Befehl prüft die gleichen Dateibytes erneut mit veraPDF 1.30.2 und Chromium.
+Der Bericht zeigt fehlende und zusätzliche Fehler-IDs je Datei. Doppelte
+Regelkennungen führen auch bei widersprüchlichen Statusangaben zum
+Testfehler. Nur die explizit hinterlegten Unterschiede sind zulässig.
+Auch nach einer Korrektur muss das Manifest aktualisiert werden. Bei jeder
+Ablehnung muss mindestens eine gemeinsame Fehler-ID bleiben. Zusätzliche
+Viewer-Fehler sind im Hauptvergleich weiterhin ausgeschlossen.
+
+Die Fehlerlisten stimmen bei 220 Proben vollständig überein. Beide Prüfer
+lehnen dieselben 182 Proben ab. Die übrigen 64 erhalten im Viewer `partial`.
+Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
+
+| Fälle | Beobachtung |
+| ---: | --- |
+| 8 | Bei ausdrücklich gewähltem `.notdef` ohne `ToUnicode` melden beide Prüfer `6.2.11.8-1`. veraPDF führt `.notdef` intern mit U+0000 und meldet `6.2.11.7.2-2`. Der Viewer meldet die fehlende Zuordnung nach `6.2.11.7.2-1`. Bei `badGid-notdef.pdf` bleibt außerdem offen, ob eine Glyphe fehlt. Der defekte Index für `A` belegt das für `.notdef` nicht. |
+| 12 | Die explizite `/StandardEncoding` verletzt `6.2.11.6-2`. Eine fehlende Unicode-Zuordnung wird gesondert beanstandet. veraPDF bricht das Lesen der Schriftkodierung ab und meldet zusätzlich `.notdef` sowie bei sichtbarem Text die fehlende Einbettung. Der Viewer übernimmt diese Folgefehler ohne eigenen Nachweis nicht. |
+| 5 | Ohne Schriftprogramm melden beide Prüfer die fehlende Einbettung. Der Viewer prüft zusätzlich die Namen in `/Differences` gegen die Adobe Glyph List. Nur die Prüfung der Microsoft-Unicode-Tabelle hängt von der Einbettung ab. |
+| 1 | Bei `native-ttf-missing-code.pdf` fehlt dem Code 66 eine belegte Zuordnung in der eingebetteten Schrift. veraPDF leitet aus der impliziten Kodierung den Namen `B` ab. Ob dieser Ersatzname allein für Unicode ausreicht, bleibt ein offener Auslegungsfall. |
+
+Der Bericht markiert den spezifischen Lesefehler von veraPDF bei der
+TrueType-Kodierung mit `reference.trueTypeEncodingError`. Das ist ein
+Diagnosehinweis. Er ändert weder den Befund noch die Vergleichskriterien.
 
 ### Build und Standardtests
 
@@ -1028,6 +1070,17 @@ Fehlen nachweislich beide, ist die Abdeckung sichtbarer Zeichen verletzt.
 Das allein belegt keine Verwendung von `.notdef`. Unlesbare Tabellen und
 mehrdeutige Zuordnungen bleiben offen. Bei symbolischen Schriften braucht
 jeder verwendete Code eine explizite `ToUnicode`-Zuordnung.
+
+Die native Macintosh-Tabelle bestimmt die Glyphe. Für die Textentnahme
+braucht der Worker eine belegte Zuordnung, etwa über `/MacRomanEncoding`,
+einen zulässigen Glyphennamen oder `ToUnicode`. Eine direkt angegebene
+`/StandardEncoding` liefert diese Grundlage nicht. Ein gültiges
+`ToUnicode`-Ziel hat Vorrang, auch bei unsichtbarem Text. Die
+[Adobe Glyph List](https://github.com/adobe-type-tools/agl-specification#3-examples)
+ordnet `.notdef` eine leere Zeichenfolge zu. Der Worker prüft einen
+verbotenen Nullwert nur dort, wo er tatsächlich als Zielwert steht.
+[ISO 32000-1, § 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=300) ·
+[veraPDF-Regeln zur Unicode-Zuordnung](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
 Bei eingebetteten Type-1-Schriften liest der Worker den binären
 `eexec`-Abschnitt und prüft, ob ausgewählte Glyphen in `CharStrings`

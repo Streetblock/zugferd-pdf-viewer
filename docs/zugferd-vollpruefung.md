@@ -1,6 +1,6 @@
 # Vollständige technische ZUGFeRD-Prüfung
 
-Stand der PDF/A-Prüfung vom 22. Dezember 2026 auf
+Stand der PDF/A-Prüfung vom 23. Dezember 2026 auf
 [`feat/local-pdf-inspection`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/feat/local-pdf-inspection).
 Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2
 im Profil EN16931.
@@ -121,9 +121,9 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-385 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen dieselben
-194 Dateien ab. Für die 191 von veraPDF akzeptierten Dateien meldet der
-Viewer weiterhin `partial`. Bei 382 Dateien stimmen sämtliche Fehlerkennungen
+388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen dieselben
+197 Dateien ab. Für die 191 von veraPDF akzeptierten Dateien meldet der
+Viewer weiterhin `partial`. Bei 385 Dateien stimmen sämtliche Fehlerkennungen
 überein. Die drei dokumentierten Abweichungen betreffen eine unzulässige
 TrueType-Kodierung und zwei defekte XMP-Strukturen. Das Manifest legt
 für jeden dieser Fälle die abweichenden Einzelbefunde fest.
@@ -536,15 +536,13 @@ gemischten Operanden und berechneten Schritten. Separate Gegenproben halten
 den Befund bei Rundungsverlust, uneindeutiger Typumwandlung oder einem
 reellen Wert an einer Stelle mit Ganzzahlpflicht offen.
 
-Bei nicht-symbolischen TrueType-Schriften kann der Worker eine belegte
-Unicode-Zuordnung aus den Originaltabellen `cmap` und `post` ableiten.
-Das umfasst Microsoft Unicode mit PDF-Glyphennamen, Macintosh Roman und
-den Rückgriff auf nachgewiesene `post`-Glyphennamen. Ein gültiger direkter
-Macintosh-Roman-Code kann auch ohne PDF-`/Encoding` eine Unicode-Zuordnung
-belegen. Die Pflicht zur PDF-Kodierung fällt unter die separate Regel
-`6.2.11.6-2`. Fehlen PDF-Kodierung, geeignete native Tabelle und
-`ToUnicode` nachweislich, meldet der Worker auch die fehlende
-Unicode-Zuordnung. Bei nicht lesbaren Tabellen bleibt sie offen.
+Bei nichtsymbolischen TrueType-Schriften prüft der Worker Glyphenauswahl
+und Textentnahme getrennt. Eine native Macintosh-Tabelle kann die
+Glyphenauswahl belegen. Ohne PDF-`/Encoding` und ohne `ToUnicode` fehlt
+die Unicode-Zuordnung. Eine ausdrücklich angegebene `/StandardEncoding`
+ist keine zulässige Basiskodierung. Ein gültiges `ToUnicode`-Ziel bleibt
+auch dann wirksam. Die Pflicht zur PDF-Kodierung fällt unter die separate
+Regel `6.2.11.6-2`. Nicht lesbare Unicode-Zuordnungen bleiben offen.
 Ein exakter Name in `post` kann die Glyphenabdeckung auch dann belegen,
 wenn der Name keinem einzelnen Unicode-Wert entspricht.
 [ISO 32000-1, Abschnitte 9.6.6 und 9.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273) ·
@@ -564,10 +562,14 @@ Das gilt auch bei unsichtbar verwendetem Text.
 [ISO 32000-1, Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274) ·
 [veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
-19 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
-Unicode-Regeln mit veraPDF 1.30.2 überein. Separate Tests halten
-Abweichungen fest, etwa bei fehlenden nativen Zeichenzuordnungen,
-erweiterten Macintosh-Roman-Codes und einem CFF-Supplement.
+22 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
+Unicode-Regeln mit veraPDF 1.30.2 überein. Der
+[erweiterte TrueType-Vergleich](../README.md#erweiterter-truetype-vergleich)
+prüft 246 Proben und erfasst 26 verbleibende Unterschiede bei den
+Einzelbefunden. Bei allen 246 stimmen die Ablehnungsentscheidungen überein.
+Der nächste offene Auslegungsfall betrifft den aus einer impliziten
+Kodierung abgeleiteten Namen bei fehlender Glyphe. Für `.notdef` und
+`/StandardEncoding` sind die abweichenden Befunde je Datei festgehalten.
 
 Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
 17 neue Referenzfälle in den verglichenen Regeln überein. In separaten

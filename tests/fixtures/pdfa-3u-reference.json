@@ -1825,6 +1825,27 @@
       "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     },
     {
+      "file": "native-ttf-direct-mac-cmap.pdf",
+      "sha256": "81061b00aa44c98360da71af13ddfec7a57fb93ebf2ba18be7fd88535fa5703d",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2", "6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-ttf-direct-mac-extended-code.pdf",
+      "sha256": "7c435500d63caf3e9daecb2d26c9ff5efd61f49a45c434769f5c3636caff4bc6",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.6-2", "6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
+      "file": "native-ttf-no-embedded-program.pdf",
+      "sha256": "6a93f6fcb16afa5bac5000afa35880537ac995e818edb088b6e24ee7744e87d2",
+      "compliant": false,
+      "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+    },
+    {
       "file": "native-ttf-no-encoding-unicode-cmap.pdf",
       "sha256": "0f49a1ae4ff472ab5035d88456a31a4efebf85d87500d57a2a686f285ab77c85",
       "compliant": false,

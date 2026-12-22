@@ -10,7 +10,7 @@ import {
     makePdfaTrueTypeBoundaryCases, makePdfaTrueTypeCases, makePdfaType1BoundsCases,
     makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases, makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases, makePdfaUnicodeCases,
-    makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases,
+    makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases, simpleUnicodeMap,
 } from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
 
@@ -227,6 +227,56 @@ test('TrueType .notdef is checked on use even when the encoding evidence is inco
     }
 });
 
+test('TrueType separates .notdef, missing Unicode and explicit forbidden values', async () => {
+    const simpleEncoding = '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /.notdef] >>';
+    const mapping = hex => simpleUnicodeMap('<41> <' + hex + '>');
+    for (const mode of [0, 3]) {
+        for (const [unicodeCMap, coverage, value] of [
+            [null, 'fail', 'pass'], [mapping('0041'), 'pass', 'pass'],
+            [mapping('0000'), 'pass', 'fail'], [mapping('FEFF'), 'pass', 'fail'],
+            ['broken', 'unknown', 'unknown'],
+        ]) {
+            const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleEncoding, mode, unicodeCMap });
+            const { rules } = await validatePdfA(bytes, { profile: '3u' });
+            const rule = id => rules.find(r => r.id === id);
+            assert.equal(rule('6.2.11.8-1').status, 'fail');
+            assert.equal(rule(unicodeRule).status, coverage);
+            assert.equal(rule(unicodeValuesRule).status, value);
+            if (!unicodeCMap) assert.match(rule(unicodeRule).evidence, /\.notdef/);
+        }
+    }
+});
+
+test('TrueType rejects an unsupported Unicode source only when the evidence is conclusive', async () => {
+    for (const mode of [0, 3]) {
+        for (const [simpleEncoding, options, expected] of [
+            ['/StandardEncoding', {}, 'fail'],
+            ['/StandardEncoding', { unicodeCMap: simpleUnicodeMap('<41> <0041>') }, 'pass'],
+            ['<< /BaseEncoding /StandardEncoding >>', {}, 'fail'],
+            ['<< /BaseEncoding /StandardEncoding /Differences [65 /A] >>', {}, 'pass'],
+            ['/StandardEncoding', { unicodeCMap: 'broken' }, 'unknown'],
+            ['99 0 R', {}, 'unknown'],
+            ['<< /BaseEncoding 99 0 R >>', {}, 'unknown'],
+            ['<< /Differences [] >>', { simpleProgram: null }, 'fail'],
+            ['<< /Differences [] >>', { simpleProgram: { key: 'FontFile2', bytes: Buffer.of(1), lengths: '/Length1 1' } }, 'unknown'],
+            ['<< /Differences [65 /A] >>', { simpleProgram: null }, 'pass'],
+            ['/WinAnsiEncoding', { simpleProgram: null }, 'pass'],
+            ['/MacRomanEncoding', {}, 'pass'],
+        ]) {
+            const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleEncoding, mode, ...options });
+            const { rules } = await validatePdfA(bytes, { profile: '3u' });
+            const rule = id => rules.find(r => r.id === id);
+            assert.equal(rule(unicodeRule).status, expected, simpleEncoding);
+            if (expected !== 'unknown') assert.equal(rule(unicodeValuesRule).status, 'pass');
+            if (simpleEncoding === '/StandardEncoding') {
+                assert.equal(rule('6.2.11.6-2').status, 'fail');
+                assert.equal(rule('6.2.11.4.1-1').status, mode === 3 ? 'not-applicable' : 'pass');
+                assert.equal(rule('6.2.11.8-1').status, 'unknown');
+            }
+        }
+    }
+});
+
 test('PDF/A-3a and 3b check non-symbolic TrueType encoding independently of Unicode coverage', async () => {
     for (const conformance of ['A', 'B']) {
         const bytes = makePdfaFontFixture(xml, { font: 'simple', conformance, simpleEncoding: '<< /Differences [] >>' });
@@ -234,6 +284,11 @@ test('PDF/A-3a and 3b check non-symbolic TrueType encoding independently of Unic
         assert.equal(report.rules.find(rule => rule.id === '6.2.11.6-2')?.status, 'fail');
         assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, conformance === 'B' ? 'not-applicable' : 'pass');
         assert.equal(report.status, 'invalid');
+        const standard = makePdfaFontFixture(xml, { font: 'simple', conformance, simpleEncoding: '/StandardEncoding' });
+        const checked = await validatePdfA(standard, { profile: '3' + conformance.toLowerCase() });
+        assert.equal(checked.rules.find(r => r.id === '6.2.11.6-2').status, 'fail');
+        assert.equal(checked.rules.find(r => r.id === unicodeRule).status, conformance === 'B' ? 'not-applicable' : 'fail');
+        assert.equal(checked.rules.find(r => r.id === unicodeValuesRule).status, conformance === 'B' ? 'not-applicable' : 'pass');
     }
 });
 

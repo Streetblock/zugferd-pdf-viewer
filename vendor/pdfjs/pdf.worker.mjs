@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.213
- * pdfjsBuild = 39da86f8b
+ * pdfjsVersion = 6.4.214
+ * pdfjsBuild = 86fe33ab7
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67890,8 +67890,7 @@ function readPdfANativeTrueType(bytes, {
   if (mapping.status === "missing") {
     const missing = {
       present: false,
-      missingMapping: true,
-      unicodeStatus: "fail"
+      missingMapping: true
     };
     return () => missing;
   }
@@ -67899,18 +67898,12 @@ function readPdfANativeTrueType(bytes, {
     const gid = mapping.glyphIndex(code);
     if (gid === null) {
       return !symbolic && mapping.isGlyphIndexOutOfRange(code) ? {
-        present: false,
-        unicodeStatus: "unknown"
+        present: false
       } : null;
-    }
-    let unicodeStatus = "unknown";
-    if (mapping.usesMac) {
-      unicodeStatus = gid && isAdobeGlyphName(macGlyphNames[code]) ? "pass" : "fail";
     }
     return {
       present: gid !== 0,
-      notdef: gid === 0,
-      unicodeStatus
+      notdef: gid === 0
     };
   };
 }
@@ -72305,7 +72298,19 @@ class PdfAFontInspection {
     const fallback = declared && (encodingInfo.predefined || glyphListApplies || nonSymbolic) && isAdobeGlyphName(name);
     const sourceCid = info.identity ? code : cid;
     const cidValue = sourceCid !== undefined ? cidUnicode?.(sourceCid) : undefined;
-    const missing = symbolic || unicode.needsExplicitMap || cidUnicode && cidUnicodeComplete && cidValue === undefined || nativeStatus === "fail" || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
+    let missingDetail;
+    if (nonSymbolic && encodingInfo) {
+      if (name === ".notdef") {
+        missingDetail = "The selected .notdef name provides no Unicode mapping. It does not specify U+0000.";
+      } else if (encodingInfo.nativeEncoding) {
+        missingDetail = "No PDF Encoding or ToUnicode mapping was supplied. A native TrueType glyph index cannot establish Unicode.";
+      } else if (!declared && encodingInfo.baseName === "StandardEncoding") {
+        missingDetail = "An explicit StandardEncoding is not a supported Unicode mapping for this TrueType character.";
+      } else if (!declared && encodingInfo.implicitBase && info.program?.status === "fail") {
+        missingDetail = "The font has no embedded program, explicit base encoding or character name for this code.";
+      }
+    }
+    const missing = missingDetail || symbolic || unicode.needsExplicitMap || cidUnicode && cidUnicodeComplete && cidValue === undefined || nativeStatus === "fail" || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
     if (fallback || cidValue || nativeStatus === "pass") {
       let detail = "The original embedded font program establishes the Unicode mapping.";
       if (fallback) {
@@ -72316,7 +72321,8 @@ class PdfAFontInspection {
       this.note(UNICODE, "pass", path, detail);
       this.note(UNICODE_VALUE, "pass", path, "The used code has no explicit ToUnicode value to check.");
     } else if (missing) {
-      this.note(UNICODE, "fail", path, symbolic ? `Used symbolic TrueType code <${code.toString(16).padStart(2, "0")}> is missing its required ToUnicode mapping.` : `Used source code <${code.toString(16).padStart(length * 2, "0")}> has no usable Unicode mapping.`);
+      const detail = symbolic ? `Used symbolic TrueType code <${code.toString(16).padStart(2, "0")}> is missing its required ToUnicode mapping.` : `Used source code <${code.toString(16).padStart(length * 2, "0")}> has no usable Unicode mapping.`;
+      this.note(UNICODE, "fail", path, missingDetail ?? detail);
       this.note(UNICODE_VALUE, "pass", path, "The forbidden Unicode value check has no destination for this source code.");
     } else if (cidUnicode || nativeStatus === "unknown") {
       this.unknown(path, cidUnicode ? "The available Adobe CID table could not establish a Unicode value for this used source code." : "The original font program could not establish a unique Unicode value for this used source code.", [UNICODE]);
@@ -83805,7 +83811,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.213";
+    const workerVersion = "6.4.214";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

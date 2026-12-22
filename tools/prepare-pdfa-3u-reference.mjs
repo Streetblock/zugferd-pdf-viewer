@@ -22,6 +22,7 @@ import {
     makePdfaNativeFontReferenceCases,
     makePdfaOriginalGlyphReferenceCases,
     makePdfaTrueTypeBoundaryCases,
+    makePdfaTrueTypeComparisonCases,
     makePdfaType1BoundsReferenceCases,
     makePdfaType1CompositionReferenceCases,
     makePdfaType1ConditionalOtherSubrReferenceCases,
@@ -99,3 +100,7 @@ const cases = {
 
 await mkdir(output, { recursive: true });
 for (const [name, bytes] of Object.entries(cases)) await writeFile(new URL(name, output), bytes);
+
+const extra = new URL('../.test-artifacts/pdfa-truetype-reference/', import.meta.url);
+for (const dir of ['inputs/', 'more/']) await mkdir(new URL(dir, extra), { recursive: true });
+for (const { file, bytes } of makePdfaTrueTypeComparisonCases(invoice)) await writeFile(new URL(file, extra), bytes);

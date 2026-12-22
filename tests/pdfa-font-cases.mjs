@@ -235,6 +235,10 @@ function bfrange(...rows) {
 }
 
 const simpleCodespace = '1 begincodespacerange\n<00> <FF>\nendcodespacerange';
+
+export function simpleUnicodeMap(...rows) {
+    return cidToUnicode(bfchar(...rows), { codespace: simpleCodespace });
+}
 const variableCodespace = '2 begincodespacerange\n<01> <7F>\n<0000> <00FF>\nendcodespacerange';
 const longCodespace = '1 begincodespacerange\n<80000000> <FFFFFFFF>\nendcodespacerange';
 
@@ -245,7 +249,7 @@ function cidEncodingMap(codespace, sections, names) {
 }
 
 function makeEncodingCases(xml) {
-    const simpleMap = (...rows) => cidToUnicode(bfchar(...rows), { codespace: simpleCodespace });
+    const simpleMap = simpleUnicodeMap;
     const variableEncoding = cidEncodingMap(variableCodespace, '2 begincidchar\n<01> 1\n<0001> 2\nendcidchar');
     const distinctCodespace = '2 begincodespacerange\n<00> <7F>\n<8100> <81FF>\nendcodespacerange';
     const distinctEncoding = cidEncodingMap(distinctCodespace, '2 begincidchar\n<41> 1\n<8101> 2\nendcidchar');
@@ -529,16 +533,19 @@ export function makePdfaNativeFontCases(xml) {
         ['native-ttf-unicode-cmap.pdf', ttf(), 'pass', 'pass', invalidEncoding],
         ['native-ttf-original-space-glyph.pdf', ttf(null, { simpleCode: 32 }), 'pass', 'pass', invalidEncoding],
         ['native-ttf-original-post-fallback.pdf', ttf([{ missingA: true }]), 'pass', 'pass', invalidEncoding],
-        ['native-ttf-direct-mac-cmap.pdf', ttf([macCmap], noPdfEncoding)],
+        ['native-ttf-direct-mac-cmap.pdf', ttf([macCmap], noPdfEncoding), 'fail', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-2': 'pass' }],
         ['native-ttf-direct-mac-extended-code.pdf', ttf([{ ...macCmap, mappings: [[32, 2], [128, 1]] }],
-            { ...noPdfEncoding, simpleCode: 128 }, { macAdieresis: true })],
+            { ...noPdfEncoding, simpleCode: 128 }, { macAdieresis: true }), 'fail', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-2': 'pass' }],
         ['native-ttf-no-encoding-unicode-cmap.pdf', ttf(null, noPdfEncoding), 'fail', 'pass',
             { ...invalidEncoding, '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }],
         ['native-ttf-symbol-cmap.pdf', ttf([{ ...macCmap, platform: 3 }], {
             ...noPdfEncoding, simpleFlags: 4,
         }), 'fail', 'pass'],
         ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
-        ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'unknown', 'unknown'],
+        ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'fail', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-1': 'fail' }],
         ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'pass', 'pass',
             { ...invalidEncoding, '6.2.11.4.1-2': 'pass' }],
         ['native-ttf-explicit-forbidden.pdf', ttf(null, { unicodeCMap: unicode('<41> <FEFF>') }), 'pass', 'fail', invalidEncoding],
@@ -577,15 +584,11 @@ export function makePdfaNativeFontCases(xml) {
     }));
 }
 
-// veraPDF 1.30.2 does not recover the direct native Mac Roman mapping as
-// Unicode, gives a usable value to some unmapped codes, and reports a
+// veraPDF 1.30.2 gives a usable value to some unmapped codes and reports a
 // forbidden value for the CFF supplement and the Type 1 .notdef probes.
 const nativeFontReferenceDifferences = new Set([
-    'native-ttf-direct-mac-cmap.pdf',
-    'native-ttf-direct-mac-extended-code.pdf',
     'native-ttf-symbol-cmap.pdf',
     'native-ttf-missing-code.pdf',
-    'native-ttf-no-embedded-program.pdf',
     'native-ttf-unsupported-cmap-format.pdf',
     'native-type1-notdef.pdf',
     'native-type1c-custom-supplement.pdf',
@@ -679,22 +682,38 @@ export function makePdfaTrueTypeCases(xml) {
     }));
 }
 
-// Reproduce the flag and glyph-index discrepancies from the extended veraPDF
-// comparison. These inputs also include the corresponding accepted controls.
-export function makePdfaTrueTypeBoundaryCases(xml) {
-    const unicodeCMap = cidToUnicode(bfchar('<41> <0041>'), { codespace: simpleCodespace });
+function trueTypeComparisonEncodings() {
     const differences = names => `<< /BaseEncoding /WinAnsiEncoding /Differences [${names}] >>`;
-    const encodings = {
+    const common = {
         win: '/WinAnsiEncoding', mac: '/MacRomanEncoding', native: null,
         diffA: differences('65 /A'), diffB: differences('65 /B'),
+    };
+    const more = {
+        ...common,
         diffIllegal: differences('65 /PrivateGlyph'), diffApost: differences('65 /A.alt'),
         diffUniA: differences('65 /uni0041'), diffPrivate: differences('65 /a1'),
         diffAbsent: '<< /BaseEncoding /WinAnsiEncoding >>', diffEmpty: differences(''),
-        std: '/StandardEncoding', notdefUnused: differences('66 /.notdef'),
+        std: '/StandardEncoding', notdef: differences('65 /.notdef'), notdefUnused: differences('66 /.notdef'),
         diffMissingBase: '<< /Differences [] >>', diffNoBaseOrDiff: '<< >>',
         diffNoNum: differences('/A'), diffIllegalNum: differences('257 /A'),
         diffSequence: differences('65 /dalethatafpatahatafpatah'),
     };
+    const { notdef, ...boundary } = more;
+    const inputs = {
+        ...common, diffC: differences('65 /C'), diffIllegal: more.diffIllegal,
+        unusedIllegal: differences('66 /PrivateGlyph'), diffEmpty: more.diffEmpty,
+        std: more.std, notdef,
+        diffIgnored: differences('65 /PrivateGlyph 65 /A'),
+        invisible: common.diffB, invisibleNoEncoding: null, mode3invalid: more.diffMissingBase,
+    };
+    return { boundary, inputs, more };
+}
+
+// Reproduce the flag and glyph-index discrepancies from the extended veraPDF
+// comparison. These inputs also include the corresponding accepted controls.
+export function makePdfaTrueTypeBoundaryCases(xml) {
+    const unicodeCMap = cidToUnicode(bfchar('<41> <0041>'), { codespace: simpleCodespace });
+    const { boundary: encodings, inputs } = trueTypeComparisonEncodings();
     const cases = [];
     function add(file, options, expect) {
         cases.push({ file: 'ttf-' + file + '.pdf', expect,
@@ -730,7 +749,7 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
         const bytes = withTrueTypeCmaps(trueType, tables);
         const simpleProgram = { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
         for (const key of keys) {
-            const simpleEncoding = key === 'diffC' ? differences('65 /C') : encodings[key];
+            const simpleEncoding = inputs[key];
             const conflict = kind === 'duplicate' && key !== 'diffB';
             const present = kind === 'format0' && key === 'diffA';
             add(kind + '-' + key, { simpleEncoding, simpleProgram }, {
@@ -1383,4 +1402,45 @@ export function makePdfaFontCases(xml) {
             { '6.2.11.4.1-2': 'fail' }],
     ];
     return cases.map(([name, options, expect]) => ({ name, bytes: makePdfaFontFixture(xml, options), expect }));
+}
+
+// Keep the full comparison corpus separate from the selected regression cases.
+// The first matrix varies the original font program, the second supplies an
+// explicit ToUnicode map and varies flags, embedding and rendering mode.
+export function makePdfaTrueTypeComparisonCases(xml) {
+    const cases = makePdfaNativeFontCases(xml)
+        .filter(({ file }) => file.startsWith('native-ttf-'))
+        .map(({ file, bytes }) => ({ file: 'inputs/' + file, bytes }));
+    function add(file, options) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options });
+        cases.push({ file: file + '.pdf', bytes });
+    }
+    const { inputs, more } = trueTypeComparisonEncodings();
+    const mac = { platform: 1, encoding: 0, format: 0, mappings: [[32, 2], [65, 1], [128, 1]] };
+    function program(...tables) {
+        const bytes = tables.length ? withTrueTypeCmaps(trueType, tables) : trueType;
+        return { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
+    }
+    const programs = {
+        default: program(), post: program({ missingA: true }), macOnly: program(mac),
+        dup: program({ missingA: true }, {}), unsupported: program({ ...mac, platform: 3, encoding: 1 }),
+        macAndWin: program(mac, {}), cOnly: program({ mappings: [[67, 1]] }), badGid: program({ mappings: [[65, 3]] }),
+    };
+    const invisible = new Set(['invisible', 'invisibleNoEncoding', 'mode3invalid']);
+    for (const [kind, simpleProgram] of Object.entries(programs)) {
+        for (const [key, simpleEncoding] of Object.entries(inputs)) {
+            add('inputs/' + kind + '-' + key, { simpleEncoding, simpleProgram, mode: invisible.has(key) ? 3 : 0 });
+        }
+    }
+    const unicodeCMap = cidToUnicode(bfchar('<41> <0041>'), { codespace: simpleCodespace });
+    const variants = {
+        default: {}, nonsymFlag0: { simpleFlags: 0 }, badFlags: { simpleFlags: 36 },
+        noProgram: { simpleProgram: null }, macOnly: { simpleProgram: programs.macOnly }, mode3: { mode: 3 },
+    };
+    for (const [kind, options] of Object.entries(variants)) {
+        for (const [key, simpleEncoding] of Object.entries(more)) {
+            add('more/' + kind + '-' + key, { simpleEncoding, unicodeCMap, ...options });
+        }
+    }
+    return cases;
 }

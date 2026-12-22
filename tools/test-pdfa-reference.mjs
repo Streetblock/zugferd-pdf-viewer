@@ -71,15 +71,20 @@ function readReferenceReport(xml, { file, size, profile, veraPdfVersion, exitCod
 async function validateWithVeraPdf(executable, file, size, profile, veraPdfVersion) {
     const args = ['--format', 'xml', '--success', '--flavour', profile, file];
     const options = { timeout: 60000, maxBuffer: 16 * 1024 * 1024 };
-    let stdout, exitCode;
+    let stdout, stderr, exitCode;
     try {
-        ({ stdout } = await execFileAsync(executable, args, options));
+        ({ stdout, stderr } = await execFileAsync(executable, args, options));
         exitCode = 0;
     } catch (error) {
         if (error.code !== 1) throw error;
-        ({ stdout, code: exitCode } = error);
+        ({ stdout, stderr, code: exitCode } = error);
     }
-    return readReferenceReport(stdout, { file, size, profile, veraPdfVersion, exitCode });
+    const reference = readReferenceReport(stdout, { file, size, profile, veraPdfVersion, exitCode });
+    // Keep diagnostics separate from the reference verdict. Never store raw
+    // stderr, which can include local paths and text from the input document.
+    reference.trueTypeEncodingError = stderr.includes('Error in reading /Encoding entry in font dictionary')
+        && stderr.includes('TrueTypeFontProgram.createCIDToNameTable');
+    return reference;
 }
 
 function checkFixture(dir, testCase) {
@@ -157,7 +162,8 @@ try {
         results.push({
             file: testCase.file,
             sha256: hash,
-            reference: { compliant: reference.compliant, profileName: reference.profileName, failures: reference.failures },
+            reference: { compliant: reference.compliant, profileName: reference.profileName,
+                failures: reference.failures, trueTypeEncodingError: reference.trueTypeEncodingError },
             browser: { status: report.status, coverage: report.coverage, failures: browserFailures },
             comparedRules,
             missingFailures,
