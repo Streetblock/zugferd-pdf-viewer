@@ -461,13 +461,16 @@ Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
 | Fälle | Beobachtung |
 | ---: | --- |
 | 8 | Bei ausdrücklich gewähltem `.notdef` ohne `ToUnicode` melden beide Prüfer `6.2.11.8-1`. veraPDF führt `.notdef` intern mit U+0000 und meldet `6.2.11.7.2-2`. Der Viewer meldet die fehlende Zuordnung nach `6.2.11.7.2-1`. Bei `badGid-notdef.pdf` bleibt außerdem offen, ob eine Glyphe fehlt. Der defekte Index für `A` belegt das für `.notdef` nicht. |
-| 12 | Die explizite `/StandardEncoding` verletzt `6.2.11.6-2`. Eine fehlende Unicode-Zuordnung wird gesondert beanstandet. veraPDF bricht das Lesen der Schriftkodierung ab und meldet zusätzlich `.notdef` sowie bei sichtbarem Text die fehlende Einbettung. Der Viewer übernimmt diese Folgefehler ohne eigenen Nachweis nicht. |
+| 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
 | 5 | Ohne Schriftprogramm melden beide Prüfer die fehlende Einbettung. Der Viewer prüft zusätzlich die Namen in `/Differences` gegen die Adobe Glyph List. Nur die Prüfung der Microsoft-Unicode-Tabelle hängt von der Einbettung ab. |
 | 1 | Bei `native-ttf-missing-code.pdf` fehlt dem Code 66 eine belegte Zuordnung in der eingebetteten Schrift. veraPDF leitet aus der impliziten Kodierung den Namen `B` ab. Ob dieser Ersatzname allein für Unicode ausreicht, bleibt ein offener Auslegungsfall. |
 
-Der Bericht markiert den spezifischen Lesefehler von veraPDF bei der
-TrueType-Kodierung mit `reference.trueTypeEncodingError`. Das ist ein
-Diagnosehinweis. Er ändert weder den Befund noch die Vergleichskriterien.
+Der Bericht erfasst mit `reference.trueTypeEncodingError`, ob veraPDF beim
+Lesen der TrueType-Kodierung abbricht. Die Manifeste erwarten diesen
+Lesefehler nur bei den zwölf geprüften Dateien und der bytegleichen Probe
+im Hauptvergleich. Fehlt er oder tritt er neu auf, schlägt der Vergleich
+fehl. Die Diagnose ändert weder die PDF/A-Befunde noch die Liste der
+erwarteten Unterschiede.
 
 ### Build und Standardtests
 

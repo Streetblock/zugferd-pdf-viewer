@@ -2562,6 +2562,7 @@
     {
       "file": "ttf-zero-flags-std.pdf",
       "sha256": "edeaf364988ccaaff0a29f37da36b5ca2ab3e35e2954d26e64940b16f9564222",
+      "expectedTrueTypeEncodingError": true,
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.8-1"],
       "expectedMissingFailures": ["6.2.11.4.1-1", "6.2.11.8-1"],

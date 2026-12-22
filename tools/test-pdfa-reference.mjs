@@ -9,7 +9,9 @@ import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { createServer } from '../server.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
-import { checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus } from './pdfa-reference-comparison.mjs';
+import {
+    checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
+} from './pdfa-reference-comparison.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -82,8 +84,7 @@ async function validateWithVeraPdf(executable, file, size, profile, veraPdfVersi
     const reference = readReferenceReport(stdout, { file, size, profile, veraPdfVersion, exitCode });
     // Keep diagnostics separate from the reference verdict. Never store raw
     // stderr, which can include local paths and text from the input document.
-    reference.trueTypeEncodingError = stderr.includes('Error in reading /Encoding entry in font dictionary')
-        && stderr.includes('TrueTypeFontProgram.createCIDToNameTable');
+    reference.trueTypeEncodingError = hasTrueTypeEncodingError(stderr);
     return reference;
 }
 

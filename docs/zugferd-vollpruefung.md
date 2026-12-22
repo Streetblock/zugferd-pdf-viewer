@@ -568,8 +568,9 @@ Unicode-Regeln mit veraPDF 1.30.2 überein. Der
 prüft 246 Proben und erfasst 26 verbleibende Unterschiede bei den
 Einzelbefunden. Bei allen 246 stimmen die Ablehnungsentscheidungen überein.
 Der nächste offene Auslegungsfall betrifft den aus einer impliziten
-Kodierung abgeleiteten Namen bei fehlender Glyphe. Für `.notdef` und
-`/StandardEncoding` sind die abweichenden Befunde je Datei festgehalten.
+Kodierung abgeleiteten Namen bei fehlender Glyphe. Die
+[Auswertung zu StandardEncoding](#standardencoding-bei-truetype)
+erklärt zwölf der 26 Unterschiede.
 
 Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
 17 neue Referenzfälle in den verglichenen Regeln überein. In separaten
@@ -620,6 +621,71 @@ Vergleichskorpus dient als Regressionstest. Der Prüfpfad läuft vollständig
 im Browser.
 [veraPDF-Berichtsformat](https://docs.verapdf.org/cli/validation/) ·
 [veraPDF-Testkorpus](https://github.com/veraPDF/veraPDF-corpus)
+
+#### StandardEncoding bei TrueType
+
+Bei zwölf der 246 synthetischen Testdateien bricht veraPDF 1.30.2 beim
+Lesen von `/Encoding /StandardEncoding` in `createCIDToNameTable` ab. Beide
+Prüfer lehnen alle zwölf Dateien ab. Die **elf Meldungen über fehlende
+Einbettung** widersprechen den eingebetteten Schriftprogrammen. Die
+**zwölf Meldungen über `.notdef`** lassen sich aus den PDF-Objekten
+und dem tatsächlich verwendeten Zeichencode `0x41` nicht belegen.
+
+| PDF/A-3u-Prüfung | Befund für diese zwölf Proben |
+| --- | --- |
+| [Kodierung 6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2) | Alle zwölf verwenden den unzulässigen Namen. Für nichtsymbolisches TrueType verlangt PDF/A hier WinAnsi oder MacRoman. Das gilt auch bei unsichtbarem Text. |
+| [Unicode 6.2.11.7.2-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1) | Acht Dateien unter `inputs/` bieten für den verwendeten Code keinen zulässigen Weg zu Unicode. Bei vier Dateien unter `more/` liefert `ToUnicode` den Wert U+0041. Die Kodierung bleibt fehlerhaft. |
+| [Einbettung 6.2.11.4.1-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-1) | Alle zwölf enthalten ein lesbares `FontFile2` mit drei Glyphen. Elfmal ist die Einbettung belegt. Bei `more/mode3-std.pdf` wird die Schrift ausschließlich im Textmodus 3 benutzt und ist von dieser Pflicht ausgenommen. |
+| [Glyphenabdeckung 6.2.11.4.1-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-2) | Für die elf gerenderten Texte fehlt die normgerechte Auswahl der Glyphe. Der Viewer meldet den Kodierungsfehler und lässt offen, ob die ausgewählte Glyphe im Programm vorhanden ist. veraPDF akzeptiert hier auch einen unbestimmten Wert für `isGlyphPresent`. Im Textmodus 3 entfällt diese Prüfung. |
+| [Ersatzglyphe 6.2.11.8-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62118-1) | Auch in Modus 3 ist ein Verweis auf `.notdef` verboten. Der Abbruch beim Lesen der Kodierung belegt weder einen solchen Namen noch die Auswahl des Glyphenindex 0. Der Status bleibt zwölfmal `unknown`. |
+
+[ISO 32000-1, Tabelle D.1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=659)
+schließt `StandardEncoding` als benannte vordefinierte PDF-Kodierung aus.
+[Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=273)
+nutzt die Tabelle zum Auffüllen freier Einträge in einem Kodierungswörterbuch.
+Dieses Auffüllen greift bei einem direkt angegebenen Namen nicht. Auch eine
+passende Glyphe namens `A` in der Schrift beweist für sich allein keine
+Zuordnung des PDF-Codes zu dieser Glyphe. Für die Textentnahme hat
+[`ToUnicode` Vorrang](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=300).
+Für nichtsymbolische TrueType-Schriften ist `ToUnicode` nicht generell vorgeschrieben.
+Entscheidend ist hier, dass bei den acht Proben auch die alternative
+Zuordnung fehlt.
+
+**Ursache in veraPDF 1.30.2.** Der [TrueType-Parser](https://github.com/veraPDF/veraPDF-parser/blob/v1.30.2/src/main/java/org/verapdf/pd/font/truetype/TrueTypeFontProgram.java#L263-L279)
+legt die Zuordnungstabelle an und bricht beim unbekannten Namen ab.
+Das [Schriftmodell](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/pd/font/GFPDTrueTypeFont.java#L49-L67)
+merkt sich den fehlgeschlagenen Lesevorgang. Für
+[`containsFontFile`](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/pd/font/GFPDFont.java#L170-L173)
+verlangt veraPDF zugleich ein vorhandenes und ein erfolgreich gelesenes
+Programm. Deshalb kann diese Prüfung trotz vorhandener Schrift fehlschlagen.
+Die [Glyphenprüfung](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/operator/textshow/GFGlyph.java#L90-L105)
+setzt bei fehlendem Namen und erfolgloser Codesuche den Ersatznamen
+`.notdef` selbst. Die [Prüfung der Glyphenabdeckung](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/operator/textshow/GFGlyph.java#L182-L199)
+lässt das Ergebnis nach dem Abbruch unbestimmt.
+
+**Gegenproben.** Der [Regressionstest](../tests/pdfa-reference-comparison.test.mjs)
+vergleicht jedes der zwölf `-std.pdf` mit dem zugehörigen `-win.pdf`.
+Bis auf den Kodierungsnamen sind sämtliche PDF-Objekte bytegleich.
+Die letzte Querverweistabelle verschiebt sich um ein Byte. Mit WinAnsi
+entfallen der Lesefehler und alle 23 strittigen Meldungen. Bei
+`inputs/badGid-win.pdf` erkennen beide Prüfer einen eigenständigen Fehler.
+Der Glyphenindex 3 liegt außerhalb des gültigen Bereichs 0 bis 2.
+
+Zwei weitere Proben mit dem Suffix `-std.pdf` gehören nicht zu den zwölf.
+Bei `more/noProgram-std.pdf` fehlt die Schrift tatsächlich. Bei
+`more/badFlags-std.pdf` ist das Symbolic-Bit gesetzt. Der Viewer prüft
+diese Datei als symbolische Schrift. Die Flagwerte 36 in dieser Gegenprobe
+und 0 in `more/nonsymFlag0-std.pdf` verletzen jeweils die Vorgabe, dass
+genau eines der beiden Schriftkennzeichen gesetzt sein muss. Der Vergleich
+prüft diese Vorgabe bislang nicht als eigene Regel.
+[ISO 32000-1, Tabellen 122 und 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=291)
+beschreiben `FontFile2` und die Schriftkennzeichen.
+
+Die [Anleitung zum erweiterten Vergleich](../README.md#erweiterter-truetype-vergleich)
+erklärt den Testlauf. Das [Manifest](../tests/fixtures/pdfa-truetype-reference.json)
+hält die Dateihashes, Befunde und erwarteten Lesefehler fest.
+`more/nonsymFlag0-std.pdf` und `ttf-zero-flags-std.pdf` im Hauptvergleich
+sind bytegleich und zählen hier nur einmal.
 
 ### 4. XML und Einbettung zuerst für EN16931 abschließen
 

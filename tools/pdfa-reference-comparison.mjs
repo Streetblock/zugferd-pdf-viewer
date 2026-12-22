@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
+// Match the origin of the same exception in veraPDF 1.30.2. Two unrelated
+// warnings in one report must not explain away a changed diagnostic.
+export function hasTrueTypeEncodingError(stderr) {
+    const lines = stderr.split(/\r?\n/);
+    return lines.some((line, i) => line.startsWith('java.io.IOException: Error in reading /Encoding entry in font dictionary')
+        && lines[i + 1]?.trimStart().startsWith('at org.verapdf.pd.font.truetype.TrueTypeFontProgram.createCIDToNameTable('));
+}
+
 export function checkFailureExpectations({
     file, compliant, referenceFailures, rules, expectedMissingFailures = [], expectedAdditionalFailures = [],
+    expectedTrueTypeEncodingError = false,
 }) {
+    assert.equal(typeof expectedTrueTypeEncodingError, 'boolean', `Expected a boolean TrueType diagnostic for ${file}`);
     assert.ok(Array.isArray(referenceFailures), `Expected reference failures for ${file}`);
     const pinned = new Set(referenceFailures);
     assert.equal(pinned.size, referenceFailures.length, `Duplicate reference failure for ${file}`);
@@ -46,6 +56,11 @@ export function comparePdfAFailures(testCase, reference, report) {
     const expectedMissing = [...(testCase.expectedMissingFailures ?? [])].sort();
     const expectedAdditional = [...(testCase.expectedAdditionalFailures ?? [])].sort();
 
+    // A changed parser diagnostic needs review even if the same rules fail.
+    // It never exempts a failure or changes either validator's decision.
+    if ((reference.trueTypeEncodingError ?? false) !== (testCase.expectedTrueTypeEncodingError ?? false)) {
+        errors.push('Unexpected veraPDF TrueType encoding diagnostic');
+    }
     if (reference.compliant !== testCase.compliant) errors.push('Unexpected veraPDF compliance result');
     if (!isDeepStrictEqual([...referenceIds].sort(), [...testCase.referenceFailures].sort())) {
         errors.push('Unexpected veraPDF failing rules');
