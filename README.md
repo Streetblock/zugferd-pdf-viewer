@@ -428,11 +428,15 @@ akzeptiert. In 24 dieser 46 Dateien erkennt der Worker zusätzlich zur
 fehlerhaften Kodierung eine fehlende Glyphenzuordnung. Bei 19 fehlt die
 native Tabelle, bei fünf der exakte Glyphenname.
 
-Das Hauptmanifest hält für vier Dateien unter `expectedMissingFailures` fest,
-welche Fehler von veraPDF der Viewer nicht bestätigt. Jede zusätzliche
-oder entfallene Abweichung lässt den Test fehlschlagen. Bei einer
-Ablehnung muss mindestens eine Fehler-ID übereinstimmen.
+Das Hauptmanifest verzeichnet vier Dateien mit `expectedMissingFailures`
+und eine mit `expectedAdditionalFailures`. Jede zusätzliche oder entfallene
+Abweichung lässt den Test fehlschlagen. Bei beiderseitiger Ablehnung muss
+mindestens eine Fehler-ID übereinstimmen.
 
+- Nur der Viewer lehnt `ttf-zero-flags-notdefUnused.pdf` ab. Der
+  [unbenutzte Name `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype)
+  verletzt `6.2.11.6-2`. Die Datei ist bytegleich mit
+  `more/nonsymFlag0-notdefUnused.pdf` im erweiterten TrueType-Vergleich.
 - Bei `ttf-zero-flags-std.pdf` beanstandet der Viewer die unzulässige
   `/StandardEncoding`. veraPDF 1.30.2 bricht beim Lesen der Kodierung
   des Schriftprogramms ab. Das eingebettete `/FontFile2` ist vorhanden
@@ -494,22 +498,24 @@ Der obige Befehl prüft die gleichen Dateibytes erneut mit veraPDF 1.30.2 und Ch
 Der Bericht zeigt fehlende und zusätzliche Fehler-IDs je Datei. Doppelte
 Regelkennungen führen auch bei widersprüchlichen Statusangaben zum
 Testfehler. Nur die explizit hinterlegten Unterschiede sind zulässig.
-Auch nach einer Korrektur muss das Manifest aktualisiert werden. Bei jeder
-Ablehnung muss mindestens eine gemeinsame Fehler-ID bleiben. Zusätzliche
-Viewer-Fehler sind im Hauptvergleich weiterhin ausgeschlossen.
+Auch nach einer Korrektur muss das Manifest aktualisiert werden. Wenn beide
+Prüfer die Datei ablehnen, muss mindestens eine gemeinsame Fehler-ID bleiben.
 
-Die Fehlerlisten stimmen bei 220 Proben vollständig überein. Beide Prüfer
-lehnen dieselben 182 Proben ab. Die übrigen 64 erhalten im Viewer `partial`.
-Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
+Die Fehlerlisten stimmen bei 212 von 246 Proben vollständig überein.
+Beide Prüfer lehnen 182 Proben ab, davon 31 mit unterschiedlichen
+Einzelbefunden. Von den 64 durch veraPDF akzeptierten Dateien erhalten
+61 im Viewer `partial`. Drei lehnt der Viewer wegen eines unbenutzten
+`.notdef`-Eintrags ab.
 
-Bei 163 der 246 Proben bleibt mindestens eine Schriftregel offen. Das
-betrifft auch 24 der 64 von veraPDF akzeptierten Proben. Bei 19 ist die
-Verwendung von `.notdef` ungeklärt, bei 16 die Kodierung und bei neun
+Bei 158 der 246 Proben bleibt mindestens eine Schriftregel offen. Das
+betrifft auch 21 der 64 von veraPDF akzeptierten Proben. Bei 19 ist die
+Verwendung von `.notdef` ungeklärt, bei 13 die Kodierung und bei neun
 die Glyphenabdeckung. Mehrere Regeln können dieselbe Datei betreffen.
 
 | Fälle | Beobachtung |
 | ---: | --- |
 | 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
+| 8 | Unter `more/` beanstandet der Viewer den Namen `.notdef` in vier benutzten und vier unbenutzten Zuordnungen. Drei Dateien mit unbenutzter Zuordnung lehnt allein der Viewer ab. Bei der vierten fehlt auch das Schriftprogramm. |
 | 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
 | 5 | [Fehlende Schriftprogramme](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm). Beide Prüfer erkennen die fehlende Einbettung. Nur der Viewer erkennt zusätzlich die fünf unzulässigen Namen in `/Differences`. |
 | 1 | Bei `native-ttf-no-embedded-program.pdf` liefert die [implizite Kodierung](docs/zugferd-vollpruefung.md#implizite-truetype-namen) den Namen `A`. veraPDF meldet zusätzlich eine fehlende Unicode-Zuordnung. Die Probe kommt auch im Hauptvergleich vor. |
@@ -534,8 +540,9 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-notdef-reference.jso
   > .test-artifacts/pdfa-notdef-comparison.json
 ```
 
-Beide Prüfer lehnen alle 18 Proben ab. Bei 16 stimmen die Fehlerlisten
-überein. Bei den beiden `badGid-notdef-*`-Varianten meldet nur veraPDF
+Beide Prüfer lehnen alle 18 Proben ab. Bei drei stimmen die Fehlerlisten
+überein. Bei 15 beanstandet nur der Viewer die Kodierung wegen `.notdef`
+in `/Differences`. Bei den beiden `badGid-notdef-*`-Varianten meldet nur veraPDF
 eine fehlende Glyphe. Zwei Proben mit U+0041 sind bytegleich mit
 `more/default-notdef.pdf` und `more/macOnly-notdef.pdf` aus dem erweiterten
 Vergleich. Die [Erwartungen](tests/fixtures/pdfa-notdef-reference.json)
@@ -590,7 +597,8 @@ Nur das vollständige Manifest dieser Reihe erlaubt die fünf dokumentierten
 [Abweichungen im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm).
 Der Test prüft Profil, Version, Dateihashes, beide Urteile und die genauen
 Fehlerlisten. Auch eine entfallene Abweichung muss überprüft werden.
-Die übrigen Reihen erlauben weiterhin keine abweichende Ablehnung.
+Daneben sind nur die drei geprüften Fälle mit unbenutztem `.notdef` und
+die bytegleiche Datei im Hauptvergleich als abweichende Ablehnungen erfasst.
 
 ### Build und Standardtests
 
@@ -1177,9 +1185,9 @@ prüft alle Namen in `/Differences`, auch unbenutzte und überschriebene.
 Schon bei einer leeren Liste benötigt das eingebettete Schriftprogramm
 eine Microsoft-Unicode-Tabelle (3, 1). Eine beschädigte Liste lässt die
 Glyphenauswahl offen. Bereits belegte Fehler der Basis oder einzelner
-Namen bleiben erhalten. Ein reservierter `.notdef`-Platzhalter allein
-lässt die Namensprüfung offen. Verwendet der Text ihn tatsächlich,
-meldet der Worker einen Verstoß gegen `6.2.11.8-1`.
+Namen bleiben erhalten. Der Name `.notdef` fehlt in der Adobe Glyph List
+und verletzt damit die Kodierungsregel. Nur wenn ein Textoperator
+`.notdef` tatsächlich auswählt, scheitert zusätzlich `6.2.11.8-1`.
 
 Die [Regel `6.2.11.4.1-2`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-2) prüft die verwendete Glyphe unabhängig von
 `ToUnicode`. Findet der Worker weder in der unterstützten `cmap` noch

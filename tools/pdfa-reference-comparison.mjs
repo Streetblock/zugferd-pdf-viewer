@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import noProgram from '../tests/fixtures/pdfa-no-program.json' with { type: 'json' };
+import trueType from '../tests/fixtures/pdfa-truetype-reference.json' with { type: 'json' };
 
 // Match the origin of the same exception in veraPDF 1.30.2. Two unrelated
 // warnings in one report must not explain away a changed diagnostic.
@@ -10,13 +11,25 @@ export function hasTrueTypeEncodingError(stderr) {
         && lines[i + 1]?.trimStart().startsWith('at org.verapdf.pd.font.truetype.TrueTypeFontProgram.createCIDToNameTable('));
 }
 
-// Only this complete, reviewed set includes viewer-only rejections. Neither a
-// caller-supplied suite name nor a copied individual entry grants an exception.
-function noProgramStatus(testCase, manifest) {
-    if (manifest?.suite === undefined) return null;
-    assert.ok(isDeepStrictEqual(manifest, noProgram) && manifest.cases.includes(testCase),
-        'Expected the complete pinned pdfa-no-program suite');
-    return testCase.compliant && !testCase.expectedAdditionalFailures?.length ? 'partial' : 'invalid';
+// veraPDF 1.30.2 adds .notdef to its internal Adobe Glyph List. Only the
+// three reviewed PDFs and the byte-identical main-suite alias may diverge.
+const unusedNotdef = new Map(['default', 'mode3', 'nonsymFlag0'].map(name => {
+    const file = `more/${name}-notdefUnused.pdf`;
+    return [file, trueType.cases.find(entry => entry.file === file)];
+}));
+
+function reviewedBrowserStatus(testCase, manifest) {
+    if (manifest?.suite !== undefined) {
+        assert.ok(isDeepStrictEqual(manifest, noProgram) && manifest.cases.includes(testCase),
+            'Expected the complete pinned pdfa-no-program suite');
+        return testCase.compliant && !testCase.expectedAdditionalFailures?.length ? 'partial' : 'invalid';
+    }
+    if (manifest?.profile !== trueType.profile || manifest.veraPdfVersion !== trueType.veraPdfVersion) return null;
+    const file = testCase.file === 'ttf-zero-flags-notdefUnused.pdf'
+        ? 'more/nonsymFlag0-notdefUnused.pdf' : testCase.file;
+    const pinned = unusedNotdef.get(file);
+    if (!pinned || !manifest.cases.includes(testCase) || !isDeepStrictEqual({ ...testCase, file }, pinned)) return null;
+    return 'invalid';
 }
 
 export function checkFailureExpectations(testCase, manifest) {
@@ -24,7 +37,7 @@ export function checkFailureExpectations(testCase, manifest) {
         file, compliant, referenceFailures, rules, expectedMissingFailures = [], expectedAdditionalFailures = [],
         expectedTrueTypeEncodingError = false,
     } = testCase;
-    const status = noProgramStatus(testCase, manifest);
+    const status = reviewedBrowserStatus(testCase, manifest);
     assert.equal(typeof expectedTrueTypeEncodingError, 'boolean', `Expected a boolean TrueType diagnostic for ${file}`);
     assert.ok(Array.isArray(referenceFailures), `Expected reference failures for ${file}`);
     const pinned = new Set(referenceFailures);
@@ -61,7 +74,7 @@ export function expectedReferenceStatus(testCase, id) {
 // A documented gap must disappear from the manifest as soon as the viewer closes it.
 export function comparePdfAFailures(testCase, reference, report, manifest) {
     const errors = [];
-    const status = noProgramStatus(testCase, manifest);
+    const status = reviewedBrowserStatus(testCase, manifest);
     const browserFailures = report.rules.filter(rule => rule.status === 'fail');
     const openFontRules = report.rules.filter(rule => rule.id.startsWith('6.2.11.') && rule.status === 'unknown');
     const browserIds = new Set(browserFailures.map(rule => rule.id));

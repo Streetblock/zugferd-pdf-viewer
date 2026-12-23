@@ -683,9 +683,9 @@ export function makePdfaTrueTypeCases(xml) {
         ['an unresolved base is distinct from an absent base', {
             simpleEncoding: '<< /BaseEncoding 99 0 R /Differences [] >>',
         }, 'unknown', 'unknown'],
-        ['unused .notdef is not evidence that the placeholder was rendered', {
+        ['unused .notdef violates the name requirement without changing the displayed glyph', {
             simpleEncoding: dictionary('66 /.notdef'),
-        }, 'unknown', 'pass'],
+        }, 'fail', 'pass'],
         ['unused .notdef does not hide a later private name', {
             simpleEncoding: dictionary('66 /.notdef /PrivateGlyph'),
         }, 'fail', 'pass'],
@@ -769,7 +769,7 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
             bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, ...options }) });
     }
     const implicit = new Set(['diffMissingBase', 'diffNoBaseOrDiff']);
-    const unresolved = new Set(['diffNoNum', 'diffIllegalNum', 'notdefUnused']);
+    const unresolved = new Set(['diffNoNum', 'diffIllegalNum']);
     const accepted = new Set(['win', 'mac', 'diffA', 'diffB', 'diffAbsent', 'diffEmpty']);
     const missing = new Set(['native', 'diffB', 'diffIllegal', 'diffApost', 'diffUniA', 'diffPrivate', 'diffSequence']);
     for (const [key, simpleEncoding] of Object.entries(encodings)) {
@@ -785,6 +785,7 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
             '6.2.11.6-3': 'not-applicable', '6.2.11.6-4': 'not-applicable',
             ...(missing.has(key) && { '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }),
             ...(key === 'std' && { '6.2.11.4.1-1': 'pass', '6.2.11.8-1': 'unknown' }),
+            ...(key === 'notdefUnused' && { '6.2.11.8-1': 'pass' }),
             [unicodeCoverageRule]: 'pass',
         });
     }

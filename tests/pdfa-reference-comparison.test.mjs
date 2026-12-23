@@ -14,6 +14,8 @@ import {
 
 const embedding = '6.2.11.4.1-1', glyph = '6.2.11.4.1-2', encoding = '6.2.11.6-2', notdef = '6.2.11.8-1';
 const unicode = '6.2.11.7.2-1', unicodeValue = '6.2.11.7.2-2';
+const unusedNotdef = ['default', 'nonsymFlag0', 'mode3'].map(name => `more/${name}-notdefUnused.pdf`);
+const zeroFlags = 'ttf-zero-flags-notdefUnused.pdf';
 const fixture = { file: 'sample.pdf', compliant: false, referenceFailures: [encoding, glyph] };
 const gap = { ...fixture, expectedMissingFailures: [glyph], rules: { [glyph]: 'unknown', [encoding]: 'fail' } };
 const clean = { file: 'clean.pdf', compliant: true, referenceFailures: [] };
@@ -29,8 +31,8 @@ function compare(testCase, ids, status = ids.length ? 'invalid' : 'partial', act
 test('all pinned PDF/A cases have valid failure expectations', async () => {
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-3u-reference.json', import.meta.url), 'utf8'));
     for (const entry of manifest.cases) {
-        checkFailureExpectations(entry);
-        assert.deepEqual(entry.expectedAdditionalFailures ?? [], [], entry.file);
+        checkFailureExpectations(entry, manifest);
+        assert.deepEqual(entry.expectedAdditionalFailures ?? [], entry.file === zeroFlags ? [encoding] : [], entry.file);
     }
 });
 
@@ -171,13 +173,40 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const fixtures = makePdfaTrueTypeComparisonCases(xml);
     assert.equal(fixtures.length, 246);
     const summary = await checkTrueTypeProbes(manifest, fixtures);
-    assert.equal(summary.all.withOpenFontRules, 163);
+    assert.equal(summary.all.withOpenFontRules, 158);
     assert.deepEqual(summary.browserPartial, {
-        cases: 64, withOpenFontRules: 24, byRule: { [notdef]: 19, [encoding]: 16, [glyph]: 9 },
+        cases: 61, withOpenFontRules: 21, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9 },
     });
-    assert.deepEqual(summary.referenceCompliant, summary.browserPartial);
-    assert.equal(summary.differentFailureLists, 26);
-    assert.deepEqual(summary.differentDecisions, []);
+    assert.deepEqual(summary.referenceCompliant, { ...summary.browserPartial, cases: 64 });
+    assert.equal(summary.differentFailureLists, 34);
+    assert.deepEqual(summary.differentDecisions.sort(), [...unusedNotdef].sort());
+});
+
+test('only code 65 is shown in the three unused .notdef probes, including the main-suite alias', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url)));
+    const main = JSON.parse(await readFile(new URL('fixtures/pdfa-3u-reference.json', import.meta.url)));
+    const files = new Map(makePdfaTrueTypeComparisonCases(xml).map(({ file, bytes }) => [file, bytes]));
+    for (const file of unusedNotdef) {
+        const row = manifest.cases.find(entry => entry.file === file);
+        const body = probeBody(files.get(file));
+        assert.match(body, /\/BaseEncoding \/WinAnsiEncoding \/Differences \[66 \/\.notdef\]/);
+        assert.ok(body.includes('/FirstChar 65 /LastChar 65'), file);
+        assert.equal(probeStream(body, 8).toString('ascii'),
+            `BT /F1 12 Tf ${file.includes('mode3') ? '3 Tr ' : ''}20 100 Td (A) Tj ET`);
+        assert.match(probeStream(body, 15).toString('ascii'), /<41> <0041>/);
+        const selected = probeBody(files.get(file.replace('notdefUnused', 'notdef')));
+        assert.equal(body.replace('66 /.notdef', '65 /.notdef'), selected, file);
+        assert.equal(row.compliant, true);
+        assert.deepEqual(row.expectedAdditionalFailures, [encoding]);
+        assert.equal(row.rules[encoding], 'fail');
+        assert.equal(row.rules[notdef], 'pass');
+        assert.equal(row.rules[unicode], 'pass');
+        assert.equal(row.rules[unicodeValue], 'pass');
+        if (file.includes('nonsymFlag0')) {
+            assert.deepEqual(main.cases.find(entry => entry.file === zeroFlags), { ...row, file: zeroFlags });
+        }
+    }
 });
 
 test('implicit TrueType names establish Unicode independently of the selected glyph', async () => {
@@ -298,7 +327,9 @@ test('eight selected .notdef names have no Unicode destination until ToUnicode s
     const controls = JSON.parse(await readFile(new URL('fixtures/pdfa-notdef-reference.json', import.meta.url), 'utf8'));
     const fixtures = makePdfaNotdefReferenceCases(xml);
     assert.equal(fixtures.length, 18);
-    await checkTrueTypeProbes(controls, fixtures);
+    const summary = await checkTrueTypeProbes(controls, fixtures);
+    assert.equal(summary.differentFailureLists, 15);
+    assert.deepEqual(summary.differentDecisions, []);
 
     const bodies = new Map([...makePdfaTrueTypeComparisonCases(xml), ...fixtures]
         .map(({ file, bytes }) => [file, probeBody(bytes)]));
@@ -326,10 +357,11 @@ test('eight selected .notdef names have no Unicode destination until ToUnicode s
         assert.equal(rules[notdef], 'fail', file);
         assert.equal(rules[unicode], 'fail', file);
         assert.equal(rules[unicodeValue], 'pass', file);
-        assert.equal(rules[encoding], file === 'inputs/macOnly-notdef.pdf' ? 'fail' : 'unknown', file);
+        assert.equal(rules[encoding], 'fail', file);
         const badGid = file === 'inputs/badGid-notdef.pdf';
         assert.deepEqual(expectedMissingFailures, badGid ? [glyph, unicodeValue] : [unicodeValue], file);
-        assert.deepEqual(expectedAdditionalFailures, [unicode], file);
+        const extraEncoding = file === 'inputs/macOnly-notdef.pdf' ? [] : [encoding];
+        assert.deepEqual(expectedAdditionalFailures, [...extraEncoding, unicode], file);
         for (const hex of ['0041', '0000']) {
             const name = file.slice('inputs/'.length, -4) + '-' + hex + '.pdf';
             const mapped = bodies.get(name);
@@ -343,7 +375,7 @@ test('eight selected .notdef names have no Unicode destination until ToUnicode s
                 ...rules, [unicode]: 'pass', [unicodeValue]: hex === '0000' ? 'fail' : 'pass',
             }, name);
             assert.deepEqual(entry.expectedMissingFailures ?? [], badGid ? [glyph] : [], name);
-            assert.deepEqual(entry.expectedAdditionalFailures ?? [], [], name);
+            assert.deepEqual(entry.expectedAdditionalFailures ?? [], extraEncoding, name);
         }
     }
 
@@ -371,6 +403,7 @@ test('eight selected .notdef names have no Unicode destination until ToUnicode s
     assert.ok(bodies.get(space).includes('/Differences [32 /.notdef]'));
     assert.match(probeStream(bodies.get(space), 8).toString('ascii'), /<20> Tj/);
     assert.deepEqual(byName.get(space).referenceFailures, [notdef]);
+    assert.deepEqual(byName.get(space).expectedAdditionalFailures, [encoding]);
 });
 
 test('the full comparison ignores order and successful rules', () => {
@@ -426,7 +459,32 @@ test('an additional finding can only be pinned on an independently rejected prob
     }
 });
 
-test('only the exact no-program suite can pin the five viewer-only rejections', async () => {
+test('unused .notdef exceptions require an exact pinned case, rule set, profile and reference version', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url)));
+    const original = manifest.cases.find(entry => entry.file === unusedNotdef[0]);
+    const reference = { compliant: true, failures: [] };
+    const report = { status: 'invalid', rules: failures([encoding]) };
+    assert.deepEqual(comparePdfAFailures(original, reference, report, manifest).errors, []);
+    for (const [changes, context] of [
+        [{ file: 'more/other-notdefUnused.pdf' }], [{ sha256: '0'.repeat(64) }],
+        [{ rules: { ...original.rules, [notdef]: 'fail' }, expectedAdditionalFailures: [encoding, notdef] }],
+        [{ rules: { ...original.rules, [notdef]: 'unknown' } }],
+        [{}, { profile: '3b' }], [{}, { veraPdfVersion: '1.30.3' }],
+    ]) {
+        const entry = { ...original, ...changes };
+        const altered = { ...manifest, ...context, cases: [entry] };
+        assert.throws(() => checkFailureExpectations(entry, altered), /Unexpected viewer-only/);
+        assert.match(comparePdfAFailures(entry, reference, report, altered).errors.join(' '), /Browser rejected/);
+    }
+    for (const rules of [[], failures([glyph]), failures([encoding, glyph])]) {
+        const result = comparePdfAFailures(original, reference, { ...report, rules }, manifest);
+        assert.match(result.errors.join(' '), /Additional browser failures/);
+    }
+    assert.match(comparePdfAFailures(original, reference, { ...report, status: 'partial' }, manifest)
+        .errors.join(' '), /Expected browser status invalid/);
+});
+
+test('only the exact no-program suite can pin its five viewer-only rejections', async () => {
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-no-program.json', import.meta.url), 'utf8'));
     const entry = manifest.cases.find(item => item.file === 'mode3-diffUniA.pdf');
     const reference = { compliant: true, failures: [] };

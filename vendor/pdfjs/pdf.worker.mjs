@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.215
- * pdfjsBuild = fa73f1dcd
+ * pdfjsVersion = 6.4.216
+ * pdfjsBuild = 093210b1a
  */
 /******/ var __webpack_modules__ = ({
 
@@ -71683,7 +71683,6 @@ class PdfAFontInspection {
     let code = -1;
     let expectingName = false;
     let complete = true;
-    let placeholder = false;
     for (const raw of differences) {
       const entry = this.resolve(raw);
       if (Number.isInteger(entry) && entry >= 0 && entry <= 255) {
@@ -71703,9 +71702,7 @@ class PdfAFontInspection {
       if (differencesByCode.has(code) || !ANNEX_D_NAMES.has(entry.name)) {
         mapping.standardDifferences = false;
       }
-      if (entry.name === ".notdef") {
-        placeholder = true;
-      } else if (!isAdobeGlyphName(entry.name)) {
+      if (!isAdobeGlyphName(entry.name)) {
         evidence.allNamesInGlyphList = false;
       }
       if (code < 0 || code > 255) {
@@ -71718,7 +71715,7 @@ class PdfAFontInspection {
     if (expectingName) {
       mapping.standardDifferences = false;
     }
-    if (complete && !placeholder) {
+    if (complete) {
       evidence.allNamesInGlyphList ??= true;
     }
     return {
@@ -83835,7 +83832,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.215";
+    const workerVersion = "6.4.216";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

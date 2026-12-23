@@ -2581,7 +2581,8 @@
       "sha256": "e620cc47b64bd2200d6daafb69dd63cbc798d131aa61e5eea541a846fc6de9d6",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "expectedAdditionalFailures": ["6.2.11.6-2"],
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass" }
     },
     {
       "file": "ttf-both-flags-diffMissingBase.pdf",

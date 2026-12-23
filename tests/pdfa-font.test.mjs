@@ -217,13 +217,29 @@ test('Symbolic TrueType checks apply to invisible text inside forms independentl
     }
 });
 
-test('TrueType .notdef is checked on use even when the encoding evidence is incomplete', async () => {
-    for (const mode of [0, 3]) {
-        const bytes = makePdfaFontFixture(xml, { font: 'simple', mode,
-            simpleEncoding: '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /.notdef] >>' });
-        const report = await validatePdfA(bytes, { profile: '3b' });
-        assert.equal(report.rules.find(rule => rule.id === '6.2.11.6-2').status, 'unknown');
-        assert.deepEqual(report.rules.filter(rule => rule.status === 'fail').map(rule => rule.id), ['6.2.11.8-1']);
+test('TrueType rejects unlisted .notdef names and checks actual use separately in all PDF/A-3 profiles', async () => {
+    const encoding = '6.2.11.6-2', usage = '6.2.11.8-1';
+    for (const conformance of ['A', 'B', 'U']) {
+        for (const mode of [0, 3]) {
+            for (const [differences, expected] of [
+                ['66 /B', []],
+                ['66 /.notdef', [encoding]],
+                ['65 /.notdef 65 /A', [encoding]],
+                ['65 /.notdef', [encoding, usage]],
+            ]) {
+                const bytes = makePdfaFontFixture(xml, { font: 'simple', conformance, mode,
+                    simpleEncoding: `<< /BaseEncoding /WinAnsiEncoding /Differences [${differences}] >>`,
+                    unicodeCMap: simpleUnicodeMap('<41> <0041>') });
+                const { rules } = await validatePdfA(bytes, { profile: '3' + conformance.toLowerCase() });
+                const label = `${conformance} mode ${mode} [${differences}]`;
+                assert.deepEqual(rules.filter(rule => rule.status === 'fail').map(rule => rule.id), expected, label);
+                for (const id of [encoding, usage]) {
+                    const rule = rules.find(r => r.id === id);
+                    assert.equal(rule.status, expected.includes(id) ? 'fail' : 'pass', label);
+                    if (id === encoding && rule.status === 'fail') assert.match(rule.evidence, /Adobe Glyph List/, label);
+                }
+            }
+        }
     }
 });
 

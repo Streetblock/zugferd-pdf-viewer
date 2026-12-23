@@ -121,13 +121,14 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 ### 3. PDF/A-Prüfung im Browser ausbauen
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
-388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen dieselben
-197 Dateien ab. Für die 191 von veraPDF akzeptierten Dateien meldet der
-Viewer weiterhin `partial`. Bei 384 Dateien stimmen sämtliche Fehlerkennungen
-überein. Die vier dokumentierten Abweichungen betreffen eine unzulässige
-TrueType-Kodierung, einen [impliziten Glyphennamen](#implizite-truetype-namen)
-und zwei defekte XMP-Strukturen. Das Manifest legt
-für jeden dieser Fälle die abweichenden Einzelbefunde fest.
+388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen 197 Dateien ab.
+Von den 191 durch veraPDF akzeptierten Dateien erhalten 190 im Viewer
+`partial`. Der Viewer lehnt eine weitere Datei wegen eines
+[unbenutzten `.notdef`-Eintrags](#notdef-bei-truetype) ab.
+Bei 383 Dateien stimmen sämtliche Fehlerkennungen überein. Die vier weiteren
+Abweichungen betreffen eine unzulässige TrueType-Basiskodierung, einen
+[impliziten Glyphennamen](#implizite-truetype-namen) und zwei defekte
+XMP-Strukturen. Das Manifest legt die Einzelbefunde je Datei fest.
 
 Die Browserregeln `6.6.4-1` bis
 `6.6.4-3` erkennen fehlende PDF/A-Identifikation, falsche Teilnummer und eine
@@ -566,10 +567,10 @@ Das gilt auch bei unsichtbar verwendetem Text.
 21 der 22 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
 Unicode-Regeln mit veraPDF 1.30.2 überein. Der
 [erweiterte TrueType-Vergleich](../README.md#erweiterter-truetype-vergleich)
-prüft 246 Proben und erfasst 26 verbleibende Unterschiede bei den
-Einzelbefunden. Bei allen 246 stimmen die Ablehnungsentscheidungen überein.
-Von den 26 Unterschieden betreffen zwölf [StandardEncoding](#standardencoding-bei-truetype),
-acht [`.notdef`](#notdef-bei-truetype), fünf [unzulässige Namen ohne Schriftprogramm](#truetype-ohne-schriftprogramm)
+prüft 246 Proben. Bei 34 unterscheiden sich die Einzelbefunde, darunter
+drei abweichende Ablehnungen wegen eines unbenutzten `.notdef`-Eintrags.
+Von den 34 Unterschieden betreffen zwölf [StandardEncoding](#standardencoding-bei-truetype),
+16 [`.notdef`](#notdef-bei-truetype), fünf [unzulässige Namen ohne Schriftprogramm](#truetype-ohne-schriftprogramm)
 und einer den [impliziten Namen `A` ohne Schriftprogramm](#implizite-truetype-namen).
 Für `native-ttf-missing-code.pdf` stimmen jetzt auch die Einzelbefunde überein.
 
@@ -702,7 +703,7 @@ enthalten drei Glyphen. Ihre `post`-Tabelle benennt die Glyphe 0 als
 | [Verwendung von `.notdef`, 6.2.11.8-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62118-1) | Acht berechtigte Fehler. Der Textoperator verwendet genau den überschriebenen Code. Ein unbenutzter Eintrag allein löst diese Regel nicht aus. Sie gilt auch für unsichtbaren Text. |
 | [Unicode, 6.2.11.7.2-1 und -2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1) | Alle acht Codes haben keine belegte Unicode-Zuordnung. Der Viewer meldet dies mit `-1`. Für den von veraPDF gemeldeten verbotenen Zielwert nach `-2` fehlt die Grundlage. Diese Prüfung betrifft Werte in einer `ToUnicode`-CMap. |
 | [Glyphenabdeckung, 6.2.11.4.1-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-2) | Nur bei `badGid-notdef.pdf` beanstandet veraPDF die Abdeckung. Der Index für A ist defekt. Das belegt keine fehlende Glyphe für den ausdrücklich eingetragenen Namen. Der Viewer lässt die Abdeckung offen. |
-| [Kodierung, 6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2) | Bei `macOnly-notdef.pdf` fehlt für `Differences` die vorgeschriebene Microsoft-Unicode-Tabelle (3,1). Diesen Fehler erkennen beide Prüfer. Die Namensprüfung bleibt bei den sieben anderen Dateien im Viewer offen. |
+| [Kodierung, 6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2) | Der Viewer beanstandet den Namen `.notdef` in allen acht Proben. Bei `macOnly-notdef.pdf` fehlt außerdem die vorgeschriebene Microsoft-Unicode-Tabelle (3,1). Daher meldet auch veraPDF hier einen Kodierungsfehler. |
 
 **Unicode.** Nach [Adobe Glyph List, Abschnitt 3](https://github.com/adobe-type-tools/agl-specification#3-examples)
 ergibt der Name `.notdef` eine leere Zeichenfolge. Sie enthält keinen
@@ -723,18 +724,32 @@ Wird A wirklich ausgewählt, erkennen beide Prüfer den Fehler in
 `inputs/badGid-diffA.pdf`. Bei gleicher Schrift und explizitem `.notdef`
 auf Code 32 verschwindet die zusätzliche Meldung von veraPDF.
 
-**Offene Normabweichung bei `Differences`.** Regel `6.2.11.6-2` verlangt
-für alle Namen im Array einen Eintrag in der [Adobe Glyph List 2.0](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt).
-In den 4.281 Einträgen fehlt `.notdef`. Die Ausnahme für einen führenden
-Punkt betrifft lediglich die Schreibweise eines Glyphennamens.
-Die [Prüfung von veraPDF](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/pd/font/GFPDTrueTypeFont.java#L77-L105)
-verwendet auch hier die erweiterte interne Liste. Nach dem Wortlaut wäre
-der Name in allen acht Proben zu beanstanden, unabhängig von seiner
-Verwendung. Das betrifft auch drei von veraPDF akzeptierte Kontrollen
-mit unbenutztem Eintrag unter `more/` (`default`, `mode3`, `nonsymFlag0`).
-Der Viewer meldet dafür derzeit `unknown`. Eine strengere Entscheidung
-würde diese drei Ablehnungsentscheidungen ändern. Der Vergleich der
-246 TrueType-Proben lässt keine Ablehnung einer von veraPDF akzeptierten Datei zu.
+**Unbenutzte Einträge in `Differences`.** Nach dem öffentlich wiedergegebenen
+[Wortlaut von 6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2)
+müssen bei nichtsymbolischen TrueType-Schriften alle Namen im Array in der
+[Adobe Glyph List 2.0](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt)
+stehen. In deren 4.281 Einträgen fehlt `.notdef`. Die
+[Ausnahme für den führenden Punkt](https://github.com/adobe-type-tools/agl-specification#6-assigning-glyph-names-in-new-fonts)
+betrifft nur die Schreibweise. Die [Namensprüfung von veraPDF](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/pd/font/GFPDTrueTypeFont.java#L77-L105)
+nutzt dagegen die um [`.notdef 0000` ergänzte Liste](https://github.com/veraPDF/veraPDF-parser/blob/v1.30.2/src/main/resources/font/AdobeGlyphList.txt#L1).
+Der Viewer prüft deshalb auch unbenutzte und später überschriebene Namen
+gegen die Adobe-Liste.
+
+Die drei Dateien `more/default-notdefUnused.pdf`, `more/mode3-notdefUnused.pdf`
+und `more/nonsymFlag0-notdefUnused.pdf` definieren `/Differences [66 /.notdef]`.
+Der Textoperator `(A) Tj` verwendet ausschließlich Code 65 mit Ziel U+0041.
+Auch beim unsichtbaren Text in Modus 3 besteht die Verwendungsprüfung
+`6.2.11.8-1`. Nur die Kodierung fällt durch. veraPDF akzeptiert alle drei
+Dateien. Der Abgleich bindet diese Abweichung an Dateiname, Hash, Profil,
+Prüferversion und Einzelbefunde. Die dritte Datei ist im Hauptvergleich
+zusätzlich als `ttf-zero-flags-notdefUnused.pdf` enthalten.
+
+Bei dieser dritten Probe ist in `/Flags 0` weder das symbolische noch das
+nichtsymbolische Kennzeichen gesetzt. Das widerspricht
+[ISO 32000-1, Tabelle 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=291).
+Der Worker behandelt die Schrift bei fehlendem Symbolic-Bit als
+nichtsymbolisch. Eine eigene Prüfung der widersprüchlichen Kennzeichen
+steht noch aus.
 
 **Gegenproben.** Die [18 Vergleichsfälle](../README.md#gegenproben-zu-notdef)
 verwenden dieselben Schriftbytes. Bei U+0041 verschwindet der Unicode-Fehler
