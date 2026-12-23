@@ -733,8 +733,8 @@ der Name in allen acht Proben zu beanstanden, unabhängig von seiner
 Verwendung. Das betrifft auch drei von veraPDF akzeptierte Kontrollen
 mit unbenutztem Eintrag unter `more/` (`default`, `mode3`, `nonsymFlag0`).
 Der Viewer meldet dafür derzeit `unknown`. Eine strengere Entscheidung
-würde diese drei Ablehnungsentscheidungen ändern. Der bestehende Vergleich
-lässt keine Ablehnung einer von veraPDF akzeptierten Datei zu.
+würde diese drei Ablehnungsentscheidungen ändern. Der Vergleich der
+246 TrueType-Proben lässt keine Ablehnung einer von veraPDF akzeptierten Datei zu.
 
 **Gegenproben.** Die [18 Vergleichsfälle](../README.md#gegenproben-zu-notdef)
 verwenden dieselben Schriftbytes. Bei U+0041 verschwindet der Unicode-Fehler
@@ -797,8 +797,12 @@ bleiben die Schriften in beiden Textmodi ohne Einbettung. Bei den zwei
 gültigen Namen `A` und `dalethatafpatah` entfällt in Modus 3 der einzige
 Fehler. Bei den fünf ungültigen Namen bleibt die Kodierungsregel anwendbar.
 Der Viewer lehnt diese unsichtbaren Varianten deshalb ab. veraPDF akzeptiert
-sie. Diese fünf unterschiedlichen Entscheidungen betreffen zusätzliche
-Gegenproben außerhalb des bisherigen Vergleichssatzes.
+sie. Der [automatisierte Vergleich](../README.md#gegenproben-ohne-schriftprogramm)
+prüft diese fünf unterschiedlichen Entscheidungen getrennt von den 246 Fällen.
+Die [14 Gegenproben](../tests/fixtures/pdfa-no-program.json) enthalten
+keinen Nachweis, welche Glyphe ein Ersatzprogramm auswählen würde.
+Die Prüfung auf eine Verwendung von `.notdef` bleibt daher in beiden
+Textmodi offen.
 
 #### Implizite TrueType-Namen
 

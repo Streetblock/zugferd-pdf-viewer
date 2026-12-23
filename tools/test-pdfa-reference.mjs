@@ -11,6 +11,7 @@ import { createServer } from '../server.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import {
     checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
+    summarizeReferenceCases,
 } from './pdfa-reference-comparison.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -88,7 +89,7 @@ async function validateWithVeraPdf(executable, file, size, profile, veraPdfVersi
     return reference;
 }
 
-function checkFixture(dir, testCase) {
+function checkFixture(dir, testCase, manifest) {
     assert.equal(typeof testCase.file, 'string', 'Fixture file name');
     const file = path.resolve(dir, testCase.file);
     const relative = path.relative(dir, file);
@@ -96,7 +97,7 @@ function checkFixture(dir, testCase) {
         && relative !== '..' && !relative.startsWith('..' + path.sep), `Fixture outside directory: ${testCase.file}`);
     assert.match(testCase.sha256, /^[a-f0-9]{64}$/, `SHA-256 for ${relative}`);
     assert.equal(typeof testCase.compliant, 'boolean', `Expected reference compliance for ${relative}`);
-    checkFailureExpectations(testCase);
+    checkFailureExpectations(testCase, manifest);
     assert.ok(testCase.rules && typeof testCase.rules === 'object' && !Array.isArray(testCase.rules)
         && Object.keys(testCase.rules).length, `Expected browser rule statuses for ${relative}`);
     return file;
@@ -106,11 +107,12 @@ const [manifestPath, fixtureDir, veraPdf, puppeteerDir, executablePath] = proces
 if (!executablePath || process.argv.length !== 7) {
     throw new Error('Usage: npm run test:pdfa-reference -- MANIFEST_JSON FIXTURE_DIR VERAPDF_EXECUTABLE PDFJS_CHECKOUT CHROME_EXECUTABLE');
 }
-const { profile, veraPdfVersion, cases } = JSON.parse(await readFile(manifestPath, 'utf8'));
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+const { profile, veraPdfVersion, cases } = manifest;
 assert.ok(['3a', '3b', '3u'].includes(profile), 'Expected PDF/A profile 3a, 3b or 3u');
 assert.match(veraPdfVersion, /^\d+\.\d+\.\d+$/, 'Expected pinned veraPDF version');
 assert.ok(Array.isArray(cases) && cases.length, 'Expected one or more test cases');
-const files = cases.map(testCase => checkFixture(path.resolve(fixtureDir), testCase));
+const files = cases.map(testCase => checkFixture(path.resolve(fixtureDir), testCase, manifest));
 
 const temp = await mkdtemp(path.join(tmpdir(), 'viewer-pdfa-reference-'));
 const server = createServer();
@@ -147,8 +149,8 @@ try {
         assert.equal(report.sourceSha256, hash, `Browser SHA-256 for ${testCase.file}`);
         assert.equal(report.profile, profile, `Browser profile for ${testCase.file}`);
 
-        const { browserFailures, missingFailures, additionalFailures, errors } =
-            comparePdfAFailures(testCase, reference, report);
+        const { browserFailures, openFontRules, missingFailures, additionalFailures, errors } =
+            comparePdfAFailures(testCase, reference, report, manifest);
         const comparedRules = Object.entries(testCase.rules).map(([id, expected]) => {
             assert.ok(['pass', 'fail', 'unknown', 'not-applicable'].includes(expected), `Expected status for ${id}`);
             const browserRule = report.rules.find(rule => rule.id === id) ?? null;
@@ -165,7 +167,7 @@ try {
             sha256: hash,
             reference: { compliant: reference.compliant, profileName: reference.profileName,
                 failures: reference.failures, trueTypeEncodingError: reference.trueTypeEncodingError },
-            browser: { status: report.status, coverage: report.coverage, failures: browserFailures },
+            browser: { status: report.status, coverage: report.coverage, failures: browserFailures, openFontRules },
             comparedRules,
             missingFailures,
             additionalFailures,
@@ -173,7 +175,10 @@ try {
         });
     }
     assert.ok(usedWorker, 'Browser must load the vendored PDF.js worker');
-    console.log(JSON.stringify({ profile, veraPdfVersion, browserVersion: await browser.version(), cases: results }, null, 2));
+    console.log(JSON.stringify({
+        profile, veraPdfVersion, browserVersion: await browser.version(),
+        summary: summarizeReferenceCases(results), cases: results,
+    }, null, 2));
     process.exitCode = results.some(result => result.errors.length) ? 1 : 0;
 } finally {
     try {

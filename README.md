@@ -396,6 +396,19 @@ erwarteten Befunde stehen im
 alle Fehler-IDs und die vorgegebenen Einzelbefunde auf denselben Dateibytes.
 Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
+
+Alle fünf Vergleichsreihen erfassen je Datei unter `browser.openFontRules`
+sämtliche Schriftregeln (`6.2.11.*`) mit Status `unknown`, einschließlich
+Fundstelle und verfügbarer Begründung. Ein neuer, entfallener oder anders
+bewerteter offener Befund erfordert eine Überprüfung des Manifests.
+Die Zusammenfassung `summary` zählt die betroffenen Fälle insgesamt (`all`),
+unter den von veraPDF akzeptierten Dateien (`referenceCompliant`) und unter
+den Dateien mit Viewer-Status `partial` (`browserPartial`). Innerhalb jeder
+Gruppe zählt `withOpenFontRules` eine Datei einmal, `byRule` zählt sie
+für jede betroffene Regel. `differentDecisions` nennt die Dateien, bei denen
+nur einer der beiden Prüfer die Datei ablehnt. `partial` lässt die vollständige
+PDF/A-Konformität offen.
+
 Bei zwölf TrueType-Dateien prüft der Abgleich die Kodierung und die
 Glyphenabdeckung zusätzlich zur Unicode-Zuordnung. Drei Dateien haben
 ein Kodierungswörterbuch ohne `/BaseEncoding`. Bei einer weiteren fehlt
@@ -489,6 +502,11 @@ Die Fehlerlisten stimmen bei 220 Proben vollständig überein. Beide Prüfer
 lehnen dieselben 182 Proben ab. Die übrigen 64 erhalten im Viewer `partial`.
 Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
 
+Bei 163 der 246 Proben bleibt mindestens eine Schriftregel offen. Das
+betrifft auch 24 der 64 von veraPDF akzeptierten Proben. Bei 19 ist die
+Verwendung von `.notdef` ungeklärt, bei 16 die Kodierung und bei neun
+die Glyphenabdeckung. Mehrere Regeln können dieselbe Datei betreffen.
+
 | Fälle | Beobachtung |
 | ---: | --- |
 | 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
@@ -550,19 +568,29 @@ die Schriftbytes und die Herkunft der Unicode-Zuordnungen.
 
 `node tools/prepare-pdfa-3u-reference.mjs` erzeugt auch 14 Testdateien mit
 sieben Glyphennamen und zwei Textmodi. Sechs davon sind bytegleich mit
-Dateien aus dem erweiterten TrueType-Vergleich. `npm test` prüft alle 14
-Viewer-Ergebnisse. Der direkte veraPDF-Lauf lässt sich separat wiederholen.
+Dateien aus dem erweiterten TrueType-Vergleich. `npm test` prüft die
+erzeugten Dateien und die lokalen Befunde gegen das
+[Manifest](tests/fixtures/pdfa-no-program.json). Der folgende Befehl
+vergleicht alle 14 Fälle direkt mit veraPDF und Chromium.
 
 ```sh
-"$VERAPDF" --format xml --flavour 3u .test-artifacts/pdfa-no-program \
-  > .test-artifacts/pdfa-no-program-verapdf.xml
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-no-program.json \
+  .test-artifacts/pdfa-no-program "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-no-program-comparison.json
 ```
 
-veraPDF 1.30.2 lehnt die sieben sichtbaren Varianten ab (Exitcode 1).
-Die sieben unsichtbaren Varianten akzeptiert es. Der Viewer lehnt fünf
-dieser sieben wegen der Glyphennamen ab. Diese [Abweichung im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm)
-ist in den 246 Referenzfällen nicht enthalten. Die Vergleichskriterien
-für die bisherigen Testreihen bleiben unverändert.
+Beide Prüfer lehnen die sieben sichtbaren Varianten wegen der fehlenden
+Einbettung ab. Der Viewer beanstandet bei fünf davon auch den Glyphennamen
+in `/Differences` (`6.2.11.6-2`). Bei unsichtbarem Text akzeptiert
+veraPDF 1.30.2 alle sieben Varianten. Der Viewer lehnt dieselben fünf Namen
+ab und meldet bei den zwei Kontrollen `partial`. Bei allen 14 Dateien
+bleibt die Verwendung von `.notdef` offen.
+
+Nur das vollständige Manifest dieser Reihe erlaubt die fünf dokumentierten
+[Abweichungen im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm).
+Der Test prüft Profil, Version, Dateihashes, beide Urteile und die genauen
+Fehlerlisten. Auch eine entfallene Abweichung muss überprüft werden.
+Die übrigen Reihen erlauben weiterhin keine abweichende Ablehnung.
 
 ### Build und Standardtests
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
+import noProgram from '../tests/fixtures/pdfa-no-program.json' with { type: 'json' };
 
 // Match the origin of the same exception in veraPDF 1.30.2. Two unrelated
 // warnings in one report must not explain away a changed diagnostic.
@@ -9,10 +10,21 @@ export function hasTrueTypeEncodingError(stderr) {
         && lines[i + 1]?.trimStart().startsWith('at org.verapdf.pd.font.truetype.TrueTypeFontProgram.createCIDToNameTable('));
 }
 
-export function checkFailureExpectations({
-    file, compliant, referenceFailures, rules, expectedMissingFailures = [], expectedAdditionalFailures = [],
-    expectedTrueTypeEncodingError = false,
-}) {
+// Only this complete, reviewed set includes viewer-only rejections. Neither a
+// caller-supplied suite name nor a copied individual entry grants an exception.
+function noProgramStatus(testCase, manifest) {
+    if (manifest?.suite === undefined) return null;
+    assert.ok(isDeepStrictEqual(manifest, noProgram) && manifest.cases.includes(testCase),
+        'Expected the complete pinned pdfa-no-program suite');
+    return testCase.compliant && !testCase.expectedAdditionalFailures?.length ? 'partial' : 'invalid';
+}
+
+export function checkFailureExpectations(testCase, manifest) {
+    const {
+        file, compliant, referenceFailures, rules, expectedMissingFailures = [], expectedAdditionalFailures = [],
+        expectedTrueTypeEncodingError = false,
+    } = testCase;
+    const status = noProgramStatus(testCase, manifest);
     assert.equal(typeof expectedTrueTypeEncodingError, 'boolean', `Expected a boolean TrueType diagnostic for ${file}`);
     assert.ok(Array.isArray(referenceFailures), `Expected reference failures for ${file}`);
     const pinned = new Set(referenceFailures);
@@ -32,8 +44,9 @@ export function checkFailureExpectations({
     assert.equal(new Set(expectedAdditionalFailures).size, expectedAdditionalFailures.length,
         `Duplicate expected additional failure for ${file}`);
     for (const id of expectedAdditionalFailures) {
-        assert.ok(!compliant && !pinned.has(id) && rules?.[id] === 'fail',
-            `Additional failure must be exclusive to the viewer on an already rejected file: ${file} ${id}`);
+        const reviewedRejection = status === 'invalid' && id === '6.2.11.6-2';
+        assert.ok((!compliant || reviewedRejection) && !pinned.has(id) && rules?.[id] === 'fail',
+            `Unexpected viewer-only failure for ${file} ${id}`);
     }
 }
 
@@ -46,9 +59,11 @@ export function expectedReferenceStatus(testCase, id) {
 
 // Compare all rule failures, even those outside the selected per-rule assertions.
 // A documented gap must disappear from the manifest as soon as the viewer closes it.
-export function comparePdfAFailures(testCase, reference, report) {
+export function comparePdfAFailures(testCase, reference, report, manifest) {
     const errors = [];
+    const status = noProgramStatus(testCase, manifest);
     const browserFailures = report.rules.filter(rule => rule.status === 'fail');
+    const openFontRules = report.rules.filter(rule => rule.id.startsWith('6.2.11.') && rule.status === 'unknown');
     const browserIds = new Set(browserFailures.map(rule => rule.id));
     const referenceIds = new Set(reference.failures.map(rule => rule.id));
     const missingFailures = [...referenceIds].filter(id => !browserIds.has(id)).sort();
@@ -68,7 +83,10 @@ export function comparePdfAFailures(testCase, reference, report) {
     if (new Set(report.rules.map(rule => rule.id)).size !== report.rules.length) {
         errors.push('Duplicate browser rule ID');
     }
-    if (reference.compliant && (report.status === 'invalid' || browserIds.size)) {
+    if (status && report.status !== status) {
+        errors.push(`Expected browser status ${status}, got ${report.status}`);
+    }
+    if (reference.compliant && status !== 'invalid' && (report.status === 'invalid' || browserIds.size)) {
         errors.push('Browser rejected a veraPDF-compliant fixture');
     }
     if (!reference.compliant && (report.status !== 'invalid' || missingFailures.length === referenceIds.size)) {
@@ -80,5 +98,31 @@ export function comparePdfAFailures(testCase, reference, report) {
     if (!isDeepStrictEqual(additionalFailures, expectedAdditional)) {
         errors.push(`Additional browser failures: expected [${expectedAdditional}], got [${additionalFailures}]`);
     }
-    return { browserFailures, missingFailures, additionalFailures, errors };
+    // The per-rule comparison also checks the reverse direction, including
+    // a formerly open rule that is now resolved or missing from the report.
+    for (const { id } of openFontRules) {
+        if (testCase.rules?.[id] !== 'unknown') errors.push(`Unexpected open font rule: ${id}`);
+    }
+    return { browserFailures, openFontRules, missingFailures, additionalFailures, errors };
+}
+
+export function summarizeReferenceCases(cases) {
+    function count(group) {
+        const byRule = {};
+        let withOpenFontRules = 0;
+        for (const { browser } of group) {
+            const ids = new Set(browser.openFontRules.map(rule => rule.id));
+            if (ids.size) withOpenFontRules++;
+            for (const id of ids) byRule[id] = (byRule[id] ?? 0) + 1;
+        }
+        return { cases: group.length, withOpenFontRules, byRule };
+    }
+    return {
+        all: count(cases),
+        referenceCompliant: count(cases.filter(row => row.reference.compliant)),
+        browserPartial: count(cases.filter(row => row.browser.status === 'partial')),
+        differentFailureLists: cases.filter(row => row.missingFailures.length || row.additionalFailures.length).length,
+        differentDecisions: cases.filter(row => row.reference.compliant === (row.browser.status === 'invalid'))
+            .map(row => row.file),
+    };
 }

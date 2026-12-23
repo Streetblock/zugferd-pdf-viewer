@@ -9,6 +9,7 @@ import {
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
     checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
+    summarizeReferenceCases,
 } from '../tools/pdfa-reference-comparison.mjs';
 
 const embedding = '6.2.11.4.1-1', glyph = '6.2.11.4.1-2', encoding = '6.2.11.6-2', notdef = '6.2.11.8-1';
@@ -135,25 +136,33 @@ test('a changed veraPDF encoding diagnostic requires review without suppressing 
 
 async function checkTrueTypeProbes(manifest, fixtures) {
     const pinned = new Map(manifest.cases.map(entry => [entry.file, entry]));
+    const results = [];
     assert.equal(manifest.profile, '3u');
+    assert.equal(manifest.veraPdfVersion, '1.30.2');
     assert.equal(pinned.size, manifest.cases.length);
     for (const { file, bytes } of fixtures) {
         const entry = pinned.get(file);
         assert.ok(entry, file);
         pinned.delete(file);
-        checkFailureExpectations(entry);
+        checkFailureExpectations(entry, manifest);
         const report = await validatePdfA(bytes, { profile: manifest.profile });
         assert.equal(report.sourceSha256, entry.sha256, file);
         const reference = {
             compliant: entry.compliant, failures: failures(entry.referenceFailures),
             trueTypeEncodingError: entry.expectedTrueTypeEncodingError ?? false,
         };
-        assert.deepEqual(comparePdfAFailures(entry, reference, report).errors, [], file);
+        const comparison = comparePdfAFailures(entry, reference, report, manifest);
+        assert.deepEqual(comparison.errors, [], file);
+        results.push({
+            file, reference, browser: { status: report.status, openFontRules: comparison.openFontRules },
+            missingFailures: comparison.missingFailures, additionalFailures: comparison.additionalFailures,
+        });
         for (const [id, status] of Object.entries(entry.rules)) {
             assert.equal(report.rules.find(rule => rule.id === id)?.status, status, file + ' ' + id);
         }
     }
     assert.equal(pinned.size, 0);
+    return summarizeReferenceCases(results);
 }
 
 test('all extended TrueType probes retain their exact bytes, rule outcomes and rejection decisions', async () => {
@@ -161,7 +170,14 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
     const fixtures = makePdfaTrueTypeComparisonCases(xml);
     assert.equal(fixtures.length, 246);
-    await checkTrueTypeProbes(manifest, fixtures);
+    const summary = await checkTrueTypeProbes(manifest, fixtures);
+    assert.equal(summary.all.withOpenFontRules, 163);
+    assert.deepEqual(summary.browserPartial, {
+        cases: 64, withOpenFontRules: 24, byRule: { [notdef]: 19, [encoding]: 16, [glyph]: 9 },
+    });
+    assert.deepEqual(summary.referenceCompliant, summary.browserPartial);
+    assert.equal(summary.differentFailureLists, 26);
+    assert.deepEqual(summary.differentDecisions, []);
 });
 
 test('implicit TrueType names establish Unicode independently of the selected glyph', async () => {
@@ -220,12 +236,28 @@ test('missing TrueType programs do not exempt Differences names, even for invisi
         ['diffSequence', 'dalethatafpatahatafpatah'], ['diffUniA', 'uni0041'], ['diffListed', 'dalethatafpatah'],
     ]);
     const cases = makePdfaMissingProgramCases(xml);
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-no-program.json', import.meta.url), 'utf8'));
+    assert.equal(manifest.suite, 'pdfa-no-program');
+    const summary = await checkTrueTypeProbes(manifest, cases);
+    assert.deepEqual(summary, {
+        all: { cases: 14, withOpenFontRules: 14, byRule: { [notdef]: 14 } },
+        referenceCompliant: { cases: 7, withOpenFontRules: 7, byRule: { [notdef]: 7 } },
+        browserPartial: { cases: 2, withOpenFontRules: 2, byRule: { [notdef]: 2 } },
+        differentFailureLists: 10,
+        differentDecisions: ['mode3-diffApost.pdf', 'mode3-diffIllegal.pdf', 'mode3-diffPrivate.pdf',
+            'mode3-diffSequence.pdf', 'mode3-diffUniA.pdf'],
+    });
     const expectedFiles = [...names.keys()].flatMap(key => [`mode0-${key}.pdf`, `mode3-${key}.pdf`]);
     assert.deepEqual(cases.map(item => item.file).sort(), expectedFiles.sort());
     for (const { file, key, mode, bytes } of cases) {
         assert.equal(file, `mode${mode}-${key}.pdf`);
         const name = names.get(key);
         const listed = name === 'A' || name === 'dalethatafpatah';
+        const entry = manifest.cases.find(item => item.file === file);
+        assert.equal(entry.compliant, mode === 3);
+        assert.deepEqual(entry.referenceFailures, mode === 3 ? [] : [embedding]);
+        assert.deepEqual(entry.expectedAdditionalFailures ?? [], listed ? [] : [encoding]);
+        assert.equal(entry.rules[notdef], 'unknown');
         const body = probeBody(bytes);
         assert.ok(body.includes(`/BaseEncoding /WinAnsiEncoding /Differences [65 /${name}]`), file);
         assert.match(body, /\/FontDescriptor \/FontName \/PdfaTest \/Flags 32 /, file);
@@ -344,7 +376,7 @@ test('eight selected .notdef names have no Unicode destination until ToUnicode s
 test('the full comparison ignores order and successful rules', () => {
     assert.deepEqual(compare(clean, []).errors, []);
     assert.deepEqual(compare(fixture, [glyph, encoding], 'invalid', [glyph, encoding]), {
-        browserFailures: failures([glyph, encoding]), missingFailures: [], additionalFailures: [], errors: [],
+        browserFailures: failures([glyph, encoding]), openFontRules: [], missingFailures: [], additionalFailures: [], errors: [],
     });
 });
 
@@ -392,6 +424,49 @@ test('an additional finding can only be pinned on an independently rejected prob
     ]) {
         assert.throws(() => checkFailureExpectations({ ...extra, ...overrides }), assert.AssertionError);
     }
+});
+
+test('only the exact no-program suite can pin the five viewer-only rejections', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-no-program.json', import.meta.url), 'utf8'));
+    const entry = manifest.cases.find(item => item.file === 'mode3-diffUniA.pdf');
+    const reference = { compliant: true, failures: [] };
+    const report = { status: 'invalid', rules: failures([encoding]) };
+    assert.throws(() => checkFailureExpectations(entry), /Unexpected viewer-only/);
+    assert.match(comparePdfAFailures(entry, reference, report).errors.join(' '), /Browser rejected/);
+    for (const change of [
+        m => { m.suite = 'other'; }, m => { m.profile = '3b'; }, m => { m.veraPdfVersion = '1.30.3'; },
+        m => m.cases.pop(), m => m.cases.push(m.cases[0]), m => { m.cases[0].sha256 = 'a'.repeat(64); },
+        m => { m.cases[0].file = 'other.pdf'; }, m => { m.cases[1].expectedAdditionalFailures = [encoding]; },
+    ]) {
+        const copy = structuredClone(manifest);
+        change(copy);
+        const probe = copy.cases.find(item => item.file === entry.file);
+        assert.throws(() => checkFailureExpectations(probe, copy), /complete pinned/);
+        assert.throws(() => comparePdfAFailures(probe, reference, report, copy), /complete pinned/);
+    }
+    assert.throws(() => checkFailureExpectations({ ...entry, file: 'copy.pdf' }, manifest), /complete pinned/);
+    const errors = (browser, vera = reference) => comparePdfAFailures(entry, vera, browser, manifest).errors.join(' ');
+    assert.equal(errors(report), '');
+    assert.match(errors({ ...report, status: 'partial' }), /Expected browser status invalid/);
+    assert.match(errors({ ...report, rules: [] }), /Additional browser failures/);
+    assert.match(errors({ ...report, rules: failures([encoding, glyph]) }), /Additional browser failures/);
+    assert.match(errors(report, { compliant: false, failures: failures([encoding]) }), /Unexpected veraPDF compliance/);
+    const control = manifest.cases.find(item => item.file === 'mode3-diffListed.pdf');
+    assert.match(comparePdfAFailures(control, reference, { status: 'valid', rules: [] }, manifest)
+        .errors.join(' '), /Expected browser status partial/);
+});
+
+test('open font findings include unselected rules with evidence and exclude other statuses and clauses', () => {
+    const open = { id: glyph, status: 'unknown', location: '/Page[1]', evidence: 'unreadable cmap' };
+    const report = { status: 'partial', rules: [
+        open, { id: '6.2.110.1-1', status: 'unknown' }, { id: '6.1.2-1', status: 'unknown' },
+        { id: notdef, status: 'not-applicable' }, { id: encoding, status: 'pass' },
+    ] };
+    const reference = { compliant: true, failures: [] };
+    const result = comparePdfAFailures({ ...clean, rules: { [encoding]: 'pass' } }, reference, report);
+    assert.deepEqual(result.openFontRules, [open]);
+    assert.deepEqual(result.errors, ['Unexpected open font rule: ' + glyph]);
+    assert.deepEqual(comparePdfAFailures({ ...clean, rules: { [glyph]: 'unknown' } }, reference, report).errors, []);
 });
 
 test('a second outcome for the same browser rule must never hide behind the first one', () => {

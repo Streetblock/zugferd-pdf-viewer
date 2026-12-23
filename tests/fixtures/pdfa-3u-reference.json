@@ -42,7 +42,7 @@
       "sha256": "2f3147d2ae57d96519f63196a4dfb9fba9f44ca3596bfaf88fef73457730f3ce",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-1"],
-      "rules": { "6.2.11.4.1-1": "fail" }
+      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "cid-3u.pdf",
@@ -471,7 +471,7 @@
       "sha256": "14256a878cc363f4798691fbbddf3713c16cd8caf9844d8c5df6e2b9355bde18",
       "compliant": false,
       "referenceFailures": ["6.1.7.1-1"],
-      "rules": { "6.1.7.1-1": "fail", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+      "rules": { "6.1.7.1-1": "fail", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "stream-missing-closing-eol.pdf",
@@ -492,7 +492,7 @@
       "sha256": "84c78700f3a7035f574b82a8eec85d1cf844709bc377e23c19ca33d21100617b",
       "compliant": false,
       "referenceFailures": ["6.1.7.1-3"],
-      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "fail", "6.1.7.2-1": "pass" }
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "fail", "6.1.7.2-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "stream-external-ffilter.pdf",
@@ -520,14 +520,14 @@
       "sha256": "443a02485bac1c7bf214b8218b3ac29c223af3e519babd057a1f1081dc58503f",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass" }
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "stream-disallowed-lzw.pdf",
       "sha256": "524236e7ede6872ec304e2d5f90ecd3100fe665af0e8a87b59bae16d308393ed",
       "compliant": false,
       "referenceFailures": ["6.1.7.2-1"],
-      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail" }
+      "rules": { "6.1.7.1-1": "pass", "6.1.7.1-2": "pass", "6.1.7.1-3": "pass", "6.1.7.2-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "stream-disallowed-filter-alias.pdf",
@@ -639,56 +639,56 @@
       "sha256": "f1de67dcd43512d90561fdd1ad06e1411cc9ac2bf8640cf2d5339ab11421ed13",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "pass" }
+      "rules": { "6.1.6-1": "pass", "6.1.6-2": "pass", "6.1.10-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-allowed-chain.pdf",
       "sha256": "fb9b0674305f657cd4df085fe16d556179a965a6b3e0686ba016b0562ed2ab2a",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.1.10-1": "pass" }
+      "rules": { "6.1.10-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-no-filter.pdf",
       "sha256": "95976170cd84239dfe7e058fd3bb65cde93d4a0dd04bf8609d9929563b86536f",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.1.10-1": "pass" }
+      "rules": { "6.1.10-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-lzw-alias.pdf",
       "sha256": "8ca0ff011b293a29bc11cbd2a7d02d7d1dc01493b8e92b49d40cf5e6c9fc2f48",
       "compliant": false,
       "referenceFailures": ["6.1.10-1"],
-      "rules": { "6.1.10-1": "fail" }
+      "rules": { "6.1.10-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-in-form.pdf",
       "sha256": "593687788b637ae176d37e1d56405464d0326e6eb6b70af8a3a2bc270437e3dd",
       "compliant": false,
       "referenceFailures": ["6.1.10-1"],
-      "rules": { "6.1.10-1": "fail" }
+      "rules": { "6.1.10-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-crypt-identity.pdf",
       "sha256": "d9729f5cbfa0f8d508f787ef78920a2527140c1ef9467f0905b2ea9408966be0",
       "compliant": false,
       "referenceFailures": ["6.1.10-1"],
-      "rules": { "6.1.10-1": "fail" }
+      "rules": { "6.1.10-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-unknown-chain.pdf",
       "sha256": "cc60c82743c91bd10bbe181a6e949be82fb032c05a3677f0505e9b9792a7a9ac",
       "compliant": false,
       "referenceFailures": ["6.1.10-1"],
-      "rules": { "6.1.10-1": "fail" }
+      "rules": { "6.1.10-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-inline-in-appearance.pdf",
       "sha256": "6f8018840d829f472e908086a8ee6c1d71cea0d3eca0e3069fec7cffc997cdd7",
       "compliant": false,
       "referenceFailures": ["6.1.10-1"],
-      "rules": { "6.1.10-1": "fail" }
+      "rules": { "6.1.10-1": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "lexical-binary-image-stream.pdf",
@@ -947,77 +947,77 @@
       "sha256": "27869481f040b8f1b275bdbc67ed51d7632ae46c1be32ccd0ef68df9a6db21c7",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.3.3-2": "pass", "6.3.3-3": "pass", "6.3.3-4": "not-applicable", "6.4.1-3": "pass", "6.4.2-1": "pass" }
+      "rules": { "6.3.3-2": "pass", "6.3.3-3": "pass", "6.3.3-4": "not-applicable", "6.4.1-3": "pass", "6.4.2-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-button-single-state.pdf",
       "sha256": "8d44397f94825c52a1662e9f1d183bd8bc5e51a90eac449f7eb3809f89b42ff0",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.3.3-3": "pass" }
+      "rules": { "6.3.3-3": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-button-appearance-stream.pdf",
       "sha256": "9d472113af160d4078052f17481e496c5f4d4812e3de33e46ec679fc3dcae3aa",
       "compliant": false,
       "referenceFailures": ["6.3.3-3"],
-      "rules": { "6.3.3-2": "pass", "6.3.3-3": "fail" }
+      "rules": { "6.3.3-2": "pass", "6.3.3-3": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-button-empty-states.pdf",
       "sha256": "fbde704b0fe42833d844c401d5e6d45a868d23bdc63c2a834515d28a834de712",
       "compliant": false,
       "referenceFailures": ["6.3.3-3"],
-      "rules": { "6.3.3-3": "fail" }
+      "rules": { "6.3.3-3": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-button-inherited-type.pdf",
       "sha256": "bb741349fb47238ebc9d2c5a36d17abae2c1e047e507b274883a3917395a1346",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.3.3-3": "pass" }
+      "rules": { "6.3.3-3": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-button-inherited-type-stream.pdf",
       "sha256": "3a2a8fd4a4096616962073cb27a84dd6986a980d836ec3cdd498031f91188ec0",
       "compliant": false,
       "referenceFailures": ["6.3.3-3"],
-      "rules": { "6.3.3-3": "fail" }
+      "rules": { "6.3.3-3": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-text-appearance-stream.pdf",
       "sha256": "d31e3eccf883499b9e2c7f86e734aa8da3503583ded1186e89e4529c6b0274bb",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.3.3-4": "pass", "6.4.1-3": "pass", "6.4.2-1": "pass" }
+      "rules": { "6.3.3-4": "pass", "6.4.1-3": "pass", "6.4.2-1": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-text-appearance-states.pdf",
       "sha256": "114a0e704b083f2855504a99c5859a5aa92b28a63bca98190d6c88899b0a270d",
       "compliant": false,
       "referenceFailures": ["6.3.3-4"],
-      "rules": { "6.3.3-4": "fail" }
+      "rules": { "6.3.3-4": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-stamp-appearance-stream.pdf",
       "sha256": "3aea04fbad9635624d6ed20ea783cb263db764c1430033e2898e8cb585a04abb",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.3.3-4": "pass" }
+      "rules": { "6.3.3-4": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-stamp-appearance-states.pdf",
       "sha256": "69d0c6c34db5f14f5f2001a1435a162888fc95bbb08a1e6d70f53a8be29bdce7",
       "compliant": false,
       "referenceFailures": ["6.3.3-4"],
-      "rules": { "6.3.3-4": "fail" }
+      "rules": { "6.3.3-4": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-stamp-missing-normal-appearance.pdf",
       "sha256": "f7549a7351ad0c496f9fd98c677efd6b6c528a63a5bb1bc8eabd3c3e440bbe22",
       "compliant": false,
       "referenceFailures": ["6.3.3-2"],
-      "rules": { "6.3.3-2": "fail", "6.3.3-4": "not-applicable" }
+      "rules": { "6.3.3-2": "fail", "6.3.3-4": "not-applicable", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "form-need-appearances-true.pdf",
@@ -1066,28 +1066,28 @@
       "sha256": "11df5d603cd7a13a358ef5dca571bf3ee405a6a9c1b38b122e4d0330e340a24b",
       "compliant": false,
       "referenceFailures": ["6.2.2-1"],
-      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-unknown-bx-ex.pdf",
       "sha256": "163a55fe35b466923654efb5c2dd4be22654ef341f4953251915a5966f78ad42",
       "compliant": false,
       "referenceFailures": ["6.2.2-1"],
-      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-adjacent-letters.pdf",
       "sha256": "d46d4c70cb4448f6397be903880a14e5a2e7c59f8efa4c5280b6923ce2a1ebd9",
       "compliant": false,
       "referenceFailures": ["6.2.2-1"],
-      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-reserved-prefix.pdf",
       "sha256": "e1975b0a89b00d00d12d0cfbe04d16f9a2522d97c85c9470a274bc3bd09bbce7",
       "compliant": false,
       "referenceFailures": ["6.2.2-1"],
-      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-literal-and-comment.pdf",
@@ -1129,7 +1129,7 @@
       "sha256": "eae2eabb90494839419c247fb0f49844acb28c234fa730b520982c7b136c5692",
       "compliant": false,
       "referenceFailures": ["6.2.2-1"],
-      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "fail", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-form-independent-depth.pdf",
@@ -1150,14 +1150,14 @@
       "sha256": "88194c8833e0f35de63aefe5272fed3842ba98066cdf51fd940dca5ffc70468e",
       "compliant": false,
       "referenceFailures": ["6.1.13-8"],
-      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail" }
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "operators-pixel-data.pdf",
       "sha256": "a4df7d1ce172545ea521b0941f08c6e589f789272b7b460eb44f6d7713a6b947",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass" }
+      "rules": { "6.2.2-1": "pass", "6.1.13-8": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-page-xobject.pdf",
@@ -1199,7 +1199,7 @@
       "sha256": "f96539f44b421cb4e1cee34d29a437f4af2ec07a3f53cfaa3214ed459551e987",
       "compliant": false,
       "referenceFailures": ["6.2.2-2"],
-      "rules": { "6.2.2-2": "fail" }
+      "rules": { "6.2.2-2": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-page-extgstate.pdf",
@@ -1220,7 +1220,7 @@
       "sha256": "31ae38a609e960361ae9d0ca813f3a97a5e0b39307a30cd3b3883fb7679307b7",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.2-2": "pass" }
+      "rules": { "6.2.2-2": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-properties.pdf",
@@ -1234,21 +1234,21 @@
       "sha256": "2f2d86173b5a82ab60b101bbd286fdbf57593a242892efc00bcc82c1b92787c9",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.2-2": "pass" }
+      "rules": { "6.2.2-2": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-annotation-inherited-only.pdf",
       "sha256": "e90fecee4aebd10582b1423d1aea96e1730579294f3014eed732a03f823497a4",
       "compliant": false,
       "referenceFailures": ["6.2.2-2"],
-      "rules": { "6.2.2-2": "fail" }
+      "rules": { "6.2.2-2": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-pattern-local.pdf",
       "sha256": "1fc8e18d2cf7693155c2d7ae8cc39a1caee5f68ae4b5eb49a3705e50aa0bb344",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.2-2": "pass" }
+      "rules": { "6.2.2-2": "pass", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-type3-local.pdf",
@@ -1262,7 +1262,7 @@
       "sha256": "42bf1ec2ed868d502600a486f74edd3f478f97a5f8eece6023def85e39751442",
       "compliant": false,
       "referenceFailures": ["6.2.2-2"],
-      "rules": { "6.2.2-2": "fail" }
+      "rules": { "6.2.2-2": "fail", "6.2.11.3.1-1": "unknown", "6.2.11.3.3-1": "unknown", "6.2.11.3.3-3": "unknown", "6.2.11.4.1-1": "unknown", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "unknown", "6.2.11.6-4": "unknown", "6.2.11.7.2-1": "unknown", "6.2.11.7.2-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "resources-font-local.pdf",
@@ -1794,14 +1794,14 @@
       "sha256": "029d5a44b45f2bb6512d47da51c1e8e6a5b97e3e3abc0b07c0b242dc5fb3995b",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "cjk-explicit-with-encoding-collection-mismatch.pdf",
       "sha256": "a2b973de4a54e679db3b66201a79501fc91828e794080d2fcdf092105f0a0902",
       "compliant": false,
       "referenceFailures": ["6.2.11.3.1-1", "6.2.11.7.2-2"],
-      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-ttf-unicode-cmap.pdf",
@@ -1844,7 +1844,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.7.2-1"],
       "expectedMissingFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-ttf-no-encoding-unicode-cmap.pdf",
@@ -1865,7 +1865,7 @@
       "sha256": "f45b04bfcd8aa635642b0aca1330646f74b56d788cffa6819da420fde76b7352",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1-standard.pdf",
@@ -1914,49 +1914,49 @@
       "sha256": "6fcd59524aea517de9b54e0ce4eca86f5955c11cab9cf4aab0506a369bc2db3c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1c-expert.pdf",
       "sha256": "5b3d52cefe553547d794c0ebdba9f064938c58e1698d892806488ec65a71237e",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1c-custom-format0.pdf",
       "sha256": "d351366b651102e4789e25d24770fdd77de12696071d3054088122ea08f7dd21",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1c-custom-format1.pdf",
       "sha256": "d7491bb16975dc1b8f750dc2d493eb7456a17d547fdaacdb5475ff8693aac9bb",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1c-private-name.pdf",
       "sha256": "9d6775bc0d01d17a5f461fe7efecce741b8c0707ac4dee36fb44e2eb61cacec5",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-type1c-explicit-forbidden.pdf",
       "sha256": "573f11ead96a6480ef37d1260678dbc33b4e89437cbdd952a1b91b307f8bf75c",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "native-opentype-cff.pdf",
       "sha256": "6e7468da7689355c346b36920ce1001e4ff059e774ed5edcacb30cd8df6609c3",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "glyph-symbolic-ttf-f0.pdf",
@@ -2404,7 +2404,7 @@
       "sha256": "b4fcbdfdb48bc18d25c1f4dc86922d7f4a1931c22e4f988d20595d5b0214e626",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-win.pdf",
@@ -2418,7 +2418,7 @@
       "sha256": "15c14b8328434fed5eacc04e366f6dd8769d9aeb9c9f468cf9d730e0a0d06b2f",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-mac.pdf",
@@ -2432,21 +2432,21 @@
       "sha256": "733481394804cb3f867aef1dabe9d5d36a4efa5a7ddbb88af366ddc79713b2b0",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "pass", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "pass", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-native.pdf",
       "sha256": "901f0fef66ec7b81d03426f350e0466092ed7e1864694337d42b4d3225073e44",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffA.pdf",
       "sha256": "808720e6880e7b71f0a52985729942cfd26decb9a6a3c083a0055d4c2979e612",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffA.pdf",
@@ -2460,77 +2460,77 @@
       "sha256": "456ad3b318d924ec768bf6c80b9f3bf0d4a70c698223c3151b25564596a36788",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffB.pdf",
       "sha256": "aae9d8cb08aa1c7302a5ebb275fbc54b7a2f20dccb106b0871a264dbdff5d452",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.4.1-2": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.4.1-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffIllegal.pdf",
       "sha256": "192ab800c3a26672ffcac840a47747a4b589076b2cce0b5b9f414873e1de3db4",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffIllegal.pdf",
       "sha256": "383e746f0853d8d48286d5d05e0e2f2d412ccc30aaa8c71202c7140f1503f188",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffApost.pdf",
       "sha256": "fc38d5a3be4e1e9e01563d18ff1d50719fb15c5b0a2c03949ce6d54eedcfe315",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffApost.pdf",
       "sha256": "90f6d7729fbd763372ed9773c53d6c7acaf90c71771ea43af2a0f9231af43228",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffUniA.pdf",
       "sha256": "c423f339e2e11cfcdde2faa97f1584b70bfe66dfa46b51b8e9d28b41584c6864",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffUniA.pdf",
       "sha256": "da6a0017f3adbef62c19255265fe2a04c4817480c79975f8fb24ce6044dc4698",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffPrivate.pdf",
       "sha256": "cf44dc0fedcf4beb3f480800bd0024c8fd2690d21242a64fe12ba242ef975ce8",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffPrivate.pdf",
       "sha256": "a641ec824a10b1cd23334d9ccb2beb124810c8c9c5056a2bb9d4a28044257241",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffAbsent.pdf",
       "sha256": "9d30886ce181197d9929f4423b78337c4de9cdf33bde4c204f99ccdf30e8f604",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffAbsent.pdf",
@@ -2544,7 +2544,7 @@
       "sha256": "a14a6ec25eb66d0c2d37dfba23a39fd3d210f757f307d32c85a6d84480b44f99",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffEmpty.pdf",
@@ -2558,7 +2558,7 @@
       "sha256": "e0fd415c0524d1dc22ffcd2bf9b6ddf1b75b4042793672774ba94d5601037996",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-std.pdf",
@@ -2567,14 +2567,14 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.8-1"],
       "expectedMissingFailures": ["6.2.11.4.1-1", "6.2.11.8-1"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown", "6.2.11.4.1-2": "unknown" }
     },
     {
       "file": "ttf-both-flags-notdefUnused.pdf",
       "sha256": "ef8480b3337cafbb6be5d4f86ae05c8722a7e75b5b35b075a4330f0a6d936508",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-notdefUnused.pdf",
@@ -2588,7 +2588,7 @@
       "sha256": "f69fca320f2565fc6bb1f52215f169b86e74e1d937869b6db3a3c9a26f843f05",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffMissingBase.pdf",
@@ -2602,7 +2602,7 @@
       "sha256": "35afff863fb08d6d858e53858d5d7c2f4cd14d300084220626e871fac49886c5",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffNoBaseOrDiff.pdf",
@@ -2616,70 +2616,70 @@
       "sha256": "829fe076aa749fd1f3ac7b41afee2e1f075966932bed6d575b45e122595e2ad5",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffNoNum.pdf",
       "sha256": "e85da40c64514a6626f3f7f9ac62109b91aba64fe2fd517875e090e811c38a3c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffIllegalNum.pdf",
       "sha256": "15fd80dab2754753bbd5e963b19e2860ca3fa9d6cb78f8cd557e59633984258a",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffIllegalNum.pdf",
       "sha256": "2bb47c4dddb4ac13f18275660b99be29ce525576c3d86ac5edc5401725238076",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffSequence.pdf",
       "sha256": "a711dbc7644b65c3c2b182590fb3e6aad9fade4cb20ff3457ac1c7057ed14aab",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffSequence.pdf",
       "sha256": "d67659c5756e5b0683e006bd9158a67fde05f8d09712a86062aa6e28f092b6c2",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-outside-win.pdf",
       "sha256": "773a60e5d797817daf9e1f31b358136e2149941fa619d28fd8ced51e7c687007",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-outside-mac.pdf",
       "sha256": "a785a2cc8300ec99c046cc204144a6732dda757b41310cb1829b9b263f3295e7",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-outside-diffEmpty.pdf",
       "sha256": "55caf9d77f8c2c33982b2a9585bff0ce71ce3d873974154844274c546ba86a60",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-outside-diffA.pdf",
       "sha256": "f9b5005232d468394521a3cab6b4745b53bfbe7496a4725bfb3bd2f12aa0aeae",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-format0-diffA.pdf",
@@ -2693,35 +2693,35 @@
       "sha256": "2463d73590661481772f539016e1f8b0b723604c53f3d283afa2e0389ece421e",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-format0-diffC.pdf",
       "sha256": "7a238449d7f082642a6e4cb91f6ae3eae9997a299795cee5afb2d7a87db3b81d",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffA.pdf",
       "sha256": "2f8716f89dddcc6b0fa8bce2bb63b223e559aa60b84db5b848c4c515a9923592",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffB.pdf",
       "sha256": "3024aadd2d5b441c7e45663541dfab92a1f0bb653af10f75607386394b6b48cb",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffC.pdf",
       "sha256": "b88d443a631ba32a3910f59c5f6113bc0f55546d5f1bd2be9f6c2f9cf29086fd",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
     }
   ]
 }
