@@ -70,7 +70,15 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             const invoice = pdfReport.files.find(file => file.filename?.value === filename);
             assert.equal(invoice?.relationship?.value, old ? 'Data' : 'Alternative');
-            assert.equal(checkStatus(pdfReport, 'embedding'), old ? 'unknown' : 'pass');
+            assert.equal(checkStatus(pdfReport, 'embedding'), 'pass');
+            const { sellerCountry, buyerCountry, versions } = pdfReport.hybrid;
+            assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
+            assert.equal(buyerCountry, profile === 'MINIMUM' ? null : name.includes('/X15_01_') ? 'AT' : 'DE');
+            for (const release of ['2.5.2', '2.6.0']) {
+                for (const id of ['BR-HYBRID-11', 'BR-HYBRID-14']) {
+                    assert.equal(versions[release].rules.find(r => r.id === id)?.status, 'pass', release + ' ' + id);
+                }
+            }
             assert.equal(pdfReport.pdfA.profile, old ? '3b' : '3u');
         });
     }

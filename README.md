@@ -51,8 +51,29 @@ Links im Fußbereich öffnen sich erst nach einem Klick.
 Beispielsweise scheitert ein leeres `unitCode` erst am XSD von 2.6.0.
 Ein fehlender Lieferblock ist dagegen nach dem XSD von 2.5.2 ein Fehler
 und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
-zugeordnet. Der Vergleich gilt für das XML. Die Prüfung von PDF/A, Einbettung
-und Metadaten bleibt separat und deckt die Hybridregeln bisher nur teilweise ab.
+zugeordnet.
+
+Bei PDFs zeigt der Viewer zusätzlich je Regelstand das Ergebnis für den
+Dateinamen und die Beziehung des primären XML-Anhangs zur PDF. Im JSON-Bericht
+stehen die Einzelbefunde unter `pdfValidation.hybrid.versions`. Besteht das XML
+nur in einer Ausgabe und scheitert die Einbettung genau dort, meldet der
+Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
+
+| Bei einem Verstoß | 2.5.2 | 2.6.0 | 2.6.0 bei zwei deutschen Parteien |
+| --- | --- | --- | --- |
+| `BR-HYBRID-11` · profilspezifische `/AFRelationship` | Warnung | Fehler | Fehler |
+| `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
+| `BR-HYBRID-08` · erlaubter Dateiname im XMP | Fehler | Fehler | Warnung |
+| `BR-HYBRID-13` · vorgeschriebener Name des XML-Anhangs | Fehler | Fehler | Fehler |
+
+Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,
+EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.
+Bei zwei eindeutigen Ländercodes `DE` im XML (BT-40 und BT-55) wählt der
+Viewer die deutsche Anwendung und berücksichtigt die vorübergehende
+Ausnahme `BR-FX-DE-03`. Bei Auslandsbezug oder unklaren Ländern lässt sich
+die deutsche Anwendung manuell wählen. Der Schalter gewährt keine Ausnahme.
+Fehlen die Voraussetzungen für einen eindeutigen Vergleich, bleibt die
+betroffene Regel offen. [Umfang und Quellen](docs/zugferd-vollpruefung.md#dateiname-und-beziehung-des-xml-anhangs)
 
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
@@ -215,10 +236,11 @@ abweichendes Archiv führt zu einem Fehler. [Offizieller FeRD/AWV-Download](http
   28 EXTENDED. Der Abgleich berücksichtigt unterschiedliche Zeilenenden
   und doppelt vorkommende Inhalte. Validierung und Prüfsummen verwenden
   jeweils die unveränderten Originalbytes.
-- Für die 57 PDF/A-3u-Muster werden bestandene XML-Prüfung und
-  XMP-Basisprüfung sowie ein offener PDF/A- und Einbettungsbefund erwartet.
-  Der Gesamtstatus bleibt offen. Die Erwartung dokumentiert den heutigen
-  Prüfumfang des Viewers mit dem vorhandenen XML-Regelstand.
+- Alle 57 PDF/A-3u-Muster bestehen die XML- und XMP-Basisprüfung und
+  verwenden `/Data`. Bei 54 Rechnungen mit zwei deutschen Parteien meldet
+  `BR-HYBRID-11` für 2.5.2 eine Warnung und für 2.6.0 einen Fehler. Bei drei
+  grenzüberschreitenden Fällen bleibt die nationale Zuordnung offen.
+  `BR-HYBRID-14` besteht bei allen 57. Der Gesamtstatus bleibt offen.
 - Sechs synthetische Negativfälle prüfen fehlende Rechnungsnummer, falsche
   Rechnungssumme, fehlende Schrifteinbettung, falschen MIME-Typ, XMP-
   Profilwiderspruch und mehrdeutige Rechnungsanhänge. Sie prüfen den
@@ -855,7 +877,7 @@ Herkunft, Fork-Commit, SHA-256-Dateihashes und Buildvariante stehen in
 Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build wird für Browser
 und Node verwendet.
 
-Die drei getrennten Prüfzeilen bedeuten:
+Der Viewer zeigt neben den vier versionsabhängigen Hybridregeln drei Basisprüfungen.
 
 - **XML-Einbettung (Basisprüfungen):** eindeutige Rechnungsquelle, F-/UF-Verweise,
   Streamtyp, XML-MIME-Type und Dokument-AF. Exakte XML-Bytes und Original-PDF
@@ -863,8 +885,9 @@ Die drei getrennten Prüfzeilen bedeuten:
   EF-Verweise und die Namensbaumeinträge. Mehrere Rechnungen, widersprüchliche
   Rechnungsstreams und nicht sicher lesbare weitere XML-Kandidaten führen
   zum Abbruch. Eindeutig erkannte Factur-X-1.0-Standardprofile benötigen
-  `factur-x.xml` in Dateiverweis und XMP. Source/Data-Beziehungen und
-  Parser-Reparaturen bleiben offen.
+  `factur-x.xml` in Dateiverweis und XMP. Die Schwere eines Verstoßes
+  richtet sich nach dem Regelstand und den Ländercodes. Parser-Reparaturen
+  bleiben offen.
 - **Metadaten (Basisprüfungen):** wohlgeformtes XMP ohne DTD/Entitäten, PDF/A-3-
   Kennung sowie Dateiname/Profil im Abgleich mit dem tatsächlichen XML. Erkannt
   werden Factur-X-1.0- und ältere ZUGFeRD-Namensräume sowie XRechnung 3.0 CII

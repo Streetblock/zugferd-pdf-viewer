@@ -170,12 +170,12 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
     ['page association does not satisfy the invoice catalog check', { missingAF: true, pageAF: true }, 'embedding', 'fail'],
     ['wrong MIME', { mime: 'text#2fplain' }, 'embedding', 'fail'],
     ['AF only', { afOnly: true }, 'embedding', 'unknown'],
-    ['Source relationship needs context', { relationship: 'Source' }, 'embedding', 'unknown'],
+    ['Source in DE is a warning in 2.5.2 and fatal in 2.6.0', { relationship: 'Source' }, 'embedding', 'unknown'],
     ['repaired PDF', { recovery: true }, 'embedding', 'unknown', 'fail'],
     ['missing XMP', { missingXMP: true }, 'metadata', 'fail', 'fail'],
     ['broken XMP', { xmp: '<broken>' }, 'metadata', 'fail', 'fail'],
     ['DTD in XMP', { xmp: '<!DOCTYPE x><x/>' }, 'metadata', 'fail'],
-    ['wrong filename', { xmp: xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"') }, 'metadata', 'fail'],
+    ['DE/DE XMP filename has different severities by release', { xmp: xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"') }, 'metadata', 'unknown'],
     ['wrong profile', { xmp: xmpFor('EXTENDED') }, 'metadata', 'fail'],
     ['wrong namespace', { xmp: xmpFor().replace('http://www.aiim.org/pdfa/ns/id/', 'https://fake.invalid/') }, 'metadata', 'fail', 'fail'],
     ['PDF/A-2 ID', { xmp: xmpFor().replace('pdfaid:part="3"', 'pdfaid:part="2"') }, 'metadata', 'fail'],
@@ -342,11 +342,13 @@ test('Current Factur-X profiles require the exact invoice filename even when XMP
         const xmp = xmpFor(profile).replace('factur-x.xml', filename);
         const source = xml.replace('urn:cen.eu:en16931:2017', id);
         const data = await extractInvoice(renameInvoiceAttachment(makePdf(source, { xmp }), filename), adapter);
-        assert.equal(status(data, 'metadata'), 'fail', profile);
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-INVOICE-FILENAME'), profile);
+        assert.equal(status(data, 'metadata'), profile === 'EN16931' ? 'fail' : 'unknown', profile);
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-08' && issue.release === '2.5.2' && issue.severity === 'error'), profile);
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-08' && issue.release === '2.6.0' && issue.severity === 'warning'), profile);
         if (profile === 'EN16931') assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-PROFILE'));
         assert.equal(status(data, 'embedding'), 'fail', profile);
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'), profile);
+        assert.equal(data.pdfReport.issues.filter(issue => issue.rule === 'BR-HYBRID-13' && issue.severity === 'error').length, 2, profile);
+        assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-14'), profile);
     }
 });
 
@@ -354,7 +356,7 @@ test('An unknown Factur-X version is not judged by current naming rules', async 
     const xmp = xmpFor().replace('factur-x.xml', 'other.xml').replace('fx:Version="1.0"', 'fx:Version="9.9"');
     const data = await extractInvoice(renameInvoiceAttachment(makePdf(xml, { xmp }), 'other.xml'), adapter);
     assert.equal(status(data, 'metadata'), 'unknown');
-    assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'));
+    assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-13'));
 });
 
 for (const namespaceVersion of ['1p0', '2p0']) test(`Legacy ZUGFeRD XMP namespace ${namespaceVersion} is recognized`, async () => {
@@ -405,14 +407,15 @@ test('XRechnung 3.0 hybrid metadata matches the embedded invoice', async t => {
     await t.test('metadata names a different attachment', async () => {
         const input = renameInvoiceAttachment(make(xmp.replace('fx:DocumentFileName="xrechnung.xml"', 'fx:DocumentFileName="factur-x.xml"')), 'xrechnung.xml');
         const data = await extractInvoice(input, adapter);
-        assert.equal(status(data, 'metadata'), 'fail');
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-FILENAME'));
+        assert.equal(status(data, 'metadata'), 'unknown');
+        assert.equal(data.pdfReport.issues.filter(issue => issue.rule === 'BR-HYBRID-14' && issue.severity === 'warning').length, 2);
+        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-14' && issue.release === '2.6.0' && issue.exception === 'BR-FX-DE-03'));
     });
 
     await t.test('matching but nonconforming attachment names still fail', async () => {
         const data = await extractInvoice(make(xmp.replace('fx:DocumentFileName="xrechnung.xml"', 'fx:DocumentFileName="factur-x.xml"')), adapter);
         assert.equal(status(data, 'embedding'), 'fail');
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'PDF-INVOICE-FILENAME'));
+        assert.equal(data.pdfReport.issues.filter(issue => issue.rule === 'BR-HYBRID-13' && issue.severity === 'error').length, 2);
     });
 
     await t.test('generic Factur-X version is not a verified XRechnung version', async () => {

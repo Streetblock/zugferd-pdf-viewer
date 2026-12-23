@@ -1,5 +1,6 @@
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
+import { assessHybrid, invoiceContext } from './hybrid-validation.mjs';
 
 export { loadPdfRuntime, sha256 };
 
@@ -18,14 +19,19 @@ const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(
 const check = (id, status, title, detail) => ({ id, status, title, detail });
 function values(doc, ns, name) {
     const found = [];
+    // Filename identity is case- and whitespace-sensitive. A structured RDF
+    // object is not a scalar file name even if its text happens to match.
+    const normalize = value => name === 'DocumentFileName' ? value : value.trim();
     for (const description of doc.getElementsByTagNameNS(RDF, 'Description')) {
         const rdf = description.parentElement;
         if (rdf?.namespaceURI !== RDF || rdf.localName !== 'RDF') continue;
         if (rdf !== doc.documentElement && !(rdf.parentElement === doc.documentElement && doc.documentElement.namespaceURI === 'adobe:ns:meta/')) continue;
         if (description.getAttributeNS(RDF, 'about')) continue; // Only document metadata.
-        if (description.hasAttributeNS(ns, name)) found.push(description.getAttributeNS(ns, name).trim());
+        if (description.hasAttributeNS(ns, name)) found.push(normalize(description.getAttributeNS(ns, name)));
         for (const child of description.children) {
-            if (child.namespaceURI === ns && child.localName === name) found.push(child.textContent.trim());
+            if (child.namespaceURI === ns && child.localName === name) {
+                found.push(name === 'DocumentFileName' && child.children.length ? '' : normalize(child.textContent));
+            }
         }
     }
     return found;
@@ -94,7 +100,7 @@ async function selectInvoice(evidence, parseXml, decodeXml) {
     return { selected, hashes };
 }
 
-export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs } = {}) {
+export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs, germanApplication = false } = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('PDF muss zwischen 1 Byte und 20 MB groß sein.');
     if (!parseXml || !decodeXml || !profileOf) throw new Error('XML-Parseradapter für die PDF-Prüfung fehlt.');
     // Keep a private snapshot across awaits. PDF.js can transfer its own copy to a worker.
@@ -128,13 +134,13 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     }
     if (evidence.parser?.recoveryMode || evidence.parser?.xrefSectionsComplete !== true) add('embedding', 'PDF-RECOVERY', 'PDF.js musste die Querverweise reparieren oder konnte sie nicht vollständig lesen. Prüfung bleibt offen.', 'warning');
     if (!named(file.type, 'Filespec')) add('embedding', 'PDF-FILESPEC', 'Die Dateispezifikation hat keinen korrekten Type /Filespec.');
-    if (!string(file.filename) || !string(file.unicodeFilename) || string(file.filename) !== string(file.unicodeFilename)) add('embedding', 'PDF-FILENAME', 'F und UF müssen die gleiche, lesbare XML-Datei bezeichnen.');
+    const consistentName = string(file.filename) && string(file.filename) === string(file.unicodeFilename);
+    if (!consistentName) add('embedding', 'PDF-FILENAME', 'F und UF müssen die gleiche, lesbare XML-Datei bezeichnen.');
     if (!evidence.associatedFiles?.some(a => a.fileId === file.id)) add('embedding', 'PDF-AF', 'Das Rechnungs-XML ist nicht dem Dokument über den Katalog-AF zugeordnet.');
     const names = evidence.nameTreeEntries.filter(e => e.fileId === file.id);
     if (!names.length) add('embedding', 'PDF-NAME-TREE', 'Der Rechnungsanhang fehlt im EmbeddedFiles-Namensbaum; weitere Formatprüfung erforderlich.', 'warning');
     if (new Set(evidence.nameTreeEntries.map(e => e.key?.value)).size !== evidence.nameTreeEntries.length) add('embedding', 'PDF-DUPLICATE-NAME', 'Der Namensbaum enthält doppelte Dateischlüssel.');
     if (file.relationship?.type !== 'name' || !['Alternative', 'Source', 'Data', 'Supplement', 'Unspecified'].includes(file.relationship.value)) add('embedding', 'PDF-RELATIONSHIP', 'AFRelationship fehlt oder ist kein gültiger PDF-Beziehungstyp.');
-    else if (file.relationship.value !== 'Alternative') add('embedding', 'PDF-RELATIONSHIP-CONTEXT', `${file.relationship.value}: die Zulässigkeit hängt von Formatversion, Profil und Erzeugungsweg ab und bleibt offen.`, 'warning');
     for (const entry of file.embeddedFiles) {
         if (!named(entry.stream?.type, 'EmbeddedFile')) add('embedding', 'PDF-STREAM-TYPE', `EF/${entry.key} ist kein korrekt gekennzeichneter EmbeddedFile-Stream.`);
         if (entry.stream?.subtype?.type !== 'name' || !['text/xml', 'application/xml'].includes(entry.stream.subtype.value)) add('embedding', 'PDF-MIME', `EF/${entry.key}: XML-MIME-Type fehlt oder ist falsch.`);
@@ -150,12 +156,9 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     report.associatedFiles = evidence.associatedFiles;
     const meta = evidence.metadata;
     let xmpDocument;
-    const profileId = [...doc.getElementsByTagNameNS(CII, 'ExchangedDocumentContext')][0]
-        ?.getElementsByTagNameNS('urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100', 'GuidelineSpecifiedDocumentContextParameter')[0]
-        ?.getElementsByTagNameNS('urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100', 'ID')[0]?.textContent.trim() || '';
-    report.profile = profileOf(profileId);
-    const isXRechnung = profileId === XRECHNUNG_30;
-    if (isXRechnung && filename !== 'xrechnung.xml') add('embedding', 'PDF-INVOICE-FILENAME', 'Im Referenzprofil XRECHNUNG muss der Rechnungsanhang xrechnung.xml heißen.');
+    const context = invoiceContext(doc, profileOf, germanApplication === true);
+    report.profile = context.profile;
+    const isXRechnung = context.profileId === XRECHNUNG_30;
     if (!meta?.bytes) add('metadata', 'XMP-MISSING', 'Keine lesbaren XMP-Metadaten vorhanden.', evidence.issues.some(i => i.path.startsWith('/Metadata')) ? 'warning' : 'error');
     else {
         report.metadata.sourceSha256 = await sha256(meta.bytes);
@@ -166,7 +169,12 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             xmpDocument = xmp;
             const one = (ns, key) => {
                 const found = values(xmp, ns, key);
-                if (found.length !== 1 || !found[0]) { add('metadata', 'XMP-FIELD', `${key}: Angabe fehlt, ist leer oder mehrfach vorhanden.`); return ''; }
+                if (found.length !== 1 || !found[0]?.trim()) {
+                    if (ns !== FX || key !== 'DocumentFileName') {
+                        add('metadata', 'XMP-FIELD', `${key}: Angabe fehlt, ist leer oder mehrfach vorhanden.`);
+                    }
+                    return '';
+                }
                 return found[0];
             };
             report.metadata.part = one(PDFA, 'part');
@@ -183,24 +191,33 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
                 for (const key of ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel']) report.metadata[key] = one(ns, key);
                 if (isXRechnung && ns !== FX) add('metadata', 'XMP-FORMAT', 'Das Referenzprofil XRECHNUNG erfordert den Factur-X-XMP-Namensraum.');
                 if (report.metadata.DocumentType !== 'INVOICE') add('metadata', 'XMP-DOCUMENT-TYPE', 'Die XMP-Metadaten bezeichnen keine Rechnung (INVOICE).');
-                if (report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
+                if (ns !== FX && report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
                 const expected = isXRechnung ? 'XRECHNUNG' : {
                     'MINIMUM': 'MINIMUM', 'BASIC-WL': 'BASIC WL', 'BASIC': 'BASIC', 'EN 16931': 'EN 16931', 'EXTENDED': 'EXTENDED',
                 }[report.profile];
                 if (!expected) add('metadata', 'XMP-PROFILE-UNSUPPORTED', 'Der XMP-Profilabgleich wird für dieses XML-Profil noch nicht unterstützt.', 'warning');
                 else if (report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', `Der XMP-Profilwert entspricht nicht dem für dieses XML-Profil vorgeschriebenen Wert „${expected}“.`);
-                // Factur-X 1.09.2 § 6.2. Reference profiles and legacy ZUGFeRD have separate naming rules.
-                if (expected && ns === FX && report.metadata.Version === '1.0'
-                    && (profileId === 'urn:cen.eu:en16931:2017' || profileId.includes('urn:factur-x.eu:1p0:'))) {
-                    if (filename !== 'factur-x.xml') add('embedding', 'PDF-INVOICE-FILENAME', 'Der Rechnungsanhang muss im Factur-X-Standardprofil factur-x.xml heißen.');
-                    if (report.metadata.DocumentFileName !== 'factur-x.xml') add('metadata', 'XMP-INVOICE-FILENAME', 'Im Factur-X-Standardprofil muss DocumentFileName factur-x.xml lauten.');
-                }
                 const versions = ns !== FX ? ['2p0', '2.0'] : [isXRechnung ? '3.0' : '1.0'];
                 if (!versions.includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese XMP-Formatversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
             }
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
-    const { part, conformance } = report.metadata;
+    const { part, conformance, namespace, Version, DocumentFileName, ConformanceLevel } = report.metadata;
+    report.hybrid = assessHybrid(context, {
+        relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
+        filename: consistentName ? filename : null,
+        xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,
+        facturX: namespace === FX, level: ConformanceLevel,
+        currentConvention: isXRechnung || (namespace === FX && Version === '1.0')
+    });
+    const editions = Object.values(report.hybrid.versions);
+    for (const { release, rules } of editions) {
+        for (const { id, stage, status, message, exception } of rules) {
+            if (!['warning', 'fail'].includes(status)) continue;
+            report.issues.push({ stage, release, rule: id, severity: status === 'fail' ? 'error' : 'warning',
+                message, ...(exception ? { exception } : {}) });
+        }
+    }
     // BR-HYBRID-02 permits 4f. A declaration is not proof of conformity, and
     // applying the PDF/A-3 rules to PDF 2.0 would produce spurious failures.
     let pdfA;
@@ -223,14 +240,20 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         : failedRules
         ? `${failedRules} ${failedRules === 1 ? 'Prüfregel' : 'Prüfregeln'} verletzt. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.`
         : `${passedRules} von ${applicableRules.length} anwendbaren Prüfregeln bestanden. Die Vollprüfung bleibt offen.`;
-    const status = stage => report.issues.some(i => i.stage === stage && i.severity === 'error') ? 'fail'
-        : report.issues.some(i => i.stage === stage && i.severity === 'warning') ? 'unknown' : 'pass';
+    const status = stage => {
+        const issues = report.issues.filter(i => i.stage === stage);
+        // A release-specific error must not invalidate both editions.
+        if (editions.every(v => issues.some(i => i.severity === 'error' && (!i.release || i.release === v.release)))) return 'fail';
+        if (issues.length || editions.some(v => v.rules.some(r => r.stage === stage && r.status === 'unknown'
+            && (r.id === 'BR-HYBRID-11' || namespace === FX)))) return 'unknown';
+        return 'pass';
+    };
     report.checks = [
         check('embedding', status('embedding'), 'XML-Einbettung (Basisprüfungen)', `Datei: ${filename}; Beziehung: ${file.relationship?.value || 'fehlt'}. Dateiverweise, Dokumentzuordnung, MIME-Type und exakte XML-Bytes untersucht. Vollständige versionsabhängige Formatregeln bleiben offen.`),
         check('metadata', status('metadata'), 'Metadaten (Basisprüfungen)', `PDF/A-Kennung: ${report.metadata.part || '?'}${report.metadata.conformance || '?'}; Profil: ${report.metadata.ConformanceLevel || '?'}. Kennungen und XML-Abgleich sind kein PDF/A-Konformitätsnachweis.`),
         check('pdf', pdfA.status === 'invalid' ? 'fail' : 'unknown',
             pdfA.profile ? `PDF/A-${pdfA.profile}-Konformität` : 'PDF/A-3-Konformität', pdfADetail)
     ];
-    if (report.issues.some(i => i.severity === 'error')) report.status = 'invalid';
+    if (report.checks.some(c => c.status === 'fail') || editions.every(v => v.status === 'fail')) report.status = 'invalid';
     return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report };
 }

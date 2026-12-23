@@ -13,6 +13,7 @@ const assets = new Map([
     ['/src/lib.js', ['src/lib.js', 'text/javascript']],
     ['/src/validation.js', ['src/validation.js', 'text/javascript']],
     ['/src/pdf-validation.mjs', ['src/pdf-validation.mjs', 'text/javascript']],
+    ['/src/hybrid-validation.mjs', ['src/hybrid-validation.mjs', 'text/javascript']],
     ['/src/pdfa-validation.mjs', ['src/pdfa-validation.mjs', 'text/javascript']],
     ['/src/pdfa-xml.mjs', ['src/pdfa-xml.mjs', 'text/javascript']],
     ['/src/pdfa-xmp.mjs', ['src/pdfa-xmp.mjs', 'text/javascript']],

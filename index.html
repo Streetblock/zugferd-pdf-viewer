@@ -29,6 +29,7 @@
             <div class="validation-intro">
                 <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
+                <label><input type="checkbox" id="german-application"> Deutsche PDF-Einbettungsregeln auch bei unklarem Land oder Auslandsbezug anwenden</label>
                 <button id="new-file" type="button" class="viewer-button">Datei auswählen</button>
             </div>
             <div id="drop-zone">
@@ -58,6 +59,7 @@
                             <span id="validation-title">Konformitätsprüfung</span>
                             <span id="validation-summary" role="status" aria-live="polite"></span>
                             <span id="validation-releases" aria-live="polite"></span>
+                            <span id="validation-hybrid" aria-live="polite"></span>
                         </span>
                         <span id="validation-counts"></span>
                         <span class="validation-toggle-label" aria-hidden="true">Details</span>

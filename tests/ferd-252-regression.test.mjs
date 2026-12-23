@@ -13,6 +13,29 @@ const archivePath = process.env.FERD_SAMPLES_252_ZIP
 const supportedProfiles = new Set(['BASIC', 'EN16931', 'EXTENDED']);
 const isOldXRechnung = name => name.includes('/XRECHNUNG_Betriebskostenabrechnung/');
 
+function assertHybrid(report, { name, profile }) {
+    const regular = supportedProfiles.has(profile);
+    const filename = profile === 'XRECHNUNG' ? 'xrechnung.xml' : 'factur-x.xml';
+    const invoice = report.files.find(file => file.embeddedFiles.some(stream => stream.sha256 === report.xmlSha256));
+    assert.equal(invoice.filename.value, filename);
+    assert.equal(invoice.relationship.value, profile === 'XRECHNUNG' ? 'Alternative' : 'Data');
+    const { sellerCountry, buyerCountry, versions } = report.hybrid;
+    assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
+    assert.equal(buyerCountry, profile === 'MINIMUM' ? null : name.includes('/X15_01_') ? 'AT' : 'DE');
+    const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
+    // Only E04 and E14 have Factur-X metadata among the 53 regular invoices.
+    // Their incorrect XMP profile label is independent of the matching filename.
+    const hasName = !regular || /\/(E04|E14)_01_/.test(name);
+    assert.equal(report.metadata.DocumentFileName, hasName ? filename : undefined);
+    for (const [release, domesticStatus] of [['2.5.2', 'warning'], ['2.6.0', 'fail']]) {
+        const { rules } = versions[release];
+        const relation = regular ? (domestic ? domesticStatus : 'unknown') : 'pass';
+        assert.equal(rules.find(r => r.id === 'BR-HYBRID-11')?.status, relation, release);
+        assert.equal(rules.find(r => r.id === 'BR-HYBRID-14')?.status, hasName ? 'pass' : 'unknown', release);
+    }
+    assert.equal(checkStatus(report, 'embedding'), regular ? 'unknown' : 'pass');
+}
+
 function assertXmlResult(report, { name, profile }) {
     if (supportedProfiles.has(profile)) {
         assertBothReleases(report, profile);
@@ -47,6 +70,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
         await t.test(sample.name, async () => {
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes, { release: 'both' });
             assertXmlResult(xmlReport, sample);
+            if (!isOldXRechnung(sample.name)) assertHybrid(pdfReport, sample);
             for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']) {
                 assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'pass', id);
             }

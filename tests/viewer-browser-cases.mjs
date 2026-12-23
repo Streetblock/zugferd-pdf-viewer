@@ -17,7 +17,7 @@ export async function assertCleared(page, state) {
         const get = id => document.getElementById(id);
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
-            '[id^="val-"], #validation-summary, #validation-releases, #validation-hash, #validation-counts, #validation-checks, #validation-issues');
+            '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues');
         return {
             invoice: visible('invoice-view'), loading: visible('loader'), drop: visible('drop-zone'),
             error: visible('error-box') && !!get('error-text').textContent,
@@ -136,6 +136,33 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-CO-25/);
     await show(xrechnung, 'xrechnung.xml', 'pass', []);
     console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');
+}
+
+export async function testHybridApplication(page, pdf, hash) {
+    await (await page.$('#file-input')).uploadFile(pdf);
+    const read = async statuses => {
+        await page.waitForFunction(([hash, expected]) => {
+            const shown = [...document.querySelectorAll('#validation-hybrid span')].map(e => e.dataset.status);
+            return shown.join() === expected.join() && document.querySelector('#validation-hash').textContent.includes(hash)
+                && !document.querySelector('#download-report').disabled;
+        }, {}, [hash, statuses]);
+        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        const { hybrid } = report.pdfValidation;
+        assert.equal(hybrid.domesticDE, false);
+        assert.equal(hybrid.sellerCountry, 'AT');
+        assert.equal(hybrid.buyerCountry, 'DE');
+        assert.equal(report.pdfValidation.xmlSha256, report.xmlSha256);
+        return hybrid;
+    };
+    assert.equal((await read(['unknown', 'unknown'])).application, null);
+    await page.click('#german-application');
+    const explicit = await read(['warning', 'fail']);
+    assert.equal(explicit.application, 'DE');
+    assert.equal(explicit.applicationSource, 'user');
+    assert.ok(explicit.versions['2.6.0'].rules.every(rule => !rule.exception));
+    await page.click('#german-application');
+    assert.equal((await read(['unknown', 'unknown'])).application, null);
+    console.log('PASS cross-border relationship, explicit German application and reset.');
 }
 
 export async function testInvoiceDisplay(page, xml) {

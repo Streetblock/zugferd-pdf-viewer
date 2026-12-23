@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, readViewerDownload, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerDownload, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
@@ -144,6 +144,7 @@ const cases = [
     ['missing-af.pdf', makePdf(xml, { missingAF: true }), 'fail', 'fail', 'pass', '6.8-4'],
     ['wrong-xmp.pdf', makePdf(xml, { xmp: xmpFor('EXTENDED') }), 'fail', 'pass', 'fail'],
     ['source.pdf', makePdf(xml, { relationship: 'Source' }), 'unknown', 'unknown', 'pass'],
+    ['xmp-name.pdf', makePdf(xml, { xmp: xmpFor().replace('factur-x.xml', 'other.xml') }), 'unknown', 'pass', 'unknown'],
     ['trailing-data.pdf', Buffer.concat([makePdf(xml), Buffer.from('trailing data')]), 'fail', 'pass', 'pass', '6.1.3-3'],
     ['bad-xref-eol.pdf', invalidXrefEol, 'fail', 'pass', 'pass', '6.1.4-2'],
     ['document-objects.pdf', makePdfaDocumentFixture(xml), 'unknown', 'pass', 'pass'],
@@ -289,6 +290,9 @@ try {
     await testSelectionChanges(page, xml);
     await testReleaseComparison(page, xml, await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8'));
     await testInvoiceDisplay(page, xml);
+    const foreign = new URL('cross-border.pdf', artifactDir);
+    await writeFile(foreign, makePdf(xml.replace('<ram:CountryID>DE', '<ram:CountryID>AT'), { relationship: 'Data' }));
+    await testHybridApplication(page, fileURLToPath(foreign), await sha256(await readFile(foreign)));
     for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
         const file = new URL(name, artifactDir); await writeFile(file, bytes);
         await (await page.$('#file-input')).uploadFile(fileURLToPath(file));
@@ -308,6 +312,17 @@ try {
             assert.equal(await page.$eval('#open-pdf', link => link.hidden && !link.hasAttribute('href')), true);
         }
         const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        const badges = await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status));
+        if (name === 'good.pdf') assert.deepEqual(badges, ['pass', 'pass']);
+        if (name === 'source.pdf') {
+            assert.deepEqual(badges, ['warning', 'fail']);
+            assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-HYBRID-11/);
+        }
+        if (name === 'xmp-name.pdf') {
+            assert.deepEqual(badges, ['fail', 'warning']);
+            assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-HYBRID-14 .*BR-FX-DE-03/);
+        }
+        if (name === 'invoice.xml') assert.deepEqual(badges, []);
         assert.equal(report.sourceSha256, hash, name);
         assert.equal(report.xmlValidation.status, 'valid', name);
         for (const release of ['2.5.2', '2.6.0']) {

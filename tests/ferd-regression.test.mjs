@@ -40,6 +40,21 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             assertBothReleases(xmlReport, profile);
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
+            const invoice = pdfReport.files.find(file => file.embeddedFiles.some(stream => stream.sha256 === pdfReport.xmlSha256));
+            assert.equal(invoice.filename.value, 'factur-x.xml');
+            assert.equal(invoice.relationship.value, 'Data');
+            assert.equal(pdfReport.metadata.DocumentFileName, 'factur-x.xml');
+            const { sellerCountry, buyerCountry, versions } = pdfReport.hybrid;
+            assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
+            assert.equal(buyerCountry, name.includes('/X15_01_') ? 'AT' : 'DE');
+            // 54 domestic invoices use /Data. The three cross-border cases lack
+            // evidence for selecting the national application rules.
+            const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
+            for (const [release, domesticStatus] of [['2.5.2', 'warning'], ['2.6.0', 'fail']]) {
+                const { rules } = versions[release];
+                assert.equal(rules.find(r => r.id === 'BR-HYBRID-11')?.status, domestic ? domesticStatus : 'unknown', release);
+                assert.equal(rules.find(r => r.id === 'BR-HYBRID-14')?.status, 'pass', release);
+            }
             assert.equal(pdfReport.pdfA.profile, '3u');
             assert.equal(pdfReport.pdfA.status, 'partial');
             const repertoire = pdfReport.pdfA.rules.find(rule => rule.id === 'PDF-FONT-REPERTOIRE');

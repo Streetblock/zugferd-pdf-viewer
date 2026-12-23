@@ -70,7 +70,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         bindEvents() {
             document.getElementById('new-file').addEventListener('click', () => this.fileInput.click());
-            document.getElementById('b2g-context').addEventListener('change', () => {
+            for (const id of ['b2g-context', 'german-application']) document.getElementById(id).addEventListener('change', () => {
                 if (this.currentFile) this.handleFiles([this.currentFile]);
             });
             document.getElementById('download-report').addEventListener('click', () => {
@@ -125,7 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
-            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
+            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-hybrid, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
                 field.replaceChildren();
             }
             document.getElementById('download-report').disabled = true;
@@ -318,7 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '';
             const checks = document.getElementById('validation-checks');
             checks.replaceChildren();
-            const labels = { pass: 'Bestanden', fail: 'Fehler', unknown: 'Offen', info: 'Hinweis' };
+            const labels = { pass: 'Bestanden', fail: 'Fehler', unknown: 'Offen', info: 'Hinweis', warning: 'Warnung' };
             const releases = document.getElementById('validation-releases');
             releases.replaceChildren();
             for (const { release, status, warnings } of result.xmlReleases || []) {
@@ -327,6 +327,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 badge.textContent = `XML ZUGFeRD ${release} · ${labels[status]}`
                     + (warnings ? ` · ${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '');
                 releases.append(badge);
+            }
+            const hybrid = document.getElementById('validation-hybrid');
+            hybrid.replaceChildren();
+            for (const { release, status } of Object.values(result.pdfValidation?.hybrid?.versions || {})) {
+                const badge = document.createElement('span');
+                badge.dataset.status = status;
+                badge.textContent = `Dateiname und Beziehung ${release} · ${labels[status]}`;
+                hybrid.append(badge);
             }
             for (const check of result.checks) {
                 const row = document.createElement('div');
@@ -341,7 +349,8 @@ document.addEventListener("DOMContentLoaded", () => {
             for (const issue of result.issues) {
                 const line = document.createElement('p'); line.className = 'validation-issue';
                 const version = issue.release ? `ZUGFeRD ${issue.release} · ` : '';
-                line.textContent = `${version}${issue.severity.toUpperCase()} ${issue.rule} ${issue.location || ''}\n${issue.message}`;
+                const exception = issue.exception ? ` · ${issue.exception} (DE/DE)` : '';
+                line.textContent = `${version}${issue.severity.toUpperCase()} ${issue.rule}${exception} ${issue.location || ''}\n${issue.message}`;
                 issues.append(line);
             }
             if (!result.issues.length) issues.textContent = 'Keine Detailmeldungen vorhanden. Offene Prüfungen oben beachten.';
@@ -371,7 +380,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 const V = window.InvoiceValidation;
                 const originalBytes = new Uint8Array(await file.arrayBuffer());
                 if (selection !== this.selectionId) return;
-                const xmlData = isPdf ? await new PDFAttachmentExtractor().extractXML(originalBytes)
+                const germanApplication = document.getElementById('german-application').checked;
+                const xmlData = isPdf ? await new PDFAttachmentExtractor().extractXML(originalBytes, { germanApplication })
                     : { filename: file.name, bytes: originalBytes, content: V.decode(originalBytes) };
                 if (selection !== this.selectionId) return;
                 const context = { isPdf, b2g: document.getElementById('b2g-context').checked };
