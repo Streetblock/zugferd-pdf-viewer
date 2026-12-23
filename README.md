@@ -397,7 +397,7 @@ alle Fehler-IDs und die vorgegebenen Einzelbefunde auf denselben Dateibytes.
 Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
 
-Die sieben Vergleichsreihen umfassen 720 Fälle. Einige PDFs kommen in
+Die sieben Vergleichsreihen umfassen 739 Fälle. Einige PDFs kommen in
 mehreren Reihen vor. Alle Reihen erfassen je Datei unter `browser.openFontRules`
 sämtliche Schriftregeln (`6.2.11.*`, `PDF-FONT-FLAGS`,
 `PDF-FONT-FLAGS-RESERVED` und `PDF-FONT-REPERTOIRE`) mit Status `unknown`, einschließlich
@@ -638,8 +638,8 @@ gibt es im Referenzbericht keine eigene Regel.
 
 ### Gegenproben zum Zeichenvorrat
 
-`node tools/prepare-pdfa-3u-reference.mjs` erzeugt 15 weitere PDFs mit
-Type 1, Type 1C, OpenType-CFF und TrueType. Die [Testreihe](tests/fixtures/pdfa-repertoire.json)
+`node tools/prepare-pdfa-3u-reference.mjs` erzeugt 15 PDFs mit einfachen
+Schriften und 19 mit CIDFontType2. Die [Testreihe](tests/fixtures/pdfa-repertoire.json)
 enthält Paare mit identischem Text und Schriftprogramm, bei denen nur
 `/Flags` wechselt. Andere Paare unterscheiden sich in unbenutzten Glyphen.
 
@@ -649,11 +649,18 @@ npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-repertoire.json \
   > .test-artifacts/pdfa-repertoire-comparison.json
 ```
 
-veraPDF 1.30.2 akzeptiert alle 15 PDFs. Die zusätzliche Prüfung
-`PDF-FONT-REPERTOIRE` bestätigt sieben Kennzeichnungen und beanstandet
-sechs. Zwei TrueType-Fälle bleiben wegen fehlender oder widersprüchlicher
-Namensangaben offen. Bei den vier CFF-Proben bleiben unabhängig davon
-die Glyphenabdeckung und die Verwendung von `.notdef` offen.
+veraPDF 1.30.2 akzeptiert alle 34 PDFs. Das verwendete Profil hat keine
+eigene Regel für den Abgleich von Kennzeichnung und Zeichenvorrat.
+
+| `PDF-FONT-REPERTOIRE` | Bestätigt | Widerspruch | Offen |
+| --- | ---: | ---: | ---: |
+| Type 1, Type 1C, OpenType-CFF und einfaches TrueType | 7 | 6 | 2 |
+| CIDFontType2 ohne Glyphennamen und ohne `cmap` | 4 | 7 | 8 |
+
+Die CID-Proben prüfen vier Adobe-Zeichensammlungen, unbenutzte Zeichen,
+Supplementgrenzen und die optionale `CIDSet`-Bitmaske. Bei den vier
+CFF-Proben bleiben unabhängig davon die Glyphenabdeckung und die
+Verwendung von `.notdef` offen.
 
 ### Build und Standardtests
 
@@ -1013,7 +1020,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/35e89de51e1af9589dbd814df7e9a89bdfc3abe7)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -1223,7 +1230,7 @@ Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/35e89de51e1af9589dbd814df7e9a89bdfc3abe7#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -1256,14 +1263,17 @@ untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
 können die Glyphenfrage klären. Die für `/Differences` benötigte
 Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
 
-Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/35e89de51e1af9589dbd814df7e9a89bdfc3abe7#font-descriptor-flags-api-v1)
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#font-descriptor-flags-api-v1)
 prüft für `PDF-FONT-FLAGS`, ob in einem Schriftdeskriptor genau eines der
 Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Unabhängig davon prüft
 `PDF-FONT-FLAGS-RESERVED`, ob die Bits 5, 8–16 und 20–32 null sind.
 Beide Regeln gelten auch für CID-Schriften und unbenutzte Ressourcen.
 `PDF-FONT-REPERTOIRE` vergleicht zusätzlich die Kennzeichnung einfacher
 Schriften mit sämtlichen belegten Glyphennamen des eingebetteten Programms.
-Bei CID-Schriften bleibt diese dritte Prüfung offen.
+Bei CIDFontType2 genügt ein [nachgewiesenes Schriftzeichen außerhalb
+des Adobe-Lateinzeichensatzes](docs/zugferd-vollpruefung.md#cid-schriften-ohne-glyphennamen),
+um `Symbolic` zu bestätigen oder `Nonsymbolic` zu widerlegen. Bei
+`Adobe-Identity` bleibt die Bedeutung der Kennungen offen.
 Der Worker erfasst die Deskriptoren
 beim Durchlaufen der PDF-Objekte. Eine unvollständige Prüfung bleibt offen,
 sofern kein Verstoß nachgewiesen ist.
@@ -1312,7 +1322,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/35e89de51e1af9589dbd814df7e9a89bdfc3abe7#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.

@@ -44,7 +44,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             assert.equal(pdfReport.pdfA.status, 'partial');
             const repertoire = pdfReport.pdfA.rules.find(rule => rule.id === 'PDF-FONT-REPERTOIRE');
             assert.equal(repertoire.status, 'unknown');
-            assert.match(repertoire.evidence, /CID-based/);
+            assert.match(repertoire.evidence, /Adobe-Identity.*CID-based/);
             for (const id of [
                 '6.1.6-1', '6.1.6-2',
                 '6.1.7.1-1', '6.1.7.1-2', '6.1.7.1-3', '6.1.7.2-1',

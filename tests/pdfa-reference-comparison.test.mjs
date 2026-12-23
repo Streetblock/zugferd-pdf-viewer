@@ -183,11 +183,14 @@ test('only the embedded program and its declared class determine the repertoire 
     const fixtures = makePdfaRepertoireCases(xml);
     const summary = await checkTrueTypeProbes(manifest, fixtures);
     assert.equal(manifest.suite, 'pdfa-repertoire');
-    assert.equal(summary.referenceCompliant.cases, 15);
-    assert.equal(summary.browserPartial.cases, 9);
-    assert.deepEqual(summary.all.byRule, { [repertoire]: 2, [glyph]: 4, [notdef]: 4 });
-    assert.equal(summary.differentFailureLists, 6);
+    assert.equal(summary.referenceCompliant.cases, 34);
+    assert.equal(summary.browserPartial.cases, 21);
+    assert.deepEqual(summary.all.byRule, { [repertoire]: 10, [glyph]: 4, [notdef]: 4 });
+    assert.equal(summary.differentFailureLists, 13);
     assert.deepEqual(summary.differentDecisions.sort(), [
+        'cid-cns1-nonsymbolic.pdf', 'cid-gb1-nonsymbolic.pdf', 'cid-japan1-cidset.pdf',
+        'cid-japan1-nonsymbolic.pdf', 'cid-japan1-supplement-1.pdf', 'cid-japan1-unused.pdf',
+        'cid-korea1-nonsymbolic.pdf',
         'truetype-latin-symbolic.pdf', 'truetype-unused-alpha.pdf', 'type1-latin-symbolic.pdf',
         'type1-unused-omega.pdf', 'type1-unused-uni0041.pdf', 'type1c-unused-private.pdf',
     ]);
@@ -212,6 +215,40 @@ test('only the embedded program and its declared class determine the repertoire 
     const altered = structuredClone(manifest);
     altered.cases[0].sha256 = '0'.repeat(64);
     assert.throws(() => checkFailureExpectations(altered.cases[2], altered), /complete pinned/);
+});
+
+test('CID evidence comes from the descendant, the map and an original nameless outline', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const cases = makePdfaRepertoireCases(xml).filter(row => row.file.startsWith('cid-'));
+    const bodies = new Map(cases.map(({ file, bytes }) => [file, probeBody(bytes)]));
+    const program = probeStream(bodies.get('cid-japan1-symbolic.pdf'), 13);
+    assert.equal(probeTable(program, 'post').readUInt32BE(), 0x30000);
+    assert.equal(program.subarray(12, 12 + program.readUInt16BE(4) * 16).includes('cmap'), false);
+    const loca = probeTable(program, 'loca');
+    assert.ok(loca.readUInt16BE(2) < loca.readUInt16BE(4));
+    assert.equal(loca.readUInt16BE(4), loca.readUInt16BE(6));
+    for (const [ordering, cid] of [['Japan1', 1125], ['GB1', 940], ['CNS1', 595], ['Korea1', 3436]]) {
+        const base = 'cid-' + ordering.toLowerCase();
+        const symbolic = bodies.get(base + '-symbolic.pdf');
+        assert.equal(bodies.get(base + '-nonsymbolic.pdf'), symbolic.replace('/Flags 4 ', '/Flags 32 '));
+        for (const suffix of ['symbolic', 'nonsymbolic']) {
+            const { bytes } = cases.find(row => row.file === base + '-' + suffix + '.pdf');
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            const finding = report.rules.find(rule => rule.id === repertoire);
+            assert.ok(finding.evidence.includes(`Adobe-${ordering}-0 CID ${cid} maps to embedded GID 1`));
+            assert.match(finding.location, /DescendantFonts\[0\]\/FontDescriptor\/Flags$/);
+        }
+    }
+    for (const body of bodies.values()) assert.deepEqual(probeStream(body, 13), program);
+    const usedSpace = bodies.get('cid-japan1-unused.pdf');
+    assert.match(probeStream(usedSpace, 8).toString(), /<0001> Tj/);
+    assert.doesNotMatch(probeStream(usedSpace, 15).toString(), /<0465>/i);
+    assert.equal(probeStream(usedSpace, 12).readUInt16BE(2 * 1125), 1);
+    const included = probeStream(bodies.get('cid-japan1-cidset.pdf'), 17);
+    assert.equal(included[1125 >> 3], 0x04);
+    assert.equal(probeStream(bodies.get('cid-japan1-cidset-conflict.pdf'), 17).length, 1);
+    const before = bodies.get('cid-japan1-supplement-0.pdf');
+    assert.equal(bodies.get('cid-japan1-supplement-1.pdf'), before.replace('/Supplement 0', '/Supplement 1'));
 });
 
 test('the original nine additional rejections have independent font evidence', async () => {

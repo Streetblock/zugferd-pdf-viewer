@@ -788,18 +788,58 @@ lassen den Befund offen. Ein Microsoft-Symbolpräfix wie `F0` sagt für sich
 nichts über die Glyphennamen aus. Bei fehlendem Schriftprogramm greift
 die eigenständige Einbettungsprüfung.
 
-Bei CID-Schriften erfolgt die Auswahl über Kennungen. Die Prüfung bleibt
-hier offen. Alle 118 FeRD-Originale der beiden Testarchive verwenden
-CIDFontType2 mit namenlosem `post`-Format 3. Eine vollständige Liste
-der Standardnamen lässt sich daraus nicht ableiten.
-
 Im Hauptvergleich haben elf als `Symbolic` markierte TrueType-Programme
 nur `.notdef`, `A` und `space`. Drei als `Nonsymbolic` markierte Type-1-
 oder CFF-Programme enthalten `PrivateGlyph`. Neun dieser 14 Dateien
 lehnt nur der Viewer ab. Bei den übrigen fünf erkennen beide Prüfer
-zusätzlich einen Unicode-Fehler. Die [15 separaten
+zusätzlich einen Unicode-Fehler. Die [34 separaten
 Gegenproben](../README.md#gegenproben-zum-zeichenvorrat) testen beide
 Richtungen und die Grenze zwischen gesichertem und offenem Befund.
+
+#### CID-Schriften ohne Glyphennamen
+
+Nach [ISO 32000-1, 9.8.2 und Tabelle 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=292)
+genügt ein einziges eingebettetes Zeichen außerhalb des lateinischen
+Zeichensatzes aus D.2 für `Symbolic`. Dasselbe Zeichen widerlegt
+`Nonsymbolic`. Eine Teilmenge ausschließlich lateinischer CIDs kann
+die zusätzlich geforderten Standardnamen nicht belegen.
+
+1. Der Worker liest `Registry`, `Ordering` und `Supplement` aus dem
+   CIDFont. `Identity-H` und `Identity-V` ordnen Textcodes direkt CIDs zu.
+   Die Bedeutung einer CID ergibt sich erst aus der Zeichensammlung.
+2. Der Validator berücksichtigt die von Adobe dokumentierten Bereiche für
+   [Japan1-Kanji](https://github.com/adobe-type-tools/Adobe-Japan1#kanji-glyphs),
+   [GB1-Hanzi](https://github.com/adobe-type-tools/Adobe-GB1#hanzi-glyphs),
+   [CNS1-Hanzi](https://github.com/adobe-type-tools/Adobe-CNS1#hanzi-glyphs)
+   und [Korea1-Hanja](https://ccjktype.fonts.adobe.com/2012/01/afdko-features-tips-tricks-part-2.html).
+   Beispielsweise gehört CID 1125 schon zu Japan1-0, CID 8284 erst zu Japan1-1.
+3. Für eingebettete CIDFontType2-Schriften verlangt
+   [9.7.4.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=278)
+   eine ausdrückliche `CIDToGIDMap`. Die Prüfung folgt dem Big-Endian-
+   Eintrag oder `/Identity` bis zum ursprünglichen Glyphenindex. Ist ein
+   [`CIDSet` (Tabelle 124)](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=293)
+   vorhanden, muss die zugehörige Stelle gesetzt sein.
+4. Eine eindeutige GID größer als null muss im eingebetteten TrueType-Programm
+   auf eine lesbare einfache Kontur verweisen. Die Prüfung wertet dazu
+   `maxp`, `head`, `loca` und `glyf` aus. Sie prüft auch unbenutzte CIDs.
+   Der Bericht nennt Sammlung, CID und GID. Die Zeichengestalt selbst wird
+   dabei nicht visuell erkannt.
+
+Geteilte Glyphenindizes, leere oder zusammengesetzte Konturen und
+CIDFontType0 liefern derzeit keinen solchen Nachweis. Ohne weiteren
+Beleg bleibt die Regel offen. `ToUnicode` dient der
+[Textextraktion](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=301).
+Die native TrueType-`cmap` ist gemäß [9.9](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=299)
+für eingebettete CIDFonts ausgeschlossen. Die Repertoireprüfung verwendet
+sie daher nicht und prüft ihr Vorhandensein auch nicht gesondert.
+
+Alle 385 CIDFontType2-Schriften in den 118 FeRD-Originalen der beiden
+Testarchive verwenden `Adobe-Identity-0` und das namenlose `post`-Format 3.
+Damit bleibt die Kennzeichnung in allen 118 PDFs offen. Ein Beispiel für
+die Mehrdeutigkeit liefert `BASIC_Einfach_fx.pdf` aus dem 2.6.0-Archiv.
+Im eingebetteten Calibri-Bold verweist die native `cmap` für U+002D,
+U+00AD und U+2010 auf dieselbe GID 882. `ToUnicode` liefert dafür
+lediglich den Bindestrich U+002D.
 
 #### .notdef bei TrueType
 

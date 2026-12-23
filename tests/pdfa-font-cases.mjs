@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
-import { makeNativeOpenTypeCff, makeNativeType1, makeNativeType1C, withTrueTypeCmaps } from './pdfa-native-font-fixtures.mjs';
+import {
+    makeNamelessCidTrueType, makeNativeOpenTypeCff, makeNativeType1, makeNativeType1C, withTrueTypeCmaps,
+} from './pdfa-native-font-fixtures.mjs';
 
 // Original test font drawn for this suite with FontTools FontBuilder.
 // 1000 UPEM, glyph order [.notdef, A, space]. Glyph 0 is a box, glyph 1
@@ -51,7 +53,7 @@ end`;
 
 function addCidFont(entries, {
     mappedGlyph, mappedCidGlyphs, compressed, unicodeMappings, unicodeCMap, unicodeDictionary, unicodeExtraObjects,
-    cidEncoding, cidSystemInfo,
+    cidEncoding, cidSystemInfo, cidFlags, cidProgram, cidSet,
 }) {
     const mappings = unicodeMappings === undefined
         ? [['0001', mappedGlyph === 2 ? '0020' : '0041'], ['0002', '0020'], ['0003', '0042']]
@@ -63,14 +65,20 @@ function addCidFont(entries, {
     entries.set(9, `<< /Type /Font /Subtype /Type0 /BaseFont /PdfaTest /Encoding ${cidEncoding} /DescendantFonts [10 0 R]${toUnicode} >>`);
     entries.set(10, '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /PdfaTest '
         + `${cidSystemInfo} /FontDescriptor 11 0 R /DW 600 /CIDToGIDMap ${glyphMap ? '12 0 R' : '/Identity'} >>`);
-    entries.set(11, '<< /Type /FontDescriptor /FontName /PdfaTest /Flags 4 /FontBBox [0 0 520 700] '
-        + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 13 0 R >>');
+    entries.set(11, `<< /Type /FontDescriptor /FontName /PdfaTest /Flags ${cidFlags} /FontBBox [0 0 520 700] `
+        + '/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 13 0 R'
+        + (cidSet ? ' /CIDSet 17 0 R' : '') + ' >>');
+    if (cidSet) {
+        const bits = Buffer.alloc((Math.max(...cidSet) >> 3) + 1);
+        for (const cid of cidSet) bits[cid >> 3] |= 0x80 >> (cid & 7);
+        entries.set(17, stream(bits, '', compressed));
+    }
     if (glyphMap) {
         const mapping = Buffer.alloc((Math.max(...glyphMap.map(([cid]) => cid)) + 1) * 2);
         for (const [cid, glyph] of glyphMap) mapping.writeUInt16BE(glyph, cid * 2);
         entries.set(12, stream(mapping, '', compressed));
     }
-    entries.set(13, stream(trueType, '/Length1 ' + trueType.length, compressed));
+    entries.set(13, stream(cidProgram, '/Length1 ' + cidProgram.length, compressed));
     if (map !== null) entries.set(15, stream(map, unicodeDictionary, compressed));
     for (const [number, object] of unicodeExtraObjects) entries.set(number, object);
 }
@@ -102,6 +110,9 @@ export function makePdfaFontFixture(xml, {
     cidEncodingDictionary = '',
     cidSystemInfo = adobeCidSystemInfo(),
     cidEncodingSystemInfo = adobeCidSystemInfo(),
+    cidFlags = 4,
+    cidProgram = trueType,
+    cidSet,
     simpleEncoding = '/WinAnsiEncoding',
     simpleCode = 65,
     simpleFlags = 32,
@@ -135,7 +146,7 @@ export function makePdfaFontFixture(xml, {
     if (font === 'cid') {
         addCidFont(entries, {
             mappedGlyph, mappedCidGlyphs, compressed, unicodeMappings, unicodeCMap, unicodeDictionary,
-            unicodeExtraObjects, cidEncoding, cidSystemInfo,
+            unicodeExtraObjects, cidEncoding, cidSystemInfo, cidFlags, cidProgram, cidSet,
         });
         if (cidEncodingCMap) {
             entries.set(16, stream(cidEncodingCMap, '/Type /CMap /CMapName /PdfaEncoding '
@@ -1602,5 +1613,46 @@ export function makePdfaRepertoireCases(xml) {
     add('truetype-latin-symbolic', 'fail', 4, ttf('A', null, true));
     add('truetype-no-post-names', 'unknown', 32, ttf(null, 65), win);
     add('truetype-conflicting-post-cmap', 'unknown', 32, ttf('A', 0x0391), winSpace);
+
+    const cidProgram = makeNamelessCidTrueType(trueType);
+    function addCid(file, status, {
+        ordering = 'Japan1', supplement = 0, cid = 1125, unicode = '4E9C', cidFlags = 32,
+        mappedCidGlyphs = [[cid, 1]], cidSet,
+    } = {}) {
+        const bytes = makePdfaFontFixture(xml, {
+            font: 'cid', conformance: 'U', compressed: true,
+            cidProgram, cidFlags, cid, mappedCidGlyphs, cidSet,
+            cidSystemInfo: adobeCidSystemInfo(ordering, supplement),
+            unicodeMappings: [[cid.toString(16).padStart(4, '0'), unicode]],
+        });
+        cases.push({ file: 'cid-' + file + '.pdf', bytes, status });
+    }
+
+    // Adobe cmap-resources, cid2code.txt for each collection. Each of these
+    // ideographs is available in supplement 0. Only /Flags changes per pair.
+    for (const [ordering, cid, unicode] of [
+        ['Japan1', 1125, '4E9C'], ['GB1', 940, '554A'], ['CNS1', 595, '4E00'], ['Korea1', 3436, '4F3D'],
+    ]) {
+        const options = { ordering, cid, unicode };
+        addCid(ordering.toLowerCase() + '-symbolic', 'pass', { ...options, cidFlags: 4 });
+        addCid(ordering.toLowerCase() + '-nonsymbolic', 'fail', options);
+    }
+    // Only the space is used and has a ToUnicode entry. The unused ideograph
+    // maps to the nonempty GID 1, independently of the page's text.
+    const unused = { cid: 1, unicode: '0020', mappedCidGlyphs: [[1, 2], [1125, 1]] };
+    addCid('japan1-unused', 'fail', unused);
+    addCid('japan1-cidset', 'fail', { ...unused, cidSet: [0, 1, 1125] });
+    addCid('japan1-cidset-conflict', 'unknown', { ...unused, cidSet: [0, 1] });
+    const next = { ...unused, mappedCidGlyphs: [[1, 2], [8284, 1]] };
+    addCid('japan1-supplement-0', 'unknown', next);
+    addCid('japan1-supplement-1', 'fail', { ...next, supplement: 1 });
+
+    addCid('identity-collection', 'unknown', { ordering: 'Identity' });
+    addCid('japan1-identity-map', 'unknown', { cid: 1, unicode: '0020', mappedCidGlyphs: null });
+    const latinCid = { cid: 34, unicode: '0041' };
+    addCid('japan1-latin', 'unknown', latinCid);
+    for (const [name, gid] of [['notdef', 0], ['empty', 2], ['out-of-range', 3]]) {
+        addCid('japan1-' + name, 'unknown', { ...latinCid, mappedCidGlyphs: [[34, 1], [1125, gid]] });
+    }
     return cases;
 }

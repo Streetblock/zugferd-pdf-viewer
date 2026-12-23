@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.219
- * pdfjsBuild = 345f1b768
+ * pdfjsVersion = 6.4.220
+ * pdfjsBuild = d5765ed14
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67106,48 +67106,6 @@ function readPdfAUnicodeMap(bytes, parent = null, parentName = null) {
   };
 }
 
-;// ./packages/pdfa-validator/cid.js
-
-
-const PREDEFINED = new Map();
-for (const [ordering, supplement, names] of [["GB1", 0, ["GB-EUC-H", "GB-EUC-V", "GBpc-EUC-H", "GBpc-EUC-V"]], ["GB1", 2, ["GBK-EUC-H", "GBK-EUC-V", "GBKp-EUC-H", "GBKp-EUC-V"]], ["GB1", 4, ["GBK2K-H", "GBK2K-V", "UniGB-UCS2-H", "UniGB-UCS2-V", "UniGB-UTF16-H", "UniGB-UTF16-V"]], ["CNS1", 0, ["B5pc-H", "B5pc-V", "ETen-B5-H", "ETen-B5-V", "ETenms-B5-H", "ETenms-B5-V", "CNS-EUC-H", "CNS-EUC-V"]], ["CNS1", 3, ["HKscs-B5-H", "HKscs-B5-V", "UniCNS-UCS2-H", "UniCNS-UCS2-V"]], ["CNS1", 4, ["UniCNS-UTF16-H", "UniCNS-UTF16-V"]], ["Japan1", 1, ["83pv-RKSJ-H", "90pv-RKSJ-H", "Add-RKSJ-H", "Add-RKSJ-V", "EUC-H", "EUC-V", "H", "V"]], ["Japan1", 2, ["90ms-RKSJ-H", "90ms-RKSJ-V", "90msp-RKSJ-H", "90msp-RKSJ-V", "Ext-RKSJ-H", "Ext-RKSJ-V"]], ["Japan1", 4, ["UniJIS-UCS2-H", "UniJIS-UCS2-V", "UniJIS-UCS2-HW-H", "UniJIS-UCS2-HW-V"]], ["Japan1", 5, ["UniJIS-UTF16-H", "UniJIS-UTF16-V"]], ["Korea1", 0, ["KSC-EUC-H", "KSC-EUC-V", "KSCpc-EUC-H"]], ["Korea1", 1, ["KSCms-UHC-H", "KSCms-UHC-V", "KSCms-UHC-HW-H", "KSCms-UHC-HW-V", "UniKS-UCS2-H", "UniKS-UCS2-V"]], ["Korea1", 2, ["UniKS-UTF16-H", "UniKS-UTF16-V"]], ["Identity", 0, ["Identity-H", "Identity-V"]]]) {
-  const system = Object.freeze({
-    registry: "Adobe",
-    ordering,
-    supplement
-  });
-  for (const name of names) {
-    PREDEFINED.set(name, system);
-  }
-}
-function predefinedCidSystem(name) {
-  return PREDEFINED.get(name) ?? null;
-}
-function checkCidSystemInfo(font, encoding) {
-  if (font === null || encoding === null) {
-    return "fail";
-  }
-  for (const system of [font, encoding]) {
-    if (typeof system !== "object" || typeof system.registry !== "string" || typeof system.ordering !== "string") {
-      return "unknown";
-    }
-  }
-  if (font.registry !== encoding.registry || font.ordering !== encoding.ordering) {
-    return "fail";
-  }
-  for (const {
-    supplement
-  } of [font, encoding]) {
-    if (supplement === undefined || supplement === null) {
-      return "fail";
-    }
-    if (!Number.isSafeInteger(supplement) || supplement < 0) {
-      return "unknown";
-    }
-  }
-  return font.supplement <= encoding.supplement ? "pass" : "fail";
-}
-
 ;// ./packages/pdfa-validator/font_flags.js
 
 
@@ -67269,10 +67227,13 @@ function checkFontRepertoire(flags, glyphNames) {
   if (!seen.size || control && !outside) {
     return unknown;
   }
-  const symbolic = pair === SYMBOLIC;
   const evidence = outside ? `/${outside} is outside the Adobe standard Latin names in Annex D.2.` : `All ${seen.size} named glyphs belong to Adobe standard Latin (Annex D.2).`;
+  return repertoireVerdict(flags, !!outside, evidence);
+}
+function repertoireVerdict(flags, outside, evidence) {
+  const symbolic = !!(flags & SYMBOLIC);
   return {
-    status: symbolic === !!outside ? "pass" : "fail",
+    status: symbolic === outside ? "pass" : "fail",
     detail: `/Flags ${flags} declares ${symbolic ? "Symbolic" : "Nonsymbolic"}. ${evidence}`
   };
 }
@@ -67579,6 +67540,63 @@ function readOriginalTrueType(bytes) {
   return {
     tables,
     count
+  };
+}
+function hasSimpleOutline(glyf, start, end) {
+  if (end - start < 14) {
+    return false;
+  }
+  const contours = glyf.getInt16(start);
+  let pos = start + 10;
+  if (contours <= 0 || pos + 2 * contours + 2 > end || glyf.getInt16(start + 2) >= glyf.getInt16(start + 6) || glyf.getInt16(start + 4) >= glyf.getInt16(start + 8)) {
+    return false;
+  }
+  let points = 0,
+    hasContour = false;
+  for (let i = 0; i < contours; i++, pos += 2) {
+    const last = glyf.getUint16(pos);
+    if (last < points) {
+      return false;
+    }
+    hasContour ||= last + 1 - points >= 3;
+    points = last + 1;
+  }
+  pos += 2 + glyf.getUint16(pos);
+  let coordinates = 0;
+  while (points > 0) {
+    if (pos >= end) {
+      return false;
+    }
+    const flag = glyf.getUint8(pos++);
+    if (flag & 0x80 || flag & 8 && pos >= end) {
+      return false;
+    }
+    const run = flag & 8 ? 1 + glyf.getUint8(pos++) : 1;
+    const x = flag & 2 ? 1 : flag & 16 ? 0 : 2;
+    const y = flag & 4 ? 1 : flag & 32 ? 0 : 2;
+    coordinates += run * (x + y);
+    points -= run;
+  }
+  return hasContour && points === 0 && coordinates > 0 && pos + coordinates <= end;
+}
+function readCidOutlines(bytes) {
+  const font = readOriginalTrueType(bytes);
+  if (!font) {
+    return null;
+  }
+  const {
+    tables,
+    count
+  } = font;
+  const loca = tables.get("loca"),
+    glyf = tables.get("glyf");
+  const short = tables.get("head").getInt16(50) === 0;
+  const offset = gid => short ? 2 * loca.getUint16(2 * gid) : loca.getUint32(4 * gid);
+  return {
+    count,
+    hasOutline(gid) {
+      return gid > 0 && gid < count && hasSimpleOutline(glyf, offset(gid), offset(gid + 1));
+    }
   };
 }
 function repertoireCmapsAgree(cmap, names, glyphsUnicode) {
@@ -67906,6 +67924,109 @@ function checkSymbolicTrueTypeCmap(bytes) {
     status: "pass",
     detail: "The symbolic font has one cmap encoding or a Microsoft Symbol (3, 0) record."
   };
+}
+
+;// ./packages/pdfa-validator/cid.js
+
+
+
+
+
+
+
+
+
+const PREDEFINED = new Map();
+for (const [ordering, supplement, names] of [["GB1", 0, ["GB-EUC-H", "GB-EUC-V", "GBpc-EUC-H", "GBpc-EUC-V"]], ["GB1", 2, ["GBK-EUC-H", "GBK-EUC-V", "GBKp-EUC-H", "GBKp-EUC-V"]], ["GB1", 4, ["GBK2K-H", "GBK2K-V", "UniGB-UCS2-H", "UniGB-UCS2-V", "UniGB-UTF16-H", "UniGB-UTF16-V"]], ["CNS1", 0, ["B5pc-H", "B5pc-V", "ETen-B5-H", "ETen-B5-V", "ETenms-B5-H", "ETenms-B5-V", "CNS-EUC-H", "CNS-EUC-V"]], ["CNS1", 3, ["HKscs-B5-H", "HKscs-B5-V", "UniCNS-UCS2-H", "UniCNS-UCS2-V"]], ["CNS1", 4, ["UniCNS-UTF16-H", "UniCNS-UTF16-V"]], ["Japan1", 1, ["83pv-RKSJ-H", "90pv-RKSJ-H", "Add-RKSJ-H", "Add-RKSJ-V", "EUC-H", "EUC-V", "H", "V"]], ["Japan1", 2, ["90ms-RKSJ-H", "90ms-RKSJ-V", "90msp-RKSJ-H", "90msp-RKSJ-V", "Ext-RKSJ-H", "Ext-RKSJ-V"]], ["Japan1", 4, ["UniJIS-UCS2-H", "UniJIS-UCS2-V", "UniJIS-UCS2-HW-H", "UniJIS-UCS2-HW-V"]], ["Japan1", 5, ["UniJIS-UTF16-H", "UniJIS-UTF16-V"]], ["Korea1", 0, ["KSC-EUC-H", "KSC-EUC-V", "KSCpc-EUC-H"]], ["Korea1", 1, ["KSCms-UHC-H", "KSCms-UHC-V", "KSCms-UHC-HW-H", "KSCms-UHC-HW-V", "UniKS-UCS2-H", "UniKS-UCS2-V"]], ["Korea1", 2, ["UniKS-UTF16-H", "UniKS-UTF16-V"]], ["Identity", 0, ["Identity-H", "Identity-V"]]]) {
+  const system = Object.freeze({
+    registry: "Adobe",
+    ordering,
+    supplement
+  });
+  for (const name of names) {
+    PREDEFINED.set(name, system);
+  }
+}
+function predefinedCidSystem(name) {
+  return PREDEFINED.get(name) ?? null;
+}
+function checkCidSystemInfo(font, encoding) {
+  if (font === null || encoding === null) {
+    return "fail";
+  }
+  for (const system of [font, encoding]) {
+    if (typeof system !== "object" || typeof system.registry !== "string" || typeof system.ordering !== "string") {
+      return "unknown";
+    }
+  }
+  if (font.registry !== encoding.registry || font.ordering !== encoding.ordering) {
+    return "fail";
+  }
+  for (const {
+    supplement
+  } of [font, encoding]) {
+    if (supplement === undefined || supplement === null) {
+      return "fail";
+    }
+    if (!Number.isSafeInteger(supplement) || supplement < 0) {
+      return "unknown";
+    }
+  }
+  return font.supplement <= encoding.supplement ? "pass" : "fail";
+}
+const IDEOGRAPHS = new Map([["Japan1", [[0, 656, 656], [0, 1125, 7477], [0, 7633, 7886], [0, 7961, 8004], [0, 8266, 8267], [1, 8284, 8285], [2, 8359, 8717], [4, 13320, 15443], [5, 16779, 20316], [6, 21071, 23057]]], ["GB1", [[0, 940, 7702], [1, 7717, 9896], [2, 10072, 22126], [4, 22428, 29058], [6, 30284, 30571]]], ["CNS1", [[0, 281, 289], [0, 536, 561], [0, 595, 13645], [0, 13999, 14008], [0, 14056, 14062], [1, 14123, 17407], [3, 17608, 18784], [4, 18846, 18964], [5, 18965, 19087], [6, 19088, 19155], [7, 19156, 19178]]], ["Korea1", [[0, 3436, 8055]]]]);
+function supportsCidRepertoire(system) {
+  return system?.registry === "Adobe" && IDEOGRAPHS.has(system.ordering) && Number.isSafeInteger(system.supplement) && system.supplement >= 0;
+}
+function checkCidTrueTypeRepertoire({
+  flags,
+  system,
+  bytes,
+  cidToGid,
+  cidSet = null
+}) {
+  const unknown = {
+    status: "unknown",
+    detail: system?.registry === "Adobe" && system.ordering === "Identity" ? "Adobe-Identity assigns no character meanings to CID-based glyphs. Standard Latin names are unverified." : "CID-based glyph selection does not establish a complete named repertoire."
+  };
+  if (!supportsCidRepertoire(system) || checkFontFlags(flags).status !== "pass" || !(bytes instanceof Uint8Array)) {
+    return unknown;
+  }
+  const identity = cidToGid === "Identity";
+  if (!identity && (!(cidToGid instanceof Uint8Array) || !cidToGid.length || cidToGid.length % 2 !== 0 || cidToGid.length > 131072) || cidSet !== null && (!(cidSet instanceof Uint8Array) || cidSet.length > 8192 || !(cidSet[0] & 0x80))) {
+    return unknown;
+  }
+  const font = readCidOutlines(bytes);
+  if (!font) {
+    return unknown;
+  }
+  const limit = identity ? font.count : cidToGid.length / 2;
+  const gidAt = cid => identity ? cid : cidToGid[2 * cid] << 8 | cidToGid[2 * cid + 1];
+  if (gidAt(0) !== 0) {
+    return unknown;
+  }
+  const uses = new Uint16Array(font.count);
+  if (!identity) {
+    for (let cid = 1; cid < limit; cid++) {
+      const gid = gidAt(cid);
+      if (gid > 0 && gid < font.count) {
+        uses[gid]++;
+      }
+    }
+  }
+  for (const [minimum, first, last] of IDEOGRAPHS.get(system.ordering)) {
+    if (system.supplement < minimum || first >= limit) {
+      break;
+    }
+    for (let cid = first; cid <= last && cid < limit; cid++) {
+      const gid = gidAt(cid);
+      if (!identity && uses[gid] !== 1 || cidSet && !(cidSet[cid >> 3] & 0x80 >> (cid & 7)) || !font.hasOutline(gid)) {
+        continue;
+      }
+      return repertoireVerdict(flags, true, `Adobe-${system.ordering}-${system.supplement} CID ${cid} maps to embedded GID ${gid}, an ideograph outside Adobe standard Latin (Annex D.2).`);
+    }
+  }
+  return unknown;
 }
 
 ;// ./packages/pdfa-validator/type1_geometry.js
@@ -72321,7 +72442,7 @@ class PdfAFontInspection {
               }
               if (programPresent) {
                 status = "pass";
-                if ((info.usesNativeType1 || info.nonSymbolic || info.inspectSimpleGlyphs) && this.usesSupportedFilter(stream)) {
+                if ((info.usesNativeType1 || info.nonSymbolic || info.inspectSimpleGlyphs || info.inspectRepertoire) && this.usesSupportedFilter(stream)) {
                   const format = key === "FontFile" ? "Type1" : this.field(stream.dict, "Subtype")?.name;
                   source = {
                     bytes,
@@ -72381,7 +72502,7 @@ class PdfAFontInspection {
       source
     } = await this.embedded({
       target: font,
-      inspectSimpleGlyphs: true
+      inspectRepertoire: true
     }, budget);
     if (!source) {
       return null;
@@ -72404,6 +72525,42 @@ class PdfAFontInspection {
       return names && [...names];
     }
     return readPdfACffProgram(bytes, format)?.glyphs ?? null;
+  }
+  async cidRepertoire(font, descriptor, flags, budget) {
+    const system = this.cidSystemInfo(font);
+    const input = {
+      flags,
+      system
+    };
+    if (isName(this.field(font, "Subtype"), "CIDFontType2") && supportsCidRepertoire(system)) {
+      const readMapping = async stream => {
+        if (!(stream instanceof BaseStream) || !this.usesSupportedFilter(stream)) {
+          return null;
+        }
+        const bytes = await this.bytes(stream, budget);
+        if (!bytes || bytes.length > budget.parseBytes) {
+          return null;
+        }
+        budget.parseBytes -= bytes.length;
+        return bytes;
+      };
+      const mapping = this.field(font, "CIDToGIDMap");
+      input.cidToGid = isName(mapping, "Identity") ? "Identity" : await readMapping(mapping);
+      const set = this.field(descriptor, "CIDSet");
+      if (!pdfa_font_inspection_absent(set)) {
+        input.cidSet = await readMapping(set);
+      }
+      if (input.cidToGid && (pdfa_font_inspection_absent(set) || input.cidSet)) {
+        const {
+          source
+        } = await this.embedded({
+          target: font,
+          inspectRepertoire: true
+        }, budget);
+        input.bytes = source?.bytes;
+      }
+    }
+    return checkCidTrueTypeRepertoire(input);
   }
   async checkRepertoires({
     descriptors,
@@ -72445,15 +72602,17 @@ class PdfAFontInspection {
         if (!embedded && !type3) {
           continue;
         }
+        let result;
         if (isName(subtype, "CIDFontType0") || isName(subtype, "CIDFontType2")) {
-          this.note(REPERTOIRE, "unknown", location, "CID-based glyph selection does not establish a complete named repertoire.");
-          continue;
+          result = await this.cidRepertoire(font, descriptor, flags, budget);
+        } else {
+          const names = type3 && embedded ? null : await this.repertoire(font, budget);
+          result = checkFontRepertoire(flags, names);
         }
-        const names = type3 && embedded ? null : await this.repertoire(font, budget);
         const {
           status,
           detail
-        } = checkFontRepertoire(flags, names);
+        } = result;
         this.note(REPERTOIRE, status, location, detail);
         if (status === "fail") {
           return;
@@ -84295,7 +84454,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.219";
+    const workerVersion = "6.4.220";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

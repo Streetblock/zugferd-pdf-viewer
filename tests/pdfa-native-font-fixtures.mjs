@@ -23,6 +23,19 @@ function readTables(font) {
     return tables;
 }
 
+function omitGlyphNames(tables) {
+    const header = Buffer.alloc(32);
+    header.writeUInt32BE(0x00030000); // Format 3 omits all glyph names.
+    tables.find(({ tag }) => tag === 'post').bytes = header;
+}
+
+export function makeNamelessCidTrueType(font) {
+    // For embedded CIDFontType2 programs the PDF maps CIDs to GIDs.
+    const tables = readTables(font).filter(({ tag }) => tag !== 'cmap');
+    omitGlyphNames(tables);
+    return sfnt(font.subarray(0, 4), tables);
+}
+
 function makeTrueTypeFormat4(mappings) {
     const segments = [...mappings].sort(([a], [b]) => a - b);
     segments.push([0xffff, 0]);
@@ -88,9 +101,7 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbol
         post.writeUInt16BE(98, 36); // Mac glyph ordering index of Adieresis, GID 1.
     }
     if (postName === null) {
-        const header = Buffer.alloc(32);
-        header.writeUInt32BE(0x00030000); // Format 3 omits all glyph names.
-        tables.find(({ tag }) => tag === 'post').bytes = header;
+        omitGlyphNames(tables);
     } else if (postName) {
         const name = Buffer.from(postName, 'ascii');
         const header = Buffer.alloc(40);

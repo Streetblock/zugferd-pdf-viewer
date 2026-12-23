@@ -1,13 +1,13 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "345f1b768ff8b9a2c13794655fea11af2c4367e5",
+  "commit": "d5765ed14658a314ecd4302916578ac42b59f364",
   "build": "generic-legacy",
   "pdfaValidator": {
     "name": "@streetblock/pdfa-validator",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "apiVersion": 1,
     "repository": "https://github.com/Streetblock/pdfa-validator",
-    "commit": "35e89de51e1af9589dbd814df7e9a89bdfc3abe7",
+    "commit": "ced6c841f1d30b5cdd9074f4c13ebefac44311c7",
     "checks": {
       "type4Calculator": {
         "source": "packages/pdfa-validator/calculator.js",
@@ -15,11 +15,11 @@
       },
       "cidSystem": {
         "source": "packages/pdfa-validator/cid.js",
-        "sha256": "313e0b47dc25c3448b65a2ca79723c0e2139090f66c86562d271f371b2dde9e8"
+        "sha256": "a96aca1e6fd7e468bd5e1b6e1d6417b3645ca4a5c5ed2730d4ec5f434bb8814d"
       },
       "fontFlags": {
         "source": "packages/pdfa-validator/font_flags.js",
-        "sha256": "7a568e98de330907f56c273be2ea8256c81119bb0aa0a7a375adb420315ded9d"
+        "sha256": "91ced123ef12bb3423d6646703c7afdf8683f4d0aa2b707ede5fb6e01dc22fdf"
       },
       "jpxAlpha": {
         "source": "packages/pdfa-validator/jpx.js",
@@ -31,7 +31,7 @@
       },
       "trueType": {
         "source": "packages/pdfa-validator/truetype.js",
-        "sha256": "01e107ade1150f26bdd96c43ad0d0cb81284845c425151e253bf90f351ca8e57"
+        "sha256": "39b1fab9d472aadb2cf63791650997dd2966288824ba32e5c3de3ed388e7f9fe"
       },
       "type1Geometry": {
         "source": "packages/pdfa-validator/type1_geometry.js",
@@ -48,8 +48,8 @@
     }
   },
   "files": {
-    "pdf.mjs": "0003b0098c3470dbdb143f93bb7068e26087449da54a72ae2667986ef40f0903",
-    "pdf.worker.mjs": "b57c499f2b63460d04ebcdf2565e66d743a002ad35107d38c8165f53ba56c371",
+    "pdf.mjs": "077eb2bc08eda4ba933058e076a9339b315d1694a20dd237aca17e4fdaa8b2b5",
+    "pdf.worker.mjs": "46980560cafc6139b917bdf110c77400dc0de992f738caf8614a70c0d1eb03df",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",
