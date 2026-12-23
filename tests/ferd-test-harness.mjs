@@ -152,6 +152,9 @@ export function assertAttachmentRules(report, { name, profile }, { fnfe252 = fal
         } else {
             assert.equal(raw.relationship.value, fnfe252 ? 'Unspecified' : 'Data');
             assert.equal(raw.embeddedFiles[0].subtype.value, file.filename.endsWith('.png') ? 'image/png' : 'application/pdf');
+            const png = file.filename.endsWith('.png');
+            assert.deepEqual(file.formats, [{ key: 'F', format: png ? 'png' : 'pdf', mime: png ? 'image/png' : 'application/pdf',
+                status: png ? 'fail' : 'pass' }]);
         }
     }
     // The two PNGs are separate Filespecs even though their payloads match.
@@ -166,6 +169,16 @@ export function assertAttachmentRules(report, { name, profile }, { fnfe252 = fal
         const statuses = id => rules.filter(r => r.id === id).map(r => r.status);
         assert.deepEqual(statuses('BR-HYBRID-12'), [release === '2.5.2' && applicationXml ? 'fail' : 'pass'], release);
         assert.deepEqual(statuses('BR-HYBRID-16'), release === '2.6.0' ? ['pass'] : [], release);
+        const current = release === '2.6.0';
+        assert.deepEqual(statuses('BR-HYBRID-19'), current ? [images.length ? 'fail' : 'pass'] : [], basename);
+        assert.deepEqual(statuses('BR-HYBRID-20'), current ? ['pass'] : [], basename);
+        assert.deepEqual(statuses('BR-HYBRID-22'), current ? ['pass'] : [], basename);
+        assert.deepEqual(statuses('§ 6.4'), !current && extra.length ? [images.length ? 'unknown' : 'pass'] : [], basename);
+        if (images.length && current) {
+            const issue = report.issues.find(i => i.release === release && i.rule === 'BR-HYBRID-19');
+            assert.equal(issue.severity, 'error');
+            for (const image of images) assert.ok(issue.message.includes('„' + image.filename.value + '“'));
+        }
     }
 }
 

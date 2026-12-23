@@ -143,6 +143,12 @@ const cases = [
     ['catalog-only.pdf', makePdf(xml, { afOnly: true }), 'fail', 'fail', 'pass'],
     ['application-xml.pdf', makePdf(xml, { mime: 'application#2fxml' }), 'unknown', 'unknown', 'pass'],
     ['supplement.pdf', makePdf(xml, { extraMime: 'text#2fplain' }), 'unknown', 'pass', 'pass'],
+    ['png-supplement.pdf', makePdf(xml, { extraMime: 'image#2fpng', extraName: 'angebot.png',
+        extraContent: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') }),
+        'unknown', 'unknown', 'pass'],
+    ['wrong-edi-name.pdf', makePdf(xml, { extraMime: 'text#2fplain', extraName: 'rechnung.txt',
+        extraContent: "UNH+1+INVOIC:D:96A:UN'BGM+380+TEST-2026-001'UNT+3+1'" }), 'fail', 'fail', 'pass'],
+    ['generic-name.pdf', makePdf(xml, { extraMime: 'text#2fplain', extraName: 'file-1.txt' }), 'unknown', 'unknown', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
     ['missing-af.pdf', makePdf(xml, { missingAF: true }), 'fail', 'fail', 'pass', '6.8-4'],
     ['wrong-xmp.pdf', makePdf(xml, { xmp: xmpFor('EXTENDED') }), 'unknown', 'pass', 'unknown'],
@@ -152,7 +158,7 @@ const cases = [
     ['xmp-name.pdf', makePdf(xml, { xmp: xmpFor().replace('factur-x.xml', 'other.xml') }), 'unknown', 'pass', 'unknown'],
     ['trailing-data.pdf', Buffer.concat([makePdf(xml), Buffer.from('trailing data')]), 'fail', 'pass', 'pass', '6.1.3-3'],
     ['bad-xref-eol.pdf', invalidXrefEol, 'fail', 'pass', 'pass', '6.1.4-2'],
-    ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
+    ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'fail', 'pass', '6.8-1'],
     ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
         'fail', 'pass', 'unknown', '6.6.2.3.1-1'],
     ['invoice.xml', new TextEncoder().encode(xml), 'pass', null, null],
@@ -324,6 +330,21 @@ try {
         const report = JSON.parse(await readViewerDownload(page, '#download-report'));
         const badges = await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status));
         if (name === 'good.pdf') assert.deepEqual(badges, ['pass', 'pass']);
+        const supplementIssue = {
+            'png-supplement.pdf': ['19', 'unknown', 'fail', 'angebot.png'],
+            'wrong-edi-name.pdf': ['20', 'fail', 'fail', 'factur-xedifact.edi'],
+            'generic-name.pdf': ['22', 'pass', 'warning', 'file-1.txt'],
+        }[name];
+        if (supplementIssue) {
+            const [number, legacy, modern, detail] = supplementIssue;
+            assert.deepEqual(badges, [legacy, modern]);
+            const id = 'BR-HYBRID-' + number;
+            const issue = report.issues.find(i => i.rule === id && i.release === '2.6.0');
+            assert.equal(issue.severity, modern === 'fail' ? 'error' : 'warning');
+            assert.ok(issue.message.includes(detail));
+            const visible = await page.$eval('#validation-issues', el => el.textContent);
+            assert.ok(visible.includes(id) && visible.includes(detail));
+        }
         if (name === 'catalog-only.pdf' || name === 'application-xml.pdf') {
             const applicable = name === 'catalog-only.pdf' ? ['fail', 'fail'] : ['fail', 'pass'];
             assert.deepEqual(badges, applicable);
@@ -334,6 +355,8 @@ try {
             assert.match(await page.$eval('#validation-checks', el => el.textContent), /Begleitanhang · readme\.txt/);
             const { attachments, versions } = report.pdfValidation.hybrid;
             assert.deepEqual(attachments.files.map(f => f.kind), ['primary', 'supporting']);
+            assert.match(await page.$eval('#validation-checks', el => el.textContent), /TXT · text\/plain · 2\.6\.0 bestanden/);
+            assert.deepEqual(attachments.files[1].formats, [{ key: 'F', format: 'txt', mime: 'text/plain', status: 'pass' }]);
             assert.ok(!versions['2.5.2'].rules.some(r => r.id === 'BR-HYBRID-16'));
             assert.equal(versions['2.6.0'].rules.find(r => r.id === 'BR-HYBRID-16').status, 'pass');
         }

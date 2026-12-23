@@ -10,7 +10,7 @@ im Profil EN16931.
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
 | Erkennung und XML | Der Viewer prüft dieselben XML-Bytes für BASIC, EN16931 und EXTENDED gegen die FeRD-Originalregeln für 2.5.2 und 2.6.0. Er zeigt je Regelstand ein eigenes Ergebnis. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Bei unterschiedlichen Urteilen bleibt die Unterversion offen. Weitere Ausgaben benötigen eigene Regeln. |
-| Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, XML-MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er trennt die primäre CII-Rechnung von Zusatzanlagen. | Weitere Darstellungen, tatsächliche Dateiformate der Anlagen, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen sind nur teilweise geprüft. |
+| Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er unterscheidet die primäre CII-Rechnung, weitere Darstellungen und Begleitdateien anhand ihres Inhalts. | Offen bleiben u. a. mehrdeutige Formate, nationale Zusatzvorgaben außerhalb der deutschen Anwendung, die inhaltliche Zuordnung, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
 
@@ -104,7 +104,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
-| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für `-16` gelten die unten beschriebenen Grenzen. |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16`, `-19`, `-20` und `-22` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für die inhaltliche Übereinstimmung und die Zusatzanlagen gelten die unten beschriebenen Grenzen. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
 
@@ -1052,9 +1052,9 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
   UStG-Pflichtangaben anhand der KoSIT-/FeRD-Zuordnung berücksichtigen.
   Die Vergleichstests prüfen identische Originalbytes im Viewer und
   durch einen separaten Lauf der offiziellen FeRD-Artefakte.
-- Die Formate und MIME-Typen zusätzlicher Dateien sowie die Namen
-  ergänzender Rechnungsdarstellungen nach `BR-HYBRID-19` und `-20`
-  überprüfen. Die Erkennbarkeit der Funktion nach `-22` gesondert bewerten.
+- Für `BR-HYBRID-17` und `-18` die Sichtkontrolle der PDF- und XML-Inhalte
+  unterstützen. Für `-21` klären, wie sich textbasierte Rechnungsdaten
+  von rein gerasterten Rechnungsseiten unterscheiden lassen.
 - Wiederverwendete XML- oder XMP-Kennungen als solche behandeln.
   Der Bericht nennt die geprüfte Ausgabe und das Profil. Eine genaue
   Ausgabe des Eingabedokuments wird nur bei belegbarer Kennung angezeigt.
@@ -1139,6 +1139,68 @@ auf jeweils dasselbe Objekt. In 24 Rechnungen liegen 42 Begleitdateien
 (38 PDF, 4 PNG). Verschiedene Dateiobjekte mit identischem Inhalt bleiben
 getrennt. In der XML enthaltene Binärdaten aus BG-24 zählen unabhängig
 von den Dateianhängen der PDF.
+
+#### Dateiformate und Funktion der Zusatzanlagen
+
+Maßgeblich sind [2.6.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch),
+§ 3 Prinzip 1 (S. 16), § 6.4 (S. 31–32) und Anhang 4.g (S. 112–113).
+`BR-FX-DE-03` ändert die drei Schweregrade auch bei DE/DE nicht.
+[2.5.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+enthält die Vorgaben zu Formaten und Namen in § 6.4 (S. 36–37). Die
+Regeltabelle endet bei `-15`. Entsprechend steht in der älteren Ausgabe
+ein eigener Kapitelbefund ohne die neueren Regelnummern.
+
+- **`BR-HYBRID-19`** verlangt ein zugelassenes Format und einen dazu
+  passenden MIME-Typ. Der Viewer prüft die entpackten Bytes je
+  Dateiverweis, auch bei gleicher Prüfsumme und unterschiedlichen
+  MIME-Angaben. Dateiendungen sind kein Formatnachweis. Die
+  [Formaterkennung](../src/hybrid-formats.mjs) untersucht PDF, GIF,
+  TIFF, JPG, TXT, CSV, XML und JSON. Sie berücksichtigt
+  [registrierte Medientypen](https://www.iana.org/assignments/media-types),
+  [CSV-Felder mit Anführungszeichen](https://www.rfc-editor.org/rfc/rfc4180.html)
+  sowie Semikolon als verbreitete Trennzeichenvariante. Mehrdeutige
+  Textdaten können offen bleiben. EDIFACT ist laut § 6.4 eine Textdatei.
+  Akzeptiert werden `text/plain` und
+  [`application/EDIFACT`](https://www.rfc-editor.org/rfc/rfc1767.html).
+- Die [Tabellenprüfung](../src/hybrid-spreadsheets.mjs) erkennt XLS an
+  Container und Arbeitsmappenstruktur, XLSX und ODS an den zentralen
+  Paketbestandteilen. Ein ZIP-Kopf genügt nicht. Die Prüfung liest
+  höchstens 4.096 ZIP-Einträge und bis zu 1 MiB pro benötigtem XML-Teil.
+  Sie öffnet keine externen Verweise und führt keine Formeln aus.
+  Bei verschlüsselten, beschädigten oder zu großen Strukturen kann
+  das Ergebnis offen bleiben. Die Erkennung bestätigt keine vollständige
+  Dateikonformität. Außerhalb der deutschen Anwendung bleiben zusätzliche
+  nationale Einschränkungen offen.
+- **`BR-HYBRID-20`** verlangt für eine ergänzende UBL-Rechnung oder
+  UBL-Gutschrift `factur-xubl.xml` und für EDIFACT INVOIC
+  `factur-xedifact.edi`. Grundlage sind XML-Wurzel und Namensraum
+  beziehungsweise der Nachrichtentyp im UNH-Segment. Keine dieser
+  Darstellungen darf als primär gekennzeichnet sein. Eine Bestellung,
+  ein Lieferschein oder ein EDIFACT-Beispiel in einem Text reichen
+  als Nachweis einer Rechnungsdarstellung nicht aus.
+- **`BR-HYBRID-22`** ist eine Empfehlung. Der Viewer warnt unter anderem
+  bei kollidierenden Namen oder einer allgemeinen Bezeichnung wie
+  `Anlage_01.txt` ohne aussagekräftige Beschreibung. Eine eindeutige
+  Zuordnung von `/Desc` kann die Funktion erläutern. Weder `/Desc`
+  noch ein eigenes XMP-Feld oder eine bestimmte `/AFRelationship` sind
+  allein wegen dieser Regel vorgeschrieben. Ob der tatsächliche Inhalt
+  zum angegebenen Zweck passt, bleibt der Sichtkontrolle überlassen.
+
+**Befund an den Originalen.** Die 38 PDF-Anlagen haben den passenden
+MIME-Typ. Die beiden Muster `XRECHNUNG_Elektron_fx.pdf` und
+`XR03_01_Elektron_fx.pdf` enthalten jeweils `Aufmass.png` und
+`EN16931_Elektron_Aufmass.png`. Die PNG-Daten stimmen mit `image/png`
+überein. Das Format fehlt in der abschließenden Liste von 2.6.0, daher
+scheitert jeweils `-19`. In 2.5.2 nennt S. 36 PNG und DWG als Beispiele,
+die Liste auf S. 36–37 lässt beide aus. Der Viewer lässt diesen
+Widerspruch offen. Das Ergebnis gilt für die eigenständig in der PDF
+eingebetteten Dateien. Eine Kopie in BG-24 wird gesondert geprüft.
+
+[Gegenproben für die Anhänge](../tests/hybrid-supplements.test.mjs) und
+[Tests der Tabellenformate](../tests/hybrid-spreadsheets.test.mjs)
+ergänzen die Prüfungen der drei Archive. Im JSON-Bericht stehen die
+einzelnen Dateiverweise unter `pdfValidation.hybrid.attachments.files[].formats`
+und die versionsbezogenen Ergebnisse unter `pdfValidation.hybrid.versions`.
 
 #### XMP-Erweiterungsschema und Rechnungsfelder
 

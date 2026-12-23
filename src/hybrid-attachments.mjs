@@ -1,4 +1,6 @@
 import { sha256 } from './pdfa-validation.mjs';
+import { formatEvidence, inspectFormat } from './hybrid-formats.mjs';
+import { checkSupplements } from './hybrid-supplements.mjs';
 
 const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 const RAM = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
@@ -10,6 +12,10 @@ const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(
 function selectionError(message, status = 'fail', cause) {
     const error = new Error(`BR-HYBRID-16 (2.6.0) · ${message}`, { cause });
     return Object.assign(error, { rule: 'BR-HYBRID-16', release: '2.6.0', status });
+}
+
+function wrongPrimary(format) {
+    return selectionError('BR-HYBRID-20 · Eine ' + format + '-Darstellung darf nicht als primäre Rechnungs-XML bezeichnet werden.');
 }
 
 function one(parent, namespace, name) {
@@ -51,7 +57,7 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
     let selected;
     for (const file of evidence.files) {
         const filename = string(file.unicodeFilename) || string(file.filename);
-        const role = { kind: 'supporting' };
+        const role = { kind: 'supporting', formats: [], representations: new Set() };
         roles.set(file.id, role);
         const recognized = namedFiles.has(file.id) || invoiceName(filename) || invoiceName(string(file.filename));
         const xmlName = xmlFiles.has(file.id) || [filename, string(file.filename)].some(name => /\.xml$/i.test(name));
@@ -60,40 +66,49 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
         const streams = new Map();
         for (const entry of file.embeddedFiles) {
             const bytes = entry.stream?.bytes;
-            const xmlType = /(?:\/|\+)xml$/i.test(entry.stream?.subtype?.value ?? '');
+            const xmlType = /(?:\/|\+)xml(?:\s*;|$)/i.test(entry.stream?.subtype?.value ?? '');
             if (!bytes) {
                 if (xmlName || xmlType) throw selectionError('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.', 'unknown');
+                role.formats.push(formatEvidence('unknown', entry));
                 continue;
             }
             if (!hashes.has(bytes)) hashes.set(bytes, await sha256(bytes));
             const hash = hashes.get(bytes);
-            streams.set(hash, { bytes, xmlType: xmlType || streams.get(hash)?.xmlType });
+            if (!streams.has(hash)) streams.set(hash, { bytes, xmlType, refs: [] });
+            const payload = streams.get(hash);
+            payload.xmlType ||= xmlType;
+            payload.refs.push(entry);
         }
         if (recognized || (xmlName && !streams.size)) requireUniqueStream(file, streams.size);
-        for (const [xmlSha256, { bytes, xmlType }] of streams) {
+        for (const [xmlSha256, { bytes, xmlType, refs }] of streams) {
             let content, doc;
             try {
                 content = decodeXml(bytes);
                 doc = parseXml(content);
             } catch (error) {
+                const format = await inspectFormat(bytes, content, parseXml);
+                if (recognized && format === 'invoic') throw wrongPrimary('EDIFACT');
                 if (recognized) throw selectionError(error.message, 'unknown', error);
                 // Unsupported encodings must not make another potential invoice disappear.
                 // Ordinary non-XML attachments (including plain text) are still allowed.
-                if (xmlName || xmlType || possibleInvoice(bytes, content)) {
+                const definiteOther = ['pdf', 'gif', 'tiff', 'jpg', 'png', 'xls', 'xlsx', 'ods', 'invoic', 'edifact', 'json'].includes(format);
+                if ((xmlName || xmlType) && !definiteOther || possibleInvoice(bytes, content)) {
                     throw selectionError('Ein weiterer XML-Anhang ist nicht sicher lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.', 'unknown', error);
                 }
-                // This is a role hint, not an EDIFACT parser or a MIME check.
-                if (filename === 'factur-xedifact.edi' || /(?:^|')\s*UNH\+[^+']+\+INVOIC[:+']/i.test(content || '')) role.kind = 'edifact';
+                role.formats.push(...refs.map(entry => formatEvidence(format, entry)));
+                if (format === 'invoic') role.representations.add('edifact');
                 continue;
             }
             const root = doc.documentElement;
             if (root.localName !== 'CrossIndustryInvoice' || root.namespaceURI !== CII) {
-                if (recognized) throw selectionError('Der als primär bezeichnete Anhang enthält keine CII-Rechnung.');
+                role.formats.push(...refs.map(entry => formatEvidence('xml', entry)));
                 if (['Invoice', 'CreditNote'].includes(root.localName)
                     && root.namespaceURI === `urn:oasis:names:specification:ubl:schema:xsd:${root.localName}-2`) {
-                    role.kind = 'ubl';
+                    if (recognized) throw wrongPrimary('UBL');
+                    role.representations.add('ubl');
                     role.invoiceId = identifier(one(root, CBC, 'ID'));
                 } else if (role.kind === 'supporting') role.kind = 'supporting-xml';
+                if (recognized) throw selectionError('Der als primär bezeichnete Anhang enthält keine CII-Rechnung.');
                 continue;
             }
             requireUniqueStream(file, streams.size);
@@ -102,6 +117,7 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
             role.invoiceId = identifier(one(one(root, CII, 'ExchangedDocument'), RAM, 'ID'));
             selected = { filename, bytes, content, file, doc, xmlSha256 };
         }
+        if (role.representations.size) role.kind = role.representations.has('ubl') ? 'ubl' : 'edifact';
         role.distinctStreams = streams.size;
     }
     if (!selected) throw selectionError('Kein lesbarer Rechnungs-XML-Anhang gefunden. Die PDF-Einbettung konnte nicht geprüft werden.');
@@ -110,15 +126,21 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
 
 // §6.2: bind both catalogue paths to the *same* Filespec. Neither duplicate
 // references to an object nor identical bytes in two objects change its identity.
-export function inspectAttachments(evidence, primary, roles, inspection, xmpFilename, add) {
+export function inspectAttachments(evidence, primary, roles, inspection, xmpFilename, add, descriptions) {
     const af = evidence.associatedFiles ?? [];
     const tree = evidence.nameTreeEntries;
     const files = evidence.files.map(file => {
         const role = roles.get(file.id);
         const names = [string(file.filename), string(file.unicodeFilename)];
         const keys = tree.filter(n => n.fileId === file.id && n.key?.type === 'string').map(n => n.key.value);
+        const filename = names[1] || names[0];
+        // The optional PDF.js name map loses collisions. Only use its /Desc
+        // as a hint for an unambiguous key and matching raw file name.
+        const description = keys.filter(key => tree.filter(n => n.key?.value === key).length === 1)
+            .map(key => descriptions?.get(key)).find(row => row?.rawFilename === filename && row.description)?.description;
         return {
-            id: file.id, filename: names[1] || names[0], kind: role.kind,
+            id: file.id, filename, kind: role.kind,
+            ...(file === primary ? {} : { formats: role.formats, representations: [...role.representations], description }),
             catalogReferences: af.filter(a => a.fileId === file.id).length,
             nameTreeKeys: keys, xmpTarget: !!xmpFilename && names.includes(xmpFilename),
             conflictingNames: !!names[0] && !!names[1] && names[0] !== names[1],
@@ -160,8 +182,9 @@ export function inspectAttachments(evidence, primary, roles, inspection, xmpFile
     const conflicts = [], open = [];
     if (otherTargets.length) conflicts.push('fx:DocumentFileName verweist auf einen weiteren Anhang.');
     if (collision) open.push('Der Namensbaum ordnet die Rechnung nicht eindeutig zu.');
-    if (incomplete || evidence.issues.some(i => !i.path.startsWith('/Metadata')) || !counts
-        || counts.fileSpecifications !== files.length || inspection.checks.some(c => c.status === 'unknown')) {
+    const inventoryIncomplete = incomplete || evidence.issues.some(i => !i.path.startsWith('/Metadata')) || !counts
+        || counts.fileSpecifications !== files.length || inspection.checks.some(c => c.status === 'unknown');
+    if (inventoryIncomplete) {
         open.push('Die erfassten Dateiverweise oder Anhangsdaten sind unvollständig.');
     }
     const primaryNumber = roles.get(primary.id).invoiceId;
@@ -179,12 +202,12 @@ export function inspectAttachments(evidence, primary, roles, inspection, xmpFile
         }
     }
     return {
-        primaryId: primary.id, files, mimeTypes: [...mimeTypes], problems, incomplete,
+        primaryId: primary.id, files, mimeTypes: [...mimeTypes], problems, incomplete, inventoryIncomplete,
         conflicts, open: [...new Set(open)], uninspectedContentPaths: counts?.contentPathsUninspected ?? null,
     };
 }
 
-export function checkAttachments(record, modern, attachments) {
+export function checkAttachments(record, modern, attachments, application) {
     const { problems, incomplete, mimeTypes, conflicts, open } = attachments;
     const errors = [...problems];
     // 2.5.2 §6.2 p.30, 2.6.0 §6.2 p.25 and change log p.56.
@@ -194,6 +217,7 @@ export function checkAttachments(record, modern, attachments) {
     record('12', 'embedding', errors.length ? false : incomplete ? null : true,
         errors.length ? errors.join(' ') : incomplete ? 'Die Dokumentzuordnung ist nicht vollständig prüfbar.'
             : 'Katalog-AF und Namensbaum verweisen auf dieselbe eingebettete Rechnungs-XML mit zulässigem MIME-Typ.');
+    checkSupplements(record, modern, attachments, application);
     if (modern) {
         record('16', 'embedding', conflicts.length ? false : open.length ? null : true,
             conflicts.length || open.length ? [...conflicts, ...open].join(' ')

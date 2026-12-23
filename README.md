@@ -72,6 +72,9 @@ Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
 | `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
 | `BR-HYBRID-15` · Übereinstimmung von Profilcode und Rechnungs-XML | Warnung | Warnung | Warnung |
 | `BR-HYBRID-16` · eindeutige primäre Rechnungsdatei | keine eigene Regel | Fehler | Fehler |
+| `BR-HYBRID-19` · zulässiges Format und passender MIME-Typ jeder Zusatzanlage | § 6.4 | Fehler | Fehler |
+| `BR-HYBRID-20` · ergänzende UBL- und EDIFACT-Darstellungen | § 6.4 | Fehler | Fehler |
+| `BR-HYBRID-22` · erkennbare Funktion der Begleitdateien | keine eigene Regel | Warnung | Warnung |
 
 ¹ Für die Ausnahme zu `-03` in 2.5.2 fehlt der Nachweis, dass sämtliche
 anwendbaren deutschen Geschäftsregeln bestanden sind. Der Viewer weist
@@ -86,6 +89,20 @@ Zwei mögliche CII-Rechnungen führen auch bei identischem Inhalt zum Abbruch.
 Wiederholte Verweise auf dasselbe Dateiobjekt zählen einmal. Die Einzelheiten
 stehen im JSON-Bericht unter `pdfValidation.hybrid.attachments` und in der
 [Dokumentation zur Zuordnung](docs/zugferd-vollpruefung.md#zuordnung-der-rechnung-und-weiterer-anhänge).
+
+Bei weiteren PDF-Anhängen zeigt der Viewer den erkannten Dateityp, den
+deklarierten MIME-Typ und das Ergebnis für 2.6.0 an. Nicht eindeutig
+bestimmbare Formate bleiben offen. Ergänzende Rechnungsdarstellungen
+müssen `factur-xubl.xml` oder `factur-xedifact.edi` heißen. Für andere
+XML- und Textanlagen gibt es diese Namensvorgabe nicht. Ein unklarer
+Verwendungszweck führt in 2.6.0 zu einer Warnung.
+
+Die drei Regelnummern gibt es erst ab 2.6.0. Der Viewer weist die älteren
+Vorgaben zu Formaten und Dateinamen unter `§ 6.4` aus. Bei PNG ist 2.5.2
+widersprüchlich. In 2.6.0 gehören PNG-Dateien nicht zu den zulässigen
+PDF-Anhängen. Das betrifft auch zwei der 183 Musterrechnungen im
+[Archivtest](docs/zugferd-vollpruefung.md#dateiformate-und-funktion-der-zusatzanlagen).
+Für Binärdaten innerhalb der Rechnungs-XML gelten eigene Regeln.
 
 Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,
 EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.

@@ -72,10 +72,10 @@ export function assessHybrid(context, { attachments, relationship, filename, xmp
         const modern = release === '2.6.0';
         const rules = [];
         function record(number, stage, satisfied, message) {
-            const warning = ['10', '15'].includes(number) || (!modern && ['11', '14'].includes(number));
+            const warning = ['10', '15', '22'].includes(number) || (!modern && ['11', '14'].includes(number));
             const relaxed = modern && domesticDE && temporaryWarnings.has(number);
             const status = satisfied == null ? 'unknown' : satisfied ? 'pass' : warning || relaxed ? 'warning' : 'fail';
-            const rule = { id: 'BR-HYBRID-' + number, stage, status, message };
+            const rule = { id: number.startsWith('§') ? number : 'BR-HYBRID-' + number, stage, status, message };
             if (relaxed && status === 'warning') rule.exception = 'BR-FX-DE-03';
             if (!modern && domesticDE && number === '03' && status === 'fail') {
                 rule.message += ' Die Ausnahme BR-FX-DE-03 in 2.5.2 setzt die erfolgreiche Prüfung aller deutschen Geschäftsregeln voraus. Dieser Nachweis fehlt.';
@@ -83,7 +83,7 @@ export function assessHybrid(context, { attachments, relationship, filename, xmp
             rules.push(rule);
         }
         checkHybridXmp(record, context, metadata);
-        checkAttachments(record, modern, attachments);
+        checkAttachments(record, modern, attachments, context.application);
         record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).

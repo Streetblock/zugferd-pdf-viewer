@@ -39,7 +39,8 @@ function assertHybrid(report, { name, profile }) {
         assert.equal(rules.find(r => r.id === 'BR-HYBRID-14')?.status, hasName ? 'pass' : 'unknown', release);
     }
     // In 48 domestic samples 2.5.2 rejects the MIME type and 2.6.0 rejects /Data.
-    assert.equal(checkStatus(report, 'embedding'), !hasName && domestic ? 'fail' : regular ? 'unknown' : 'pass');
+    const png = name.endsWith('/XRECHNUNG_Elektron_fx.pdf');
+    assert.equal(checkStatus(report, 'embedding'), !hasName && domestic ? 'fail' : regular || png ? 'unknown' : 'pass');
 }
 
 function assertXmlResult(report, { name, profile }) {

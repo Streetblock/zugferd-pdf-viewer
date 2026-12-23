@@ -28,6 +28,7 @@ export function makeHybridPdf(xml, options) {
 
 // Synthetic containers with real invoice XML. They are NOT full PDF/A fixtures.
 export function makePdf(xml, options = {}) {
+    const extraName = options.extraName ?? 'readme.txt';
     const fileId = '/ID [<00112233445566778899aabbccddeeff> <00112233445566778899aabbccddeeff>]';
     const stream = (data, dict) => {
         data = Buffer.from(data, 'utf8');
@@ -42,11 +43,12 @@ export function makePdf(xml, options = {}) {
         [3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> ${options.pageAF ? '/AF [4 0 R]' : ''} ${options.contentAF ? '/Contents 8 0 R' : ''} >>`],
         [4, spec], [5, stream(xml, `/Type /EmbeddedFile ${options.mime === null ? '' : '/Subtype /' + (options.mime || 'application#2fxml')}`)],
         [6, stream(options.xmp ?? xmpFor(), '/Type /Metadata /Subtype /XML')],
-        [7, `<< /Names [(factur-x.xml) 4 0 R ${options.duplicate ? '(factur-x.xml) 8 0 R' : ''} ${options.extraMime ? '(readme.txt) 8 0 R' : ''}] >>`]
+        [7, `<< /Names [(factur-x.xml) 4 0 R ${options.duplicate ? '(factur-x.xml) 8 0 R' : ''} ${options.extraMime ? '(' + extraName + ') 8 0 R' : ''}] >>`]
     ]);
     if (options.extraMime) {
-        objects.set(8, '<< /Type /Filespec /F (readme.txt) /UF (readme.txt) /AFRelationship /Supplement /EF << /F 9 0 R >> >>');
-        objects.set(9, stream('Supplement', '/Type /EmbeddedFile /Subtype /' + options.extraMime));
+        const desc = options.extraDescription ? ' /Desc (' + options.extraDescription + ')' : '';
+        objects.set(8, `<< /Type /Filespec /F (${extraName}) /UF (${extraName})${desc} /AFRelationship /Supplement /EF << /F 9 0 R >> >>`);
+        objects.set(9, stream(options.extraContent ?? 'Supplement', '/Type /EmbeddedFile /Subtype /' + options.extraMime));
     }
     if (options.contentAF) objects.set(8, stream('/Span << /AF [4 0 R] >> BDC EMC', ''));
     if (options.duplicate) objects.set(8, spec);

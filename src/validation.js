@@ -132,7 +132,7 @@ window.InvoiceValidation = (() => {
             const origin = applicationSource === 'user' ? 'Deutsche Regeln manuell gewählt.'
                 : application ? `Anwendung ${application} aus beiden Ländern abgeleitet.` : 'Nationale Anwendung offen.';
             const exception = domesticDE
-                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09 und -14 vorübergehend als Warnungen ein. -11 bis -13 und -16 bleiben verbindlich.'
+                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09 und -14 vorübergehend als Warnungen ein. -11 bis -13, -16, -19 und -20 bleiben verbindlich.'
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
             const lines = Object.values(versions).map(({ release, rules }) =>
@@ -144,9 +144,16 @@ window.InvoiceValidation = (() => {
                     'supporting-xml': 'Begleit-XML', ubl: 'UBL-Darstellung', edifact: 'Mögliche EDIFACT-Darstellung' };
                 const primary = attachments.files.find(f => f.id === attachments.primaryId);
                 const additional = attachments.files.filter(f => f !== primary);
-                const list = [primary, ...additional].map(f => `${roles[f.kind]} · ${f.filename || 'Name fehlt'}`);
+                const list = [primary, ...additional].map(f => {
+                    const formats = new Set((f.formats || []).map(s => {
+                        const name = s.format === 'unknown' ? 'Format offen' : s.format === 'unsupported' ? 'Nicht zugelassen' : s.format.toUpperCase();
+                        return name + ' · ' + (s.mime || 'MIME-Typ fehlt') + ' · 2.6.0 ' + labels[s.status];
+                    }));
+                    return [roles[f.kind], f.filename || 'Name fehlt', f.description, ...formats].filter(Boolean).join(' · ');
+                });
                 list.push(`Rechnungs-XML · MIME-Typ ${attachments.mimeTypes.filter(Boolean).join(', ') || 'fehlt'} · Verweise im Katalog ${primary.catalogReferences} · Einträge im Namensbaum ${primary.nameTreeKeys.length}`);
-                list.push('BR-HYBRID-16 ab 2.6.0 prüft die strukturelle Zuordnung. Der Abgleich mit dem PDF-Bild und der Inhalt weiterer Anlagen bleiben offen.');
+                if (additional.length) list.push('Anlagen nach 2.6.0 · Format und MIME-Typ (-19), Rechnungsdarstellungen (-20) und Hinweise auf den Zweck (-22).');
+                list.push('BR-HYBRID-16 prüft die strukturelle Zuordnung. Bitte Inhalt und Zweck der Anlagen sowie die Übereinstimmung mit dem PDF-Bild selbst kontrollieren.');
                 result.checks.push(check('attachments', 'info', `Rechnungsdatei und weitere Anhänge (${additional.length})`, list.join('\n')));
             }
             result.checks.push(check('hybrid', 'info', 'XMP, Dateiname und Beziehung zur Rechnungs-XML',

@@ -24,10 +24,17 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     pdfjs ||= await loadPdfRuntime();
     const sourceSha256 = await sha256(source);
     const task = openPdfDocument(pdfjs, source.slice());
-    let evidence, fileInspection;
+    let evidence, fileInspection, descriptions;
     try {
         const document = await task.promise;
         evidence = await document.getEmbeddedFileInspection();
+        if (evidence.files?.length > 1 && !evidence.issues?.length && document.getAttachments) {
+            try {
+                descriptions = await document.getAttachments();
+            } catch {
+                // /Desc is optional. Only the inspection API establishes identity.
+            }
+        }
         try {
             fileInspection = await document.getPdfAFileInspection?.();
         } catch {
@@ -117,7 +124,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
     const { part, conformance, namespace, DocumentFileName, ConformanceLevel } = report.metadata;
-    const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add);
+    const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add, descriptions);
     report.hybrid = assessHybrid(context, {
         attachments,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
@@ -161,7 +168,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         // A release-specific error must not invalidate both editions.
         if (editions.every(v => issues.some(i => i.severity === 'error' && (!i.release || i.release === v.release)))) return 'fail';
         if (issues.length || editions.some(v => v.rules.some(r => r.stage === stage && r.status === 'unknown'
-            && (['BR-HYBRID-11', 'BR-HYBRID-12', 'BR-HYBRID-16'].includes(r.id) || namespace === FX)))) return 'unknown';
+            && (['BR-HYBRID-11', 'BR-HYBRID-12', 'BR-HYBRID-16', 'BR-HYBRID-19', 'BR-HYBRID-20', 'BR-HYBRID-22', '§ 6.4'].includes(r.id) || namespace === FX)))) return 'unknown';
         return 'pass';
     };
     report.checks = [
