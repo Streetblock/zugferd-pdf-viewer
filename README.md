@@ -388,7 +388,7 @@ akzeptiert. In 24 dieser 46 Dateien erkennt der Worker zusätzlich zur
 fehlerhaften Kodierung eine fehlende Glyphenzuordnung. Bei 19 fehlt die
 native Tabelle, bei fünf der exakte Glyphenname.
 
-Das Hauptmanifest hält für drei Dateien unter `expectedMissingFailures` fest,
+Das Hauptmanifest hält für vier Dateien unter `expectedMissingFailures` fest,
 welche Fehler von veraPDF der Viewer nicht bestätigt. Jede zusätzliche
 oder entfallene Abweichung lässt den Test fehlschlagen. Bei einer
 Ablehnung muss mindestens eine Fehler-ID übereinstimmen.
@@ -398,6 +398,10 @@ Ablehnung muss mindestens eine Fehler-ID übereinstimmen.
   des Schriftprogramms ab. Das eingebettete `/FontFile2` ist vorhanden
   und die Auswahl von `.notdef` ist nicht nachgewiesen. Die zusätzlichen
   Fehler `6.2.11.4.1-1` und `6.2.11.8-1` werden daher nicht übernommen.
+- Bei `native-ttf-no-embedded-program.pdf` sind die fehlende Einbettung
+  und die unzulässige Basiskodierung belegt. Für Code 65 ergibt sich aus
+  dem [Kodierungswörterbuch](docs/zugferd-vollpruefung.md#implizite-truetype-namen)
+  der Name `A` und damit U+0041. Nur veraPDF meldet `6.2.11.7.2-1`.
 - Bei `xmp-serialization-malformed-xml.pdf` und
   `xmp-serialization-conflicting-rdf-subjects.pdf` ist die XML- bzw.
   RDF-Struktur fehlerhaft (`6.6.2.1-4`). Die Bytes sind gültiges UTF-8.
@@ -463,7 +467,7 @@ Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
 | 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
 | 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
 | 5 | [Fehlende Schriftprogramme](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm). Beide Prüfer erkennen die fehlende Einbettung. Nur der Viewer erkennt zusätzlich die fünf unzulässigen Namen in `/Differences`. |
-| 1 | Bei `native-ttf-missing-code.pdf` fehlt dem Code 66 eine belegte Zuordnung in der eingebetteten Schrift. veraPDF leitet aus der impliziten Kodierung den Namen `B` ab. Ob dieser Ersatzname allein für Unicode ausreicht, bleibt ein offener Auslegungsfall. |
+| 1 | Bei `native-ttf-no-embedded-program.pdf` liefert die [implizite Kodierung](docs/zugferd-vollpruefung.md#implizite-truetype-namen) den Namen `A`. veraPDF meldet zusätzlich eine fehlende Unicode-Zuordnung. Die Probe kommt auch im Hauptvergleich vor. |
 
 Der Bericht erfasst mit `reference.trueTypeEncodingError`, ob veraPDF beim
 Lesen der TrueType-Kodierung abbricht. Die Manifeste erwarten diesen
@@ -491,6 +495,29 @@ eine fehlende Glyphe. Zwei Proben mit U+0041 sind bytegleich mit
 `more/default-notdef.pdf` und `more/macOnly-notdef.pdf` aus dem erweiterten
 Vergleich. Die [Erwartungen](tests/fixtures/pdfa-notdef-reference.json)
 werden auch in `npm test` gegen die lokal erzeugten PDFs geprüft.
+
+### Implizite TrueType-Namen prüfen
+
+Bei `native-ttf-missing-code.pdf` erkennen beide Prüfer U+0042. Wegen der
+fehlenden Glyphe und der unzulässigen Basiskodierung lehnen beide die Datei
+ab. Die [Normauswertung](docs/zugferd-vollpruefung.md#implizite-truetype-namen)
+erklärt, wann die Standardtabelle einen Namen liefern kann.
+
+Der Vorbereitungsschritt des Hauptvergleichs erzeugt zwölf
+[Gegenproben](tests/fixtures/pdfa-implicit-truetype.json). Zwei sind
+bytegleich mit Proben im erweiterten TrueType-Vergleich.
+
+```sh
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-implicit-truetype.json \
+  .test-artifacts/pdfa-implicit-truetype "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-implicit-truetype-comparison.json
+```
+
+Beide Prüfer lehnen alle zwölf Dateien ab. Neun Fehlerlisten stimmen
+überein. Bei zwei Dateien fehlt das Schriftprogramm, bei einer ist
+Code 128 in der Standardtabelle unbesetzt. Die einzelnen Abweichungen
+sind im Manifest festgehalten. `npm test` prüft die Dateihashes,
+die Schriftbytes und die Herkunft der Unicode-Zuordnungen.
 
 ### Gegenproben ohne Schriftprogramm
 
@@ -1114,7 +1141,9 @@ jeder verwendete Code eine explizite `ToUnicode`-Zuordnung.
 
 Die native Macintosh-Tabelle bestimmt die Glyphe. Für die Textentnahme
 braucht der Worker eine belegte Zuordnung, etwa über `/MacRomanEncoding`,
-einen zulässigen Glyphennamen oder `ToUnicode`. Eine direkt angegebene
+einen zulässigen Glyphennamen oder `ToUnicode`. Ein [impliziter Name](docs/zugferd-vollpruefung.md#implizite-truetype-namen)
+aus einem Kodierungswörterbuch kann trotz fehlender Glyphe genügen.
+Eine direkt angegebene
 `/StandardEncoding` liefert diese Grundlage nicht. Ein gültiges
 `ToUnicode`-Ziel hat Vorrang, auch bei unsichtbarem Text. Die
 [Adobe Glyph List](https://github.com/adobe-type-tools/agl-specification#3-examples)

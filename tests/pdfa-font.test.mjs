@@ -247,6 +247,36 @@ test('TrueType separates .notdef, missing Unicode and explicit forbidden values'
     }
 });
 
+test('implicit TrueType completion never overrides an explicit, ambiguous or unreadable mapping', async () => {
+    const implicit = '<< /Differences [] >>';
+    for (const [simpleEncoding, options, expected] of [
+        ['<< >>', {}, 'pass'],
+        ['<< /Differences [66 /.notdef] >>', {}, 'fail'],
+        ['<< /Differences [66 /PrivateGlyph] >>', {}, 'fail'],
+        ['<< /Differences [65 /PrivateGlyph] >>', {}, 'fail'],
+        ['<< /Differences [65 /dalethatafpatah] >>', {}, 'fail'],
+        ['<< /Differences [65 /apple] >>', {}, 'fail'],
+        ['<< /Differences [65 /Alpha] >>', {}, 'pass'],
+        ['<< /Differences [65 /A 65 /B] >>', {}, 'fail'],
+        ['<< /Differences [65] >>', {}, 'fail'],
+        ['<< /Differences 99 0 R >>', {}, 'unknown'],
+        ['<< /BaseEncoding 99 0 R >>', {}, 'unknown'],
+        ['<< /BaseEncoding /StandardEncoding >>', {}, 'fail'],
+        [implicit, { simpleFlags: 4 }, 'fail'],
+        [implicit, { simpleFlags: null }, 'unknown'],
+        [implicit, { simpleProgram: null, simpleCode: 128 }, 'fail'],
+        [implicit, { simpleProgram: { key: 'FontFile2', bytes: Buffer.of(1), lengths: '/Length1 1' } }, 'unknown'],
+        [implicit, { unicodeCMap: 'broken' }, 'unknown'],
+        [null, { simpleProgram: null }, 'fail'],
+    ]) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleEncoding, simpleCode: 66, ...options });
+        const report = await validatePdfA(bytes, { profile: '3u' });
+        const finding = report.rules.find(r => r.id === unicodeRule);
+        assert.equal(finding.status, expected, JSON.stringify({ simpleEncoding, options, finding }));
+        if (expected !== 'pass') assert.doesNotMatch(finding.evidence, /implicit StandardEncoding/);
+    }
+});
+
 test('TrueType rejects an unsupported Unicode source only when the evidence is conclusive', async () => {
     for (const mode of [0, 3]) {
         for (const [simpleEncoding, options, expected] of [
@@ -257,7 +287,7 @@ test('TrueType rejects an unsupported Unicode source only when the evidence is c
             ['/StandardEncoding', { unicodeCMap: 'broken' }, 'unknown'],
             ['99 0 R', {}, 'unknown'],
             ['<< /BaseEncoding 99 0 R >>', {}, 'unknown'],
-            ['<< /Differences [] >>', { simpleProgram: null }, 'fail'],
+            ['<< /Differences [] >>', { simpleProgram: null }, 'pass'],
             ['<< /Differences [] >>', { simpleProgram: { key: 'FontFile2', bytes: Buffer.of(1), lengths: '/Length1 1' } }, 'unknown'],
             ['<< /Differences [65 /A] >>', { simpleProgram: null }, 'pass'],
             ['/WinAnsiEncoding', { simpleProgram: null }, 'pass'],
@@ -284,6 +314,13 @@ test('PDF/A-3a and 3b check non-symbolic TrueType encoding independently of Unic
         assert.equal(report.rules.find(rule => rule.id === '6.2.11.6-2')?.status, 'fail');
         assert.equal(report.rules.find(rule => rule.id === unicodeRule)?.status, conformance === 'B' ? 'not-applicable' : 'pass');
         assert.equal(report.status, 'invalid');
+        const missing = makePdfaFontFixture(xml, {
+            font: 'simple', conformance, simpleEncoding: '<< /Differences [] >>', simpleCode: 66,
+        });
+        const checkedB = await validatePdfA(missing, { profile: '3' + conformance.toLowerCase() });
+        assert.equal(checkedB.rules.find(r => r.id === '6.2.11.4.1-2').status, 'fail');
+        assert.equal(checkedB.rules.find(r => r.id === '6.2.11.6-2').status, 'fail');
+        assert.equal(checkedB.rules.find(r => r.id === unicodeRule).status, conformance === 'B' ? 'not-applicable' : 'pass');
         const standard = makePdfaFontFixture(xml, { font: 'simple', conformance, simpleEncoding: '/StandardEncoding' });
         const checked = await validatePdfA(standard, { profile: '3' + conformance.toLowerCase() });
         assert.equal(checked.rules.find(r => r.id === '6.2.11.6-2').status, 'fail');

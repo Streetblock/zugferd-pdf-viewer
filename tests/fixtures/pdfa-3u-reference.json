@@ -1843,7 +1843,8 @@
       "sha256": "6a93f6fcb16afa5bac5000afa35880537ac995e818edb088b6e24ee7744e87d2",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "expectedMissingFailures": ["6.2.11.7.2-1"],
+      "rules": { "6.2.11.4.1-1": "fail", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
     },
     {
       "file": "native-ttf-no-encoding-unicode-cmap.pdf",

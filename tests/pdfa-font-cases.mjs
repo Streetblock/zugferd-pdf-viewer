@@ -543,8 +543,9 @@ export function makePdfaNativeFontCases(xml) {
         ['native-ttf-symbol-cmap.pdf', ttf([{ ...macCmap, platform: 3 }], {
             ...noPdfEncoding, simpleFlags: 4,
         }), 'fail', 'pass'],
-        ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'fail', 'pass'],
-        ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'fail', 'pass',
+        ['native-ttf-missing-code.pdf', ttf(null, { simpleCode: 66 }), 'pass', 'pass',
+            { ...invalidEncoding, '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }],
+        ['native-ttf-no-embedded-program.pdf', ttf(null, { simpleProgram: null }), 'pass', 'pass',
             { ...invalidEncoding, '6.2.11.4.1-1': 'fail' }],
         ['native-ttf-unsupported-cmap-format.pdf', ttf([{ ...macCmap, platform: 3, encoding: 1 }]), 'pass', 'pass',
             { ...invalidEncoding, '6.2.11.4.1-2': 'pass' }],
@@ -584,9 +585,9 @@ export function makePdfaNativeFontCases(xml) {
     }));
 }
 
-// veraPDF 1.30.2 gives a usable value to some unmapped codes and reports a
-// forbidden value for the CFF supplement and the Type 1 .notdef probes.
-const nativeFontReferenceDifferences = new Set([
+// Keep the main corpus stable. The extended TrueType comparison already
+// covers native-ttf-missing-code with its original bytes.
+const outsideMainFontCorpus = new Set([
     'native-ttf-symbol-cmap.pdf',
     'native-ttf-missing-code.pdf',
     'native-ttf-unsupported-cmap-format.pdf',
@@ -596,7 +597,33 @@ const nativeFontReferenceDifferences = new Set([
 ]);
 
 export function makePdfaNativeFontReferenceCases(xml) {
-    return makePdfaNativeFontCases(xml).filter(({ file }) => !nativeFontReferenceDifferences.has(file));
+    return makePdfaNativeFontCases(xml).filter(({ file }) => !outsideMainFontCorpus.has(file));
+}
+
+// Keep the original three-glyph font. Only code 65 and space have glyphs.
+export function makePdfaImplicitTrueTypeCases(xml) {
+    const differences = names => `<< /Differences [${names}] >>`;
+    const cases = [
+        ['missing-code', {}],
+        ['invisible', { mode: 3 }],
+        ['no-program', { simpleProgram: null }],
+        ['no-program-A', { simpleCode: 65, simpleProgram: null }],
+        ['no-encoding', { simpleEncoding: null }],
+        ['no-name', { simpleCode: 128 }],
+        ['quoteright', { simpleCode: 39 }],
+        ['other-code', { simpleEncoding: differences('65 /A') }],
+        ['explicit-A', { simpleEncoding: differences('66 /A') }],
+        ['winansi', { simpleEncoding: '/WinAnsiEncoding' }],
+        ['to-unicode', { unicodeCMap: simpleUnicodeMap('<42> <0042>') }],
+        ['forbidden', { unicodeCMap: simpleUnicodeMap('<42> <FEFF>') }],
+    ];
+    return cases.map(([key, options]) => ({
+        file: key + '.pdf',
+        bytes: makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true,
+            simpleCode: 66, simpleEncoding: differences(''), ...options,
+        }),
+    }));
 }
 
 // Keep these focused probes separate from the pinned veraPDF files and the

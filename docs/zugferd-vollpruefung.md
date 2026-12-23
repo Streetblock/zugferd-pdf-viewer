@@ -123,9 +123,10 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
 388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen dieselben
 197 Dateien ab. Für die 191 von veraPDF akzeptierten Dateien meldet der
-Viewer weiterhin `partial`. Bei 385 Dateien stimmen sämtliche Fehlerkennungen
-überein. Die drei dokumentierten Abweichungen betreffen eine unzulässige
-TrueType-Kodierung und zwei defekte XMP-Strukturen. Das Manifest legt
+Viewer weiterhin `partial`. Bei 384 Dateien stimmen sämtliche Fehlerkennungen
+überein. Die vier dokumentierten Abweichungen betreffen eine unzulässige
+TrueType-Kodierung, einen [impliziten Glyphennamen](#implizite-truetype-namen)
+und zwei defekte XMP-Strukturen. Das Manifest legt
 für jeden dieser Fälle die abweichenden Einzelbefunde fest.
 
 Die Browserregeln `6.6.4-1` bis
@@ -562,15 +563,15 @@ Das gilt auch bei unsichtbar verwendetem Text.
 [ISO 32000-1, Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274) ·
 [veraPDF-Unicode-Regeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-1)
 
-22 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
+21 der 22 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
 Unicode-Regeln mit veraPDF 1.30.2 überein. Der
 [erweiterte TrueType-Vergleich](../README.md#erweiterter-truetype-vergleich)
 prüft 246 Proben und erfasst 26 verbleibende Unterschiede bei den
 Einzelbefunden. Bei allen 246 stimmen die Ablehnungsentscheidungen überein.
 Von den 26 Unterschieden betreffen zwölf [StandardEncoding](#standardencoding-bei-truetype),
-acht [`.notdef`](#notdef-bei-truetype) und fünf [fehlende Schriftprogramme](#truetype-ohne-schriftprogramm).
-Bei `native-ttf-missing-code.pdf` bleibt die Auslegung eines impliziten
-Namens bei fehlender Glyphe offen.
+acht [`.notdef`](#notdef-bei-truetype), fünf [unzulässige Namen ohne Schriftprogramm](#truetype-ohne-schriftprogramm)
+und einer den [impliziten Namen `A` ohne Schriftprogramm](#implizite-truetype-namen).
+Für `native-ttf-missing-code.pdf` stimmen jetzt auch die Einzelbefunde überein.
 
 Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
 17 neue Referenzfälle in den verglichenen Regeln überein. In separaten
@@ -798,6 +799,73 @@ Fehler. Bei den fünf ungültigen Namen bleibt die Kodierungsregel anwendbar.
 Der Viewer lehnt diese unsichtbaren Varianten deshalb ab. veraPDF akzeptiert
 sie. Diese fünf unterschiedlichen Entscheidungen betreffen zusätzliche
 Gegenproben außerhalb des bisherigen Vergleichssatzes.
+
+#### Implizite TrueType-Namen
+
+**Code 66 ergibt U+0042.** In `inputs/native-ttf-missing-code.pdf`
+steht im Textstrom `<42> Tj`. Die nichtsymbolische TrueType-Schrift
+(`/Flags 32`) hat ein Kodierungswörterbuch `/Encoding << /Differences [] >>`.
+Es gibt weder `/BaseEncoding` noch `/ToUnicode`. Der Viewer hatte den
+Unicode-Nachweis an eine erfolgreiche Glyphensuche gekoppelt.
+
+1. [ISO 32000-1, Tabelle 114](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=271)
+   bestimmt bei eingebetteter Schrift die eingebaute Kodierung als Basis.
+   [Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274)
+   ergänzt bei einem TrueType-Kodierungswörterbuch die nach Anwendung der
+   Basis und der Änderungen noch freien Einträge aus `StandardEncoding`.
+2. [Anhang D.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=661)
+   nennt für den Oktalwert 102 (dezimal 66) den Namen `B`. Das leere
+   Änderungsarray enthält keine abweichenden Namen.
+   [Abschnitt 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=300)
+   führt über die [Adobe Glyph List](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt#L94)
+   zu U+0042. Die Ausnahme für nichtsymbolische TrueType-Schriften in
+   [6.2.11.7.2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621172-2)
+   erlaubt diesen Weg ohne eigene `ToUnicode`-CMap.
+3. Die eingebettete Schrift enthält nur `.notdef`, `A` und `space`.
+   Beide `cmap`-Einträge verweisen auf dieselbe Tabelle für 32 und 65.
+   Auch `post` enthält kein `B`. Damit fehlt die Glyphe
+   ([6.2.11.4.1-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-2)).
+   Die Auswahl von `.notdef` ist offen. Die vorgeschriebene Angabe
+   WinAnsi oder MacRoman fehlt ebenfalls
+   ([6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2)).
+
+[veraPDF 1.30.2](https://github.com/veraPDF/veraPDF-parser/blob/v1.30.2/src/main/java/org/verapdf/pd/font/truetype/TrueTypeFontProgram.java#L300-L310)
+ergänzt die Namenstabelle und verwendet den Namen für die
+[Textentnahme](https://github.com/veraPDF/veraPDF-parser/blob/v1.30.2/src/main/java/org/verapdf/pd/font/PDSimpleFont.java#L57-L76).
+Für diese Datei stimmen beide Prüfer bei allen Fehlern überein.
+
+**Grenzen der Ableitung.** Für diesen zusätzlichen Nachweis prüft der
+Worker die Namen in `/Differences` gegen die 373 Namen aus Anhang D.2
+und [D.5](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=676).
+Die [Schrifttests](../tests/pdfa-font.test.mjs) unterscheiden etwa
+`Alpha` aus dem Symbol-Zeichensatz von `apple` aus der zusätzlichen
+Mac-OS-Belegung in [Tabelle 115](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=274).
+Die Standardtabelle selbst hat 149 belegte und 107 freie Stellen.
+
+Der [Regressionstest](../tests/pdfa-reference-comparison.test.mjs)
+prüft auch Code 39. In der Standardtabelle steht dort `quoteright`
+(U+2019). Eine Umwandlung des Bytewerts direkt in Unicode ergäbe U+0027.
+Ein Eintrag `[66 /A]` überschreibt den Namen. Ein explizites
+`ToUnicode`-Ziel hat Vorrang, auch wenn es den verbotenen Wert U+FEFF
+enthält. Ohne `/Encoding` greift der separate [native Pfad](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=275).
+Ein ausdrücklich angegebenes [`/StandardEncoding`](#standardencoding-bei-truetype)
+liefert ebenfalls keinen solchen Nachweis. Unlesbare Schriftdaten
+belegen keine freie Stelle.
+
+**Drei abweichende Fehlerlisten in zwölf [Gegenproben](../README.md#implizite-truetype-namen-prüfen).**
+Bei den beiden Proben ohne Schriftprogramm bestimmt Tabelle 114 für
+die nichtsymbolische Schrift unmittelbar `StandardEncoding` als Basis.
+Das vorhandene Wörterbuch liefert damit `A` oder `B`. veraPDF meldet
+zusätzlich einen Unicode-Fehler. Die Variante mit `A` ist bytegleich mit
+`native-ttf-no-embedded-program.pdf` im Hauptvergleich und im erweiterten
+Vergleich. Beide Prüfer beanstanden weiterhin Einbettung und Kodierung.
+
+Bei Code 128 fehlt in der Standardtabelle ein Name. Der Viewer meldet die
+fehlende Unicode-Zuordnung. veraPDF meldet eine fehlende Glyphe,
+`.notdef` und einen verbotenen Unicode-Wert. Für diese drei Folgefehler
+fehlen ein nachweislich gewählter Glyphenname oder Index und ein
+`ToUnicode`-Ziel. Der Viewer lässt die Glyphenabdeckung und die Verwendung
+von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
 
 ### 4. XML und Einbettung zuerst für EN16931 abschließen
 

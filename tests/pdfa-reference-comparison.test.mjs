@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import {
-    makePdfaMissingProgramCases, makePdfaNotdefReferenceCases, makePdfaTrueTypeComparisonCases,
+    makePdfaImplicitTrueTypeCases, makePdfaMissingProgramCases, makePdfaNotdefReferenceCases,
+    makePdfaTrueTypeComparisonCases,
 } from './pdfa-font-cases.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
@@ -161,6 +162,54 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const fixtures = makePdfaTrueTypeComparisonCases(xml);
     assert.equal(fixtures.length, 246);
     await checkTrueTypeProbes(manifest, fixtures);
+});
+
+test('implicit TrueType names establish Unicode independently of the selected glyph', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-implicit-truetype.json', import.meta.url), 'utf8'));
+    const cases = makePdfaImplicitTrueTypeCases(xml);
+    assert.equal(cases.length, 12);
+    await checkTrueTypeProbes(manifest, cases);
+
+    const files = new Map(cases.map(({ file, bytes }) => [file, bytes]));
+    const originals = new Map(makePdfaTrueTypeComparisonCases(xml).map(({ file, bytes }) => [file, bytes]));
+    const original = files.get('missing-code.pdf');
+    assert.deepEqual(original, originals.get('inputs/native-ttf-missing-code.pdf'));
+    assert.deepEqual(files.get('no-program-A.pdf'), originals.get('inputs/native-ttf-no-embedded-program.pdf'));
+    const body = probeBody(original);
+    assert.match(body, /\/Subtype \/TrueType .*\/Encoding << \/Differences \[\] >> \/FirstChar 66 \/LastChar 66 /);
+    assert.match(body, /\/Flags 32 .*\/FontFile2 13 0 R/);
+    assert.doesNotMatch(body, /\/ToUnicode\b/);
+    assert.equal(probeStream(body, 8).toString('ascii'), 'BT /F1 12 Tf 20 100 Td <42> Tj ET');
+    // Both cmap records point to the same format 4 subtable. Its only
+    // ranges are space, A and the sentinel. post lists .notdef, A, space.
+    const font = probeStream(body, 13);
+    const cmap = probeTable(font, 'cmap');
+    assert.equal(cmap.subarray(0, 20).toString('hex'), '0000000200000003000000140003000100000014');
+    const table = cmap.subarray(20);
+    assert.equal(table.readUInt16BE(0), 4);
+    assert.equal(table.readUInt16BE(6), 6);
+    for (const offset of [14, 22]) {
+        assert.deepEqual([0, 2, 4].map(i => table.readUInt16BE(offset + i)), [32, 65, 65535]);
+    }
+    const post = probeTable(font, 'post');
+    assert.equal(post.readUInt32BE(0), 0x00020000);
+    assert.deepEqual([32, 34, 36, 38].map(i => post.readUInt16BE(i)), [3, 0, 36, 3]);
+
+    for (const [file, evidence] of [
+        ['missing-code.pdf', /\/B \(U\+0042\)/],
+        ['invisible.pdf', /\/B \(U\+0042\)/],
+        ['other-code.pdf', /\/B \(U\+0042\)/],
+        ['no-program.pdf', /\/B \(U\+0042\)/],
+        ['no-program-A.pdf', /\/A \(U\+0041\)/],
+        ['quoteright.pdf', /\/quoteright \(U\+2019\)/],
+        ['explicit-A.pdf', /original font encoding/],
+        ['forbidden.pdf', /explicit ToUnicode/],
+        ['to-unicode.pdf', /explicit ToUnicode/],
+    ]) {
+        const report = await validatePdfA(files.get(file), { profile: '3u' });
+        assert.match(report.rules.find(r => r.id === unicode).evidence, evidence, file);
+    }
 });
 
 test('missing TrueType programs do not exempt Differences names, even for invisible text', async () => {

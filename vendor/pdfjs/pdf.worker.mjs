@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.214
- * pdfjsBuild = 86fe33ab7
+ * pdfjsVersion = 6.4.215
+ * pdfjsBuild = fa73f1dcd
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67935,7 +67935,7 @@ function readPdfATrueType(bytes, {
     unicodeStatus: "unknown"
   };
   function resolve(code) {
-    const name = names[code] || implicitBase && StandardEncoding[code];
+    const name = names[code] ?? (implicitBase && StandardEncoding[code]);
     if (!name || name === ".notdef") {
       return {
         unicodeStatus: "fail"
@@ -71274,6 +71274,8 @@ const MAX_USE_CMAP_DEPTH = 5;
 const FONT_KEYS = ["FontFile", "FontFile2", "FontFile3"];
 const SIMPLE_FONT_TYPES = new Set(["Type1", "MMType1", "Type3", "TrueType"]);
 const UNICODE_ENCODINGS = new Set(["MacRomanEncoding", "MacExpertEncoding", "WinAnsiEncoding"]);
+const ANNEX_D_NAMES = new Set([...StandardEncoding, ...WinAnsiEncoding, ...SymbolSetEncoding]);
+ANNEX_D_NAMES.delete("");
 function pdfa_font_inspection_absent(value) {
   return value === null || value === undefined;
 }
@@ -71654,6 +71656,7 @@ class PdfAFontInspection {
       dictionary,
       nativeEncoding,
       implicitBase: pdfa_font_inspection_absent(base) && (dictionary || nativeEncoding),
+      standardDifferences: true,
       baseName
     };
     const differences = dictionary ? pdfa_object_inspection_resolve(this.xref, value.getRaw("Differences")) : null;
@@ -71678,11 +71681,16 @@ class PdfAFontInspection {
       };
     }
     let code = -1;
+    let expectingName = false;
     let complete = true;
     let placeholder = false;
     for (const raw of differences) {
       const entry = this.resolve(raw);
       if (Number.isInteger(entry) && entry >= 0 && entry <= 255) {
+        if (expectingName) {
+          mapping.standardDifferences = false;
+        }
+        expectingName = true;
         code = entry;
         continue;
       }
@@ -71690,6 +71698,10 @@ class PdfAFontInspection {
         complete = false;
         code = -1;
         continue;
+      }
+      expectingName = false;
+      if (differencesByCode.has(code) || !ANNEX_D_NAMES.has(entry.name)) {
+        mapping.standardDifferences = false;
       }
       if (entry.name === ".notdef") {
         placeholder = true;
@@ -71702,6 +71714,9 @@ class PdfAFontInspection {
       }
       differencesByCode.add(code);
       names[code++] = entry.name;
+    }
+    if (expectingName) {
+      mapping.standardDifferences = false;
     }
     if (complete && !placeholder) {
       evidence.allNamesInGlyphList ??= true;
@@ -71954,6 +71969,7 @@ class PdfAFontInspection {
       cidUnicodeComplete,
       nonSymbolic,
       symbolic,
+      standardFill: nonSymbolic && !!(flags & FontFlags.Nonsymbolic) && encodingInfo?.dictionary && encodingInfo.implicitBase && encodingInfo.standardDifferences,
       usesNativeType1,
       usesNativeTrueType,
       inspectSimpleGlyphs: symbolic || type1 && (encodingInfo?.predefined || encodingInfo?.implicitBase),
@@ -71969,6 +71985,7 @@ class PdfAFontInspection {
     }
     let status = "unknown";
     let glyphCount = null;
+    let unembedded = false;
     let source = null;
     if (!(info.target instanceof Dict)) {
       return info.program = {
@@ -71984,6 +72001,7 @@ class PdfAFontInspection {
       const sources = FONT_KEYS.filter(key => !pdfa_font_inspection_absent(descriptor.getRaw(key)));
       if (!sources.length) {
         status = "fail";
+        unembedded = true;
       } else if (sources.length === 1) {
         const key = sources[0];
         const stream = this.field(descriptor, key);
@@ -72045,7 +72063,8 @@ class PdfAFontInspection {
     return info.program = {
       status,
       glyphCount,
-      source
+      source,
+      unembedded
     };
   }
   type1Names(source) {
@@ -72296,6 +72315,8 @@ class PdfAFontInspection {
     const declared = !symbolic && (encodingInfo?.predefined || encodingInfo?.differencesByCode.has(code));
     const glyphListApplies = isName(type, "Type1") || isName(type, "MMType1") || isName(type, "Type3");
     const fallback = declared && (encodingInfo.predefined || glyphListApplies || nonSymbolic) && isAdobeGlyphName(name);
+    const implicitName = info.standardFill && !declared && (info.program?.unembedded || nativeStatus === "pass" || nativeStatus === "fail") && StandardEncoding[code];
+    const implicitValue = implicitName ? getGlyphsUnicode()[implicitName] : undefined;
     const sourceCid = info.identity ? code : cid;
     const cidValue = sourceCid !== undefined ? cidUnicode?.(sourceCid) : undefined;
     let missingDetail;
@@ -72311,10 +72332,13 @@ class PdfAFontInspection {
       }
     }
     const missing = missingDetail || symbolic || unicode.needsExplicitMap || cidUnicode && cidUnicodeComplete && cidValue === undefined || nativeStatus === "fail" || declared && (glyphListApplies || encodingInfo.predefined && !nonSymbolic);
-    if (fallback || cidValue || nativeStatus === "pass") {
+    if (fallback || implicitValue !== undefined || cidValue || nativeStatus === "pass") {
       let detail = "The original embedded font program establishes the Unicode mapping.";
       if (fallback) {
         detail = "The original font encoding maps the used code through a known glyph name.";
+      } else if (implicitValue !== undefined) {
+        const hex = implicitValue.toString(16).padStart(4, "0").toUpperCase();
+        detail = `The TrueType Encoding dictionary supplies /${implicitName} (U+${hex}) through implicit StandardEncoding.`;
       } else if (cidValue) {
         detail = "The original character code maps to Unicode through its Adobe CID collection.";
       }
@@ -83811,7 +83835,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.214";
+    const workerVersion = "6.4.215";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }
