@@ -24,6 +24,7 @@ import {
     makePdfaNativeFontReferenceCases,
     makePdfaNotdefReferenceCases,
     makePdfaOriginalGlyphReferenceCases,
+    makePdfaReservedFlagCases,
     makePdfaTrueTypeBoundaryCases,
     makePdfaTrueTypeComparisonCases,
     makePdfaType1BoundsReferenceCases,
@@ -119,3 +120,7 @@ for (const { file, bytes } of makePdfaMissingProgramCases(invoice)) await writeF
 const implicit = new URL('../.test-artifacts/pdfa-implicit-truetype/', import.meta.url);
 await mkdir(implicit, { recursive: true });
 for (const { file, bytes } of makePdfaImplicitTrueTypeCases(invoice)) await writeFile(new URL(file, implicit), bytes);
+
+const reserved = new URL('../.test-artifacts/pdfa-reserved-flags/', import.meta.url);
+await mkdir(reserved, { recursive: true });
+for (const { file, bytes } of makePdfaReservedFlagCases(invoice)) await writeFile(new URL(file, reserved), bytes);

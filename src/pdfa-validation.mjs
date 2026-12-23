@@ -81,6 +81,8 @@ const embeddedFileRules = [
 const fontRules = [
     { id: 'PDF-FONT-FLAGS', specification: PDF_SPEC, clause: '9.8.2, Tabelle 123',
         label: 'Im Schriftdeskriptor muss genau eines der Kennzeichen Symbolic und Nonsymbolic gesetzt sein' },
+    { id: 'PDF-FONT-FLAGS-RESERVED', specification: PDF_SPEC, clause: '9.8.2, Tabelle 123',
+        label: 'Reservierte Bits in /Flags des Schriftdeskriptors müssen null sein' },
     { id: '6.2.11.3.1-1', clause: '6.2.11.3.1', label: 'Übereinstimmung der Zeichensammlungen von CIDFont und CMap' },
     { id: '6.2.11.3.3-1', clause: '6.2.11.3.3', label: 'Einbettung nicht vordefinierter Encoding-CMaps' },
     { id: '6.2.11.3.3-3', clause: '6.2.11.3.3', label: 'Zulässige Basis-CMaps für UseCMap' },

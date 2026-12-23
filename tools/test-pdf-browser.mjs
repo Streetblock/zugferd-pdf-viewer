@@ -32,7 +32,7 @@ import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
     makePdfaEncodingReferenceCases, makePdfaFontCases, makePdfaFontFixture, makePdfaNativeFontCases,
-    makePdfaOriginalGlyphCases, makePdfaTrueTypeBoundaryCases,
+    makePdfaOriginalGlyphCases, makePdfaReservedFlagCases, makePdfaTrueTypeBoundaryCases,
     makePdfaType1BoundsCases, makePdfaType1CompositionCases, makePdfaType1ConditionalOtherSubrCases,
     makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases,
@@ -100,6 +100,7 @@ const customParent = encodingCases.find(({ file }) => file === 'encoding-cid-thr
 const nonstandardName = cjkCases.find(({ file }) => file === 'cjk-japan1-named-four-byte.pdf');
 const boundaryCases = makePdfaTrueTypeBoundaryCases(xml);
 const noSymbolFlags = boundaryCases.find(({ file }) => file === 'ttf-zero-flags-win.pdf');
+const reservedFlags = makePdfaReservedFlagCases(xml).find(({ flags }) => flags === 48);
 const symbolicEncoding = boundaryCases.find(({ file }) => file === 'ttf-both-flags-win.pdf');
 const symbolicCmap = boundaryCases.find(({ file }) => file === 'ttf-both-flags-native.pdf');
 const outsideGlyph = boundaryCases.find(({ file }) => file === 'ttf-outside-win.pdf');
@@ -179,6 +180,7 @@ const cases = [
     [customParent.file, customParent.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-3'],
     [nonstandardName.file, nonstandardName.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-1'],
     [noSymbolFlags.file, noSymbolFlags.bytes, 'fail', 'pass', 'pass', 'PDF-FONT-FLAGS'],
+    [reservedFlags.file, reservedFlags.bytes, 'fail', 'pass', 'pass', 'PDF-FONT-FLAGS-RESERVED'],
     [symbolicEncoding.file, symbolicEncoding.bytes, 'fail', 'pass', 'pass', '6.2.11.6-3'],
     [symbolicCmap.file, symbolicCmap.bytes, 'fail', 'pass', 'pass', '6.2.11.6-4'],
     [outsideGlyph.file, outsideGlyph.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],
@@ -313,6 +315,12 @@ try {
             const failures = report.pdfValidation.pdfA.rules.filter(rule => rule.status === 'fail').map(rule => rule.id);
             if (pdfaFailure) assert.ok(failures.includes(pdfaFailure), name);
             else assert.deepEqual(failures, [], name);
+            if (name === reservedFlags.file) {
+                assert.deepEqual(failures, ['PDF-FONT-FLAGS-RESERVED']);
+                const finding = report.pdfValidation.pdfA.rules.find(rule => rule.id === pdfaFailure);
+                assert.match(finding.location, /\/FontDescriptor\/Flags$/);
+                assert.match(finding.evidence, /\/Flags 48 sets reserved bit 5\./);
+            }
             if (name === 'incremental.pdf') assert.equal(report.pdfValidation.pdfA.structureCounts.revisions, 2);
             const fontCase = reviewedFontUploads.find(({ file }) => file === name);
             if (fontCase) {

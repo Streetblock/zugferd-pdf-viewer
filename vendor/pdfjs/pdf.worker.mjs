@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.217
- * pdfjsBuild = f98361e35
+ * pdfjsVersion = 6.4.218
+ * pdfjsBuild = e1f7bf4c0
  */
 /******/ var __webpack_modules__ = ({
 
@@ -75663,14 +75663,22 @@ async function inspectPdfAGraphics(xref, trusted) {
 }
 
 ;// ./packages/pdfa-validator/font_flags.js
+
 const SYMBOLIC = 1 << 2;
 const NONSYMBOLIC = 1 << 5;
+const DEFINED_FLAGS = 0x0007006f;
+function isUint32(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+}
+function unavailableFlags() {
+  return {
+    status: "unknown",
+    detail: "No unsigned 32-bit /Flags value was available for the font descriptor."
+  };
+}
 function checkFontFlags(flags) {
-  if (!Number.isInteger(flags) || flags < 0 || flags > 0xffffffff) {
-    return {
-      status: "unknown",
-      detail: "No unsigned 32-bit /Flags value was available for the font descriptor."
-    };
+  if (!isUint32(flags)) {
+    return unavailableFlags();
   }
   const pair = flags & (SYMBOLIC | NONSYMBOLIC);
   if (pair === SYMBOLIC || pair === NONSYMBOLIC) {
@@ -75682,6 +75690,28 @@ function checkFontFlags(flags) {
   return {
     status: "fail",
     detail: pair ? `/Flags ${flags} sets both Symbolic and Nonsymbolic.` : `/Flags ${flags} sets neither Symbolic nor Nonsymbolic.`
+  };
+}
+function checkReservedFontFlags(flags) {
+  if (!isUint32(flags)) {
+    return unavailableFlags();
+  }
+  const reserved = (flags & ~DEFINED_FLAGS) >>> 0;
+  if (!reserved) {
+    return {
+      status: "pass",
+      detail: `/Flags ${flags} leaves all reserved bits clear.`
+    };
+  }
+  const positions = [];
+  for (let index = 0; index < 32; index++) {
+    if (reserved >>> index & 1) {
+      positions.push(index + 1);
+    }
+  }
+  return {
+    status: "fail",
+    detail: `/Flags ${flags} sets reserved bit${positions.length === 1 ? "" : "s"} ${positions.join(", ")}.`
   };
 }
 
@@ -75704,7 +75734,12 @@ function checkFontFlags(flags) {
 
 
 
+
 const PDF_A_NAME_RULE = "6.1.8-1";
+const FLAG_CHECKS = {
+  "PDF-FONT-FLAGS": checkFontFlags,
+  "PDF-FONT-FLAGS-RESERVED": checkReservedFontFlags
+};
 const pdfa_name_inspection_MAX_DEPTH = 64;
 const pdfa_name_inspection_MAX_VISITS = 65_536;
 const MAX_REFS = 32_768;
@@ -75732,12 +75767,12 @@ class NameInspection {
   constructor(xref) {
     this.xref = xref;
     this.result = nameFinding("not-applicable", "", "No applicable PDF name found.");
-    this.fontFlags = {
-      id: "PDF-FONT-FLAGS",
+    this.fontFlags = Object.keys(FLAG_CHECKS).map(id => ({
+      id,
       status: "not-applicable",
       location: "",
       detail: "No font descriptor found in the effective PDF objects."
-    };
+    }));
     this.remaining = pdfa_name_inspection_MAX_VISITS;
     this.objects = new Set();
     this.fonts = new Set();
@@ -75758,19 +75793,27 @@ class NameInspection {
       this.result = nameFinding(status, path, detail);
     }
   }
-  noteFlags(status, location, detail) {
-    if (pdfa_name_inspection_RANK[status] > pdfa_name_inspection_RANK[this.fontFlags.status]) {
-      this.fontFlags = {
-        id: "PDF-FONT-FLAGS",
+  noteFlags(location, flags, unavailable = null) {
+    for (const finding of this.fontFlags) {
+      const {
         status,
-        location,
         detail
-      };
+      } = unavailable ? {
+        status: "unknown",
+        detail: unavailable
+      } : FLAG_CHECKS[finding.id](flags);
+      if (pdfa_name_inspection_RANK[status] > pdfa_name_inspection_RANK[finding.status]) {
+        Object.assign(finding, {
+          status,
+          location,
+          detail
+        });
+      }
     }
   }
   incomplete(path, detail) {
     this.note("unknown", path, detail);
-    this.noteFlags("unknown", path, detail);
+    this.noteFlags(path, null, detail);
   }
   take(path, depth) {
     if (this.remaining > 0 && depth <= pdfa_name_inspection_MAX_DEPTH) {
@@ -75838,7 +75881,7 @@ class NameInspection {
     const descriptor = this.objectDictionary(raw, path);
     if (!descriptor) {
       if (!pdfa_name_inspection_absent(raw)) {
-        this.noteFlags("unknown", path, "Cannot resolve the font descriptor.");
+        this.noteFlags(path, null, "Cannot resolve the font descriptor.");
       }
       return;
     }
@@ -75848,11 +75891,7 @@ class NameInspection {
     this.descriptors.add(descriptor);
     this.field(descriptor, "FontName", path, "fontNames");
     const flags = pdfa_object_inspection_resolve(this.xref, descriptor.getRaw("Flags"));
-    const {
-      status,
-      detail
-    } = checkFontFlags(flags);
-    this.noteFlags(status, `${path}/Flags`, detail);
+    this.noteFlags(`${path}/Flags`, flags);
   }
   font(raw, path, depth) {
     if (!this.take(path, depth)) {
@@ -76091,7 +76130,7 @@ class NameInspection {
     }
     const value = this.resolve(raw, path);
     if (value === undefined && raw instanceof Ref && this.xref.getEntry(raw.num)) {
-      this.noteFlags("unknown", path, "An active object could not be inspected.");
+      this.noteFlags(path, null, "An active object could not be inspected.");
     }
     const stream = value instanceof BaseStream;
     const object = stream ? value.dict : value;
@@ -79060,7 +79099,7 @@ class PDFDocument {
       handler
     };
     const fonts = await inspectPdfAFonts(this.xref, trusted, usedGlyphs, name => fetchBuiltInCMap(name, cmaps));
-    fonts.checks.push(fontFlags);
+    fonts.checks.push(...fontFlags);
     const {
       colors,
       transparency,
@@ -83899,7 +83938,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.217";
+    const workerVersion = "6.4.218";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

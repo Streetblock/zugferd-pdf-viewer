@@ -4,7 +4,7 @@ import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import {
     makePdfaImplicitTrueTypeCases, makePdfaMissingProgramCases, makePdfaNotdefReferenceCases,
-    makePdfaTrueTypeComparisonCases,
+    makePdfaReservedFlagCases, makePdfaTrueTypeComparisonCases,
 } from './pdfa-font-cases.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
@@ -16,6 +16,7 @@ const embedding = '6.2.11.4.1-1', glyph = '6.2.11.4.1-2', encoding = '6.2.11.6-2
 const unicode = '6.2.11.7.2-1', unicodeValue = '6.2.11.7.2-2';
 const unusedNotdef = ['default', 'nonsymFlag0', 'mode3'].map(name => `more/${name}-notdefUnused.pdf`);
 const flags = 'PDF-FONT-FLAGS';
+const reserved = 'PDF-FONT-FLAGS-RESERVED';
 const zeroFlagControls = ['win', 'mac', 'diffA', 'diffAbsent', 'diffEmpty', 'diffNoNum', 'diffIllegalNum', 'notdefUnused'];
 const fixture = { file: 'sample.pdf', compliant: false, referenceFailures: [encoding, glyph] };
 const gap = { ...fixture, expectedMissingFailures: [glyph], rules: { [glyph]: 'unknown', [encoding]: 'fail' } };
@@ -170,6 +171,38 @@ async function checkTrueTypeProbes(manifest, fixtures) {
     assert.equal(pinned.size, 0);
     return summarizeReferenceCases(results);
 }
+
+test('every reserved position has an isolated PDF probe and an independent veraPDF result', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-reserved-flags.json', import.meta.url)));
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const cases = makePdfaReservedFlagCases(xml);
+    assert.equal(manifest.suite, 'pdfa-reserved-flags');
+    assert.equal(cases.length, 27);
+    const summary = await checkTrueTypeProbes(manifest, cases);
+    assert.equal(summary.all.withOpenFontRules, 0);
+    assert.equal(summary.referenceCompliant.cases, 26);
+    assert.equal(summary.browserPartial.cases, 2);
+    assert.equal(summary.differentFailureLists, 25);
+    assert.equal(summary.differentDecisions.length, 24);
+    const control = probeBody(cases.find(row => row.flags === 32).bytes);
+    const individual = [];
+    for (const { file, bytes, flags: value, positions } of cases) {
+        const row = manifest.cases.find(entry => entry.file === file);
+        assert.equal(probeBody(bytes), control.replace('/Flags 32 ', '/Flags ' + value + ' '), file);
+        assert.equal(expectedReferenceStatus(row, reserved), 'absent');
+        assert.deepEqual(row.referenceFailures, value >= 2 ** 31 ? ['6.1.13-1'] : [], file);
+        assert.deepEqual(row.expectedAdditionalFailures ?? [],
+            [...(value === 16 ? [flags] : []), ...(positions.length ? [reserved] : [])], file);
+        assert.equal(row.rules[reserved], positions.length ? 'fail' : 'pass', file);
+        if (file.startsWith('reserved-')) {
+            const bit = Number(file.slice('reserved-'.length, -4));
+            assert.equal(value, 32 + 2 ** (bit - 1));
+            assert.deepEqual(positions, [bit]);
+            individual.push(bit);
+        }
+    }
+    assert.deepEqual(individual, [5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+});
 
 test('all extended TrueType probes retain their exact bytes, rule outcomes and rejection decisions', async () => {
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url), 'utf8'));
@@ -539,6 +572,33 @@ test('a flags-only rejection requires the exact probe, status, version and profi
     }
     const unresolved = { ...report, rules: [{ id: flags, status: 'unknown' }] };
     assert.deepEqual(comparePdfAFailures(row, reference, unresolved, manifest).openFontRules, unresolved.rules);
+});
+
+test('only the complete reserved flags suite can pin its viewer-only rejections', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-reserved-flags.json', import.meta.url)));
+    const entry = manifest.cases.find(row => row.file === 'reserved-5.pdf');
+    const reference = { compliant: true, failures: [] };
+    const report = { status: 'invalid', rules: failures([reserved]) };
+    assert.deepEqual(comparePdfAFailures(entry, reference, report, manifest).errors, []);
+    assert.throws(() => checkFailureExpectations(entry), /Unexpected viewer-only/);
+    for (const change of [
+        m => { m.suite = 'pdfa-no-program'; }, m => { m.profile = '3b'; }, m => { m.veraPdfVersion = '1.30.3'; },
+        m => m.cases.pop(), m => { m.cases[0].sha256 = 'f'.repeat(64); },
+        m => { m.cases[0].rules[reserved] = 'fail'; },
+    ]) {
+        const copy = structuredClone(manifest);
+        change(copy);
+        const probe = copy.cases.find(row => row.file === entry.file);
+        assert.throws(() => checkFailureExpectations(probe, copy), /complete pinned/);
+    }
+    for (const rules of [[], failures([flags]), failures([reserved, flags])]) {
+        assert.match(comparePdfAFailures(entry, reference, { ...report, rules }, manifest).errors.join(' '),
+            /Additional browser failures/);
+    }
+    const open = { id: reserved, status: 'unknown' };
+    const result = comparePdfAFailures(entry, reference, { ...report, rules: [open] }, manifest);
+    assert.deepEqual(result.openFontRules, [open]);
+    assert.ok(result.errors.includes('Unexpected open font rule: ' + reserved));
 });
 
 test('only the exact no-program suite can pin its five viewer-only rejections', async () => {

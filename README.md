@@ -397,8 +397,9 @@ alle Fehler-IDs und die vorgegebenen Einzelbefunde auf denselben Dateibytes.
 Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
 
-Alle fünf Vergleichsreihen erfassen je Datei unter `browser.openFontRules`
-sämtliche Schriftregeln (`6.2.11.*` und `PDF-FONT-FLAGS`) mit Status `unknown`, einschließlich
+Alle sechs Vergleichsreihen erfassen je Datei unter `browser.openFontRules`
+sämtliche Schriftregeln (`6.2.11.*`, `PDF-FONT-FLAGS` und
+`PDF-FONT-FLAGS-RESERVED`) mit Status `unknown`, einschließlich
 Fundstelle und verfügbarer Begründung. Ein neuer, entfallener oder anders
 bewerteter offener Befund erfordert eine Überprüfung des Manifests.
 Die Zusammenfassung `summary` zählt die betroffenen Fälle insgesamt (`all`),
@@ -607,8 +608,27 @@ Nur das vollständige Manifest dieser Reihe erlaubt die fünf dokumentierten
 [Abweichungen im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm).
 Der Test prüft Profil, Version, Dateihashes, beide Urteile und die genauen
 Fehlerlisten. Auch eine entfallene Abweichung muss überprüft werden.
-Daneben sind nur die zehn abweichenden Ablehnungen im erweiterten
-TrueType-Vergleich und deren acht bytegleiche Dateien im Hauptvergleich erfasst.
+
+### Gegenproben zu reservierten Schriftkennzeichen
+
+`node tools/prepare-pdfa-3u-reference.mjs` erzeugt 27 PDFs mit identischer
+Schrift und identischem Text. Die Reihe prüft jedes der 23 reservierten
+Bits einzeln, zwei Kombinationen und zwei zulässige Kontrollwerte.
+Die [festgeschriebenen Befunde](tests/fixtures/pdfa-reserved-flags.json)
+werden in `npm test` mit den erzeugten PDF-Bytes abgeglichen.
+
+```sh
+npm run --silent test:pdfa-reference -- tests/fixtures/pdfa-reserved-flags.json \
+  .test-artifacts/pdfa-reserved-flags "$VERAPDF" "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE" \
+  > .test-artifacts/pdfa-reserved-flags-comparison.json
+```
+
+Der Viewer meldet bei 25 Dateien `PDF-FONT-FLAGS-RESERVED`. Die zwei
+Kontrollen bestehen die Prüfung. veraPDF 1.30.2 lehnt nur die Datei
+mit gesetztem Bit 32 wegen der Ganzzahlgrenze ab. Der Vergleich lässt die
+24 abweichenden Ablehnungen nur für das vollständige geprüfte Manifest zu.
+Für die [beiden Prüfungen des Schriftdeskriptors](docs/zugferd-vollpruefung.md#schriftkennzeichen-im-fontdescriptor)
+gibt es im Referenzbericht keine eigene Regel.
 
 ### Build und Standardtests
 
@@ -968,7 +988,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/ef8b32c09534798a45326c43be90a93163b03d66)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -1178,7 +1198,7 @@ Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ef8b32c09534798a45326c43be90a93163b03d66#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -1211,10 +1231,12 @@ untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
 können die Glyphenfrage klären. Die für `/Differences` benötigte
 Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
 
-Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#font-descriptor-flags-api-v1)
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/ef8b32c09534798a45326c43be90a93163b03d66#font-descriptor-flags-api-v1)
 prüft für `PDF-FONT-FLAGS`, ob in einem Schriftdeskriptor genau eines der
-Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Dies gilt auch für
-CID-Schriften und unbenutzte Ressourcen. Der Worker erfasst die Deskriptoren
+Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Unabhängig davon prüft
+`PDF-FONT-FLAGS-RESERVED`, ob die Bits 5, 8–16 und 20–32 null sind.
+Beide Regeln gelten auch für CID-Schriften und unbenutzte Ressourcen.
+Der Worker erfasst die Deskriptoren
 beim Durchlaufen der PDF-Objekte. Eine unvollständige Prüfung bleibt offen,
 sofern kein Verstoß nachgewiesen ist.
 
@@ -1262,7 +1284,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ef8b32c09534798a45326c43be90a93163b03d66#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.

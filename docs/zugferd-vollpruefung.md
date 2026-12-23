@@ -709,11 +709,32 @@ Deskriptor einer einfachen Schrift oder einer CID-Schrift.
 | 36 | an | an | Fehler |
 
 Der Worker verwendet die vorhandene Suche nach Schriftdeskriptoren in den
-aktiven PDF-Objekten. Die Bibliothek beurteilt das aufgelöste Bitpaar.
-Eine fehlende oder unlesbare Zahl und eine unvollständige Suche lassen
-den Befund offen. Ein erkannter Widerspruch bleibt auch bei weiteren
-unlesbaren Deskriptoren ein Fehler. Die Prüfung umfasst weder die
-reservierten Bits noch den tatsächlichen Zeichenvorrat der Schrift.
+aktiven PDF-Objekten. Die Bibliothek prüft das Bitpaar und die reservierten
+Bits getrennt. Bei fehlenden oder unlesbaren Werten und bei unvollständiger
+Suche bleiben unbelegte Befunde offen. Ein festgestellter Fehler bleibt
+erhalten. Jede der beiden Regeln nennt die Fundstelle ihres eigenen Befunds.
+Der tatsächliche Zeichenvorrat der Schrift wird dabei nicht geprüft.
+
+**Reservierte Bits.** Abschnitt 9.8.2 verlangt für den PDF-Erzeuger, dass
+alle in Tabelle 123 undefinierten Bits null sind. Die Positionen beginnen
+bei 1 für das niederwertigste Bit. Definiert sind 1–4, 6, 7 und 17–19.
+`PDF-FONT-FLAGS-RESERVED` beanstandet die Positionen 5, 8–16 und 20–32
+und nennt die im beanstandeten Wert gesetzten reservierten Bits. Der
+Worker prüft die aufgelöste vorzeichenlose 32-Bit-Zahl. Ein negativer
+oder zu großer Wert wird für diese Prüfung nicht auf 32 Bit gekürzt.
+
+| `/Flags` | Befund |
+| ---: | --- |
+| 262178 | Das Beispiel aus Abschnitt 9.8.2 setzt Serif, Nonsymbolic und ForceBold. Beide Prüfungen bestehen. |
+| 48 | Nonsymbolic ist gesetzt. Zusätzlich ist das reservierte Bit 5 gesetzt. |
+| 16 | Das reservierte Bit 5 ist gesetzt. Beide Symbolkennzeichen fehlen. Beide Prüfungen scheitern. |
+| 2147483680 | Bit 32 ist reserviert. Der Wert überschreitet außerdem die [PDF/A-Ganzzahlgrenze von 2.147.483.647](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-1). |
+
+Die [27 Gegenproben](../README.md#gegenproben-zu-reservierten-schriftkennzeichen)
+verändern nur den Wert in `/Flags` und die dadurch verschobenen
+Dateioffsets. veraPDF 1.30.2 erkennt in dieser Reihe ausschließlich den
+Verstoß gegen die Ganzzahlgrenze `6.1.13-1`. Für die beiden lokalen Regeln
+erwartet der Abgleich jeweils einen fehlenden Eintrag im veraPDF-Bericht.
 
 Für die weitere TrueType-Auswertung behält der Viewer den bisherigen
 Lesepfad bei. Mit gesetztem Symbolic-Bit ignoriert er die PDF-Kodierung

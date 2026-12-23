@@ -224,11 +224,37 @@ test('unused descriptors are checked without implying that any glyph was used', 
     }
 });
 
+test('reserved bits remain separate from the symbol pair, glyph use and the PDF/A integer limit', async () => {
+    const reserved = 'PDF-FONT-FLAGS-RESERVED';
+    for (const conformance of ['A', 'B', 'U']) {
+        for (const [simpleFlags, expected, bits] of [
+            [262178, [], []],
+            [48, [reserved], [5]],
+            [2147483824, ['6.1.13-1', reserved], [5, 8, 32]],
+            [52, ['PDF-FONT-FLAGS', reserved], [5]],
+        ]) {
+            for (const placement of ['form', 'unusedForm']) {
+                const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleFlags, placement, conformance,
+                    mode: 3, simpleEncoding: simpleFlags === 52 ? null : '/WinAnsiEncoding', simpleProgram: null,
+                    unicodeCMap: simpleUnicodeMap('<41> <0041>') });
+                const report = await validatePdfA(bytes, { profile: '3' + conformance.toLowerCase() });
+                assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id), expected);
+                const finding = report.rules.find(rule => rule.id === reserved);
+                assert.equal(finding.status, bits.length ? 'fail' : 'pass');
+                assert.equal(finding.specification, 'ISO 32000-1:2008');
+                assert.equal(finding.clause, '9.8.2, Tabelle 123');
+                assert.match(finding.location, /\/FontDescriptor\/Flags$/);
+                if (bits.length) assert.ok(finding.evidence.endsWith(' ' + bits.join(', ') + '.'));
+            }
+        }
+    }
+});
+
 test('Unknown TrueType flags stay distinct from zero or contradictory bits', async () => {
-    for (const simpleFlags of [null, '99 0 R', '/Unknown', -1, 0x100000000]) {
+    for (const simpleFlags of [null, '99 0 R', '/Unknown', -1, 48.5, 0x100000030]) {
         const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleFlags, simpleEncoding: '/StandardEncoding' });
         const report = await validatePdfA(bytes, { profile: '3b' });
-        for (const id of ['PDF-FONT-FLAGS', '6.2.11.6-2', '6.2.11.6-3', '6.2.11.6-4']) {
+        for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED', '6.2.11.6-2', '6.2.11.6-3', '6.2.11.6-4']) {
             assert.equal(report.rules.find(r => r.id === id).status, 'unknown', id);
         }
     }

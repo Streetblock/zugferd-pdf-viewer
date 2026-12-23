@@ -47,7 +47,9 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
         await t.test(sample.name, async () => {
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes);
             assertXmlResult(xmlReport, sample);
-            assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === 'PDF-FONT-FLAGS')?.status, 'pass');
+            for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']) {
+                assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'pass', id);
+            }
             if (sample.profile === 'XRECHNUNG' && !isOldXRechnung(sample.name)) {
                 assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
                 assert.equal(summary.status, 'fail');

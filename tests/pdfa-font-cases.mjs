@@ -738,6 +738,29 @@ function trueTypeComparisonEncodings() {
     return { boundary, inputs, more };
 }
 
+// Only change the descriptor flags. Keep the same embedded font, text
+// and explicit Unicode mapping, even for the unsigned high bit.
+export function makePdfaReservedFlagCases(xml) {
+    const cases = [];
+    function add(file, flags, positions) {
+        const bytes = makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true, simpleFlags: flags,
+            unicodeCMap: simpleUnicodeMap('<41> <0041>'),
+        });
+        cases.push({ file: file + '.pdf', flags, positions, bytes });
+    }
+    add('nonsymbolic', 32, []);
+    add('serif-forcebold', 262178, []); // ISO 32000-1, 9.8.2 example
+    for (let bit = 1; bit <= 32; bit++) {
+        if (bit === 5 || (bit >= 8 && bit <= 16) || bit >= 20) {
+            add('reserved-' + bit, 32 + 2 ** (bit - 1), [bit]);
+        }
+    }
+    add('multiple', 1073742000, [5, 8, 31]);
+    add('missing-symbol-pair', 16, [5]);
+    return cases;
+}
+
 // Rendering mode 3 removes the embedding requirement. It does not change
 // the names allowed in Differences. Keep the text and ToUnicode identical.
 export function makePdfaMissingProgramCases(xml) {
