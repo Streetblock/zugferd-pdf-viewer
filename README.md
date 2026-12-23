@@ -250,6 +250,33 @@ mit installiertem Puppeteer. Alternativ genügt ein Verzeichnis mit
 PDF.js-Dateien. Der Lauf wurde mit Node.js 24.22.3, Chromium 158.0.8127.36
 und Puppeteer 25.10.0 auf Basis von `a3d83b2` geprüft.
 
+### PDF.js-Zusatztests mit Chromium und Mustang
+
+Dieser Lauf benötigt einen sauberen Checkout des im
+[`manifest.json`](vendor/pdfjs/manifest.json) festgelegten PDF.js-Commits,
+Chromium und [Mustang mit JDK 17+](#mustang-ausschließlich-als-entwicklungsreferenz).
+`java` muss im Suchpfad liegen. Die beiden PDF.js-Builds einmal pro Stand
+im Fork erstellen und den Test aus dem Viewer starten:
+
+```sh
+(
+  set -e
+  cd "$PDFJS_CHECKOUT"
+  git submodule update --init -- packages/pdfa-validator
+  npm ci
+  npx gulp generic
+  npx gulp generic-legacy
+)
+npm run test:pdfjs-extras -- "$PDFJS_CHECKOUT" "$CHROMIUM_EXECUTABLE"
+```
+
+Chromium führt beide `PredictorStream`-Tests aus. Unter Node überspringt
+PDF.js den Bildtest mit `OffscreenCanvas`. Anschließend läuft die gesamte
+Testdatei für eingebettete Dateien einschließlich des Browser-Workers und
+des Vergleichs von sechs Test-PDFs mit Mustang/PDFBox. Der Befehl schlägt
+fehl, wenn ein erforderlicher Test fehlt oder übersprungen wird.
+Der normale Viewer benötigt weder Java noch Mustang.
+
 ### Vollständige PDF/A-Berichte vor und nach einem Umbau vergleichen
 
 Für den Vergleich müssen beide [FeRD-Archive](#ferd-regression-mit-originalmustern)
@@ -576,6 +603,21 @@ Optional JDK 17+ und die separat installierte, gepinnte JAR verwenden:
 ./tools/install-validator.ps1
 npm run test:reference
 npm run reference -- tests/fixtures/invoice.xml referenz.json
+```
+
+Unter Linux kann die JAR im Viewer-Checkout auch so installiert werden.
+Die Prüfsumme stammt aus [`tools/mustang.mjs`](tools/mustang.mjs).
+
+```sh
+(
+  set -eu
+  jar=tools/Mustang-CLI-2.26.0.jar
+  hash=$(node --input-type=module -e "import { JAR_HASH } from './tools/mustang.mjs'; console.log(JAR_HASH)")
+  curl -fL --proto '=https' --proto-redir '=https' -o "$jar.download" \
+    https://github.com/ZUGFeRD/mustangproject/releases/download/core-2.26.0/Mustang-CLI-2.26.0.jar
+  printf '%s  %s\n' "$hash" "$jar.download" | sha256sum --check
+  mv "$jar.download" "$jar"
+)
 ```
 
 27 Fälle für EN16931, BASIC und EXTENDED werden mit Mustang verglichen,
