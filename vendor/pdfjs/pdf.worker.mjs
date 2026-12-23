@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.216
- * pdfjsBuild = 093210b1a
+ * pdfjsVersion = 6.4.217
+ * pdfjsBuild = f98361e35
  */
 /******/ var __webpack_modules__ = ({
 
@@ -75662,7 +75662,31 @@ async function inspectPdfAGraphics(xref, trusted) {
   };
 }
 
+;// ./packages/pdfa-validator/font_flags.js
+const SYMBOLIC = 1 << 2;
+const NONSYMBOLIC = 1 << 5;
+function checkFontFlags(flags) {
+  if (!Number.isInteger(flags) || flags < 0 || flags > 0xffffffff) {
+    return {
+      status: "unknown",
+      detail: "No unsigned 32-bit /Flags value was available for the font descriptor."
+    };
+  }
+  const pair = flags & (SYMBOLIC | NONSYMBOLIC);
+  if (pair === SYMBOLIC || pair === NONSYMBOLIC) {
+    return {
+      status: "pass",
+      detail: `/Flags ${flags} sets exactly one of Symbolic and Nonsymbolic.`
+    };
+  }
+  return {
+    status: "fail",
+    detail: pair ? `/Flags ${flags} sets both Symbolic and Nonsymbolic.` : `/Flags ${flags} sets neither Symbolic nor Nonsymbolic.`
+  };
+}
+
 ;// ./src/core/pdfa_name_inspection.js
+
 
 
 
@@ -75708,6 +75732,12 @@ class NameInspection {
   constructor(xref) {
     this.xref = xref;
     this.result = nameFinding("not-applicable", "", "No applicable PDF name found.");
+    this.fontFlags = {
+      id: "PDF-FONT-FLAGS",
+      status: "not-applicable",
+      location: "",
+      detail: "No font descriptor found in the effective PDF objects."
+    };
     this.remaining = pdfa_name_inspection_MAX_VISITS;
     this.objects = new Set();
     this.fonts = new Set();
@@ -75728,12 +75758,26 @@ class NameInspection {
       this.result = nameFinding(status, path, detail);
     }
   }
+  noteFlags(status, location, detail) {
+    if (pdfa_name_inspection_RANK[status] > pdfa_name_inspection_RANK[this.fontFlags.status]) {
+      this.fontFlags = {
+        id: "PDF-FONT-FLAGS",
+        status,
+        location,
+        detail
+      };
+    }
+  }
+  incomplete(path, detail) {
+    this.note("unknown", path, detail);
+    this.noteFlags("unknown", path, detail);
+  }
   take(path, depth) {
     if (this.remaining > 0 && depth <= pdfa_name_inspection_MAX_DEPTH) {
       this.remaining--;
       return true;
     }
-    this.note("unknown", path, "The PDF name inspection limit was reached.");
+    this.incomplete(path, "The PDF object inspection limit was reached.");
     return false;
   }
   resolve(raw, path) {
@@ -75792,10 +75836,23 @@ class NameInspection {
   }
   fontDescriptor(raw, path) {
     const descriptor = this.objectDictionary(raw, path);
-    if (descriptor && !this.descriptors.has(descriptor)) {
-      this.descriptors.add(descriptor);
-      this.field(descriptor, "FontName", path, "fontNames");
+    if (!descriptor) {
+      if (!pdfa_name_inspection_absent(raw)) {
+        this.noteFlags("unknown", path, "Cannot resolve the font descriptor.");
+      }
+      return;
     }
+    if (this.descriptors.has(descriptor)) {
+      return;
+    }
+    this.descriptors.add(descriptor);
+    this.field(descriptor, "FontName", path, "fontNames");
+    const flags = pdfa_object_inspection_resolve(this.xref, descriptor.getRaw("Flags"));
+    const {
+      status,
+      detail
+    } = checkFontFlags(flags);
+    this.noteFlags(status, `${path}/Flags`, detail);
   }
   font(raw, path, depth) {
     if (!this.take(path, depth)) {
@@ -76033,6 +76090,9 @@ class NameInspection {
       return;
     }
     const value = this.resolve(raw, path);
+    if (value === undefined && raw instanceof Ref && this.xref.getEntry(raw.num)) {
+      this.noteFlags("unknown", path, "An active object could not be inspected.");
+    }
     const stream = value instanceof BaseStream;
     const object = stream ? value.dict : value;
     if (!(object instanceof Dict) && !Array.isArray(object)) {
@@ -76050,7 +76110,7 @@ class NameInspection {
     const entries = Array.isArray(object) ? object.entries() : object.getRawEntries();
     for (const [key, item] of entries) {
       if (this.remaining <= 0) {
-        this.note("unknown", location, "The PDF name inspection limit was reached.");
+        this.incomplete(location, "The PDF object inspection limit was reached.");
         break;
       }
       const part = typeof key === "string" ? `/${key.slice(0, 64)}` : `[${key}]`;
@@ -76058,27 +76118,30 @@ class NameInspection {
     }
   }
 }
-function inspectPdfANames(xref, trusted) {
+function inspectPdfANamesAndFontFlags(xref, trusted) {
   const inspection = new NameInspection(xref);
   if (!trusted || xref.encrypt) {
-    inspection.note("unknown", "/Root", "The effective PDF objects could not be fully established.");
+    inspection.incomplete("/Root", "The effective PDF objects could not be fully established.");
   } else {
     inspection.visit(xref.trailer.getRaw("Root"), "/Root", 0);
     const inventory = xref.getActiveObjectRefsForInspection(pdfa_name_inspection_MAX_XREF_SLOTS, MAX_REFS);
     if (!inventory.complete) {
-      inspection.note("unknown", "/Root", "The effective PDF object inventory exceeded its inspection limit.");
+      inspection.incomplete("/Root", "The effective PDF object inventory exceeded its inspection limit.");
     }
     for (const ref of inventory.refs) {
       if (inspection.remaining <= 0) {
-        inspection.note("unknown", "/Root", "The PDF name inspection limit was reached.");
+        inspection.incomplete("/Root", "The PDF object inspection limit was reached.");
         break;
       }
       inspection.visit(ref, "/Root", 0);
     }
   }
   return {
-    checks: [inspection.result],
-    counts: inspection.counts
+    names: {
+      checks: [inspection.result],
+      counts: inspection.counts
+    },
+    fontFlags: inspection.fontFlags
   };
 }
 
@@ -78984,7 +79047,10 @@ class PDFDocument {
       pdfXRef: trusted ? this.xref : null
     });
     const document = inspectPdfADocument(this.xref, trusted);
-    const names = inspectPdfANames(this.xref, trusted);
+    const {
+      names,
+      fontFlags
+    } = inspectPdfANamesAndFontFlags(this.xref, trusted);
     const metadata = inspectPdfAMetadata(this.xref, trusted);
     const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
     const usedGlyphs = new Map();
@@ -78994,6 +79060,7 @@ class PDFDocument {
       handler
     };
     const fonts = await inspectPdfAFonts(this.xref, trusted, usedGlyphs, name => fetchBuiltInCMap(name, cmaps));
+    fonts.checks.push(fontFlags);
     const {
       colors,
       transparency,
@@ -83832,7 +83899,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.216";
+    const workerVersion = "6.4.217";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

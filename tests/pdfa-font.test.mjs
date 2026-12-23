@@ -178,7 +178,9 @@ test('TrueType flags, duplicate cmaps and original glyph index bounds', async t 
             for (const [id, status] of Object.entries(expect)) {
                 const rule = report.rules.find(item => item.id === id);
                 assert.equal(rule?.status, status, JSON.stringify(rule));
-                if (status === 'fail') assert.match(rule.location, /\/Contents\/Tj$/);
+                if (status === 'fail') {
+                    assert.match(rule.location, id === 'PDF-FONT-FLAGS' ? /\/FontDescriptor\/Flags$/ : /\/Contents\/Tj$/);
+                }
             }
             const expected = Object.keys(expect).filter(id => expect[id] === 'fail');
             assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id).sort(), expected.sort());
@@ -187,11 +189,46 @@ test('TrueType flags, duplicate cmaps and original glyph index bounds', async t 
     }
 });
 
+test('Symbolic and Nonsymbolic must be exclusive independently of glyph selection and text visibility', async () => {
+    const id = 'PDF-FONT-FLAGS';
+    for (const conformance of ['A', 'B', 'U']) {
+        for (const mode of [0, 3]) {
+            for (const [invalid, valid] of [[0, 32], [36, 4], [1, 33], [37, 5]]) {
+                const inspect = simpleFlags => validatePdfA(makePdfaFontFixture(xml, {
+                    font: 'simple', placement: 'form', simpleFlags, mode, conformance,
+                    unicodeCMap: simpleUnicodeMap('<41> <0041>'),
+                }), { profile: '3' + conformance.toLowerCase() });
+                const bad = await inspect(invalid), good = await inspect(valid);
+                const finding = bad.rules.find(rule => rule.id === id);
+                assert.equal(finding.status, 'fail');
+                assert.equal(finding.specification, 'ISO 32000-1:2008');
+                assert.equal(finding.clause, '9.8.2, Tabelle 123');
+                assert.ok(finding.evidence.includes('/Flags ' + invalid + ' '));
+                assert.match(finding.location, /\/FontDescriptor\/Flags$/);
+                assert.equal(bad.status, 'invalid');
+                assert.equal(good.rules.find(rule => rule.id === id).status, 'pass');
+                const other = report => report.rules.filter(rule => rule.id !== id).map(rule => [rule.id, rule.status]);
+                assert.deepEqual(other(bad), other(good));
+            }
+        }
+    }
+});
+
+test('unused descriptors are checked without implying that any glyph was used', async () => {
+    for (const simpleSubtype of ['TrueType', 'Type1']) {
+        const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleSubtype, placement: 'unusedForm',
+            simpleFlags: 36, simpleProgram: null });
+        const report = await validatePdfA(bytes, { profile: '3b' });
+        assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id), ['PDF-FONT-FLAGS']);
+        assert.equal(report.rules.find(r => r.id === '6.2.11.8-1').status, 'not-applicable');
+    }
+});
+
 test('Unknown TrueType flags stay distinct from zero or contradictory bits', async () => {
     for (const simpleFlags of [null, '99 0 R', '/Unknown', -1, 0x100000000]) {
         const bytes = makePdfaFontFixture(xml, { font: 'simple', simpleFlags, simpleEncoding: '/StandardEncoding' });
         const report = await validatePdfA(bytes, { profile: '3b' });
-        for (const id of ['6.2.11.6-2', '6.2.11.6-3', '6.2.11.6-4']) {
+        for (const id of ['PDF-FONT-FLAGS', '6.2.11.6-2', '6.2.11.6-3', '6.2.11.6-4']) {
             assert.equal(report.rules.find(r => r.id === id).status, 'unknown', id);
         }
     }

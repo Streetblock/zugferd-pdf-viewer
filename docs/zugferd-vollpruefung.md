@@ -122,12 +122,12 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
 388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen 197 Dateien ab.
-Von den 191 durch veraPDF akzeptierten Dateien erhalten 190 im Viewer
-`partial`. Der Viewer lehnt eine weitere Datei wegen eines
-[unbenutzten `.notdef`-Eintrags](#notdef-bei-truetype) ab.
-Bei 383 Dateien stimmen sämtliche Fehlerkennungen überein. Die vier weiteren
-Abweichungen betreffen eine unzulässige TrueType-Basiskodierung, einen
-[impliziten Glyphennamen](#implizite-truetype-namen) und zwei defekte
+Von den 191 durch veraPDF akzeptierten Dateien erhalten 183 im Viewer
+`partial`. Acht lehnt der Viewer wegen `/Flags 0` ab. Eine dieser Dateien
+enthält zusätzlich einen [unbenutzten `.notdef`-Eintrag](#notdef-bei-truetype).
+Bei 349 Dateien stimmen sämtliche Fehlerkennungen überein. Die 39 Abweichungen
+betreffen 36 Dateien mit [widersprüchlichen Schriftkennzeichen](#schriftkennzeichen-im-fontdescriptor),
+einen [impliziten Glyphennamen](#implizite-truetype-namen) und zwei defekte
 XMP-Strukturen. Das Manifest legt die Einzelbefunde je Datei fest.
 
 Die Browserregeln `6.6.4-1` bis
@@ -567,11 +567,12 @@ Das gilt auch bei unsichtbar verwendetem Text.
 21 der 22 Referenzfälle zu nativen Schriftkodierungen stimmen in beiden
 Unicode-Regeln mit veraPDF 1.30.2 überein. Der
 [erweiterte TrueType-Vergleich](../README.md#erweiterter-truetype-vergleich)
-prüft 246 Proben. Bei 34 unterscheiden sich die Einzelbefunde, darunter
-drei abweichende Ablehnungen wegen eines unbenutzten `.notdef`-Eintrags.
-Von den 34 Unterschieden betreffen zwölf [StandardEncoding](#standardencoding-bei-truetype),
-16 [`.notdef`](#notdef-bei-truetype), fünf [unzulässige Namen ohne Schriftprogramm](#truetype-ohne-schriftprogramm)
-und einer den [impliziten Namen `A` ohne Schriftprogramm](#implizite-truetype-namen).
+prüft 246 Proben. Bei 69 unterscheiden sich die Einzelbefunde, bei zehn
+auch die Ablehnungen. 38 Proben haben [widersprüchliche Schriftkennzeichen](#schriftkennzeichen-im-fontdescriptor).
+Die übrigen Gruppen umfassen zwölf Fälle mit [StandardEncoding](#standardencoding-bei-truetype),
+16 mit [`.notdef`](#notdef-bei-truetype), fünf mit [unzulässigen Namen ohne Schriftprogramm](#truetype-ohne-schriftprogramm)
+und einen mit dem [impliziten Namen `A` ohne Schriftprogramm](#implizite-truetype-namen).
+Drei davon weisen zugleich widersprüchliche Schriftkennzeichen auf.
 Für `native-ttf-missing-code.pdf` stimmen jetzt auch die Einzelbefunde überein.
 
 Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
@@ -678,8 +679,8 @@ Bei `more/noProgram-std.pdf` fehlt die Schrift tatsächlich. Bei
 `more/badFlags-std.pdf` ist das Symbolic-Bit gesetzt. Der Viewer prüft
 diese Datei als symbolische Schrift. Die Flagwerte 36 in dieser Gegenprobe
 und 0 in `more/nonsymFlag0-std.pdf` verletzen jeweils die Vorgabe, dass
-genau eines der beiden Schriftkennzeichen gesetzt sein muss. Der Vergleich
-prüft diese Vorgabe bislang nicht als eigene Regel.
+genau eines der beiden Schriftkennzeichen gesetzt sein muss. Der Viewer
+meldet für beide den zusätzlichen Befund `PDF-FONT-FLAGS`.
 [ISO 32000-1, Tabellen 122 und 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=291)
 beschreiben `FontFile2` und die Schriftkennzeichen.
 
@@ -688,6 +689,50 @@ erklärt den Testlauf. Das [Manifest](../tests/fixtures/pdfa-truetype-reference.
 hält die Dateihashes, Befunde und erwarteten Lesefehler fest.
 `more/nonsymFlag0-std.pdf` und `ttf-zero-flags-std.pdf` im Hauptvergleich
 sind bytegleich und zählen hier nur einmal.
+
+#### Schriftkennzeichen im FontDescriptor
+
+[ISO 19005-3:2012, Abschnitt 5.1](https://cdn.standards.iteh.ai/samples/57229/c82288be2ba4477380a07c31c3818eef/ISO-19005-3-2012.pdf#page=10)
+übernimmt die Anforderungen von ISO 32000-1, soweit PDF/A-3 sie nicht ändert.
+Für die Stufen 3a, 3b und 3u gilt deshalb
+[ISO 32000-1:2008, Abschnitt 9.8.2, Tabelle 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=291).
+Das Bitpaar ist auch bei unsichtbarem Text und in
+[unbenutzten Ressourcen](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=15)
+zu prüfen. Der eigenständige Befund `PDF-FONT-FLAGS` bezieht sich auf den
+Deskriptor einer einfachen Schrift oder einer CID-Schrift.
+
+| `/Flags` nach Maskierung mit 36 | Symbolic (Bit 3) | Nonsymbolic (Bit 6) | Befund |
+| ---: | --- | --- | --- |
+| 0 | aus | aus | Fehler |
+| 4 | an | aus | bestanden |
+| 32 | aus | an | bestanden |
+| 36 | an | an | Fehler |
+
+Der Worker verwendet die vorhandene Suche nach Schriftdeskriptoren in den
+aktiven PDF-Objekten. Die Bibliothek beurteilt das aufgelöste Bitpaar.
+Eine fehlende oder unlesbare Zahl und eine unvollständige Suche lassen
+den Befund offen. Ein erkannter Widerspruch bleibt auch bei weiteren
+unlesbaren Deskriptoren ein Fehler. Die Prüfung umfasst weder die
+reservierten Bits noch den tatsächlichen Zeichenvorrat der Schrift.
+
+Für die weitere TrueType-Auswertung behält der Viewer den bisherigen
+Lesepfad bei. Mit gesetztem Symbolic-Bit ignoriert er die PDF-Kodierung
+bei der Glyphenauswahl gemäß
+[Abschnitt 9.6.6.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=275).
+Bei `/Flags 0` verwendet er wie [veraPDF 1.30.2](https://github.com/veraPDF/veraPDF-parser/blob/v1.30.2/src/main/java/org/verapdf/pd/font/PDFontDescriptor.java#L167-L197)
+den nichtsymbolischen Pfad. Das ist bei widersprüchlichen Angaben eine
+Auswertungsentscheidung. Allein aus dem Bitpaar folgen weder eine fehlende
+Glyphe noch die Auswahl von `.notdef` oder ein Unicode-Fehler.
+
+Bei 19 Proben mit `/Flags 36` beanstandet auch veraPDF jeweils andere
+Schriftregeln. Von 19 Proben mit `/Flags 0` akzeptiert es acht, darunter
+`more/nonsymFlag0-notdefUnused.pdf`. Der Viewer lehnte diese bereits wegen
+des Namens in `/Differences` ab. Die sieben weiteren Ablehnungen betreffen
+`win`, `mac`, `diffA`, `diffAbsent`, `diffEmpty`, `diffNoNum` und
+`diffIllegalNum`. Das [Testmanifest](../tests/fixtures/pdfa-truetype-reference.json)
+hält alle bisherigen Befunde fest. Der Abgleich erwartet für die lokale
+Regel einen fehlenden veraPDF-Eintrag. 36 der 38 PDFs kommen bytegleich
+auch im Hauptvergleich vor.
 
 #### .notdef bei TrueType
 
@@ -739,17 +784,13 @@ Die drei Dateien `more/default-notdefUnused.pdf`, `more/mode3-notdefUnused.pdf`
 und `more/nonsymFlag0-notdefUnused.pdf` definieren `/Differences [66 /.notdef]`.
 Der Textoperator `(A) Tj` verwendet ausschließlich Code 65 mit Ziel U+0041.
 Auch beim unsichtbaren Text in Modus 3 besteht die Verwendungsprüfung
-`6.2.11.8-1`. Nur die Kodierung fällt durch. veraPDF akzeptiert alle drei
+`6.2.11.8-1`. Die Kodierung fällt bei allen dreien durch. veraPDF akzeptiert alle drei
 Dateien. Der Abgleich bindet diese Abweichung an Dateiname, Hash, Profil,
 Prüferversion und Einzelbefunde. Die dritte Datei ist im Hauptvergleich
 zusätzlich als `ttf-zero-flags-notdefUnused.pdf` enthalten.
 
-Bei dieser dritten Probe ist in `/Flags 0` weder das symbolische noch das
-nichtsymbolische Kennzeichen gesetzt. Das widerspricht
-[ISO 32000-1, Tabelle 123](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=291).
-Der Worker behandelt die Schrift bei fehlendem Symbolic-Bit als
-nichtsymbolisch. Eine eigene Prüfung der widersprüchlichen Kennzeichen
-steht noch aus.
+Bei dieser dritten Probe ist in `/Flags 0` keines der beiden Kennzeichen
+gesetzt. Deshalb scheitert zusätzlich die [Prüfung des Schriftdeskriptors](#schriftkennzeichen-im-fontdescriptor).
 
 **Gegenproben.** Die [18 Vergleichsfälle](../README.md#gegenproben-zu-notdef)
 verwenden dieselben Schriftbytes. Bei U+0041 verschwindet der Unicode-Fehler

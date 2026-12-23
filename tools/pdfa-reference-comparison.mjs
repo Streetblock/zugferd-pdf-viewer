@@ -11,12 +11,20 @@ export function hasTrueTypeEncodingError(stderr) {
         && lines[i + 1]?.trimStart().startsWith('at org.verapdf.pd.font.truetype.TrueTypeFontProgram.createCIDToNameTable('));
 }
 
-// veraPDF 1.30.2 adds .notdef to its internal Adobe Glyph List. Only the
-// three reviewed PDFs and the byte-identical main-suite alias may diverge.
-const unusedNotdef = new Map(['default', 'mode3', 'nonsymFlag0'].map(name => {
+// veraPDF 1.30.2 has no rule for the flag pair and adds .notdef to its
+// glyph list. Match only reviewed rows, including their hash and all rules.
+const fontFlags = 'PDF-FONT-FLAGS';
+const reviewedTrueType = new Map();
+for (const name of ['default', 'mode3']) {
     const file = `more/${name}-notdefUnused.pdf`;
-    return [file, trueType.cases.find(entry => entry.file === file)];
-}));
+    reviewedTrueType.set(file, trueType.cases.find(entry => entry.file === file));
+}
+for (const key of ['win', 'mac', 'diffA', 'diffAbsent', 'diffEmpty', 'diffNoNum', 'diffIllegalNum', 'notdefUnused']) {
+    const file = `more/nonsymFlag0-${key}.pdf`;
+    const entry = trueType.cases.find(row => row.file === file);
+    reviewedTrueType.set(file, entry);
+    reviewedTrueType.set(`ttf-zero-flags-${key}.pdf`, entry);
+}
 
 function reviewedBrowserStatus(testCase, manifest) {
     if (manifest?.suite !== undefined) {
@@ -25,10 +33,9 @@ function reviewedBrowserStatus(testCase, manifest) {
         return testCase.compliant && !testCase.expectedAdditionalFailures?.length ? 'partial' : 'invalid';
     }
     if (manifest?.profile !== trueType.profile || manifest.veraPdfVersion !== trueType.veraPdfVersion) return null;
-    const file = testCase.file === 'ttf-zero-flags-notdefUnused.pdf'
-        ? 'more/nonsymFlag0-notdefUnused.pdf' : testCase.file;
-    const pinned = unusedNotdef.get(file);
-    if (!pinned || !manifest.cases.includes(testCase) || !isDeepStrictEqual({ ...testCase, file }, pinned)) return null;
+    const pinned = reviewedTrueType.get(testCase.file);
+    if (!pinned || !manifest.cases?.includes(testCase)
+        || !isDeepStrictEqual({ ...testCase, file: pinned.file }, pinned)) return null;
     return 'invalid';
 }
 
@@ -57,13 +64,15 @@ export function checkFailureExpectations(testCase, manifest) {
     assert.equal(new Set(expectedAdditionalFailures).size, expectedAdditionalFailures.length,
         `Duplicate expected additional failure for ${file}`);
     for (const id of expectedAdditionalFailures) {
-        const reviewedRejection = status === 'invalid' && id === '6.2.11.6-2';
+        const reviewedRejection = status === 'invalid' && (id === '6.2.11.6-2' || id === fontFlags);
         assert.ok((!compliant || reviewedRejection) && !pinned.has(id) && rules?.[id] === 'fail',
             `Unexpected viewer-only failure for ${file} ${id}`);
     }
 }
 
 export function expectedReferenceStatus(testCase, id) {
+    // This ISO 32000-1 check has no equivalent rule in veraPDF 1.30.2.
+    if (id === fontFlags) return 'absent';
     if (testCase.expectedMissingFailures?.includes(id)) return 'fail';
     if (testCase.expectedAdditionalFailures?.includes(id)) return 'pass';
     const expected = testCase.rules[id];
@@ -76,7 +85,8 @@ export function comparePdfAFailures(testCase, reference, report, manifest) {
     const errors = [];
     const status = reviewedBrowserStatus(testCase, manifest);
     const browserFailures = report.rules.filter(rule => rule.status === 'fail');
-    const openFontRules = report.rules.filter(rule => rule.id.startsWith('6.2.11.') && rule.status === 'unknown');
+    const openFontRules = report.rules.filter(rule =>
+        (rule.id === fontFlags || rule.id.startsWith('6.2.11.')) && rule.status === 'unknown');
     const browserIds = new Set(browserFailures.map(rule => rule.id));
     const referenceIds = new Set(reference.failures.map(rule => rule.id));
     const missingFailures = [...referenceIds].filter(id => !browserIds.has(id)).sort();

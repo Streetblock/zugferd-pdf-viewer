@@ -15,7 +15,8 @@ import {
 const embedding = '6.2.11.4.1-1', glyph = '6.2.11.4.1-2', encoding = '6.2.11.6-2', notdef = '6.2.11.8-1';
 const unicode = '6.2.11.7.2-1', unicodeValue = '6.2.11.7.2-2';
 const unusedNotdef = ['default', 'nonsymFlag0', 'mode3'].map(name => `more/${name}-notdefUnused.pdf`);
-const zeroFlags = 'ttf-zero-flags-notdefUnused.pdf';
+const flags = 'PDF-FONT-FLAGS';
+const zeroFlagControls = ['win', 'mac', 'diffA', 'diffAbsent', 'diffEmpty', 'diffNoNum', 'diffIllegalNum', 'notdefUnused'];
 const fixture = { file: 'sample.pdf', compliant: false, referenceFailures: [encoding, glyph] };
 const gap = { ...fixture, expectedMissingFailures: [glyph], rules: { [glyph]: 'unknown', [encoding]: 'fail' } };
 const clean = { file: 'clean.pdf', compliant: true, referenceFailures: [] };
@@ -32,7 +33,10 @@ test('all pinned PDF/A cases have valid failure expectations', async () => {
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-3u-reference.json', import.meta.url), 'utf8'));
     for (const entry of manifest.cases) {
         checkFailureExpectations(entry, manifest);
-        assert.deepEqual(entry.expectedAdditionalFailures ?? [], entry.file === zeroFlags ? [encoding] : [], entry.file);
+        const flagged = /^ttf-(both|zero)-flags-/.test(entry.file);
+        const unused = entry.file === 'ttf-zero-flags-notdefUnused.pdf';
+        assert.deepEqual(entry.expectedAdditionalFailures ?? [],
+            [...(unused ? [encoding] : []), ...(flagged ? [flags] : [])], entry.file);
     }
 });
 
@@ -175,11 +179,38 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const summary = await checkTrueTypeProbes(manifest, fixtures);
     assert.equal(summary.all.withOpenFontRules, 158);
     assert.deepEqual(summary.browserPartial, {
-        cases: 61, withOpenFontRules: 21, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9 },
+        cases: 54, withOpenFontRules: 19, byRule: { [notdef]: 17, [encoding]: 11, [glyph]: 7 },
     });
-    assert.deepEqual(summary.referenceCompliant, { ...summary.browserPartial, cases: 64 });
-    assert.equal(summary.differentFailureLists, 34);
-    assert.deepEqual(summary.differentDecisions.sort(), [...unusedNotdef].sort());
+    assert.deepEqual(summary.referenceCompliant, {
+        cases: 64, withOpenFontRules: 21, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9 },
+    });
+    assert.equal(summary.differentFailureLists, 69);
+    assert.deepEqual(summary.differentDecisions.sort(), [
+        'more/default-notdefUnused.pdf', 'more/mode3-notdefUnused.pdf',
+        ...zeroFlagControls.map(key => `more/nonsymFlag0-${key}.pdf`),
+    ].sort());
+});
+
+test('flag conflicts and their main-suite aliases preserve the original font program and text', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url)));
+    const main = JSON.parse(await readFile(new URL('fixtures/pdfa-3u-reference.json', import.meta.url)));
+    const bodies = new Map(makePdfaTrueTypeComparisonCases(xml).map(({ file, bytes }) => [file, probeBody(bytes)]));
+    const rows = manifest.cases.filter(row => row.rules[flags] === 'fail');
+    assert.equal(rows.length, 38);
+    assert.equal(main.cases.filter(row => row.rules[flags] === 'fail').length, 36);
+    for (const entry of rows) {
+        const [, variant, key] = /^more\/(badFlags|nonsymFlag0)-(.+)\.pdf$/.exec(entry.file);
+        const both = variant === 'badFlags';
+        const original = bodies.get(`more/default-${key}.pdf`);
+        assert.equal(bodies.get(entry.file), original.replace('/Flags 32 ', both ? '/Flags 36 ' : '/Flags 0 '));
+        assert.equal(entry.compliant, !both && zeroFlagControls.includes(key), entry.file);
+        assert.equal(expectedReferenceStatus(entry, flags), 'absent');
+        assert.ok(entry.expectedAdditionalFailures.includes(flags));
+        if (key === 'notdef') continue;
+        const file = `ttf-${both ? 'both' : 'zero'}-flags-${key}.pdf`;
+        assert.deepEqual(main.cases.find(row => row.file === file), { ...entry, file });
+    }
 });
 
 test('only code 65 is shown in the three unused .notdef probes, including the main-suite alias', async () => {
@@ -198,13 +229,15 @@ test('only code 65 is shown in the three unused .notdef probes, including the ma
         const selected = probeBody(files.get(file.replace('notdefUnused', 'notdef')));
         assert.equal(body.replace('66 /.notdef', '65 /.notdef'), selected, file);
         assert.equal(row.compliant, true);
-        assert.deepEqual(row.expectedAdditionalFailures, [encoding]);
+        const zero = file.includes('nonsymFlag0');
+        assert.deepEqual(row.expectedAdditionalFailures, zero ? [encoding, flags] : [encoding]);
         assert.equal(row.rules[encoding], 'fail');
         assert.equal(row.rules[notdef], 'pass');
         assert.equal(row.rules[unicode], 'pass');
         assert.equal(row.rules[unicodeValue], 'pass');
-        if (file.includes('nonsymFlag0')) {
-            assert.deepEqual(main.cases.find(entry => entry.file === zeroFlags), { ...row, file: zeroFlags });
+        if (zero) {
+            const alias = 'ttf-zero-flags-notdefUnused.pdf';
+            assert.deepEqual(main.cases.find(entry => entry.file === alias), { ...row, file: alias });
         }
     }
 });
@@ -482,6 +515,30 @@ test('unused .notdef exceptions require an exact pinned case, rule set, profile 
     }
     assert.match(comparePdfAFailures(original, reference, { ...report, status: 'partial' }, manifest)
         .errors.join(' '), /Expected browser status invalid/);
+});
+
+test('a flags-only rejection requires the exact probe, status, version and profile', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-truetype-reference.json', import.meta.url)));
+    const row = manifest.cases.find(entry => entry.file === 'more/nonsymFlag0-win.pdf');
+    const reference = { compliant: true, failures: [] };
+    const report = { status: 'invalid', rules: failures([flags]) };
+    assert.deepEqual(comparePdfAFailures(row, reference, report, manifest).errors, []);
+    for (const [changes, context] of [
+        [{ file: 'more/default-win.pdf' }], [{ file: 'ttf-zero-flags-mac.pdf' }], [{ sha256: '0'.repeat(64) }],
+        [{ rules: { ...row.rules, [notdef]: 'fail' }, expectedAdditionalFailures: [flags, notdef] }],
+        [{}, { profile: '3a' }], [{}, { veraPdfVersion: '1.30.3' }],
+    ]) {
+        const entry = { ...row, ...changes };
+        const altered = { ...manifest, ...context, cases: [entry] };
+        assert.throws(() => checkFailureExpectations(entry, altered), /Unexpected viewer-only/);
+        assert.match(comparePdfAFailures(entry, reference, report, altered).errors.join(' '), /Browser rejected/);
+    }
+    for (const rules of [[], failures([glyph]), failures([flags, glyph])]) {
+        assert.match(comparePdfAFailures(row, reference, { ...report, rules }, manifest).errors.join(' '),
+            /Additional browser failures/);
+    }
+    const unresolved = { ...report, rules: [{ id: flags, status: 'unknown' }] };
+    assert.deepEqual(comparePdfAFailures(row, reference, unresolved, manifest).openFontRules, unresolved.rules);
 });
 
 test('only the exact no-program suite can pin its five viewer-only rejections', async () => {

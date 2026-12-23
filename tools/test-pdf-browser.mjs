@@ -99,6 +99,7 @@ const cjkForbidden = cjkCases.find(({ file }) => file === 'cjk-explicit-forbidde
 const customParent = encodingCases.find(({ file }) => file === 'encoding-cid-three-byte-inherited.pdf');
 const nonstandardName = cjkCases.find(({ file }) => file === 'cjk-japan1-named-four-byte.pdf');
 const boundaryCases = makePdfaTrueTypeBoundaryCases(xml);
+const noSymbolFlags = boundaryCases.find(({ file }) => file === 'ttf-zero-flags-win.pdf');
 const symbolicEncoding = boundaryCases.find(({ file }) => file === 'ttf-both-flags-win.pdf');
 const symbolicCmap = boundaryCases.find(({ file }) => file === 'ttf-both-flags-native.pdf');
 const outsideGlyph = boundaryCases.find(({ file }) => file === 'ttf-outside-win.pdf');
@@ -130,7 +131,7 @@ const uncertainOtherSubrFor = type1ConditionalOtherSubrCases.find(({ file }) => 
 const exactOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-descending-endpoint.pdf');
 const uncertainOtherSubrRealFor = type1ConditionalOtherSubrCases.find(({ file }) => file === 'conditional-othersubr-type1-real-for-terminating-step-rounds.pdf');
 const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeForbidden,
-    customParent, nonstandardName, symbolicEncoding, symbolicCmap, outsideGlyph,
+    customParent, nonstandardName, noSymbolFlags, symbolicEncoding, symbolicCmap, outsideGlyph,
     missingTrueTypeBase, missingTrueTypeGlyph,
     symbolicMissingUnicode, encryptedType1Glyph, validType1Outline, invalidType1Outline, validType1Composition, invalidType1Flex,
     validType1Bounds, invalidType1Bounds, exactOtherSubrReturn, uncertainOtherSubrBranch, exactOtherSubrRepeat, uncertainOtherSubrRepeat,
@@ -177,6 +178,7 @@ const cases = [
     [cjkFallback.file, cjkFallback.bytes, 'unknown', 'pass', 'pass'],
     [customParent.file, customParent.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-3'],
     [nonstandardName.file, nonstandardName.bytes, 'fail', 'pass', 'pass', '6.2.11.3.3-1'],
+    [noSymbolFlags.file, noSymbolFlags.bytes, 'fail', 'pass', 'pass', 'PDF-FONT-FLAGS'],
     [symbolicEncoding.file, symbolicEncoding.bytes, 'fail', 'pass', 'pass', '6.2.11.6-3'],
     [symbolicCmap.file, symbolicCmap.bytes, 'fail', 'pass', 'pass', '6.2.11.6-4'],
     [outsideGlyph.file, outsideGlyph.bytes, 'fail', 'pass', 'pass', '6.2.11.4.1-2'],

@@ -775,12 +775,14 @@ export function makePdfaTrueTypeBoundaryCases(xml) {
     for (const [key, simpleEncoding] of Object.entries(encodings)) {
         const options = { simpleEncoding, unicodeCMap };
         add('both-flags-' + key, { ...options, simpleFlags: 36 }, {
+            'PDF-FONT-FLAGS': 'fail',
             '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown',
             '6.2.11.6-2': 'not-applicable',
             '6.2.11.6-3': !simpleEncoding ? 'pass' : implicit.has(key) ? 'unknown' : 'fail',
             '6.2.11.6-4': 'fail', [unicodeCoverageRule]: 'pass',
         });
         add('zero-flags-' + key, { ...options, simpleFlags: 0 }, {
+            'PDF-FONT-FLAGS': 'fail',
             '6.2.11.6-2': unresolved.has(key) ? 'unknown' : accepted.has(key) ? 'pass' : 'fail',
             '6.2.11.6-3': 'not-applicable', '6.2.11.6-4': 'not-applicable',
             ...(missing.has(key) && { '6.2.11.4.1-2': 'fail', '6.2.11.8-1': 'unknown' }),

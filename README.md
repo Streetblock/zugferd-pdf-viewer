@@ -398,7 +398,7 @@ Der JSON-Bericht hält PDF/A-Stufe, Versionen, Dateihashes und Fundstellen fest.
 Eine Abweichung von den erwarteten Befunden führt zu einem Fehler im Testlauf.
 
 Alle fünf Vergleichsreihen erfassen je Datei unter `browser.openFontRules`
-sämtliche Schriftregeln (`6.2.11.*`) mit Status `unknown`, einschließlich
+sämtliche Schriftregeln (`6.2.11.*` und `PDF-FONT-FLAGS`) mit Status `unknown`, einschließlich
 Fundstelle und verfügbarer Begründung. Ein neuer, entfallener oder anders
 bewerteter offener Befund erfordert eine Überprüfung des Manifests.
 Die Zusammenfassung `summary` zählt die betroffenen Fälle insgesamt (`all`),
@@ -429,11 +429,15 @@ fehlerhaften Kodierung eine fehlende Glyphenzuordnung. Bei 19 fehlt die
 native Tabelle, bei fünf der exakte Glyphenname.
 
 Das Hauptmanifest verzeichnet vier Dateien mit `expectedMissingFailures`
-und eine mit `expectedAdditionalFailures`. Jede zusätzliche oder entfallene
-Abweichung lässt den Test fehlschlagen. Bei beiderseitiger Ablehnung muss
-mindestens eine Fehler-ID übereinstimmen.
+und 36 mit `expectedAdditionalFailures`. Eine Datei gehört zu beiden Gruppen.
+Jede zusätzliche oder entfallene Abweichung lässt den Test fehlschlagen.
+Bei beiderseitiger Ablehnung muss mindestens eine Fehler-ID übereinstimmen.
 
-- Nur der Viewer lehnt `ttf-zero-flags-notdefUnused.pdf` ab. Der
+- Bei je 18 Dateien mit `/Flags 0` und `/Flags 36` erkennt der Viewer
+  [widersprüchliche Schriftkennzeichen](docs/zugferd-vollpruefung.md#schriftkennzeichen-im-fontdescriptor).
+  veraPDF 1.30.2 hat dafür keine eigene Regel. Acht der 18 Dateien mit
+  `/Flags 0` akzeptiert veraPDF. Bei `ttf-zero-flags-notdefUnused.pdf`
+  kommt ein zweiter Fehler hinzu. Der
   [unbenutzte Name `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype)
   verletzt `6.2.11.6-2`. Die Datei ist bytegleich mit
   `more/nonsymFlag0-notdefUnused.pdf` im erweiterten TrueType-Vergleich.
@@ -501,19 +505,25 @@ Testfehler. Nur die explizit hinterlegten Unterschiede sind zulässig.
 Auch nach einer Korrektur muss das Manifest aktualisiert werden. Wenn beide
 Prüfer die Datei ablehnen, muss mindestens eine gemeinsame Fehler-ID bleiben.
 
-Die Fehlerlisten stimmen bei 212 von 246 Proben vollständig überein.
-Beide Prüfer lehnen 182 Proben ab, davon 31 mit unterschiedlichen
+Die Fehlerlisten stimmen bei 177 von 246 Proben vollständig überein.
+Beide Prüfer lehnen 182 Proben ab, davon 59 mit unterschiedlichen
 Einzelbefunden. Von den 64 durch veraPDF akzeptierten Dateien erhalten
-61 im Viewer `partial`. Drei lehnt der Viewer wegen eines unbenutzten
-`.notdef`-Eintrags ab.
+54 im Viewer `partial`. Der Viewer lehnt acht wegen `/Flags 0` und drei
+wegen eines unbenutzten `.notdef`-Eintrags ab. Eine Datei enthält beide Fehler.
 
 Bei 158 der 246 Proben bleibt mindestens eine Schriftregel offen. Das
 betrifft auch 21 der 64 von veraPDF akzeptierten Proben. Bei 19 ist die
 Verwendung von `.notdef` ungeklärt, bei 13 die Kodierung und bei neun
-die Glyphenabdeckung. Mehrere Regeln können dieselbe Datei betreffen.
+die Glyphenabdeckung. Von den 54 Dateien mit `partial` haben 19 offene
+Schriftbefunde. Mehrere Regeln können dieselbe Datei betreffen.
+
+Die 69 abweichenden Fehlerlisten verteilen sich auf folgende Gruppen.
+Drei Proben mit fehlerhaften Schriftkennzeichen kommen auch bei
+`.notdef` oder `/StandardEncoding` vor.
 
 | Fälle | Beobachtung |
 | ---: | --- |
+| 38 | Bei je 19 Dateien mit `/Flags 0` und `/Flags 36` meldet nur der Viewer den [Verstoß gegen Tabelle 123](docs/zugferd-vollpruefung.md#schriftkennzeichen-im-fontdescriptor). 36 dieser Proben sind auch im Hauptvergleich enthalten. |
 | 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
 | 8 | Unter `more/` beanstandet der Viewer den Namen `.notdef` in vier benutzten und vier unbenutzten Zuordnungen. Drei Dateien mit unbenutzter Zuordnung lehnt allein der Viewer ab. Bei der vierten fehlt auch das Schriftprogramm. |
 | 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
@@ -597,8 +607,8 @@ Nur das vollständige Manifest dieser Reihe erlaubt die fünf dokumentierten
 [Abweichungen im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm).
 Der Test prüft Profil, Version, Dateihashes, beide Urteile und die genauen
 Fehlerlisten. Auch eine entfallene Abweichung muss überprüft werden.
-Daneben sind nur die drei geprüften Fälle mit unbenutztem `.notdef` und
-die bytegleiche Datei im Hauptvergleich als abweichende Ablehnungen erfasst.
+Daneben sind nur die zehn abweichenden Ablehnungen im erweiterten
+TrueType-Vergleich und deren acht bytegleiche Dateien im Hauptvergleich erfasst.
 
 ### Build und Standardtests
 
@@ -958,7 +968,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/33939c44781e177761accb4bb46c03f290a7c2dc)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -1168,7 +1178,7 @@ Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/33939c44781e177761accb4bb46c03f290a7c2dc#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -1200,6 +1210,13 @@ Bei doppelten Microsoft-Unicode-Einträgen müssen die Tabellen für den
 untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
 können die Glyphenfrage klären. Die für `/Differences` benötigte
 Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
+
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#font-descriptor-flags-api-v1)
+prüft für `PDF-FONT-FLAGS`, ob in einem Schriftdeskriptor genau eines der
+Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Dies gilt auch für
+CID-Schriften und unbenutzte Ressourcen. Der Worker erfasst die Deskriptoren
+beim Durchlaufen der PDF-Objekte. Eine unvollständige Prüfung bleibt offen,
+sofern kein Verstoß nachgewiesen ist.
 
 Bei einfachen TrueType-Schriften entscheidet das Symbolic-Bit in `/Flags`
 über den Prüfpfad. `0` führt zur nichtsymbolischen Prüfung, `36` trotz
@@ -1245,7 +1262,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/33939c44781e177761accb4bb46c03f290a7c2dc#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/9c5b08e8600066ed1dedc99b98fdc0e75044872e#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.

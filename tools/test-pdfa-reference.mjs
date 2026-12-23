@@ -157,7 +157,7 @@ try {
             const referenceRule = reference.rules.get(id) ?? null;
             if (browserRule?.status !== expected) errors.push(`${id}: expected browser ${expected}, got ${browserRule?.status ?? 'absent'}`);
             const expectedVera = expectedReferenceStatus(testCase, id);
-            if (expectedVera && referenceRule?.status !== expectedVera) {
+            if (expectedVera && (referenceRule?.status ?? 'absent') !== expectedVera) {
                 errors.push(`${id}: expected veraPDF ${expectedVera}, got ${referenceRule?.status ?? 'absent'}`);
             }
             return { id, expected, browser: browserRule, veraPdf: referenceRule };
