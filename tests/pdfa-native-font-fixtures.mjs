@@ -87,7 +87,11 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbol
         const post = tables.find(({ tag }) => tag === 'post').bytes;
         post.writeUInt16BE(98, 36); // Mac glyph ordering index of Adieresis, GID 1.
     }
-    if (postName) {
+    if (postName === null) {
+        const header = Buffer.alloc(32);
+        header.writeUInt32BE(0x00030000); // Format 3 omits all glyph names.
+        tables.find(({ tag }) => tag === 'post').bytes = header;
+    } else if (postName) {
         const name = Buffer.from(postName, 'ascii');
         const header = Buffer.alloc(40);
         header.writeUInt32BE(0x00020000);

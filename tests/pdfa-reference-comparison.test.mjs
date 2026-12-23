@@ -4,6 +4,7 @@ import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import {
     makePdfaImplicitTrueTypeCases, makePdfaMissingProgramCases, makePdfaNotdefReferenceCases,
+    makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaRepertoireCases,
     makePdfaReservedFlagCases, makePdfaTrueTypeComparisonCases,
 } from './pdfa-font-cases.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
@@ -17,6 +18,7 @@ const unicode = '6.2.11.7.2-1', unicodeValue = '6.2.11.7.2-2';
 const unusedNotdef = ['default', 'nonsymFlag0', 'mode3'].map(name => `more/${name}-notdefUnused.pdf`);
 const flags = 'PDF-FONT-FLAGS';
 const reserved = 'PDF-FONT-FLAGS-RESERVED';
+const repertoire = 'PDF-FONT-REPERTOIRE';
 const zeroFlagControls = ['win', 'mac', 'diffA', 'diffAbsent', 'diffEmpty', 'diffNoNum', 'diffIllegalNum', 'notdefUnused'];
 const fixture = { file: 'sample.pdf', compliant: false, referenceFailures: [encoding, glyph] };
 const gap = { ...fixture, expectedMissingFailures: [glyph], rules: { [glyph]: 'unknown', [encoding]: 'fail' } };
@@ -36,8 +38,11 @@ test('all pinned PDF/A cases have valid failure expectations', async () => {
         checkFailureExpectations(entry, manifest);
         const flagged = /^ttf-(both|zero)-flags-/.test(entry.file);
         const unused = entry.file === 'ttf-zero-flags-notdefUnused.pdf';
+        const mismatch = entry.file.startsWith('glyph-symbolic-ttf-') || [
+            'native-type1-custom-last-wins.pdf', 'native-type1-private-name.pdf', 'native-type1c-private-name.pdf',
+        ].includes(entry.file);
         assert.deepEqual(entry.expectedAdditionalFailures ?? [],
-            [...(unused ? [encoding] : []), ...(flagged ? [flags] : [])], entry.file);
+            [...(unused ? [encoding] : []), ...(flagged ? [flags] : []), ...(mismatch ? [repertoire] : [])], entry.file);
     }
 });
 
@@ -172,6 +177,73 @@ async function checkTrueTypeProbes(manifest, fixtures) {
     return summarizeReferenceCases(results);
 }
 
+test('only the embedded program and its declared class determine the repertoire verdict', async () => {
+    const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-repertoire.json', import.meta.url)));
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const fixtures = makePdfaRepertoireCases(xml);
+    const summary = await checkTrueTypeProbes(manifest, fixtures);
+    assert.equal(manifest.suite, 'pdfa-repertoire');
+    assert.equal(summary.referenceCompliant.cases, 15);
+    assert.equal(summary.browserPartial.cases, 9);
+    assert.deepEqual(summary.all.byRule, { [repertoire]: 2, [glyph]: 4, [notdef]: 4 });
+    assert.equal(summary.differentFailureLists, 6);
+    assert.deepEqual(summary.differentDecisions.sort(), [
+        'truetype-latin-symbolic.pdf', 'truetype-unused-alpha.pdf', 'type1-latin-symbolic.pdf',
+        'type1-unused-omega.pdf', 'type1-unused-uni0041.pdf', 'type1c-unused-private.pdf',
+    ]);
+    const bodies = new Map(fixtures.map(({ file, bytes }) => [file, probeBody(bytes)]));
+    for (const { file, status } of fixtures) {
+        const row = manifest.cases.find(entry => entry.file === file);
+        assert.equal(row.rules[repertoire], status, file);
+        assert.equal(expectedReferenceStatus(row, repertoire), 'absent');
+        assert.deepEqual(row.expectedAdditionalFailures ?? [], status === 'fail' ? [repertoire] : []);
+    }
+    for (const base of ['type1-latin', 'type1-unused-omega', 'type1c-unused-private']) {
+        const normal = bodies.get(base + '.pdf');
+        assert.equal(bodies.get(base + '-symbolic.pdf'), normal.replace('/Flags 32 ', '/Flags 4 '));
+    }
+    const latin = bodies.get('type1-latin.pdf'), omega = bodies.get('type1-unused-omega.pdf');
+    assert.deepEqual(probeStream(latin, 8), probeStream(omega, 8));
+    assert.deepEqual(probeStream(latin, 15), probeStream(omega, 15));
+    assert.notDeepEqual(probeStream(latin, 13), probeStream(omega, 13));
+    const probe = manifest.cases.find(row => row.file === 'type1-unused-omega.pdf');
+    assert.throws(() => checkFailureExpectations(probe), /Unexpected viewer-only/);
+    assert.throws(() => checkFailureExpectations(probe, { ...manifest, cases: [probe] }), /complete pinned/);
+    const altered = structuredClone(manifest);
+    altered.cases[0].sha256 = '0'.repeat(64);
+    assert.throws(() => checkFailureExpectations(altered.cases[2], altered), /complete pinned/);
+});
+
+test('the original nine additional rejections have independent font evidence', async () => {
+    const main = JSON.parse(await readFile(new URL('fixtures/pdfa-3u-reference.json', import.meta.url)));
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const files = new Map([...makePdfaNativeFontCases(xml), ...makePdfaOriginalGlyphCases(xml)]
+        .map(row => [row.file, row.bytes]));
+    const rows = main.cases.filter(row => row.compliant && row.rules[repertoire] === 'fail');
+    assert.equal(rows.length, 9);
+    for (const row of rows) {
+        const bytes = files.get(row.file);
+        const report = await validatePdfA(bytes, { profile: '3u' });
+        assert.equal(report.sourceSha256, row.sha256, row.file);
+        const finding = report.rules.find(rule => rule.id === repertoire);
+        assert.equal(finding.status, 'fail');
+        assert.deepEqual(report.rules.filter(rule => rule.status === 'fail').map(rule => rule.id), [repertoire]);
+        if (row.file === 'native-type1-custom-last-wins.pdf') {
+            assert.match(finding.evidence, /Nonsymbolic.*PrivateGlyph/);
+        } else {
+            assert.match(finding.evidence, /Symbolic.*All 2 named glyphs/);
+            const font = probeStream(probeBody(bytes), 13);
+            const post = probeTable(font, 'post');
+            assert.equal(probeTable(font, 'maxp').readUInt16BE(4), 3);
+            assert.equal(post.readUInt32BE(), 0x20000);
+            // Three original GIDs with Macintosh indices for .notdef, A, space.
+            assert.deepEqual([32, 34, 36, 38].map(i => post.readUInt16BE(i)), [3, 0, 36, 3]);
+        }
+        const changed = { ...row, sha256: '0'.repeat(64) };
+        assert.throws(() => checkFailureExpectations(changed, { ...main, cases: [changed] }), /Unexpected viewer-only/);
+    }
+});
+
 test('every reserved position has an isolated PDF probe and an independent veraPDF result', async () => {
     const manifest = JSON.parse(await readFile(new URL('fixtures/pdfa-reserved-flags.json', import.meta.url)));
     const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
@@ -179,7 +251,7 @@ test('every reserved position has an isolated PDF probe and an independent veraP
     assert.equal(manifest.suite, 'pdfa-reserved-flags');
     assert.equal(cases.length, 27);
     const summary = await checkTrueTypeProbes(manifest, cases);
-    assert.equal(summary.all.withOpenFontRules, 0);
+    assert.deepEqual(summary.all.byRule, { [repertoire]: 1 });
     assert.equal(summary.referenceCompliant.cases, 26);
     assert.equal(summary.browserPartial.cases, 2);
     assert.equal(summary.differentFailureLists, 25);
@@ -194,6 +266,7 @@ test('every reserved position has an isolated PDF probe and an independent veraP
         assert.deepEqual(row.expectedAdditionalFailures ?? [],
             [...(value === 16 ? [flags] : []), ...(positions.length ? [reserved] : [])], file);
         assert.equal(row.rules[reserved], positions.length ? 'fail' : 'pass', file);
+        assert.equal(row.rules[repertoire], value === 16 ? 'unknown' : undefined);
         if (file.startsWith('reserved-')) {
             const bit = Number(file.slice('reserved-'.length, -4));
             assert.equal(value, 32 + 2 ** (bit - 1));
@@ -210,12 +283,13 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const fixtures = makePdfaTrueTypeComparisonCases(xml);
     assert.equal(fixtures.length, 246);
     const summary = await checkTrueTypeProbes(manifest, fixtures);
-    assert.equal(summary.all.withOpenFontRules, 158);
+    assert.equal(summary.all.withOpenFontRules, 189);
+    assert.equal(summary.all.byRule[repertoire], 116);
     assert.deepEqual(summary.browserPartial, {
-        cases: 54, withOpenFontRules: 19, byRule: { [notdef]: 17, [encoding]: 11, [glyph]: 7 },
+        cases: 54, withOpenFontRules: 31, byRule: { [notdef]: 17, [encoding]: 11, [glyph]: 7, [repertoire]: 24 },
     });
     assert.deepEqual(summary.referenceCompliant, {
-        cases: 64, withOpenFontRules: 21, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9 },
+        cases: 64, withOpenFontRules: 39, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9, [repertoire]: 32 },
     });
     assert.equal(summary.differentFailureLists, 69);
     assert.deepEqual(summary.differentDecisions.sort(), [

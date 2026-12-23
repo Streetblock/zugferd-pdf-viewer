@@ -13,6 +13,7 @@ import {
     makePdfaUnicodeRangeCases, makePdfaUnicodeValueCases, simpleUnicodeMap,
 } from './pdfa-font-cases.mjs';
 import { appendPdfRevision } from './pdf-fixtures.mjs';
+import { makeNativeType1 } from './pdfa-native-font-fixtures.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
@@ -38,6 +39,7 @@ test('PDF/A font rules follow actual rendering and the original glyph mappings',
 
 const unicodeRule = '6.2.11.7.2-1';
 const unicodeValuesRule = '6.2.11.7.2-2';
+const repertoire = 'PDF-FONT-REPERTOIRE';
 
 test('PDF/A-3u distinguishes missing mappings for used and unused codes', async t => {
     for (const { name, bytes, expect } of [...makePdfaUnicodeCases(xml), ...makePdfaUnicodeRangeCases(xml)]) {
@@ -157,7 +159,9 @@ test('PDF/A distinguishes simple font Unicode, TrueType encoding and rendered gl
             for (const [id, status] of Object.entries(expect)) {
                 const finding = report.rules.find(rule => rule.id === id);
                 assert.equal(finding?.status, status, JSON.stringify(finding));
-                if (status === 'fail') assert.match(finding.location, /\/Contents\/Tj$/);
+                if (status === 'fail') {
+                    assert.match(finding.location, id === repertoire ? /\/FontDescriptor\/Flags$/ : /\/Contents\/Tj$/);
+                }
             }
             const expected = Object.keys(expect).filter(id => expect[id] === 'fail');
             if ('6.2.11.6-2' in expect) {
@@ -207,10 +211,72 @@ test('Symbolic and Nonsymbolic must be exclusive independently of glyph selectio
                 assert.match(finding.location, /\/FontDescriptor\/Flags$/);
                 assert.equal(bad.status, 'invalid');
                 assert.equal(good.rules.find(rule => rule.id === id).status, 'pass');
-                const other = report => report.rules.filter(rule => rule.id !== id).map(rule => [rule.id, rule.status]);
+                assert.equal(bad.rules.find(rule => rule.id === repertoire).status, 'unknown');
+                assert.equal(good.rules.find(rule => rule.id === repertoire).status, valid & 4 ? 'fail' : 'pass');
+                const other = report => report.rules.filter(rule => rule.id !== id && rule.id !== repertoire)
+                    .map(rule => [rule.id, rule.status]);
                 assert.deepEqual(other(bad), other(good));
             }
         }
+    }
+});
+
+test('unused Type 1 glyphs determine the declared class across levels and rendering modes', async () => {
+    const simpleProgram = { key: 'FontFile', ...makeNativeType1({ names: ['A', 'space', 'Omega'] }) };
+    for (const conformance of ['A', 'B', 'U']) {
+        for (const placement of ['form', 'unusedForm']) {
+            for (const simpleFlags of [4, 32, 48]) {
+                const bytes = makePdfaFontFixture(xml, {
+                    font: 'simple', simpleSubtype: 'Type1', conformance, simpleProgram, simpleFlags,
+                    mode: 3, placement, simpleEncoding: null, unicodeCMap: simpleUnicodeMap('<41> <0041>'),
+                });
+                const report = await validatePdfA(bytes, { profile: '3' + conformance.toLowerCase() });
+                const finding = report.rules.find(rule => rule.id === repertoire);
+                assert.equal(finding.status, simpleFlags === 4 ? 'pass' : 'fail');
+                assert.equal(finding.specification, 'ISO 32000-1:2008');
+                assert.match(finding.evidence, /\/Omega.*Annex D\.2/);
+                assert.match(finding.location, /\/FontDescriptor\/Flags$/);
+                assert.equal(report.rules.find(r => r.id === 'PDF-FONT-FLAGS-RESERVED').status,
+                    simpleFlags === 48 ? 'fail' : 'pass');
+            }
+        }
+    }
+});
+
+test('descriptors sharing one program keep independent classes and the strongest evidence', async () => {
+    const base = makePdfaFontFixture(xml, { font: 'simple', compressed: true, simpleEncoding: '/WinAnsiEncoding' });
+    const font = (flags, file) => '<< /Type /Font /Subtype /TrueType /BaseFont /PdfaTest '
+        + `/FontDescriptor << /Type /FontDescriptor /Flags ${flags} /FontFile2 ${file} 0 R >> >>`;
+    for (const [first, second, status] of [
+        [font(32, 13), font(32, 13), 'pass'],
+        [font(32, 13), font(32, 99), 'unknown'],
+        [font(32, 99), font(4, 13), 'fail'],
+        [font(4, 13), font(32, 99), 'fail'],
+    ]) {
+        const bytes = appendPdfRevision(base, new Map([[20, first], [21, second]]));
+        const report = await validatePdfA(bytes);
+        const finding = report.rules.find(rule => rule.id === repertoire);
+        assert.equal(finding.status, status);
+        if (status === 'fail') {
+            assert.match(finding.evidence, /\/Flags 4 declares Symbolic.*All 2 named glyphs/);
+            assert.equal(finding.location, `Objekt ${first === font(4, 13) ? 20 : 21} 0 R/FontDescriptor/Flags`);
+        }
+    }
+});
+
+test('the repertoire stays open for malformed, ambiguous and CID-based font programs', async () => {
+    const type1 = makeNativeType1({ names: ['A', 'Omega'] });
+    const lengthError = type1.lengths.replace(/\/Length2 \d+/, '/Length2 5');
+    for (const options of [
+        { font: 'cid' },
+        { font: 'simple', simpleFlags: null },
+        { font: 'simple', simpleSubtype: 'Type1', simpleProgram: { key: 'FontFile', ...type1, lengths: lengthError } },
+        { font: 'simple', simpleSubtype: 'Type1', simpleProgram: {
+            key: 'FontFile3', bytes: Buffer.of(1, 0, 4, 4), lengths: '/Subtype /Type1C',
+        } },
+    ]) {
+        const report = await validatePdfA(makePdfaFontFixture(xml, options));
+        assert.equal(report.rules.find(rule => rule.id === repertoire)?.status, 'unknown');
     }
 });
 
@@ -220,6 +286,7 @@ test('unused descriptors are checked without implying that any glyph was used', 
             simpleFlags: 36, simpleProgram: null });
         const report = await validatePdfA(bytes, { profile: '3b' });
         assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id), ['PDF-FONT-FLAGS']);
+        assert.equal(report.rules.find(r => r.id === repertoire).status, 'not-applicable');
         assert.equal(report.rules.find(r => r.id === '6.2.11.8-1').status, 'not-applicable');
     }
 });

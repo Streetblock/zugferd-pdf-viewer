@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.218
- * pdfjsBuild = e1f7bf4c0
+ * pdfjsVersion = 6.4.219
+ * pdfjsBuild = 345f1b768
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67148,7 +67148,137 @@ function checkCidSystemInfo(font, encoding) {
   return font.supplement <= encoding.supplement ? "pass" : "fail";
 }
 
+;// ./packages/pdfa-validator/font_flags.js
+
+
+
+
+
+
+
+
+const SYMBOLIC = 1 << 2;
+const NONSYMBOLIC = 1 << 5;
+const DEFINED_FLAGS = 0x0007006f;
+function isUint32(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+}
+function unavailableFlags() {
+  return {
+    status: "unknown",
+    detail: "No unsigned 32-bit /Flags value was available for the font descriptor."
+  };
+}
+function checkFontFlags(flags) {
+  if (!isUint32(flags)) {
+    return unavailableFlags();
+  }
+  const pair = flags & (SYMBOLIC | NONSYMBOLIC);
+  if (pair === SYMBOLIC || pair === NONSYMBOLIC) {
+    return {
+      status: "pass",
+      detail: `/Flags ${flags} sets exactly one of Symbolic and Nonsymbolic.`
+    };
+  }
+  return {
+    status: "fail",
+    detail: pair ? `/Flags ${flags} sets both Symbolic and Nonsymbolic.` : `/Flags ${flags} sets neither Symbolic nor Nonsymbolic.`
+  };
+}
+function checkReservedFontFlags(flags) {
+  if (!isUint32(flags)) {
+    return unavailableFlags();
+  }
+  const reserved = (flags & ~DEFINED_FLAGS) >>> 0;
+  if (!reserved) {
+    return {
+      status: "pass",
+      detail: `/Flags ${flags} leaves all reserved bits clear.`
+    };
+  }
+  const positions = [];
+  for (let index = 0; index < 32; index++) {
+    if (reserved >>> index & 1) {
+      positions.push(index + 1);
+    }
+  }
+  return {
+    status: "fail",
+    detail: `/Flags ${flags} sets reserved bit${positions.length === 1 ? "" : "s"} ${positions.join(", ")}.`
+  };
+}
+const ADOBE_LATIN = new Set(`A AE Aacute Acircumflex Adieresis Agrave Aring Atilde B C Ccedilla D E
+Eacute Ecircumflex Edieresis Egrave Eth Euro F G H I Iacute Icircumflex
+Idieresis Igrave J K L Lslash M N Ntilde O OE Oacute Ocircumflex Odieresis
+Ograve Oslash Otilde P Q R S Scaron T Thorn U Uacute Ucircumflex Udieresis
+Ugrave V W X Y Yacute Ydieresis Z Zcaron a aacute acircumflex acute
+adieresis ae agrave ampersand aring asciicircum asciitilde asterisk at
+atilde b backslash bar braceleft braceright bracketleft bracketright breve
+brokenbar bullet c caron ccedilla cedilla cent circumflex colon comma
+copyright currency d dagger daggerdbl degree dieresis divide dollar
+dotaccent dotlessi e eacute ecircumflex edieresis egrave eight ellipsis
+emdash endash equal eth exclam exclamdown f fi five fl florin four
+fraction g germandbls grave greater guillemotleft guillemotright
+guilsinglleft guilsinglright h hungarumlaut hyphen i iacute icircumflex
+idieresis igrave j k l less logicalnot lslash m macron minus mu multiply n
+nine ntilde numbersign o oacute ocircumflex odieresis oe ogonek ograve one
+onehalf onequarter onesuperior ordfeminine ordmasculine oslash otilde p
+paragraph parenleft parenright percent period periodcentered perthousand
+plus plusminus q question questiondown quotedbl quotedblbase quotedblleft
+quotedblright quoteleft quoteright quotesinglbase quotesingle r registered
+ring s scaron section semicolon seven six slash space sterling t thorn
+three threequarters threesuperior tilde trademark two twosuperior u uacute
+ucircumflex udieresis ugrave underscore v w x y yacute ydieresis yen z
+zcaron zero`.split(/\s+/));
+function isAdobeLatinName(name) {
+  return ADOBE_LATIN.has(name);
+}
+function checkFontRepertoire(flags, glyphNames) {
+  if (!isUint32(flags)) {
+    return unavailableFlags();
+  }
+  const pair = flags & (SYMBOLIC | NONSYMBOLIC);
+  if (pair !== SYMBOLIC && pair !== NONSYMBOLIC) {
+    return {
+      status: "unknown",
+      detail: `/Flags ${flags} does not declare a unique character class.`
+    };
+  }
+  const unknown = {
+    status: "unknown",
+    detail: "The complete embedded glyph repertoire could not be established."
+  };
+  if (!Array.isArray(glyphNames) || glyphNames.length > 65535) {
+    return unknown;
+  }
+  const seen = new Set();
+  let outside = null;
+  let control = false;
+  for (const name of glyphNames) {
+    if (typeof name !== "string" || !/^[\x21-\x7e]{1,127}$/.test(name) || seen.has(name)) {
+      return unknown;
+    }
+    seen.add(name);
+    if (name === ".null" || name === "nonmarkingreturn") {
+      control = true;
+    } else if (name !== ".notdef" && !isAdobeLatinName(name)) {
+      outside ??= name;
+    }
+  }
+  seen.delete(".notdef");
+  if (!seen.size || control && !outside) {
+    return unknown;
+  }
+  const symbolic = pair === SYMBOLIC;
+  const evidence = outside ? `/${outside} is outside the Adobe standard Latin names in Annex D.2.` : `All ${seen.size} named glyphs belong to Adobe standard Latin (Annex D.2).`;
+  return {
+    status: symbolic === !!outside ? "pass" : "fail",
+    detail: `/Flags ${flags} declares ${symbolic ? "Symbolic" : "Nonsymbolic"}. ${evidence}`
+  };
+}
+
 ;// ./packages/pdfa-validator/truetype.js
+
 
 
 
@@ -67450,6 +67580,134 @@ function readOriginalTrueType(bytes) {
     tables,
     count
   };
+}
+function repertoireCmapsAgree(cmap, names, glyphsUnicode) {
+  const directory = readCmapDirectory(cmap);
+  if (!directory || directory.mac === null || directory.symbol === null) {
+    return false;
+  }
+  const records = new Map();
+  const encodings = new Set();
+  let unicodeCount = 0;
+  for (let at = 4; at < directory.directoryEnd; at += 8) {
+    const platform = cmap.getUint16(at);
+    const encoding = cmap.getUint16(at + 2);
+    const offset = cmap.getUint32(at + 4);
+    const key = platform * 65536 + encoding;
+    if (encodings.has(key)) {
+      return false;
+    }
+    encodings.add(key);
+    let kind;
+    if (platform === 1 && encoding === 0) {
+      kind = "mac";
+    } else if (platform === 3 && encoding === 0) {
+      kind = "symbol";
+    } else if (platform === 0 && encoding <= 3 || platform === 3 && encoding === 1) {
+      if (platform === 3 && (offset + 2 > cmap.byteLength || cmap.getUint16(offset) !== 4)) {
+        return false;
+      }
+      kind = "windows";
+      if (!glyphsUnicode || typeof glyphsUnicode !== "object") {
+        return false;
+      }
+      if (!records.has(offset) && ++unicodeCount > 2) {
+        return false;
+      }
+    } else {
+      return false;
+    }
+    if (records.has(offset) && records.get(offset) !== kind) {
+      return false;
+    }
+    records.set(offset, kind);
+  }
+  let previousEnd = directory.directoryEnd;
+  for (const [offset, kind] of [...records].sort(([a], [b]) => a - b)) {
+    if (offset < previousEnd) {
+      return false;
+    }
+    const lookup = readCmapSubtable(cmap, offset, kind);
+    if (!lookup) {
+      return false;
+    }
+    const length = cmap.getUint16(offset + 2);
+    previousEnd = offset + length;
+    let remaining = 256 + 2 * length;
+    function agrees(start, end) {
+      remaining -= end - start + 1;
+      if (remaining < 0) {
+        return false;
+      }
+      for (let code = start; code <= end; code++) {
+        const gid = lookup(code);
+        if (!gid) {
+          continue;
+        }
+        if (gid >= names.length) {
+          return false;
+        }
+        if (kind !== "windows") {
+          continue;
+        }
+        if (code === 0xffff || code >= 0xd800 && code <= 0xdfff) {
+          return false;
+        }
+        const name = names[gid];
+        if (Object.hasOwn(glyphsUnicode, name) ? glyphsUnicode[name] !== code : isAdobeLatinName(name)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    const format = cmap.getUint16(offset);
+    if (format === 0 || format === 6 || kind === "symbol") {
+      if (!agrees(0, 255)) {
+        return false;
+      }
+    } else if (format === 4) {
+      const count = cmap.getUint16(offset + 6) / 2;
+      for (let i = 0; i < count; i++) {
+        const start = cmap.getUint16(offset + 16 + 2 * (count + i));
+        const end = cmap.getUint16(offset + 14 + 2 * i);
+        if (!agrees(start, end)) {
+          return false;
+        }
+      }
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+function readTrueTypeRepertoire(bytes, {
+  standardGlyphNames,
+  glyphsUnicode
+} = {}) {
+  const source = readOriginalTrueType(bytes);
+  if (!source) {
+    return null;
+  }
+  const {
+    tables,
+    count
+  } = source;
+  const glyphs = readPostGlyphs(tables.get("post"), count, standardGlyphNames);
+  if (glyphs?.size !== count || glyphs.get(".notdef") !== 0) {
+    return null;
+  }
+  const names = [];
+  for (const [name, gid] of glyphs) {
+    if (gid !== names.length || !/^[\w.]{1,63}$/.test(name)) {
+      return null;
+    }
+    names.push(name);
+  }
+  const cmap = tables.get("cmap");
+  if (!repertoireCmapsAgree(cmap, names, glyphsUnicode)) {
+    return null;
+  }
+  return names;
 }
 function verifiedOtherCmaps(cmap, directoryEnd) {
   const offsets = new Set();
@@ -67869,107 +68127,6 @@ function checkType1OutlineBounds(bounds, {
     return "fail";
   }
   return type1_geometry_contains(bounds, outerBBox) ? "pass" : "unknown";
-}
-
-;// ./src/core/pdfa_truetype_inspection.js
-
-
-
-
-const macGlyphNames = MacRomanEncoding.slice();
-for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
-  macGlyphNames[code] = name;
-}
-function readPdfANativeTrueType(bytes, {
-  symbolic
-}) {
-  const mapping = inspectNativeTrueType(bytes);
-  if (!mapping) {
-    return null;
-  }
-  if (mapping.status === "missing") {
-    const missing = {
-      present: false,
-      missingMapping: true
-    };
-    return () => missing;
-  }
-  return code => {
-    const gid = mapping.glyphIndex(code);
-    if (gid === null) {
-      return !symbolic && mapping.isGlyphIndexOutOfRange(code) ? {
-        present: false
-      } : null;
-    }
-    return {
-      present: gid !== 0,
-      notdef: gid === 0
-    };
-  };
-}
-function readPdfATrueType(bytes, {
-  names,
-  nativeEncoding,
-  implicitBase
-}) {
-  if (nativeEncoding) {
-    const lookup = readPdfANativeTrueType(bytes, {
-      symbolic: false
-    });
-    return lookup ? {
-      lookup
-    } : null;
-  }
-  const mapping = readTrueTypeMapping(bytes, {
-    standardGlyphNames: MacStandardGlyphOrdering
-  });
-  if (!mapping) {
-    return null;
-  }
-  const glyphsUnicode = getGlyphsUnicode();
-  const unknown = {
-    unicodeStatus: "unknown"
-  };
-  const outside = {
-    present: false,
-    unicodeStatus: "unknown"
-  };
-  function resolve(code) {
-    const name = names[code] ?? (implicitBase && StandardEncoding[code]);
-    if (!name || name === ".notdef") {
-      return {
-        unicodeStatus: "fail"
-      };
-    }
-    const adobeName = isAdobeGlyphName(name);
-    const unicode = adobeName ? glyphsUnicode[name] : undefined;
-    if (unicode === undefined) {
-      const gid = mapping.postGlyphIndex(name);
-      return {
-        present: gid === null ? undefined : gid !== 0,
-        unicodeStatus: adobeName ? "unknown" : "fail"
-      };
-    }
-    const charCode = mapping.usesMac ? macGlyphNames.indexOf(name) : unicode;
-    let gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
-    if (gid === null) {
-      return mapping.isGlyphIndexOutOfRange(charCode) ? outside : unknown;
-    }
-    if (gid === 0) {
-      gid = mapping.postGlyphIndex(name);
-    }
-    return gid === null ? unknown : {
-      present: gid !== 0,
-      unicodeStatus: gid ? "pass" : "fail"
-    };
-  }
-  const cache = [];
-  return {
-    hasWindowsUnicode: mapping.hasWindowsUnicode,
-    lookup(code) {
-      return cache[code] ??= resolve(code);
-    }
-  };
 }
 
 ;// ./packages/pdfa-validator/type1_othersubr.js
@@ -69241,7 +69398,7 @@ function readCffEncoding(bytes, view, offset, glyphs, stringIndex) {
     end: at
   };
 }
-function readType1CEncoding(bytes) {
+function readType1CProgram(bytes) {
   const headerSize = bytes[2];
   if (bytes[0] !== 1 || bytes[1] !== 0 || !(headerSize >= 4 && headerSize < bytes.length) || !(bytes[3] >= 1 && bytes[3] <= 4)) {
     return null;
@@ -69302,7 +69459,10 @@ function readType1CEncoding(bytes) {
     }
   }
   ranges.sort((first, second) => first[0] - second[0]);
-  return ranges.some(([start], i) => i > 0 && start < ranges[i - 1][1]) ? null : encoding.names;
+  return ranges.some(([start], i) => i > 0 && start < ranges[i - 1][1]) ? null : {
+    encoding: encoding.names,
+    glyphs: charset.glyphs
+  };
 }
 function openTypeCff(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -69349,17 +69509,14 @@ function openTypeCff(bytes) {
   const cmapRecords = view.getUint16(cmap.start + 2);
   return cmapRecords > 0 && 4 + cmapRecords * 8 <= cmap.end - cmap.start ? bytes.subarray(cff.start, cff.end) : null;
 }
-function readPdfAType1Encoding(bytes, format, length1) {
+function readPdfACffProgram(bytes, format) {
   try {
-    if (format === "Type1") {
-      return readType1Header(bytes, length1)?.encoding ?? null;
-    }
     if (format === "Type1C") {
-      return readType1CEncoding(bytes);
+      return readType1CProgram(bytes);
     }
     if (format === "OpenType") {
       const cff = openTypeCff(bytes);
-      return cff && readType1CEncoding(cff);
+      return cff && readType1CProgram(cff);
     }
     return null;
   } catch (error) {
@@ -69368,6 +69525,113 @@ function readPdfAType1Encoding(bytes, format, length1) {
     }
     throw error;
   }
+}
+function readPdfAType1Encoding(bytes, format, length1) {
+  if (format === "Type1") {
+    return readType1Header(bytes, length1)?.encoding ?? null;
+  }
+  return readPdfACffProgram(bytes, format)?.encoding ?? null;
+}
+
+;// ./src/core/pdfa_truetype_inspection.js
+
+
+
+
+const macGlyphNames = MacRomanEncoding.slice();
+for (const [code, name] of [[173, "notequal"], [176, "infinity"], [178, "lessequal"], [179, "greaterequal"], [182, "partialdiff"], [183, "summation"], [184, "product"], [185, "pi"], [186, "integral"], [189, "Omega"], [195, "radical"], [197, "approxequal"], [198, "Delta"], [215, "lozenge"], [219, "Euro"], [240, "apple"]]) {
+  macGlyphNames[code] = name;
+}
+function readPdfANativeTrueType(bytes, {
+  symbolic
+}) {
+  const mapping = inspectNativeTrueType(bytes);
+  if (!mapping) {
+    return null;
+  }
+  if (mapping.status === "missing") {
+    const missing = {
+      present: false,
+      missingMapping: true
+    };
+    return () => missing;
+  }
+  return code => {
+    const gid = mapping.glyphIndex(code);
+    if (gid === null) {
+      return !symbolic && mapping.isGlyphIndexOutOfRange(code) ? {
+        present: false
+      } : null;
+    }
+    return {
+      present: gid !== 0,
+      notdef: gid === 0
+    };
+  };
+}
+function readPdfATrueType(bytes, {
+  names,
+  nativeEncoding,
+  implicitBase
+}) {
+  if (nativeEncoding) {
+    const lookup = readPdfANativeTrueType(bytes, {
+      symbolic: false
+    });
+    return lookup ? {
+      lookup
+    } : null;
+  }
+  const mapping = readTrueTypeMapping(bytes, {
+    standardGlyphNames: MacStandardGlyphOrdering
+  });
+  if (!mapping) {
+    return null;
+  }
+  const glyphsUnicode = getGlyphsUnicode();
+  const unknown = {
+    unicodeStatus: "unknown"
+  };
+  const outside = {
+    present: false,
+    unicodeStatus: "unknown"
+  };
+  function resolve(code) {
+    const name = names[code] ?? (implicitBase && StandardEncoding[code]);
+    if (!name || name === ".notdef") {
+      return {
+        unicodeStatus: "fail"
+      };
+    }
+    const adobeName = isAdobeGlyphName(name);
+    const unicode = adobeName ? glyphsUnicode[name] : undefined;
+    if (unicode === undefined) {
+      const gid = mapping.postGlyphIndex(name);
+      return {
+        present: gid === null ? undefined : gid !== 0,
+        unicodeStatus: adobeName ? "unknown" : "fail"
+      };
+    }
+    const charCode = mapping.usesMac ? macGlyphNames.indexOf(name) : unicode;
+    let gid = charCode >= 0 && charCode <= 0xffff ? mapping.glyphIndex(charCode) : 0;
+    if (gid === null) {
+      return mapping.isGlyphIndexOutOfRange(charCode) ? outside : unknown;
+    }
+    if (gid === 0) {
+      gid = mapping.postGlyphIndex(name);
+    }
+    return gid === null ? unknown : {
+      present: gid !== 0,
+      unicodeStatus: gid ? "pass" : "fail"
+    };
+  }
+  const cache = [];
+  return {
+    hasWindowsUnicode: mapping.hasWindowsUnicode,
+    lookup(code) {
+      return cache[code] ??= resolve(code);
+    }
+  };
 }
 
 ;// ./packages/pdfa-validator/type1_counter.js
@@ -71242,6 +71506,7 @@ const CMAP_EMBEDDED = "6.2.11.3.3-1";
 const CMAP_REFERENCE = "6.2.11.3.3-3";
 const CID_RULES = [CID_SYSTEM, CMAP_EMBEDDED, CMAP_REFERENCE];
 const EMBEDDED = "6.2.11.4.1-1";
+const REPERTOIRE = "PDF-FONT-REPERTOIRE";
 const GLYPH = "6.2.11.4.1-2";
 const TTF_ENCODING = "6.2.11.6-2";
 const SYMBOLIC_ENCODING = "6.2.11.6-3";
@@ -71363,13 +71628,20 @@ class PdfAFontInspection {
     if (!(stream instanceof BaseStream) || !pdfa_font_inspection_absent(this.field(stream.dict, "F"))) {
       return null;
     }
-    if (budget.decoded.has(stream)) {
-      return budget.decoded.get(stream);
+    const key = budget.byRef ? stream.dict.objId || stream : stream;
+    if (budget.decoded.has(key)) {
+      return budget.decoded.get(key);
     }
     let result = null;
     const limit = Math.min(MAX_BYTES, budget.remaining);
     const source = stream instanceof FlateStream ? stream.stream : stream;
     if (limit > 0 && source instanceof Stream && source.length <= MAX_BYTES) {
+      if (budget.byRef) {
+        if (source.length > budget.inputBytes) {
+          return null;
+        }
+        budget.inputBytes -= source.length;
+      }
       try {
         if (stream instanceof FlateStream) {
           if (typeof DecompressionStream === "function") {
@@ -71390,7 +71662,10 @@ class PdfAFontInspection {
         this.counts.streams++;
       }
     }
-    budget.decoded.set(stream, result);
+    if (!result && budget.byRef && stream instanceof FlateStream) {
+      budget.remaining -= limit;
+    }
+    budget.decoded.set(key, result);
     return result;
   }
   usesSupportedFilter(stream) {
@@ -71976,7 +72251,7 @@ class PdfAFontInspection {
       program: null
     };
   }
-  async embedded(info) {
+  async embedded(info, budget = this.streams) {
     if (info.program) {
       return info.program;
     }
@@ -72007,7 +72282,16 @@ class PdfAFontInspection {
           if (external !== UNKNOWN && !pdfa_font_inspection_absent(external)) {
             status = "fail";
           } else {
-            const bytes = await this.bytes(stream);
+            const bytes = await this.bytes(stream, budget);
+            if (bytes && budget !== this.streams) {
+              if (bytes.length > budget.parseBytes) {
+                return info.program = {
+                  status,
+                  glyphCount
+                };
+              }
+              budget.parseBytes -= bytes.length;
+            }
             if (bytes && !bytes.length) {
               status = "fail";
             } else if (bytes) {
@@ -72074,6 +72358,108 @@ class PdfAFontInspection {
       source.names = readPdfAType1Encoding(bytes, format, length1);
     }
     return source.names;
+  }
+  async repertoire(font, budget) {
+    const subtype = this.field(font, "Subtype");
+    if (isName(subtype, "Type3")) {
+      const procs = this.field(font, "CharProcs");
+      if (!(procs instanceof Dict) || procs.size > budget.glyphs) {
+        return null;
+      }
+      budget.glyphs -= procs.size;
+      for (const [, raw] of procs.getRawEntries()) {
+        if (!(this.resolve(raw) instanceof BaseStream)) {
+          return null;
+        }
+      }
+      return [...procs.getKeys()];
+    }
+    if (!(subtype instanceof Name) || !SIMPLE_FONT_TYPES.has(subtype.name)) {
+      return null;
+    }
+    const {
+      source
+    } = await this.embedded({
+      target: font,
+      inspectSimpleGlyphs: true
+    }, budget);
+    if (!source) {
+      return null;
+    }
+    const {
+      bytes,
+      format,
+      length1,
+      length2,
+      length3
+    } = source;
+    if (isName(subtype, "TrueType")) {
+      return readTrueTypeRepertoire(bytes, {
+        standardGlyphNames: MacStandardGlyphOrdering,
+        glyphsUnicode: getGlyphsUnicode()
+      });
+    }
+    if (format === "Type1") {
+      const names = readPdfAType1Glyphs(bytes, length1, length2, length3);
+      return names && [...names];
+    }
+    return readPdfACffProgram(bytes, format)?.glyphs ?? null;
+  }
+  async checkRepertoires({
+    descriptors,
+    incomplete
+  }) {
+    this.note(REPERTOIRE, "not-applicable", "", "No embedded font with a descriptor found.");
+    if (incomplete) {
+      this.note(REPERTOIRE, "unknown", incomplete.location, incomplete.detail);
+    }
+    const budget = {
+      decoded: new Map(),
+      byRef: true,
+      inputBytes: TOTAL_BYTES,
+      remaining: this.streams.remaining,
+      parseBytes: TOTAL_BYTES,
+      glyphs: MAX_GLYPHS
+    };
+    for (const [stream, value] of this.streams.decoded) {
+      budget.decoded.set(stream.dict.objId || stream, value);
+    }
+    let remaining = pdfa_font_inspection_MAX_VISITS;
+    for (const [descriptor, {
+      path,
+      fonts
+    }] of descriptors) {
+      const location = path + "/Flags";
+      const flags = this.field(descriptor, "Flags");
+      const embedded = FONT_KEYS.some(key => !pdfa_font_inspection_absent(descriptor.getRaw(key)));
+      if (!fonts.length && embedded) {
+        this.note(REPERTOIRE, "unknown", location, "The font owning the embedded program could not be established.");
+      }
+      for (const font of fonts) {
+        if (--remaining < 0) {
+          this.note(REPERTOIRE, "unknown", location, "The font inventory limit was reached.");
+          return;
+        }
+        const subtype = this.field(font, "Subtype");
+        const type3 = isName(subtype, "Type3");
+        if (!embedded && !type3) {
+          continue;
+        }
+        if (isName(subtype, "CIDFontType0") || isName(subtype, "CIDFontType2")) {
+          this.note(REPERTOIRE, "unknown", location, "CID-based glyph selection does not establish a complete named repertoire.");
+          continue;
+        }
+        const names = type3 && embedded ? null : await this.repertoire(font, budget);
+        const {
+          status,
+          detail
+        } = checkFontRepertoire(flags, names);
+        this.note(REPERTOIRE, status, location, detail);
+        if (status === "fail") {
+          return;
+        }
+      }
+    }
   }
   async checkTrueType(info, path) {
     if (info.symbolic) {
@@ -72516,7 +72902,7 @@ class PdfAFontInspection {
   }
   finish() {
     return {
-      checks: pdfa_font_inspection_RULES.map(id => this.checks.get(id) || {
+      checks: [...pdfa_font_inspection_RULES, REPERTOIRE].map(id => this.checks.get(id) || {
         id,
         status: "not-applicable",
         location: "",
@@ -72526,10 +72912,11 @@ class PdfAFontInspection {
     };
   }
 }
-async function inspectPdfAFonts(xref, trusted, usedGlyphs, fetchBuiltInCMap) {
+async function inspectPdfAFonts(xref, trusted, usedGlyphs, fetchBuiltInCMap, fontInventory) {
   const inspection = new PdfAFontInspection(xref, usedGlyphs, fetchBuiltInCMap);
   if (!trusted || xref.encrypt) {
     inspection.unknown("/Root", "The effective font-use graph could not be verified.");
+    inspection.unknown("/Root", "The font inventory could not be verified.", [REPERTOIRE]);
     return inspection.finish();
   }
   const root = inspection.field(xref.trailer, "Root");
@@ -72538,6 +72925,7 @@ async function inspectPdfAFonts(xref, trusted, usedGlyphs, fetchBuiltInCMap) {
   } else {
     inspection.unknown("/Root", "The document catalog could not be resolved.");
   }
+  await inspection.checkRepertoires(fontInventory);
   return inspection.finish();
 }
 
@@ -75662,60 +76050,10 @@ async function inspectPdfAGraphics(xref, trusted) {
   };
 }
 
-;// ./packages/pdfa-validator/font_flags.js
-
-const SYMBOLIC = 1 << 2;
-const NONSYMBOLIC = 1 << 5;
-const DEFINED_FLAGS = 0x0007006f;
-function isUint32(value) {
-  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
-}
-function unavailableFlags() {
-  return {
-    status: "unknown",
-    detail: "No unsigned 32-bit /Flags value was available for the font descriptor."
-  };
-}
-function checkFontFlags(flags) {
-  if (!isUint32(flags)) {
-    return unavailableFlags();
-  }
-  const pair = flags & (SYMBOLIC | NONSYMBOLIC);
-  if (pair === SYMBOLIC || pair === NONSYMBOLIC) {
-    return {
-      status: "pass",
-      detail: `/Flags ${flags} sets exactly one of Symbolic and Nonsymbolic.`
-    };
-  }
-  return {
-    status: "fail",
-    detail: pair ? `/Flags ${flags} sets both Symbolic and Nonsymbolic.` : `/Flags ${flags} sets neither Symbolic nor Nonsymbolic.`
-  };
-}
-function checkReservedFontFlags(flags) {
-  if (!isUint32(flags)) {
-    return unavailableFlags();
-  }
-  const reserved = (flags & ~DEFINED_FLAGS) >>> 0;
-  if (!reserved) {
-    return {
-      status: "pass",
-      detail: `/Flags ${flags} leaves all reserved bits clear.`
-    };
-  }
-  const positions = [];
-  for (let index = 0; index < 32; index++) {
-    if (reserved >>> index & 1) {
-      positions.push(index + 1);
-    }
-  }
-  return {
-    status: "fail",
-    detail: `/Flags ${flags} sets reserved bit${positions.length === 1 ? "" : "s"} ${positions.join(", ")}.`
-  };
-}
-
 ;// ./src/core/pdfa_name_inspection.js
+
+
+
 
 
 
@@ -75776,7 +76114,8 @@ class NameInspection {
     this.remaining = pdfa_name_inspection_MAX_VISITS;
     this.objects = new Set();
     this.fonts = new Set();
-    this.descriptors = new Set();
+    this.descriptors = new Map();
+    this.inventoryError = null;
     this.resourcesSeen = new Set();
     this.patternsSeen = new Set();
     this.colorSpaces = new Set();
@@ -75794,6 +76133,12 @@ class NameInspection {
     }
   }
   noteFlags(location, flags, unavailable = null) {
+    if (unavailable) {
+      this.inventoryError ??= {
+        location,
+        detail: unavailable
+      };
+    }
     for (const finding of this.fontFlags) {
       const {
         status,
@@ -75877,7 +76222,7 @@ class NameInspection {
     }
     return null;
   }
-  fontDescriptor(raw, path) {
+  fontDescriptor(raw, path, font = null) {
     const descriptor = this.objectDictionary(raw, path);
     if (!descriptor) {
       if (!pdfa_name_inspection_absent(raw)) {
@@ -75885,10 +76230,17 @@ class NameInspection {
       }
       return;
     }
-    if (this.descriptors.has(descriptor)) {
+    const entry = this.descriptors.get(descriptor);
+    if (entry) {
+      if (font) {
+        entry.fonts.push(font);
+      }
       return;
     }
-    this.descriptors.add(descriptor);
+    this.descriptors.set(descriptor, {
+      path,
+      fonts: font ? [font] : []
+    });
     this.field(descriptor, "FontName", path, "fontNames");
     const flags = pdfa_object_inspection_resolve(this.xref, descriptor.getRaw("Flags"));
     this.noteFlags(`${path}/Flags`, flags);
@@ -75903,7 +76255,7 @@ class NameInspection {
     }
     this.fonts.add(font);
     this.field(font, "BaseFont", path, "fontNames");
-    this.fontDescriptor(font.getRaw("FontDescriptor"), `${path}/FontDescriptor`);
+    this.fontDescriptor(font.getRaw("FontDescriptor"), `${path}/FontDescriptor`, font);
     const descendants = this.resolve(font.getRaw("DescendantFonts"), `${path}/DescendantFonts`);
     if (Array.isArray(descendants)) {
       for (let i = 0; i < descendants.length && this.take(path, depth); i++) {
@@ -76180,7 +76532,11 @@ function inspectPdfANamesAndFontFlags(xref, trusted) {
       checks: [inspection.result],
       counts: inspection.counts
     },
-    fontFlags: inspection.fontFlags
+    fontFlags: inspection.fontFlags,
+    fontInventory: {
+      descriptors: inspection.descriptors,
+      incomplete: inspection.inventoryError
+    }
   };
 }
 
@@ -79088,7 +79444,8 @@ class PDFDocument {
     const document = inspectPdfADocument(this.xref, trusted);
     const {
       names,
-      fontFlags
+      fontFlags,
+      fontInventory
     } = inspectPdfANamesAndFontFlags(this.xref, trusted);
     const metadata = inspectPdfAMetadata(this.xref, trusted);
     const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
@@ -79098,7 +79455,7 @@ class PDFDocument {
       options: this.pdfManager.evaluatorOptions,
       handler
     };
-    const fonts = await inspectPdfAFonts(this.xref, trusted, usedGlyphs, name => fetchBuiltInCMap(name, cmaps));
+    const fonts = await inspectPdfAFonts(this.xref, trusted, usedGlyphs, name => fetchBuiltInCMap(name, cmaps), fontInventory);
     fonts.checks.push(...fontFlags);
     const {
       colors,
@@ -83938,7 +84295,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.218";
+    const workerVersion = "6.4.219";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

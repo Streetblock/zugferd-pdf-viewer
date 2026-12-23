@@ -651,13 +651,13 @@ export function makePdfaTrueTypeCases(xml) {
         ['ToUnicode does not legitimize an unknown name', { simpleEncoding: dictionary('65 /PrivateGlyph') }, 'fail', 'fail'],
         ['post supplies the exact private name independently of encoding validity', {
             simpleEncoding: dictionary('65 /PrivateGlyph'), simpleProgram: program({}, { postName: 'PrivateGlyph' }),
-        }, 'fail', 'pass'],
+        }, 'fail', 'pass', 'fail'],
         ['post does not normalize suffixes', {
             simpleEncoding: dictionary('65 /A.alt'), simpleProgram: program({}, { postName: 'A.other' }),
-        }, 'fail', 'fail'],
+        }, 'fail', 'fail', 'fail'],
         ['an Adobe sequence can select a glyph by its exact post name', {
             simpleEncoding: dictionary('65 /dalethatafpatah'), simpleProgram: program({}, { postName: 'dalethatafpatah' }),
-        }, 'pass', 'pass'],
+        }, 'pass', 'pass', 'fail'],
         ['a missing Encoding selects the native Symbol cmap', {
             simpleEncoding: null, simpleProgram: symbol,
         }, 'fail', 'pass'],
@@ -695,16 +695,17 @@ export function makePdfaTrueTypeCases(xml) {
         ['mode 3 does not require the absent glyph', { mode: 3, simpleEncoding: dictionary('65 /B') }, 'pass', 'not-applicable'],
         ['symbolic TrueType uses its own mapping', {
             simpleFlags: 4, simpleEncoding: null, simpleProgram: symbol,
-        }, 'not-applicable', 'pass'],
+        }, 'not-applicable', 'pass', 'fail'],
         ['ToUnicode A cannot supply a missing B glyph', { simpleEncoding: dictionary('65 /B') }, 'pass', 'fail'],
         ['post supplies A when the Windows cmap lacks A', { simpleProgram: program({ missingA: true }) }, 'pass', 'pass'],
         ['Windows format 0 can establish glyph presence', {
             simpleProgram: program({ format: 0, mappings: [[65, 1]] }),
         }, 'pass', 'pass'],
     ];
-    return cases.map(([name, options, encoding, glyph]) => ({
+    return cases.map(([name, options, encoding, glyph, repertoire]) => ({
         name, bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, unicodeCMap, ...options }),
         expect: { '6.2.11.6-2': encoding, ...(glyph && { '6.2.11.4.1-2': glyph }),
+            ...(repertoire && { 'PDF-FONT-REPERTOIRE': repertoire }),
             [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' },
     }));
 }
@@ -1547,5 +1548,59 @@ export function makePdfaNotdefReferenceCases(xml) {
     add('default-A-0000.pdf', programs.default, inputs.diffA, '<41> <0000>');
     add('badGid-space-notdef.pdf', programs.badGid,
         '<< /BaseEncoding /WinAnsiEncoding /Differences [32 /.notdef] >>', '<20> <0020>', 32);
+    return cases;
+}
+
+// Keep the displayed character and its ToUnicode mapping fixed in each pair.
+// The unused glyphs are present in the font program, outside FirstChar/LastChar.
+export function makePdfaRepertoireCases(xml) {
+    const cases = [];
+    function add(file, status, simpleFlags, simpleProgram, {
+        simpleCode = 65, unicode = '0041', simpleEncoding = null,
+    } = {}) {
+        const bytes = makePdfaFontFixture(xml, {
+            font: 'simple', conformance: 'U', compressed: true,
+            simpleSubtype: simpleProgram.key === 'FontFile2' ? 'TrueType' : 'Type1',
+            simpleProgram, simpleFlags, simpleEncoding, simpleCode,
+            unicodeCMap: simpleUnicodeMap(`<${simpleCode.toString(16)}> <${unicode}>`),
+        });
+        cases.push({ file: file + '.pdf', bytes, status });
+    }
+
+    const type1 = (...extra) => ({ key: 'FontFile', ...makeNativeType1({ names: ['A', 'space', ...extra] }) });
+    const latin = type1('Euro', 'minus');
+    const omega = type1('Omega');
+    add('type1-latin', 'pass', 32, latin);
+    add('type1-latin-symbolic', 'fail', 4, latin);
+    add('type1-unused-omega', 'fail', 32, omega);
+    add('type1-unused-omega-symbolic', 'pass', 4, omega);
+    add('type1-unused-uni0041', 'fail', 32, type1('uni0041'));
+
+    const space = { simpleCode: 32, unicode: '0020' };
+    const cff = options => ({ key: 'FontFile3', lengths: '/Subtype /Type1C', bytes: makeNativeType1C(options) });
+    const privateName = cff({ format: 0, codes: [65, 32], privateGlyph: true });
+    add('type1c-latin', 'pass', 32, cff());
+    add('type1c-unused-private', 'fail', 32, privateName, space);
+    add('type1c-unused-private-symbolic', 'pass', 4, privateName, space);
+    add('opentype-cff-latin', 'pass', 32, {
+        key: 'FontFile3', lengths: '/Subtype /OpenType',
+        bytes: makeNativeOpenTypeCff(withTrueTypeCmaps(trueType, [{}], { postName: null })),
+    });
+
+    const win = { simpleEncoding: '/WinAnsiEncoding' };
+    const winSpace = { ...win, ...space };
+    function ttf(postName, point, symbolic = false) {
+        const mappings = symbolic ? [[0xf020, 2], [0xf041, 1]] : [[32, 2], [point, 1]];
+        const bytes = withTrueTypeCmaps(trueType, [{ encoding: symbolic ? 0 : 1, mappings }], {
+            postName, symbolRange: symbolic ? [0xf020, 0xf041] : undefined,
+        });
+        return { key: 'FontFile2', bytes, lengths: '/Length1 ' + bytes.length };
+    }
+    add('truetype-latin', 'pass', 32, ttf('A', 65), win);
+    add('truetype-unused-alpha', 'fail', 32, ttf('Alpha', 0x0391), winSpace);
+    add('truetype-alpha-symbolic', 'pass', 4, ttf('Alpha', null, true), { unicode: '0391' });
+    add('truetype-latin-symbolic', 'fail', 4, ttf('A', null, true));
+    add('truetype-no-post-names', 'unknown', 32, ttf(null, 65), win);
+    add('truetype-conflicting-post-cmap', 'unknown', 32, ttf('A', 0x0391), winSpace);
     return cases;
 }

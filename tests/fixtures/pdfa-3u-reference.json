@@ -7,35 +7,35 @@
       "sha256": "fd858b046c6679dfe6765e5fc69c7c5b3a6b39bd8e63e8eaa21e5bc08c18d434",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "en16931-3u.pdf",
       "sha256": "32a61fb1b93186621fec01c2865d5222c8b654c87142762e53ff980979f1e1f5",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "pass", "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "missing-identification.pdf",
       "sha256": "4de8e78be6470c1671677b125263ca70a32178efacb068d78ea0fb316faba6bf",
       "compliant": false,
       "referenceFailures": ["6.6.4-1"],
-      "rules": { "6.6.4-1": "fail", "6.6.4-2": "not-applicable", "6.6.4-3": "not-applicable" }
+      "rules": { "6.6.4-1": "fail", "6.6.4-2": "not-applicable", "6.6.4-3": "not-applicable", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "wrong-part.pdf",
       "sha256": "81083abb88848caed9287817e9f94da38c0aea4e871c849749e6b17b4dfa5f63",
       "compliant": false,
       "referenceFailures": ["6.6.4-2"],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "fail", "6.6.4-3": "pass" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "fail", "6.6.4-3": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "lower-level.pdf",
       "sha256": "40a44116f00020acac5517c969b3e9f021858ffe2bdc1910ccc7c7ee28327e1a",
       "compliant": false,
       "referenceFailures": ["6.6.4-3"],
-      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "fail" }
+      "rules": { "6.6.4-1": "pass", "6.6.4-2": "pass", "6.6.4-3": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "unembedded-font.pdf",
@@ -49,105 +49,105 @@
       "sha256": "6a5e7476a9f80173b3b7f2f2be307cc01aef265f056578835ff7a14539c1e1a0",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-no-mapping.pdf",
       "sha256": "2c533ae522b85d933ca9fa1812d8b4469f03e5167b92bf3840c9b1637069fc35",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-missing-used-code.pdf",
       "sha256": "01c0054dcbc765520af3c3782c092539526be4e0c521b18a682d756ee0a48c77",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-missing-unused-code.pdf",
       "sha256": "b3411b0b81739c9b6f42d7482a2f0b6a13d7f32ce8ae7a0b60510fefcf18262a",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-bfrange-sequential.pdf",
       "sha256": "c40764bde0ed1f8bfba818d4f198149290f5994d83af37497e5a95df95a1dbb8",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-bfrange-array.pdf",
       "sha256": "25cff1d0ef235205c2abba5254ab399705e0a087cc7622c29cd9656ab7107f4b",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-bfrange-missing-used-code.pdf",
       "sha256": "f3846af59bc99d7e5795c7cc85586710f7e3768ebbacd0d15d9edae64c1c9547",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-null.pdf",
       "sha256": "667f9f9030163534966e4916953749c55c4cbbbc03cf76e419f26e5a6c24060b",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-bom.pdf",
       "sha256": "45d5d24f86a3ac1419ff2ea915990c768bed5a491eab14d5a8f31a8864e9ac10",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-fffe.pdf",
       "sha256": "3aa248e1b0778443b1d405149acb42c763675eb8d7987251c0d304c9ac56cbbd",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-mixed-value.pdf",
       "sha256": "7ba5d7a454f727b52555f59ffb4ec4d4afd770d74b3fbf261f934df9a8437c1f",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-bfrange-sequential-forbidden.pdf",
       "sha256": "253775bdfcc749dbf610bef31b5411a1b8f01a219b966d4509a0debe2d026580",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-bfrange-array-forbidden.pdf",
       "sha256": "9c48ffd37523c0fbb07aa8351b0a86ec71b35e336f0cb18f225d9f82043545e6",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-supplementary.pdf",
       "sha256": "f9648e786c77edaed8d82369184e7f8471e23245f40044d50601317f18841312",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cid-unicode-unused-forbidden.pdf",
       "sha256": "d9dbf2643dea28385eca85b8a25430d908bb0da605e65756a59f9310e9bdea2f",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "pdfaid-part-attribute-alias.pdf",
@@ -1269,14 +1269,14 @@
       "sha256": "6a5e7476a9f80173b3b7f2f2be307cc01aef265f056578835ff7a14539c1e1a0",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.2-2": "pass" }
+      "rules": { "6.2.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "resources-font-inherited.pdf",
       "sha256": "6ce7279f994e35c05cca5cac54f5cdcd4cb0559e4200e34c4043a8d4424bc89c",
       "compliant": false,
       "referenceFailures": ["6.2.2-2"],
-      "rules": { "6.2.2-2": "fail" }
+      "rules": { "6.2.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "page-box-defaults.pdf",
@@ -1451,98 +1451,98 @@
       "sha256": "e287569b165c2ed9dcdf4989d6beeea3ef2594a4e94f08ac87088eddaf579d40",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-inherited-and-local-targets.pdf",
       "sha256": "e7ff4a3d4fe6f9ace9eb7b315f41fcfb35e45a169d261fd060d19b680208ab4c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-inherited-forbidden-target.pdf",
       "sha256": "96d04215d89411c768e22417e2a8b3b4b158e9bae194cb71cf5d1b05b0b3cb02",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-inheritance-missing-used-target.pdf",
       "sha256": "96cc9bd1e09ef971aa75d3fad2e2d6ebe3ebc07f573b4492e27e9858693af6f8",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-two-generation-inheritance.pdf",
       "sha256": "62227d6eba02904ed8a3ccd78ff896371b607fd75f849ed137fe16120596936a",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-parent-via-dictionary.pdf",
       "sha256": "84c790f5b49ab54fa30ea59e58ca3a23b3c829afc1f3b99a874ee0d0eb3204f2",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-dictionary-with-identical-local-codespace.pdf",
       "sha256": "8856cafe88ff8ee687329522e50360e91ef232e7f9dd7e3c9d892b034f444723",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-late-bfchar.pdf",
       "sha256": "6177fed3a3e5b68933a950bf9c5b27cc0e012589a9613f01a7a2ca7d80356ad0",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-late-bfchar-forbidden.pdf",
       "sha256": "ba937fdb4c5210a05fee362e331091f2a6f065536ebb87d3d09f101f5f40df93",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-late-array.pdf",
       "sha256": "ae269f0b218a5f1b7e1df8dc518c05788f4214e15c1b27121f44cb0edf92258f",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-late-array-forbidden.pdf",
       "sha256": "faf6162360386870eebb41a57c13c4da7ed8a48b85c593877513deeecb378fa8",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-late-bfchar-in-block.pdf",
       "sha256": "57427864728682b0811ae7f78377fa837eaa15296822e024eb344e33bf61e868",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-unused-target.pdf",
       "sha256": "d7f9b222ac88947ffe2aa82e6e9d74f7562609c284746da1f4dd55ee9e8f10cf",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cmap-overlap-unused-with-missing-used-target.pdf",
       "sha256": "ea9e7a45eead4e51135cb87ea6b84e2d5694ca677fbd24c8b36dfad2c1822b9c",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-winansi-fallback.pdf",
@@ -1640,35 +1640,35 @@
       "sha256": "c68f73ed81a7cd045c7ae69ccaf4e4e73537d1b2e0e8171309b2461a92492527",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-cid-variable-width-forbidden.pdf",
       "sha256": "0ca5131be63eadd0ec3abd89f2cf70b182e6025c30a1faf53ec0e487239f2807",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-cid-variable-distinct.pdf",
       "sha256": "e16087aebfe71721950293062ea1c497d455224801a875412dfdc5bd229a6952",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-cid-variable-distinct-forbidden.pdf",
       "sha256": "a34c767615bcaeccab7712dee73eef1303bf1d3f59ba2e1250d2990ec1a100a9",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-cid-variable-distinct-missing.pdf",
       "sha256": "e447aa367c8482f609722a24880d6527f74927acda30369ccd64bbe4aff6b5e2",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "encoding-type3-agl-multicodepoint.pdf",
@@ -1689,119 +1689,119 @@
       "sha256": "abe3d37e7b62b9d76e1ed157da1724dd9e9d40197af02c160af92dc0dae202b8",
       "compliant": false,
       "referenceFailures": ["6.2.11.3.3-3"],
-      "rules": { "6.2.11.3.1-1": "pass", "6.2.11.3.3-1": "pass", "6.2.11.3.3-3": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.3.1-1": "pass", "6.2.11.3.3-1": "pass", "6.2.11.3.3-3": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-japan1-named-mixed-width.pdf",
       "sha256": "d471f652c2bd7b5098bf7b1d100030c8e2832960087478279e97f65325c61c02",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-japan1-named-vertical.pdf",
       "sha256": "7ac36becae31a66a2ceeda834a25feef302a6807620adb33ffd8069b576d8c60",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-japan1-named-four-byte.pdf",
       "sha256": "b3479d9091a1ada9428f4a09656763b16017f4cfc26b106ac51a19ed39fc59e0",
       "compliant": false,
       "referenceFailures": ["6.2.11.3.1-1", "6.2.11.3.3-1"],
-      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.3.3-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.3.3-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-gb1-named.pdf",
       "sha256": "faabcdf8b1d7dabf24c48a3b9b6240e4c009e4d8413505f7c74344279ecdadd1",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-cns1-named.pdf",
       "sha256": "fe20ce81b9179101ce9c3f7b99bd1b0191765fc81b389cb20967ba219c0c5d8c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-korea1-named.pdf",
       "sha256": "d412716250c69d5a1e429ad48d36406369433bdd6e638e12373c7b7244c7b818",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-japan1-identity-h.pdf",
       "sha256": "158cf09cf242000c3c8a8af31c52f2dff59197577ca1a4999a01418735db05f8",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-japan1-identity-v.pdf",
       "sha256": "628b9e624f6f1eab12061da26dce1e1e9c3fc07be38bd95893d9243417a1a858",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-local-encoding-without-named-parent.pdf",
       "sha256": "0c4fdce4f717e05cb9eacf1a9f901e24451dea4e381e9532d6a0ef6f27f7d36f",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-inherited-named-encoding-vertical-override.pdf",
       "sha256": "22c8320e44d3f66f04a404218d429891829f59079b938cd4f33a6ad3a0d2b79d",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.3.1-1": "pass", "6.2.11.3.3-1": "pass", "6.2.11.3.3-3": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+      "rules": { "6.2.11.3.1-1": "pass", "6.2.11.3.3-1": "pass", "6.2.11.3.3-3": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-inherited-named-encoding-explicit-targets.pdf",
       "sha256": "817abeb08369c7dee27555ca837c36920413c8249e9a4e6c463065a1d2efcefc",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-explicit-forbidden-overrides-table.pdf",
       "sha256": "3e3db2ae7f3da6eb23a522a2f760f0dbd3d4ba77be6527b2e98fe749392dd730",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-explicit-and-collection-targets.pdf",
       "sha256": "4ac9f4ebddf2b5f2569e308594db9765b8c8c783bc32d932b8dcb3e81b325d64",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-unicode-table-missing-cid.pdf",
       "sha256": "3510b57173bf03445bb7ff8bf2fa7f513bef18d430eb042743527efa33939cae",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-explicit-with-inherited-encoding-collection-mismatch.pdf",
       "sha256": "029d5a44b45f2bb6512d47da51c1e8e6a5b97e3e3abc0b07c0b242dc5fb3995b",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "cjk-explicit-with-encoding-collection-mismatch.pdf",
       "sha256": "a2b973de4a54e679db3b66201a79501fc91828e794080d2fcdf092105f0a0902",
       "compliant": false,
       "referenceFailures": ["6.2.11.3.1-1", "6.2.11.7.2-2"],
-      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.3.1-1": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "native-ttf-unicode-cmap.pdf",
@@ -1822,7 +1822,7 @@
       "sha256": "1ef4ad45b29d29ffa733c8f8e39e91e0a0f905b697ab3b61c7a098adb5ef8d77",
       "compliant": false,
       "referenceFailures": ["6.2.11.6-2"],
-      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "native-ttf-direct-mac-cmap.pdf",
@@ -1886,14 +1886,16 @@
       "sha256": "1c5f660459c249951805319ef153aca76418ac4af62d1a608cfd4df47fc8d8bb",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "native-type1-private-name.pdf",
       "sha256": "189e3cbe54538df4a1f9bb4d0a487545021c7d78da6acfe3f75be64339039d71",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "native-type1-differences-override.pdf",
@@ -1942,7 +1944,8 @@
       "sha256": "9d6775bc0d01d17a5f461fe7efecce741b8c0707ac4dee36fb44e2eb61cacec5",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "native-type1c-explicit-forbidden.pdf",
@@ -1963,77 +1966,88 @@
       "sha256": "a379a79ab310e970b5d57bedcd058b8d944ba9f8b111733991083a629f2458c2",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-f1.pdf",
       "sha256": "7d89311f17a9b5804842c0618dca301db5c2def01151de7d3b6095c432c1231c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-f2.pdf",
       "sha256": "841b22522884bb82e56d77bd8f798075e6abe405aa79f0247fa74658bcd77bee",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-page-zero.pdf",
       "sha256": "0bf7e32b4d8021bd8a7f2f73668daf70cad5b04a7cb769857014eeb5b5888102",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-code-zero-maps-to-space.pdf",
       "sha256": "cae37f8022e5433369cfb877135318850195ce1043ca2aef9e5561affb559b54",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-mac-roman.pdf",
       "sha256": "783fefbc2fe4982a41e373127b926bf07fb3a67a05741a001f5cabf7f03af6ca",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-empty-outline.pdf",
       "sha256": "b4f3f7d24be56075b88c64516ff62ee3b5ef9b8168df99e3391e733328b3db43",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-missing-unicode.pdf",
       "sha256": "3408211ce5e84935720ced69352626c5ffa2da7915ca465026cf46df1296fd05",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-unused-unicode.pdf",
       "sha256": "b3ca61e40719c430db0fb172df31c00d80215fcea02f0ea381489b48c30d2456",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-1"],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "fail", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-forbidden-unicode.pdf",
       "sha256": "17d9bd16428b04eda1a9cfaed89482b543325c276aed5fcdefa4a8ad6abd2596",
       "compliant": false,
       "referenceFailures": ["6.2.11.7.2-2"],
-      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "pass", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "fail", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-symbolic-ttf-ignores-pdf-encoding.pdf",
       "sha256": "3bc5892846fe077ed2b855b4328dee206efc6fd937599f9101589a713bb80519",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.6-3": "unknown", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass" }
+      "expectedAdditionalFailures": ["PDF-FONT-REPERTOIRE"],
+      "rules": { "6.2.11.6-3": "unknown", "6.2.11.6-4": "pass", "6.2.11.4.1-2": "pass", "6.2.11.8-1": "pass", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "PDF-FONT-REPERTOIRE": "fail" }
     },
     {
       "file": "glyph-encrypted-type1-native-glyph.pdf",
@@ -2405,7 +2419,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-win.pdf",
@@ -2413,7 +2427,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-mac.pdf",
@@ -2421,7 +2435,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-mac.pdf",
@@ -2429,7 +2443,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-native.pdf",
@@ -2437,7 +2451,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "pass", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "pass", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-native.pdf",
@@ -2445,7 +2459,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffA.pdf",
@@ -2453,7 +2467,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffA.pdf",
@@ -2461,7 +2475,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffB.pdf",
@@ -2469,7 +2483,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffB.pdf",
@@ -2477,7 +2491,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffIllegal.pdf",
@@ -2485,7 +2499,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffIllegal.pdf",
@@ -2493,7 +2507,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffApost.pdf",
@@ -2501,7 +2515,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffApost.pdf",
@@ -2509,7 +2523,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffUniA.pdf",
@@ -2517,7 +2531,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffUniA.pdf",
@@ -2525,7 +2539,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffPrivate.pdf",
@@ -2533,7 +2547,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffPrivate.pdf",
@@ -2541,7 +2555,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffAbsent.pdf",
@@ -2549,7 +2563,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffAbsent.pdf",
@@ -2557,7 +2571,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffEmpty.pdf",
@@ -2565,7 +2579,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffEmpty.pdf",
@@ -2573,7 +2587,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "pass", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-std.pdf",
@@ -2581,7 +2595,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-std.pdf",
@@ -2591,7 +2605,7 @@
       "referenceFailures": ["6.2.11.4.1-1", "6.2.11.6-2", "6.2.11.8-1"],
       "expectedMissingFailures": ["6.2.11.4.1-1", "6.2.11.8-1"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-notdefUnused.pdf",
@@ -2599,7 +2613,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-notdefUnused.pdf",
@@ -2607,7 +2621,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["6.2.11.6-2", "PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-1": "pass", "6.2.11.4.1-2": "pass", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffMissingBase.pdf",
@@ -2615,7 +2629,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffMissingBase.pdf",
@@ -2623,7 +2637,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffNoBaseOrDiff.pdf",
@@ -2631,7 +2645,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "unknown", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffNoBaseOrDiff.pdf",
@@ -2639,7 +2653,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "pass", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffNoNum.pdf",
@@ -2647,7 +2661,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffNoNum.pdf",
@@ -2655,7 +2669,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffIllegalNum.pdf",
@@ -2663,7 +2677,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffIllegalNum.pdf",
@@ -2671,7 +2685,7 @@
       "compliant": true,
       "referenceFailures": [],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-both-flags-diffSequence.pdf",
@@ -2679,7 +2693,7 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-3", "6.2.11.6-4"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "not-applicable", "6.2.11.6-3": "fail", "6.2.11.6-4": "fail", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-zero-flags-diffSequence.pdf",
@@ -2687,77 +2701,77 @@
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2", "6.2.11.6-2"],
       "expectedAdditionalFailures": ["PDF-FONT-FLAGS"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "fail", "6.2.11.6-3": "not-applicable", "6.2.11.6-4": "not-applicable", "6.2.11.7.2-1": "pass", "6.2.11.7.2-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-FLAGS": "fail", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-outside-win.pdf",
       "sha256": "773a60e5d797817daf9e1f31b358136e2149941fa619d28fd8ced51e7c687007",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-outside-mac.pdf",
       "sha256": "a785a2cc8300ec99c046cc204144a6732dda757b41310cb1829b9b263f3295e7",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-outside-diffEmpty.pdf",
       "sha256": "55caf9d77f8c2c33982b2a9585bff0ce71ce3d873974154844274c546ba86a60",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-outside-diffA.pdf",
       "sha256": "f9b5005232d468394521a3cab6b4745b53bfbe7496a4725bfb3bd2f12aa0aeae",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "pass", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-format0-diffA.pdf",
       "sha256": "659f978708cf0091d1a4a1555c6ac5ab68e02a75a746083766c7084d2ad8ab5c",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "unknown" }
+      "rules": { "6.2.11.4.1-2": "pass", "6.2.11.6-2": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-format0-diffB.pdf",
       "sha256": "2463d73590661481772f539016e1f8b0b723604c53f3d283afa2e0389ece421e",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-format0-diffC.pdf",
       "sha256": "7a238449d7f082642a6e4cb91f6ae3eae9997a299795cee5afb2d7a87db3b81d",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffA.pdf",
       "sha256": "2f8716f89dddcc6b0fa8bce2bb63b223e559aa60b84db5b848c4c515a9923592",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffB.pdf",
       "sha256": "3024aadd2d5b441c7e45663541dfab92a1f0bb653af10f75607386394b6b48cb",
       "compliant": false,
       "referenceFailures": ["6.2.11.4.1-2"],
-      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "fail", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     },
     {
       "file": "ttf-duplicate-diffC.pdf",
       "sha256": "b88d443a631ba32a3910f59c5f6113bc0f55546d5f1bd2be9f6c2f9cf29086fd",
       "compliant": true,
       "referenceFailures": [],
-      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown" }
+      "rules": { "6.2.11.4.1-2": "unknown", "6.2.11.6-2": "unknown", "6.2.11.8-1": "unknown", "PDF-FONT-REPERTOIRE": "unknown" }
     }
   ]
 }

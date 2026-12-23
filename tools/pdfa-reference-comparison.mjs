@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
+import main from '../tests/fixtures/pdfa-3u-reference.json' with { type: 'json' };
 import noProgram from '../tests/fixtures/pdfa-no-program.json' with { type: 'json' };
+import repertoire from '../tests/fixtures/pdfa-repertoire.json' with { type: 'json' };
 import reservedFlags from '../tests/fixtures/pdfa-reserved-flags.json' with { type: 'json' };
 import trueType from '../tests/fixtures/pdfa-truetype-reference.json' with { type: 'json' };
 
@@ -12,20 +14,29 @@ export function hasTrueTypeEncodingError(stderr) {
         && lines[i + 1]?.trimStart().startsWith('at org.verapdf.pd.font.truetype.TrueTypeFontProgram.createCIDToNameTable('));
 }
 
-// veraPDF 1.30.2 omits both descriptor checks and adds .notdef to its
+// veraPDF 1.30.2 omits the descriptor checks and adds .notdef to its
 // glyph list. Match only reviewed rows, including their hash and all rules.
-const flagRules = new Set(['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']);
-const pinnedSuites = new Map([noProgram, reservedFlags].map(suite => [suite.suite, suite]));
-const reviewedTrueType = new Map();
+const flagRules = new Set(['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED', 'PDF-FONT-REPERTOIRE']);
+const pinnedSuites = new Map([noProgram, reservedFlags, repertoire].map(suite => [suite.suite, suite]));
+const reviewedRows = new Map();
+// The Type 1 program still defines /PrivateGlyph after remapping code 65.
+// The eight symbolic TrueType programs contain only .notdef, A and space.
+for (const file of [
+    'native-type1-custom-last-wins.pdf',
+    ...['f0', 'f1', 'f2', 'page-zero', 'code-zero-maps-to-space', 'mac-roman', 'empty-outline',
+        'ignores-pdf-encoding'].map(name => `glyph-symbolic-ttf-${name}.pdf`),
+]) {
+    reviewedRows.set(file, main.cases.find(entry => entry.file === file));
+}
 for (const name of ['default', 'mode3']) {
     const file = `more/${name}-notdefUnused.pdf`;
-    reviewedTrueType.set(file, trueType.cases.find(entry => entry.file === file));
+    reviewedRows.set(file, trueType.cases.find(entry => entry.file === file));
 }
 for (const key of ['win', 'mac', 'diffA', 'diffAbsent', 'diffEmpty', 'diffNoNum', 'diffIllegalNum', 'notdefUnused']) {
     const file = `more/nonsymFlag0-${key}.pdf`;
     const entry = trueType.cases.find(row => row.file === file);
-    reviewedTrueType.set(file, entry);
-    reviewedTrueType.set(`ttf-zero-flags-${key}.pdf`, entry);
+    reviewedRows.set(file, entry);
+    reviewedRows.set(`ttf-zero-flags-${key}.pdf`, entry);
 }
 
 function reviewedBrowserStatus(testCase, manifest) {
@@ -36,7 +47,7 @@ function reviewedBrowserStatus(testCase, manifest) {
         return testCase.compliant && !testCase.expectedAdditionalFailures?.length ? 'partial' : 'invalid';
     }
     if (manifest?.profile !== trueType.profile || manifest.veraPdfVersion !== trueType.veraPdfVersion) return null;
-    const pinned = reviewedTrueType.get(testCase.file);
+    const pinned = reviewedRows.get(testCase.file);
     if (!pinned || !manifest.cases?.includes(testCase)
         || !isDeepStrictEqual({ ...testCase, file: pinned.file }, pinned)) return null;
     return 'invalid';
@@ -74,7 +85,7 @@ export function checkFailureExpectations(testCase, manifest) {
 }
 
 export function expectedReferenceStatus(testCase, id) {
-    // Neither ISO 32000-1 check has an equivalent rule in veraPDF 1.30.2.
+    // These ISO 32000-1 checks have no equivalent rule in veraPDF 1.30.2.
     if (flagRules.has(id)) return 'absent';
     if (testCase.expectedMissingFailures?.includes(id)) return 'fail';
     if (testCase.expectedAdditionalFailures?.includes(id)) return 'pass';

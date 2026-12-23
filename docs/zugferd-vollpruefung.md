@@ -122,11 +122,13 @@ setzt dessen eigenes vollständiges Regelpaket voraus.
 
 Der [PDF/A-3u-Referenzlauf](../README.md#pdfa-3u-mit-verapdf-abgleichen) prüft
 388 Fälle mit Chromium und veraPDF 1.30.2. Beide Prüfer lehnen 197 Dateien ab.
-Von den 191 durch veraPDF akzeptierten Dateien erhalten 183 im Viewer
-`partial`. Acht lehnt der Viewer wegen `/Flags 0` ab. Eine dieser Dateien
+Von den 191 durch veraPDF akzeptierten Dateien erhalten 174 im Viewer
+`partial`. Neun lehnt der Viewer wegen des [Zeichenvorrats](#zeichenvorrat-der-eingebetteten-schrift)
+ab und acht wegen `/Flags 0`. Eine dieser acht Dateien
 enthält zusätzlich einen [unbenutzten `.notdef`-Eintrag](#notdef-bei-truetype).
-Bei 349 Dateien stimmen sämtliche Fehlerkennungen überein. Die 39 Abweichungen
+Bei 335 Dateien stimmen sämtliche Fehlerkennungen überein. Die 53 Abweichungen
 betreffen 36 Dateien mit [widersprüchlichen Schriftkennzeichen](#schriftkennzeichen-im-fontdescriptor),
+14 mit einer unzutreffenden Kennzeichnung des Zeichenvorrats,
 einen [impliziten Glyphennamen](#implizite-truetype-namen) und zwei defekte
 XMP-Strukturen. Das Manifest legt die Einzelbefunde je Datei fest.
 
@@ -575,8 +577,10 @@ und einen mit dem [impliziten Namen `A` ohne Schriftprogramm](#implizite-truetyp
 Drei davon weisen zugleich widersprüchliche Schriftkennzeichen auf.
 Für `native-ttf-missing-code.pdf` stimmen jetzt auch die Einzelbefunde überein.
 
-Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
-17 neue Referenzfälle in den verglichenen Regeln überein. In separaten
+Bei den 17 Referenzfällen für symbolische TrueType- und verschlüsselte
+Type-1-Schriften stimmen die bisherigen Glyphen- und Unicode-Befunde überein.
+Für die elf TrueType-Dateien meldet der Viewer zusätzlich einen
+[Widerspruch zum Zeichenvorrat](#zeichenvorrat-der-eingebetteten-schrift). In separaten
 Gegenproben meldet veraPDF bei einem TrueType-Glyphenindex `0` die fehlende
 Glyphe, während der Viewer auch `.notdef` beanstandet. In einer weiteren
 Gegenprobe verwendet veraPDF eine PDF-`/Encoding`-Angabe zur Unicode-Zuordnung
@@ -713,7 +717,7 @@ aktiven PDF-Objekten. Die Bibliothek prüft das Bitpaar und die reservierten
 Bits getrennt. Bei fehlenden oder unlesbaren Werten und bei unvollständiger
 Suche bleiben unbelegte Befunde offen. Ein festgestellter Fehler bleibt
 erhalten. Jede der beiden Regeln nennt die Fundstelle ihres eigenen Befunds.
-Der tatsächliche Zeichenvorrat der Schrift wird dabei nicht geprüft.
+Den tatsächlichen Zeichenvorrat prüft eine [eigene Regel](#zeichenvorrat-der-eingebetteten-schrift).
 
 **Reservierte Bits.** Abschnitt 9.8.2 verlangt für den PDF-Erzeuger, dass
 alle in Tabelle 123 undefinierten Bits null sind. Die Positionen beginnen
@@ -754,6 +758,48 @@ des Namens in `/Differences` ab. Die sieben weiteren Ablehnungen betreffen
 hält alle bisherigen Befunde fest. Der Abgleich erwartet für die lokale
 Regel einen fehlenden veraPDF-Eintrag. 36 der 38 PDFs kommen bytegleich
 auch im Hauptvergleich vor.
+
+#### Zeichenvorrat der eingebetteten Schrift
+
+[Abschnitt 9.6.6.1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=271)
+und [Abschnitt 9.8.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=292)
+ordnen eine einfache Schrift anhand ihres gesamten Zeichenvorrats ein.
+Für `Nonsymbolic` müssen alle Zeichen mit ihren Standardnamen zu den
+229 Einträgen in [Anhang D.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=661)
+gehören. Darunter sind `Euro`, `minus`, `fi` und `fl`. Ein Name außerhalb
+dieser Menge, etwa `Omega`, verlangt `Symbolic`. Auch `uni0041` ist kein
+Standardname aus D.2. Die Ersatzglyphe `.notdef` zählt nicht mit.
+
+`PDF-FONT-REPERTOIRE` erfasst auch unbenutzte Ressourcen und Glyphen
+außerhalb von `FirstChar` und `LastChar`. Bei einem eingebetteten Teilfont
+zählt der enthaltene Bestand. Die verwendeten Textcodes, `/Encoding`,
+`/CharSet` und `ToUnicode` allein belegen diesen Bestand nicht.
+
+| Schriftprogramm | Nachweis |
+| --- | --- |
+| Type 1 | Namen aus dem vollständig gelesenen, entschlüsselten `CharStrings`-Wörterbuch |
+| Type 1C und OpenType-CFF | Namensbasierter `charset` mit einem Eintrag für jede Glyphe |
+| TrueType und OpenType mit TrueType-Konturen | Eindeutige [`post`-Namen](https://learn.microsoft.com/en-us/typography/opentype/spec/post) der Formate 1 oder 2, geprüft gegen die ursprünglichen Glyphenindizes und unterstützten [`cmap`-Tabellen](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap) |
+| Type 3 mit Deskriptor | Namen aus `CharProcs` mit auflösbaren Glyphenstreams |
+
+Widersprüchliche Symbolkennzeichen, unvollständige Namen, ein Widerspruch
+zwischen bekanntem Namen und Unicode-Tabelle oder eine erreichte Lesegrenze
+lassen den Befund offen. Ein Microsoft-Symbolpräfix wie `F0` sagt für sich
+nichts über die Glyphennamen aus. Bei fehlendem Schriftprogramm greift
+die eigenständige Einbettungsprüfung.
+
+Bei CID-Schriften erfolgt die Auswahl über Kennungen. Die Prüfung bleibt
+hier offen. Alle 118 FeRD-Originale der beiden Testarchive verwenden
+CIDFontType2 mit namenlosem `post`-Format 3. Eine vollständige Liste
+der Standardnamen lässt sich daraus nicht ableiten.
+
+Im Hauptvergleich haben elf als `Symbolic` markierte TrueType-Programme
+nur `.notdef`, `A` und `space`. Drei als `Nonsymbolic` markierte Type-1-
+oder CFF-Programme enthalten `PrivateGlyph`. Neun dieser 14 Dateien
+lehnt nur der Viewer ab. Bei den übrigen fünf erkennen beide Prüfer
+zusätzlich einen Unicode-Fehler. Die [15 separaten
+Gegenproben](../README.md#gegenproben-zum-zeichenvorrat) testen beide
+Richtungen und die Grenze zwischen gesichertem und offenem Befund.
 
 #### .notdef bei TrueType
 
