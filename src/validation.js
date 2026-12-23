@@ -132,14 +132,14 @@ window.InvoiceValidation = (() => {
             const origin = applicationSource === 'user' ? 'Deutsche Regeln manuell gewählt.'
                 : application ? `Anwendung ${application} aus beiden Ländern abgeleitet.` : 'Nationale Anwendung offen.';
             const exception = domesticDE
-                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -08 und -14 vorübergehend als Warnungen ein. -11 und -13 bleiben verbindlich.'
+                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09 und -14 vorübergehend als Warnungen ein. -11 und -13 bleiben verbindlich.'
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
             const lines = Object.values(versions).map(({ release, rules }) =>
                 `${release} · ` + rules.map(r => `${r.id} ${labels[r.status]}`).join(', '));
             const open = new Set(Object.values(versions).flatMap(v => v.rules.filter(r => r.status === 'unknown').map(r => r.message)));
             result.checks = result.checks.filter(c => c.id !== 'hybrid');
-            result.checks.push(check('hybrid', 'info', 'PDF-Dateiname und Beziehung zur Rechnungs-XML',
+            result.checks.push(check('hybrid', 'info', 'XMP, Dateiname und Beziehung zur Rechnungs-XML',
                 [countries, origin, exception, ...lines, ...open].join('\n')));
         }
         result.issues = [...report.issues, ...(result.xmlValidation?.issues || [])];

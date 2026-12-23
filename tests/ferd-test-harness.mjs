@@ -95,3 +95,26 @@ export function assertBothReleases(report, profile) {
 }
 
 export const checkStatus = (report, id) => report.checks.find(check => check.id === id)?.status;
+
+// The two 2.6.0 archives have complete FX declarations. The FNFE archive
+// also exercises absent declarations and the misspelled EN 16931 code.
+export function assertXmpRules(report, { absent = false, badLevel = false, domestic = false } = {}) {
+    assert.equal(report.metadata.extension.valid, !absent);
+    if (!absent) {
+        assert.equal(report.metadata.extension.uri, 'urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#');
+        assert.equal(report.metadata.extension.prefix, 'fx');
+    }
+    for (const release of ['2.5.2', '2.6.0']) {
+        const { rules } = report.hybrid.versions[release];
+        for (const number of ['03', '04', '05', '06', '07', '09']) {
+            const id = 'BR-HYBRID-' + number;
+            const rule = rules.find(r => r.id === id);
+            const unknown = absent && ['04', '05'].includes(number);
+            const violation = !unknown && (absent || (badLevel && number === '07'));
+            const relaxed = violation && domestic && release === '2.6.0';
+            const expected = unknown ? 'unknown' : relaxed ? 'warning' : violation ? 'fail' : 'pass';
+            assert.equal(rule?.status, expected, release + ' ' + id);
+            assert.equal(rule.exception, relaxed ? 'BR-FX-DE-03' : undefined, release + ' ' + id);
+        }
+    }
+}

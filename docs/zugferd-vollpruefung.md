@@ -10,7 +10,7 @@ im Profil EN16931.
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
 | Erkennung und XML | Der Viewer prüft dieselben XML-Bytes für BASIC, EN16931 und EXTENDED gegen die FeRD-Originalregeln für 2.5.2 und 2.6.0. Er zeigt je Regelstand ein eigenes Ergebnis. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Bei unterschiedlichen Urteilen bleibt die Unterversion offen. Weitere Ausgaben benötigen eigene Regeln. |
-| Hybrid-Einbettung | Der Viewer untersucht Dateiverweise, Zuordnung im Katalog, MIME-Typ, XMP und Profilkennung. Für Dateinamen und `AFRelationship` zeigt er getrennte Ergebnisse für 2.5.2 und 2.6.0 an. | Weitere Anforderungen an XMP, Zuordnung und Zusatzanlagen sowie ältere Metadatenkonventionen sind nur teilweise geprüft. |
+| Hybrid-Einbettung | Der Viewer untersucht Dateiverweise, Zuordnung im Katalog und MIME-Typ. Für das XMP-Erweiterungsschema, Rechnungsfelder, Dateinamen und `AFRelationship` zeigt er getrennte Ergebnisse für 2.5.2 und 2.6.0 an. | Die vollständige Zuordnung, Zusatzanlagen und ältere Metadatenkonventionen sind nur teilweise geprüft. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
 
@@ -104,7 +104,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
-| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Vier Hybridregeln sind versionsabhängig umgesetzt. Weitere XMP-Regeln und positive Referenzen sind offen. |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-11` sowie `-13` bis `-15` werden je nach Anwendungsfall geprüft. Dokumentzuordnung und weitere Anhänge bleiben offen. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
 
@@ -1056,10 +1056,8 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
   Rechnungsanhangs vervollständigen. Prüfen, ob Dateiname, MIME,
   PDF-Dateiverweise, Katalogzuordnung, Namensbaum, `AFRelationship`
   und XMP nach gewählter Ausgabe und Profil zusammenpassen.
-- Für die Factur-X-XMP-URI § 6.3.1 und das mitgelieferte Muster mit
-  `BR-HYBRID-04` abgleichen. Abweichende Fundstellen in der Regelzuordnung
-  dokumentieren. Eine vollständige positive Hybrid-Referenz und isolierte
-  Negativfälle für das Erweiterungsschema aufnehmen.
+- Die Abgrenzung der primären Rechnungsdatei von Zusatzanlagen nach
+  `BR-HYBRID-12` und `-16` mit isolierten Gegenproben abschließen.
 - Wiederverwendete XML- oder XMP-Kennungen als solche behandeln.
   Der Bericht nennt die geprüfte Ausgabe und das Profil. Eine genaue
   Ausgabe des Eingabedokuments wird nur bei belegbarer Kennung angezeigt.
@@ -1101,11 +1099,54 @@ Die [Tests](../tests/hybrid-validation.test.mjs) unterscheiden vier Regeln.
   diese Voraussetzung noch nicht. Die technischen PDF/A-Befunde bleiben
   in beiden Ständen erhalten.
 
-Die übrigen von der Übergangsregel erfassten Regeln (`-03` bis `-07`,
-`-09`, `-17` und `-21`) stehen als eigenständige versionsabhängige
-Prüfungen noch aus. Bestehende Basisprüfungen werden separat ausgewiesen.
-Eine fehlerhafte Dokumentzuordnung oder ein unlesbarer Anhang bleibt
-auch dann ein Fehler, wenn der Namensvergleich nur eine Warnung ergibt.
+#### XMP-Erweiterungsschema und Rechnungsfelder
+
+Die [XMP-Prüfung](../src/hybrid-xmp.mjs) verwendet die deutsche Spezifikation
+2.5.2 (§§ 6.3.1 und 7.7, Anlage 3.d, S. 96–97) und 2.6.0 (§§ 6.3.1 und 7.7,
+Anhang 4.g, S. 110–113) sowie die mitgelieferten XMP-Muster und Hybrid-Codelisten.
+Für die sechs Regeln `-03` bis `-07` und `-09` gilt in beiden Ausgaben die
+Fehlerstufe „Fatal“. Bei DE/DE greift in 2.6.0 die zeitweise Ausnahme
+`BR-FX-DE-03`. In 2.5.2 verweist die Anmerkung nur auf `-03` und setzt
+den oben beschriebenen zusätzlichen Nachweis voraus. Die Ausnahme
+verändert keine ISO-Befunde. Die Regeln `-17` und `-21` sind noch offen.
+
+**Abweichende URI-Angaben bei `BR-HYBRID-04`.** Der Viewer prüft die
+vollständige URI aus dem Fachkapitel einschließlich des abschließenden
+`#`. Alle 132 PDFs mit Factur-X-Erweiterung in den drei Archiven und beide
+XMP-Vorlagen verwenden genau diese Schreibweise.
+
+| Fundstelle | URI |
+| --- | --- |
+| 2.5.2, § 6.3.1, S. 33–34 und XMP-Vorlage | `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#` |
+| 2.5.2, Anlage 3.d, S. 96 | `urn:factur-x.pdfa:CrossIndustryDocument:1p0#` |
+| 2.5.2, Arbeitsblatt „Business Rules HYBRID“, englischer Regeltext | `urn:factur-x:pdfa:CrossIndustryDocument:1p0#` |
+| 2.6.0, § 6.3.1, S. 28–29 und Anhang 4.g, S. 110 | `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#` |
+
+Die [Schematests](../tests/hybrid-schema.test.mjs) prüfen die Zuordnung zu
+einer einzigen Deklaration im dokumentbezogenen RDF-Bag. Die Sequenz muss
+die vier Eigenschaften jeweils einmal mit Typ `Text`, Kategorie `external`
+und einer Beschreibung deklarieren. Die Texte und Reihenfolge können variieren.
+`-05` bezieht sich auf den Wert `fx` in `pdfaSchema:prefix`. Der XML-Alias
+der Instanz ist frei wählbar. Fehlt das Schema, verletzt das `-03` und der
+Vergleich seiner URI und seines Präfixes bleibt offen.
+
+Die [Tests der Rechnungsfelder](../tests/hybrid-xmp.test.mjs) trennen
+eindeutige, exakt geschriebene Codelistenwerte von der Übereinstimmung mit
+dem XML. `-06` verlangt `INVOICE` auch bei Gutschriften. `-07` erlaubt
+`MINIMUM`, `BASIC WL`, `BASIC`, `EN 16931`, `EXTENDED` und `XRECHNUNG`.
+Ein zulässiger, aber vom XML abweichender Profilwert führt nach `-15` zu
+einer Warnung. In E04 und E14 aus dem FNFE-Archiv stehen PDF/A-Kennung
+und Rechnungsfelder in zwei RDF-Blöcken. Der Viewer weist das separat
+aus und erkennt `EN16931` ohne Leerzeichen als Verstoß gegen `-07`.
+Konkurrierende Angaben aus mehreren Blöcken werden nicht zusammengeführt.
+
+Für `-09` ist `1.0` die aktuelle Factur-X-Angabe. Die Codelisten enthalten
+auch `1p0`, `2p0`, `2p1` und `2p2`, die nach `-10` bei aktueller
+Factur-X-Konvention eine Warnung auslösen. Bei XRechnung verlangt § 7.7
+die Haupt- und Nebenversion aus der XML-Kennung. Der Abgleich des älteren
+2.1-Musters bestätigt nur die Versionsangabe. Für die XRechnung-XML
+unterstützt der Viewer weiterhin nur die konfigurierte Version 3.0.
+Die ältere ZUGFeRD-Konvention aus § 6.3.2 bleibt separat.
 
 ### 5. Erste technische Bestätigung im Viewer freigeben
 

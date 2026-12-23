@@ -176,7 +176,7 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
     ['broken XMP', { xmp: '<broken>' }, 'metadata', 'fail', 'fail'],
     ['DTD in XMP', { xmp: '<!DOCTYPE x><x/>' }, 'metadata', 'fail'],
     ['DE/DE XMP filename has different severities by release', { xmp: xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"') }, 'metadata', 'unknown'],
-    ['wrong profile', { xmp: xmpFor('EXTENDED') }, 'metadata', 'fail'],
+    ['listed profile mismatches the XML (BR-HYBRID-15)', { xmp: xmpFor('EXTENDED') }, 'metadata', 'unknown'],
     ['wrong namespace', { xmp: xmpFor().replace('http://www.aiim.org/pdfa/ns/id/', 'https://fake.invalid/') }, 'metadata', 'fail', 'fail'],
     ['PDF/A-2 ID', { xmp: xmpFor().replace('pdfaid:part="3"', 'pdfaid:part="2"') }, 'metadata', 'fail'],
     ['unknown version', { xmp: xmpFor().replace('fx:Version="1.0"', 'fx:Version="9.9"') }, 'metadata', 'unknown'],
@@ -320,7 +320,9 @@ test('XMP element notation and duplicate fields are handled without first-value 
     const elements = xmpFor().replace(/ (pdfaid|fx):([A-Za-z]+)="([^"]*)"/g, '').replace('/></rdf:RDF>', '><pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance><fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName><fx:Version>1.0</fx:Version><fx:ConformanceLevel>EN 16931</fx:ConformanceLevel></rdf:Description></rdf:RDF>');
     assert.equal(status(await extractInvoice(makePdf(xml, { xmp: elements }), adapter), 'metadata'), 'pass');
     const duplicate = xmpFor().replace('/></rdf:RDF>', '><fx:Version>1.0</fx:Version></rdf:Description></rdf:RDF>');
-    assert.equal(status(await extractInvoice(makePdf(xml, { xmp: duplicate }), adapter), 'metadata'), 'fail');
+    const data = await extractInvoice(makePdf(xml, { xmp: duplicate }), adapter);
+    assert.equal(status(data, 'metadata'), 'unknown');
+    assert.deepEqual(data.pdfReport.issues.filter(i => i.rule === 'BR-HYBRID-09').map(i => i.severity), ['error', 'warning']);
 });
 
 function renameInvoiceAttachment(pdf, filename) {
@@ -342,21 +344,24 @@ test('Current Factur-X profiles require the exact invoice filename even when XMP
         const xmp = xmpFor(profile).replace('factur-x.xml', filename);
         const source = xml.replace('urn:cen.eu:en16931:2017', id);
         const data = await extractInvoice(renameInvoiceAttachment(makePdf(source, { xmp }), filename), adapter);
-        assert.equal(status(data, 'metadata'), profile === 'EN16931' ? 'fail' : 'unknown', profile);
+        assert.equal(status(data, 'metadata'), 'unknown', profile);
         assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-08' && issue.release === '2.5.2' && issue.severity === 'error'), profile);
         assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-08' && issue.release === '2.6.0' && issue.severity === 'warning'), profile);
-        if (profile === 'EN16931') assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-PROFILE'));
+        if (profile === 'EN16931') assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-07'));
         assert.equal(status(data, 'embedding'), 'fail', profile);
         assert.equal(data.pdfReport.issues.filter(issue => issue.rule === 'BR-HYBRID-13' && issue.severity === 'error').length, 2, profile);
         assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-14'), profile);
     }
 });
 
-test('An unknown Factur-X version is not judged by current naming rules', async () => {
-    const xmp = xmpFor().replace('factur-x.xml', 'other.xml').replace('fx:Version="1.0"', 'fx:Version="9.9"');
-    const data = await extractInvoice(renameInvoiceAttachment(makePdf(xml, { xmp }), 'other.xml'), adapter);
-    assert.equal(status(data, 'metadata'), 'unknown');
-    assert.ok(!data.pdfReport.issues.some(issue => issue.rule === 'BR-HYBRID-13'));
+test('A bad or legacy version cannot exempt a wrong attachment name in the FX namespace', async () => {
+    for (const version of ['9.9', '2p0', '']) {
+        const xmp = xmpFor().replace('factur-x.xml', 'other.xml').replace('fx:Version="1.0"', `fx:Version="${version}"`);
+        const data = await extractInvoice(renameInvoiceAttachment(makePdf(xml, { xmp }), 'other.xml'), adapter);
+        assert.equal(status(data, 'metadata'), 'unknown');
+        assert.equal(status(data, 'embedding'), 'fail');
+        assert.deepEqual(data.pdfReport.issues.filter(i => i.rule === 'BR-HYBRID-13').map(i => i.severity), ['error', 'error']);
+    }
 });
 
 for (const namespaceVersion of ['1p0', '2p0']) test(`Legacy ZUGFeRD XMP namespace ${namespaceVersion} is recognized`, async () => {
@@ -400,8 +405,8 @@ test('XRechnung 3.0 hybrid metadata matches the embedded invoice', async t => {
     await t.test('metadata declares a different invoice profile', async () => {
         const input = renameInvoiceAttachment(make(xmp.replace('fx:ConformanceLevel="XRECHNUNG"', 'fx:ConformanceLevel="EN 16931"')), 'xrechnung.xml');
         const data = await extractInvoice(input, adapter);
-        assert.equal(status(data, 'metadata'), 'fail');
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-PROFILE'));
+        assert.equal(status(data, 'metadata'), 'unknown');
+        assert.deepEqual(data.pdfReport.issues.filter(i => i.rule === 'BR-HYBRID-15').map(i => i.severity), ['warning', 'warning']);
     });
 
     await t.test('metadata names a different attachment', async () => {
@@ -422,6 +427,6 @@ test('XRechnung 3.0 hybrid metadata matches the embedded invoice', async t => {
         const input = renameInvoiceAttachment(make(xmp.replace('fx:Version="3.0"', 'fx:Version="1.0"')), 'xrechnung.xml');
         const data = await extractInvoice(input, adapter);
         assert.equal(status(data, 'metadata'), 'unknown');
-        assert.ok(data.pdfReport.issues.some(issue => issue.rule === 'XMP-VERSION'));
+        assert.deepEqual(data.pdfReport.issues.filter(i => i.rule === 'BR-HYBRID-09').map(i => i.severity), ['error', 'warning']);
     });
 });

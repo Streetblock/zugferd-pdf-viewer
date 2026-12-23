@@ -32,7 +32,7 @@ export async function ferdNegativeCases() {
         {
             name: 'Hybrid: XMP profile disagrees with XML',
             bytes: makePdf(xml, { xmp: xmpFor('EXTENDED') }),
-            expected: { xml: 'valid', embedding: 'pass', metadata: 'fail', pdfA: 'partial', hybridRule: 'XMP-PROFILE' },
+            expected: { xml: 'valid', embedding: 'pass', metadata: 'unknown', pdfA: 'partial', hybridWarning: 'BR-HYBRID-15' },
         },
         {
             name: 'Hybrid: two possible invoice attachments',

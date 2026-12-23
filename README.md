@@ -53,7 +53,7 @@ Ein fehlender Lieferblock ist dagegen nach dem XSD von 2.5.2 ein Fehler
 und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
 zugeordnet.
 
-Bei PDFs zeigt der Viewer zusätzlich je Regelstand das Ergebnis für den
+Bei PDFs zeigt der Viewer zusätzlich je Regelstand das Ergebnis für XMP,
 Dateinamen und die Beziehung des primären XML-Anhangs zur PDF. Im JSON-Bericht
 stehen die Einzelbefunde unter `pdfValidation.hybrid.versions`. Besteht das XML
 nur in einer Ausgabe und scheitert die Einbettung genau dort, meldet der
@@ -61,10 +61,20 @@ Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
 
 | Bei einem Verstoß | 2.5.2 | 2.6.0 | 2.6.0 bei zwei deutschen Parteien |
 | --- | --- | --- | --- |
-| `BR-HYBRID-11` · profilspezifische `/AFRelationship` | Warnung | Fehler | Fehler |
-| `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
+| `BR-HYBRID-03` bis `-05` · Erweiterungsschema, URI und Präfix | Fehler¹ | Fehler | Warnung |
+| `BR-HYBRID-06` und `-07` · Dokumenttyp und Profilcode | Fehler | Fehler | Warnung |
 | `BR-HYBRID-08` · erlaubter Dateiname im XMP | Fehler | Fehler | Warnung |
+| `BR-HYBRID-09` · zulässige Version, bei XRechnung gemäß § 7.7 | Fehler | Fehler | Warnung |
+| `BR-HYBRID-10` · empfohlene Version für aktuelle Factur-X-Profile | Warnung | Warnung | Warnung |
+| `BR-HYBRID-11` · profilspezifische `/AFRelationship` | Warnung | Fehler | Fehler |
 | `BR-HYBRID-13` · vorgeschriebener Name des XML-Anhangs | Fehler | Fehler | Fehler |
+| `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
+| `BR-HYBRID-15` · Übereinstimmung von Profilcode und Rechnungs-XML | Warnung | Warnung | Warnung |
+
+¹ Für die Ausnahme zu `-03` in 2.5.2 fehlt der Nachweis, dass sämtliche
+anwendbaren deutschen Geschäftsregeln bestanden sind. Der Viewer weist
+bei einem Verstoß auf diese Voraussetzung hin. Die [Quellen zur XMP-Prüfung](docs/zugferd-vollpruefung.md#xmp-erweiterungsschema-und-rechnungsfelder)
+erklären auch die abweichenden URI-Angaben in 2.5.2.
 
 Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,
 EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.
@@ -243,9 +253,9 @@ abweichendes Archiv führt zu einem Fehler. [Offizieller FeRD/AWV-Download](http
   `BR-HYBRID-14` besteht bei allen 57. Der Gesamtstatus bleibt offen.
 - Sechs synthetische Negativfälle prüfen fehlende Rechnungsnummer, falsche
   Rechnungssumme, fehlende Schrifteinbettung, falschen MIME-Typ, XMP-
-  Profilwiderspruch und mehrdeutige Rechnungsanhänge. Sie prüfen den
-  Fehlerbefund und, soweit nach der Extraktion verfügbar, die Ergebnisse
-  der anderen Schichten.
+  Profilwiderspruch und mehrdeutige Rechnungsanhänge. Ein zulässiger
+  Profilcode, der vom XML abweicht, führt in beiden Versionen zu einer
+  Warnung nach `BR-HYBRID-15`. Ein ungültiger Code verletzt `BR-HYBRID-07`.
 
 Mit `npm run test:ferd:260` läuft zusätzlich das deutsche
 [FeRD-Komplettpaket 2.6.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
@@ -877,7 +887,7 @@ Herkunft, Fork-Commit, SHA-256-Dateihashes und Buildvariante stehen in
 Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build wird für Browser
 und Node verwendet.
 
-Der Viewer zeigt neben den vier versionsabhängigen Hybridregeln drei Basisprüfungen.
+Der Viewer zeigt neben den versionsabhängigen Hybridregeln drei Basisprüfungen.
 
 - **XML-Einbettung (Basisprüfungen):** eindeutige Rechnungsquelle, F-/UF-Verweise,
   Streamtyp, XML-MIME-Type und Dokument-AF. Exakte XML-Bytes und Original-PDF

@@ -333,7 +333,7 @@ document.addEventListener("DOMContentLoaded", () => {
             for (const { release, status } of Object.values(result.pdfValidation?.hybrid?.versions || {})) {
                 const badge = document.createElement('span');
                 badge.dataset.status = status;
-                badge.textContent = `Dateiname und Beziehung ${release} · ${labels[status]}`;
+                badge.textContent = `XMP und Einbettung ${release} · ${labels[status]}`;
                 hybrid.append(badge);
             }
             for (const check of result.checks) {

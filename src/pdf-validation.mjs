@@ -1,6 +1,7 @@
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
 import { assessHybrid, invoiceContext } from './hybrid-validation.mjs';
+import { FX, invoiceFields, readDocumentXmp, xmpProfile } from './hybrid-xmp.mjs';
 
 export { loadPdfRuntime, sha256 };
 
@@ -8,35 +9,13 @@ export { loadPdfRuntime, sha256 };
 const named = (field, value) => field?.type === 'name' && field.value === value;
 const string = field => field?.type === 'string' ? field.value : '';
 const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
-const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 const PDFA = 'http://www.aiim.org/pdfa/ns/id/';
-const FX = 'urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#';
 // Factur-X 1.09.2 § 6.3.2 and the namespace previously accepted by the viewer.
 const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:1p0#';
 const ZF_HISTORICAL = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
 const XRECHNUNG_30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
 const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(name);
 const check = (id, status, title, detail) => ({ id, status, title, detail });
-function values(doc, ns, name) {
-    const found = [];
-    // Filename identity is case- and whitespace-sensitive. A structured RDF
-    // object is not a scalar file name even if its text happens to match.
-    const normalize = value => name === 'DocumentFileName' ? value : value.trim();
-    for (const description of doc.getElementsByTagNameNS(RDF, 'Description')) {
-        const rdf = description.parentElement;
-        if (rdf?.namespaceURI !== RDF || rdf.localName !== 'RDF') continue;
-        if (rdf !== doc.documentElement && !(rdf.parentElement === doc.documentElement && doc.documentElement.namespaceURI === 'adobe:ns:meta/')) continue;
-        if (description.getAttributeNS(RDF, 'about')) continue; // Only document metadata.
-        if (description.hasAttributeNS(ns, name)) found.push(normalize(description.getAttributeNS(ns, name)));
-        for (const child of description.children) {
-            if (child.namespaceURI === ns && child.localName === name) {
-                found.push(name === 'DocumentFileName' && child.children.length ? '' : normalize(child.textContent));
-            }
-        }
-    }
-    return found;
-}
-
 function requireUniqueStream(file, distinct) {
     if (distinct > 1) throw new Error('Widersprüchliche XML-Streams hinter den Dateiverweisen: keine eindeutige Rechnungsquelle.');
     if (!distinct || file.embeddedFiles.some(entry => !entry.stream?.bytes)) {
@@ -167,15 +146,18 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         try {
             const xmp = parseXml(decodeXml(meta.bytes));
             xmpDocument = xmp;
+            const conventions = [FX, ZF, ZF_HISTORICAL];
+            const packet = readDocumentXmp(xmp, conventions);
+            if (packet.graphCount > 1) add('metadata', 'XMP-RDF-MULTIPLE',
+                'Das XMP enthält mehrere RDF-Blöcke. Die Prüfung der Gesamtstruktur bleibt offen.', 'warning');
             const one = (ns, key) => {
-                const found = values(xmp, ns, key);
-                if (found.length !== 1 || !found[0]?.trim()) {
-                    if (ns !== FX || key !== 'DocumentFileName') {
-                        add('metadata', 'XMP-FIELD', `${key}: Angabe fehlt, ist leer oder mehrfach vorhanden.`);
-                    }
+                const value = packet.value(ns, key);
+                if (!value?.trim()) {
+                    // FX instance fields have their own release-specific rules.
+                    if (ns !== FX) add('metadata', 'XMP-FIELD', `${key} fehlt, ist leer, mehrfach oder kein einfacher Text.`);
                     return '';
                 }
-                return found[0];
+                return ns === PDFA ? value.trim() : value;
             };
             report.metadata.part = one(PDFA, 'part');
             report.metadata.conformance = one(PDFA, 'conformance');
@@ -183,32 +165,36 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             if (!(part === '3' && ['A', 'B', 'U'].includes(conformance)) && !(part === '4' && conformance === 'F')) {
                 add('metadata', 'XMP-PDFA-ID', 'Die XMP-Kennung bezeichnet kein PDF/A-3a, PDF/A-3b, PDF/A-3u oder PDF/A-4f.');
             }
-            const namespaces = [FX, ZF, ZF_HISTORICAL].filter(ns => ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel'].some(key => values(xmp, ns, key).length));
+            const namespaces = conventions.filter(ns => packet.hasInvoice(ns));
             if (namespaces.length !== 1) add('metadata', 'XMP-FORMAT', 'Keine eindeutigen unterstützten Factur-X-/ZUGFeRD-2-Metadaten erkannt.', 'warning');
-            else {
+            // A readable packet without invoice fields is evidence of their
+            // absence. A legacy convention or an ambiguous packet is not.
+            if (!namespaces.length || (namespaces.length === 1 && namespaces[0] === FX)) {
+                report.metadata.extension = packet.extension;
+            }
+            if (namespaces.length === 1) {
                 const ns = namespaces[0];
                 report.metadata.namespace = ns;
-                for (const key of ['DocumentType', 'DocumentFileName', 'Version', 'ConformanceLevel']) report.metadata[key] = one(ns, key);
-                if (isXRechnung && ns !== FX) add('metadata', 'XMP-FORMAT', 'Das Referenzprofil XRECHNUNG erfordert den Factur-X-XMP-Namensraum.');
-                if (report.metadata.DocumentType !== 'INVOICE') add('metadata', 'XMP-DOCUMENT-TYPE', 'Die XMP-Metadaten bezeichnen keine Rechnung (INVOICE).');
-                if (ns !== FX && report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
-                const expected = isXRechnung ? 'XRECHNUNG' : {
-                    'MINIMUM': 'MINIMUM', 'BASIC-WL': 'BASIC WL', 'BASIC': 'BASIC', 'EN 16931': 'EN 16931', 'EXTENDED': 'EXTENDED',
-                }[report.profile];
+                for (const key of invoiceFields) report.metadata[key] = one(ns, key);
+                const expected = xmpProfile(report.profile);
                 if (!expected) add('metadata', 'XMP-PROFILE-UNSUPPORTED', 'Der XMP-Profilabgleich wird für dieses XML-Profil noch nicht unterstützt.', 'warning');
-                else if (report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', `Der XMP-Profilwert entspricht nicht dem für dieses XML-Profil vorgeschriebenen Wert „${expected}“.`);
-                const versions = ns !== FX ? ['2p0', '2.0'] : [isXRechnung ? '3.0' : '1.0'];
-                if (!versions.includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese XMP-Formatversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
+                if (ns !== FX) {
+                    if (isXRechnung) add('metadata', 'XMP-FORMAT', 'Das Referenzprofil XRECHNUNG erfordert den Factur-X-XMP-Namensraum.');
+                    if (report.metadata.DocumentType !== 'INVOICE') add('metadata', 'XMP-DOCUMENT-TYPE', 'Die XMP-Metadaten bezeichnen keine Rechnung (INVOICE).');
+                    if (report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
+                    if (expected && report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', 'Der ZUGFeRD-Profilwert passt nicht zum XML.');
+                    if (!['2p0', '2.0'].includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese ZUGFeRD-Metadatenversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
+                }
             }
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
-    const { part, conformance, namespace, Version, DocumentFileName, ConformanceLevel } = report.metadata;
+    const { part, conformance, namespace, DocumentFileName, ConformanceLevel } = report.metadata;
     report.hybrid = assessHybrid(context, {
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
         filename: consistentName ? filename : null,
         xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,
-        facturX: namespace === FX, level: ConformanceLevel,
-        currentConvention: isXRechnung || (namespace === FX && Version === '1.0')
+        facturX: namespace === FX, level: ConformanceLevel, metadata: report.metadata,
+        currentConvention: isXRechnung || namespace === FX
     });
     const editions = Object.values(report.hybrid.versions);
     for (const { release, rules } of editions) {

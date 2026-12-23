@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertBothReleases, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -26,6 +26,11 @@ function assertHybrid(report, { name, profile }) {
     // Only E04 and E14 have Factur-X metadata among the 53 regular invoices.
     // Their incorrect XMP profile label is independent of the matching filename.
     const hasName = !regular || /\/(E04|E14)_01_/.test(name);
+    assertXmpRules(report, { absent: !hasName, badLevel: regular && hasName, domestic });
+    if (regular && hasName) {
+        assert.ok(report.issues.some(i => i.rule === 'XMP-RDF-MULTIPLE' && i.severity === 'warning'));
+        assert.equal(report.metadata.ConformanceLevel, 'EN16931');
+    }
     assert.equal(report.metadata.DocumentFileName, hasName ? filename : undefined);
     for (const [release, domesticStatus] of [['2.5.2', 'warning'], ['2.6.0', 'fail']]) {
         const { rules } = versions[release];
@@ -70,7 +75,10 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
         await t.test(sample.name, async () => {
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes, { release: 'both' });
             assertXmlResult(xmlReport, sample);
-            if (!isOldXRechnung(sample.name)) assertHybrid(pdfReport, sample);
+            if (isOldXRechnung(sample.name)) {
+                assert.equal(pdfReport.metadata.Version, '2.1');
+                assertXmpRules(pdfReport);
+            } else assertHybrid(pdfReport, sample);
             for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']) {
                 assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'pass', id);
             }

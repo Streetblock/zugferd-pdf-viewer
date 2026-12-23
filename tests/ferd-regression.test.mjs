@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { ferdNegativeCases } from './ferd-negative-cases.mjs';
 import { loadFerdSamples } from './ferd-samples.mjs';
-import { assertBothReleases, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_ZIP
     ? resolve(process.env.FERD_SAMPLES_ZIP)
@@ -38,6 +38,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
         await t.test(name, async () => {
             const { content, pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes, { release: 'both' });
             assertBothReleases(xmlReport, profile);
+            assertXmpRules(pdfReport);
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
             const invoice = pdfReport.files.find(file => file.embeddedFiles.some(stream => stream.sha256 === pdfReport.xmlSha256));
@@ -98,12 +99,17 @@ test('Targeted XML, PDF/A and hybrid failures', async t => {
                 return;
             }
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes, { release: 'both' });
-            const { xml, pdfA, embedding, metadata, xmlRule, pdfRule, hybridRule } = expected;
+            const { xml, pdfA, embedding, metadata, xmlRule, pdfRule, hybridRule, hybridWarning } = expected;
             assert.equal(xmlReport.status, xml);
             assert.equal(pdfReport.pdfA.status, pdfA);
             assert.equal(checkStatus(pdfReport, 'embedding'), embedding);
             assert.equal(checkStatus(pdfReport, 'metadata'), metadata);
-            assert.equal(summary.status, 'fail');
+            assert.equal(summary.status, hybridWarning ? 'unknown' : 'fail');
+            if (hybridWarning) {
+                assert.deepEqual(pdfReport.issues.filter(i => i.rule === hybridWarning).map(i => [i.release, i.severity]),
+                    [['2.5.2', 'warning'], ['2.6.0', 'warning']]);
+                assert.ok(!pdfReport.issues.some(i => i.severity === 'error'));
+            }
 
             if (xmlRule) assert.ok(xmlReport.issues.some(issue => issue.rule === xmlRule && issue.severity === 'error'), xmlRule);
             if (pdfRule) assert.ok(pdfReport.pdfA.rules.some(rule => rule.id === pdfRule && rule.status === 'fail'), pdfRule);

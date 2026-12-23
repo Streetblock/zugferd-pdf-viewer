@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd260Samples } from './ferd-samples.mjs';
-import { assertBothReleases, assertValidXml, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertBothReleases, assertValidXml, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_260_ZIP
     ? resolve(process.env.FERD_SAMPLES_260_ZIP)
@@ -67,6 +67,7 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
             assert.equal(pdfReport.metadata.DocumentFileName, filename);
             assert.equal(pdfReport.metadata.Version, xr ? '3.0' : '1.0');
             assert.equal(pdfReport.metadata.ConformanceLevel, levels[profile] ?? profile);
+            assertXmpRules(pdfReport);
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             const invoice = pdfReport.files.find(file => file.filename?.value === filename);
             assert.equal(invoice?.relationship?.value, old ? 'Data' : 'Alternative');

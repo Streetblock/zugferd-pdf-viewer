@@ -1,4 +1,6 @@
-// Factur-X 1.09.2 §6.2.2, Annex 3.d and 1.10.0 §6.2.2, Annex 4.g.
+import { checkHybridXmp } from './hybrid-xmp.mjs';
+
+// Factur-X 1.09.2 §§6.2–6.3, Annex 3.d and 1.10.0 §§6.2–6.3, Annex 4.g.
 // The two XML guidelines are identical. Evaluate both rule sets on the same
 // Filespec, document-level XMP and embedded CII rather than inferring a release.
 const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
@@ -58,7 +60,7 @@ function relationshipCheck({ profile, application }, relationship) {
     return [false, 'Die Beziehung ist in keiner der beiden Anwendungstabellen vorgesehen.'];
 }
 
-export function assessHybrid(context, { relationship, filename, xmpFilename, currentConvention, facturX, level }) {
+export function assessHybrid(context, { relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
     const { profile, domesticDE } = context;
     const supported = standardProfiles.includes(profile) || dataProfiles.includes(profile);
     const expected = profile === XR ? 'xrechnung.xml' : 'factur-x.xml';
@@ -69,17 +71,21 @@ export function assessHybrid(context, { relationship, filename, xmpFilename, cur
         const modern = release === '2.6.0';
         const rules = [];
         function record(number, stage, satisfied, message) {
-            const warning = !modern && ['11', '14'].includes(number);
+            const warning = ['10', '15'].includes(number) || (!modern && ['11', '14'].includes(number));
             const relaxed = modern && domesticDE && temporaryWarnings.has(number);
             const status = satisfied == null ? 'unknown' : satisfied ? 'pass' : warning || relaxed ? 'warning' : 'fail';
             const rule = { id: 'BR-HYBRID-' + number, stage, status, message };
             if (relaxed && status === 'warning') rule.exception = 'BR-FX-DE-03';
+            if (!modern && domesticDE && number === '03' && status === 'fail') {
+                rule.message += ' Die Ausnahme BR-FX-DE-03 in 2.5.2 setzt die erfolgreiche Prüfung aller deutschen Geschäftsregeln voraus. Dieser Nachweis fehlt.';
+            }
             rules.push(rule);
         }
+        checkHybridXmp(record, context, metadata);
         record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).
-        const checkXmp = facturX && currentConvention && supported;
+        const checkXmp = !!metadata.extension && supported;
         const checkFile = currentConvention && supported && filename;
         record('08', 'metadata', checkXmp ? xmpFilename === expectedXmp : null, checkXmp
             ? `fx:DocumentFileName muss für diese Metadaten „${expectedXmp}“ lauten.`
@@ -91,6 +97,7 @@ export function assessHybrid(context, { relationship, filename, xmpFilename, cur
         record('14', 'metadata', comparable ? xmpFilename === filename : null, comparable
             ? `Dateiname „${filename}“ und fx:DocumentFileName „${xmpFilename}“ müssen exakt übereinstimmen.`
             : 'Dateiname oder fx:DocumentFileName fehlt oder ist nicht eindeutig lesbar.');
+        rules.sort((a, b) => a.id.localeCompare(b.id));
         const status = ['fail', 'unknown', 'warning', 'pass'].find(value => rules.some(r => r.status === value));
         versions[release] = { release, status, rules };
     }
