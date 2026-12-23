@@ -462,7 +462,7 @@ Bei 26 abgelehnten Proben unterscheiden sich die Einzelbefunde.
 | ---: | --- |
 | 8 | [Auswertung zu `.notdef`](docs/zugferd-vollpruefung.md#notdef-bei-truetype) bestätigt die verbotene Verwendung. Die Unicode-Zuordnung fehlt. U+0000 stammt aus der internen Tabelle von veraPDF. Bei `badGid-notdef.pdf` betrifft der defekte Index den Buchstaben A. |
 | 12 | [Gegenproben zu `/StandardEncoding`](docs/zugferd-vollpruefung.md#standardencoding-bei-truetype) bestätigen den Kodierungsfehler und acht fehlende Unicode-Zuordnungen. Elf Meldungen über fehlende Einbettung widersprechen den Schriftbytes. Für zwölf Meldungen über `.notdef` fehlt der Nachweis. |
-| 5 | Ohne Schriftprogramm melden beide Prüfer die fehlende Einbettung. Der Viewer prüft zusätzlich die Namen in `/Differences` gegen die Adobe Glyph List. Nur die Prüfung der Microsoft-Unicode-Tabelle hängt von der Einbettung ab. |
+| 5 | [Fehlende Schriftprogramme](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm). Beide Prüfer erkennen die fehlende Einbettung. Nur der Viewer erkennt zusätzlich die fünf unzulässigen Namen in `/Differences`. |
 | 1 | Bei `native-ttf-missing-code.pdf` fehlt dem Code 66 eine belegte Zuordnung in der eingebetteten Schrift. veraPDF leitet aus der impliziten Kodierung den Namen `B` ab. Ob dieser Ersatzname allein für Unicode ausreicht, bleibt ein offener Auslegungsfall. |
 
 Der Bericht erfasst mit `reference.trueTypeEncodingError`, ob veraPDF beim
@@ -491,6 +491,24 @@ eine fehlende Glyphe. Zwei Proben mit U+0041 sind bytegleich mit
 `more/default-notdef.pdf` und `more/macOnly-notdef.pdf` aus dem erweiterten
 Vergleich. Die [Erwartungen](tests/fixtures/pdfa-notdef-reference.json)
 werden auch in `npm test` gegen die lokal erzeugten PDFs geprüft.
+
+### Gegenproben ohne Schriftprogramm
+
+`node tools/prepare-pdfa-3u-reference.mjs` erzeugt auch 14 Testdateien mit
+sieben Glyphennamen und zwei Textmodi. Sechs davon sind bytegleich mit
+Dateien aus dem erweiterten TrueType-Vergleich. `npm test` prüft alle 14
+Viewer-Ergebnisse. Der direkte veraPDF-Lauf lässt sich separat wiederholen.
+
+```sh
+"$VERAPDF" --format xml --flavour 3u .test-artifacts/pdfa-no-program \
+  > .test-artifacts/pdfa-no-program-verapdf.xml
+```
+
+veraPDF 1.30.2 lehnt die sieben sichtbaren Varianten ab (Exitcode 1).
+Die sieben unsichtbaren Varianten akzeptiert es. Der Viewer lehnt fünf
+dieser sieben wegen der Glyphennamen ab. Diese [Abweichung im Gesamturteil](docs/zugferd-vollpruefung.md#truetype-ohne-schriftprogramm)
+ist in den 246 Referenzfällen nicht enthalten. Die Vergleichskriterien
+für die bisherigen Testreihen bleiben unverändert.
 
 ### Build und Standardtests
 

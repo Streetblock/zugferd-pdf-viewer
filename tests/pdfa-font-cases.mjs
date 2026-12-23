@@ -696,6 +696,8 @@ function trueTypeComparisonEncodings() {
         std: '/StandardEncoding', notdef: differences('65 /.notdef'), notdefUnused: differences('66 /.notdef'),
         diffMissingBase: '<< /Differences [] >>', diffNoBaseOrDiff: '<< >>',
         diffNoNum: differences('/A'), diffIllegalNum: differences('257 /A'),
+        // Keep the original misspelling as a negative control. The listed
+        // multi-scalar name is dalethatafpatah, without a repeated suffix.
         diffSequence: differences('65 /dalethatafpatahatafpatah'),
     };
     const { notdef, ...boundary } = more;
@@ -707,6 +709,26 @@ function trueTypeComparisonEncodings() {
         invisible: common.diffB, invisibleNoEncoding: null, mode3invalid: more.diffMissingBase,
     };
     return { boundary, inputs, more };
+}
+
+// Rendering mode 3 removes the embedding requirement. It does not change
+// the names allowed in Differences. Keep the text and ToUnicode identical.
+export function makePdfaMissingProgramCases(xml) {
+    const { more } = trueTypeComparisonEncodings();
+    const cases = [];
+    for (const key of ['diffA', 'diffApost', 'diffIllegal', 'diffPrivate', 'diffSequence', 'diffUniA', 'diffListed']) {
+        const simpleEncoding = key === 'diffListed'
+            ? '<< /BaseEncoding /WinAnsiEncoding /Differences [65 /dalethatafpatah] >>'
+            : more[key];
+        for (const mode of [0, 3]) {
+            const bytes = makePdfaFontFixture(xml, {
+                font: 'simple', conformance: 'U', compressed: true, simpleProgram: null, simpleEncoding, mode,
+                unicodeCMap: simpleUnicodeMap('<41> <0041>'),
+            });
+            cases.push({ file: `mode${mode}-${key}.pdf`, key, mode, bytes });
+        }
+    }
+    return cases;
 }
 
 // Reproduce the flag and glyph-index discrepancies from the extended veraPDF

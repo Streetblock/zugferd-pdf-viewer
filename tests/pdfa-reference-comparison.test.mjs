@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { makePdfaNotdefReferenceCases, makePdfaTrueTypeComparisonCases } from './pdfa-font-cases.mjs';
+import {
+    makePdfaMissingProgramCases, makePdfaNotdefReferenceCases, makePdfaTrueTypeComparisonCases,
+} from './pdfa-font-cases.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
     checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
@@ -159,6 +161,54 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const fixtures = makePdfaTrueTypeComparisonCases(xml);
     assert.equal(fixtures.length, 246);
     await checkTrueTypeProbes(manifest, fixtures);
+});
+
+test('missing TrueType programs do not exempt Differences names, even for invisible text', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const originals = new Map(makePdfaTrueTypeComparisonCases(xml).map(({ file, bytes }) => [file, bytes]));
+    const names = new Map([
+        ['diffA', 'A'], ['diffApost', 'A.alt'], ['diffIllegal', 'PrivateGlyph'], ['diffPrivate', 'a1'],
+        ['diffSequence', 'dalethatafpatahatafpatah'], ['diffUniA', 'uni0041'], ['diffListed', 'dalethatafpatah'],
+    ]);
+    const cases = makePdfaMissingProgramCases(xml);
+    const expectedFiles = [...names.keys()].flatMap(key => [`mode0-${key}.pdf`, `mode3-${key}.pdf`]);
+    assert.deepEqual(cases.map(item => item.file).sort(), expectedFiles.sort());
+    for (const { file, key, mode, bytes } of cases) {
+        assert.equal(file, `mode${mode}-${key}.pdf`);
+        const name = names.get(key);
+        const listed = name === 'A' || name === 'dalethatafpatah';
+        const body = probeBody(bytes);
+        assert.ok(body.includes(`/BaseEncoding /WinAnsiEncoding /Differences [65 /${name}]`), file);
+        assert.match(body, /\/FontDescriptor \/FontName \/PdfaTest \/Flags 32 /, file);
+        assert.doesNotMatch(body, /\/FontFile[23]?\b/, file);
+        assert.ok(body.includes('/ToUnicode 15 0 R'), file);
+        assert.match(probeStream(body, 15).toString('ascii'), /<41> <0041>/, file);
+        const text = probeStream(body, 8).toString('ascii');
+        assert.equal(text, `BT /F1 12 Tf ${mode === 3 ? '3 Tr ' : ''}20 100 Td (A) Tj ET`, file);
+        if (key !== 'diffListed') {
+            if (mode === 0) assert.deepEqual(bytes, originals.get(`more/noProgram-${key}.pdf`), file);
+            const variant = mode === 3 ? 'mode3' : 'default';
+            const embedded = probeBody(originals.get(`more/${variant}-${key}.pdf`));
+            assert.ok(embedded.includes('/FontFile2 13 0 R'), file);
+            // Removing the descriptor entry and its stream must reproduce
+            // the entire unembedded probe up to the final xref offsets.
+            const withoutProgram = embedded.replace(' /FontFile2 13 0 R', '')
+                .replace(/\n13 0 obj\n[\s\S]*?\nendobj/, '');
+            assert.equal(withoutProgram, body, file);
+        }
+        const report = await validatePdfA(bytes, { profile: '3u' });
+        const rule = id => report.rules.find(item => item.id === id);
+        assert.equal(rule(embedding).status, mode === 3 ? 'not-applicable' : 'fail', file);
+        assert.equal(rule(glyph).status, 'not-applicable', file);
+        assert.equal(rule(encoding).status, listed ? 'pass' : 'fail', file);
+        if (!listed) assert.match(rule(encoding).evidence, /Adobe Glyph List/, file);
+        assert.equal(rule(unicode).status, 'pass', file);
+        assert.equal(rule(unicodeValue).status, 'pass', file);
+        assert.equal(rule(notdef).status, 'unknown', file);
+        const expected = [...(mode === 3 ? [] : [embedding]), ...(listed ? [] : [encoding])];
+        assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id).sort(), expected, file);
+        assert.equal(report.status, expected.length ? 'invalid' : 'partial', file);
+    }
 });
 
 test('eight selected .notdef names have no Unicode destination until ToUnicode supplies one', async () => {

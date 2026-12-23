@@ -567,11 +567,10 @@ Unicode-Regeln mit veraPDF 1.30.2 überein. Der
 [erweiterte TrueType-Vergleich](../README.md#erweiterter-truetype-vergleich)
 prüft 246 Proben und erfasst 26 verbleibende Unterschiede bei den
 Einzelbefunden. Bei allen 246 stimmen die Ablehnungsentscheidungen überein.
-Die Auswertungen zu [StandardEncoding](#standardencoding-bei-truetype)
-und [`.notdef`](#notdef-bei-truetype) erklären zwölf beziehungsweise acht
-dieser Unterschiede. Fünf weitere Proben enthalten kein Schriftprogramm.
-Bei einer Probe bleibt die Auslegung eines impliziten Namens bei fehlender
-Glyphe offen.
+Von den 26 Unterschieden betreffen zwölf [StandardEncoding](#standardencoding-bei-truetype),
+acht [`.notdef`](#notdef-bei-truetype) und fünf [fehlende Schriftprogramme](#truetype-ohne-schriftprogramm).
+Bei `native-ttf-missing-code.pdf` bleibt die Auslegung eines impliziten
+Namens bei fehlender Glyphe offen.
 
 Für symbolische TrueType- und verschlüsselte Type-1-Schriften stimmen
 17 neue Referenzfälle in den verglichenen Regeln überein. In separaten
@@ -743,6 +742,62 @@ Prüfer den Zielwert. In beiden Gruppen bleibt der Verweis auf `.notdef`
 verboten. Die Gegenprobe mit einem regulären A und U+0000 verletzt
 ausschließlich die Wertregel. Die [Regressionstests](../tests/pdfa-reference-comparison.test.mjs)
 prüfen die Schrift- und Textdaten getrennt von den Fehlerlisten.
+
+#### TrueType ohne Schriftprogramm
+
+Bei fünf Dateien unter `more/noProgram-*` sind **beide Fehler begründet**.
+Die Schrift fehlt und der jeweilige Name in `/Differences` ist unzulässig.
+Der [Referenzvergleich](../tests/fixtures/pdfa-truetype-reference.json)
+zeigt die fehlende Einbettung bei beiden Prüfern. Der Viewer meldet
+zusätzlich den Kodierungsfehler.
+
+Die fünf Dateien verwenden eine nichtsymbolische TrueType-Schrift mit
+`/Flags 32`, `/BaseEncoding /WinAnsiEncoding` und dem Textoperator
+`(A) Tj`. Die Schriftbeschreibung enthält keinen Verweis auf ein
+Schriftprogramm. Für den sichtbaren Text greift die
+[Einbettungspflicht 6.2.11.4.1-1](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-1).
+Ohne Programm entfällt die Prüfung der Glyphenabdeckung im eingebetteten
+Programm (`6.2.11.4.1-2`). Eine Auswahl von `.notdef` ist nicht belegt.
+Die explizite `ToUnicode`-CMap ordnet Code `0x41` den Wert U+0041 zu.
+Damit bestehen beide Unicode-Prüfungen. Diese Zuordnung dient der
+[Textentnahme nach ISO 32000-1, Abschnitt 9.10.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=300).
+
+[Regel 6.2.11.6-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62116-2)
+verlangt für alle Namen in `/Differences` einen Eintrag in der
+[Adobe Glyph List 2.0](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt).
+Nur die zusätzliche Anforderung an die Microsoft-Unicode-Tabelle
+`cmap (3,1)` setzt ein eingebettetes Schriftprogramm voraus.
+[veraPDF 1.30.2](https://github.com/veraPDF/veraPDF-validation/blob/v1.30.2/validation-model/src/main/java/org/verapdf/gf/model/impl/pd/font/GFPDTrueTypeFont.java#L77-L105)
+beendet die Prüfung von `Differences` bei fehlendem Programm vor dem
+Namensabgleich und liefert dafür einen positiven Befund.
+
+| Probe | Name für Code 65 | Ergebnis des Listenabgleichs |
+| --- | --- | --- |
+| `diffApost` | `A.alt` | Der Namenszusatz entfällt bei der Unicode-Ableitung. Der vollständige Name fehlt in der Liste. |
+| `diffIllegal` | `PrivateGlyph` | Kein Eintrag. |
+| `diffPrivate` | `a1` | Steht in der separaten [Zapf-Dingbats-Tabelle](https://github.com/adobe-type-tools/agl-aglfn/blob/master/zapfdingbats.txt#L150), die hier nicht gilt. |
+| `diffSequence` | `dalethatafpatahatafpatah` | Der Name enthält ein zusätzliches `atafpatah`. Der [gültige Name `dalethatafpatah`](https://github.com/adobe-type-tools/agl-aglfn/blob/master/glyphlist.txt#L1545) steht für U+05D3 und U+05B2. |
+| `diffUniA` | `uni0041` | U+0041 ist aus der Schreibweise ableitbar. Der Name selbst fehlt in der Liste. |
+
+Die [Adobe-Regeln zur Unicode-Ableitung](https://github.com/adobe-type-tools/agl-specification#2-the-mapping)
+erklären die Sonderfälle. Für die Kodierungsprüfung zählt der exakte
+Listeneintrag. Der Namensbestand des PDF.js-Forks stimmt in allen 4.281
+Einträgen mit der Adobe Glyph List 2.0 überein.
+
+**Kontrollen.** Die [Regressionstests](../tests/pdfa-reference-comparison.test.mjs)
+vergleichen die Originale mit den eingebetteten Varianten unter
+`more/default-*` und `more/mode3-*`. Mit eingebetteter Schrift erkennen
+beide Prüfer alle fünf Namensfehler. Bei sichtbarem Text fehlt dort
+zusätzlich die entsprechende Glyphe. Die Kontrolle `more/macOnly-diffA.pdf`
+isoliert die fehlende `cmap (3,1)` bei einem gültigen Namen.
+
+In einer [separaten Testreihe](../README.md#gegenproben-ohne-schriftprogramm)
+bleiben die Schriften in beiden Textmodi ohne Einbettung. Bei den zwei
+gültigen Namen `A` und `dalethatafpatah` entfällt in Modus 3 der einzige
+Fehler. Bei den fünf ungültigen Namen bleibt die Kodierungsregel anwendbar.
+Der Viewer lehnt diese unsichtbaren Varianten deshalb ab. veraPDF akzeptiert
+sie. Diese fünf unterschiedlichen Entscheidungen betreffen zusätzliche
+Gegenproben außerhalb des bisherigen Vergleichssatzes.
 
 ### 4. XML und Einbettung zuerst für EN16931 abschließen
 
