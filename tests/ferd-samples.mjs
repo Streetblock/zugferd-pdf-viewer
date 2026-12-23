@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
 import yauzl from 'yauzl';
 
-const ferd260 = {
+const ferd260Examples = {
     original: 'FeRD/AWV-Original vom 02.12.2026',
     pathVariable: 'FERD_SAMPLES_ZIP',
     expectedArchiveSha256: 'a1944c31295030d74bd94b01b4beafd31f46e47530b29df684857dd6559bcc86',
@@ -11,6 +11,23 @@ const ferd260 = {
         { folder: 'BASIC', name: 'BASIC', count: 3 },
         { folder: 'EN_16931', name: 'EN16931', count: 26 },
         { folder: 'EXTENDED', name: 'EXTENDED', count: 28 },
+    ],
+};
+
+// Unlike the separate AWV examples, the full German release also contains
+// legacy profiles, XRechnung, rule data, documentation and extra attachments.
+const ferd260 = {
+    original: 'FeRD-Komplettpaket für ZUGFeRD 2.6.0 DE',
+    pathVariable: 'FERD_SAMPLES_260_ZIP',
+    expectedArchiveSha256: '9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e',
+    baseFolder: 'Beispiele/',
+    profiles: [
+        { folder: '0. MINIMUM_nicht-mehr-unterstuetzt', name: 'MINIMUM', count: 2 },
+        { folder: '1. BASIC-WL_nicht-mehr-unterstuetzt', name: 'BASIC-WL', count: 2 },
+        { folder: '2. BASIC', name: 'BASIC', count: 3 },
+        { folder: '3. EN16931', name: 'EN16931', count: 26 },
+        { folder: '4. EXTENDED', name: 'EXTENDED', count: 28 },
+        { folder: '5. XRECHNUNG', name: 'XRECHNUNG', count: 4 },
     ],
 };
 
@@ -30,6 +47,10 @@ const ferd252 = {
 };
 
 export function loadFerdSamples(archivePath) {
+    return loadSamples(archivePath, ferd260Examples);
+}
+
+export function loadFerd260Samples(archivePath) {
     return loadSamples(archivePath, ferd260);
 }
 

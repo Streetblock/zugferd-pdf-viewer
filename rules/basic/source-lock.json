@@ -1,13 +1,15 @@
 {
-  "mustangVersion": "2.26.0",
-  "jarSha256": "42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736",
+  "release": "2.5.2",
+  "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 BASIC",
+  "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch",
+  "archiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43",
   "sourceFiles": {
-    "source/FACTUR-X_BASIC.xsd": "1335ce8d9311fd88d68c713c3bd441cd0fb036fe7d94c9d3267b9fb4c16733f3",
-    "source/FACTUR-X_BASIC_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd": "fd6958ad55567fbffb127b62b80d9cc76039a6f90315b81cba890646b824743f",
-    "source/FACTUR-X_BASIC_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd": "b1695d72a47f21b73cb6b9b65f1d77cae8d311a18f20288608b5a92ffd381a32",
-    "source/FACTUR-X_BASIC_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd": "0386218417686704266ee06991ab0312d46317757a87378246593c328bc64fd6",
-    "source/FACTUR-X_BASIC.xslt": "372cfdef6e429332dd0f43cccfc119af276dd657359e18489b08222c514ce3aa",
-    "source/FACTUR-X_BASIC_codedb.xml": "eb7478effd5f709aa45b4fee97a678c115dd521432ef832c6960180c727da436"
+    "source/Factur-X_1.09.2_BASIC.xsd": "808f07370fbbeaaceabbd674ee4d7d2cb358894112366989ff7d600d0432d444",
+    "source/Factur-X_1.09.2_BASIC_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd": "5d72dd3f0df511b2994ea41b199685f9cc538e9ce57d50c84d21988fe1455c6e",
+    "source/Factur-X_1.09.2_BASIC_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd": "2ca9ab167afd99ae0455db1d7119007ab1de27941752dcc55e9e24bec0511c61",
+    "source/Factur-X_1.09.2_BASIC_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd": "ad32b1828200bdb0afd24fbe92fe90880bf357c6a51a9da95cddbdf593e3e35b",
+    "source/FACTUR-X_BASIC.xslt": "65f08bf924a7beb97f90149276100799bbe3c5c7e09052c41597ca6659b6cad5",
+    "source/FACTUR-X_BASIC_codedb.xml": "a150b48359a72e1c1629edddb147d5133aabd03adb6ce8b3d287d0c2a6936d21"
   },
   "saxonBrowserSha256": "7704990d3bfd64e6621ddf3939943be13a8cc20c17687e0f2dd1ca3d03434e88"
 }

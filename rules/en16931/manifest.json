@@ -1,17 +1,24 @@
 {
   "profileKey": "en16931",
-  "ruleset": "Factur-X EN16931 ZF_250, bundled with Mustangproject 2.26.0",
-  "source": "https://github.com/ZUGFeRD/mustangproject/tree/core-2.26.0/validator/src/main/resources",
+  "release": "2.5.2",
+  "sourceArchiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43",
+  "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 EN16931",
+  "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch",
   "compiler": "xslt3 2.7.0",
-  "compilerInputAdaptation": "Virtual xml:base added to compiler copy; rule expressions unchanged.",
+  "compilerInputAdaptations": [
+    "Virtual xml:base for local resource resolution."
+  ],
+  "compilerInputHashes": {
+    "en16931": "b44abcfd66de38ba042dcdd0446590425e0867f1586a2bee7a9c5bbbb2393c5e"
+  },
   "files": {
-    "schemas.json": "2f72c1e84a1267e0a072b217c7e2f5ee3e556463fac0f719bfca0c4863814cad",
-    "en16931.sef.json": "203c881f395ece31de7cb9d3731e0ca9971524ca21ac42e865dec7899526fb73",
-    "source/FACTUR-X_EN16931_codedb.xml": "dd3856984b69e25d5ba6312ec7c8f68e4458064a5998bebcfe8ae66de1a21cad",
-    "source/FACTUR-X_EN16931.xsd": "34e51a9b26c95ef6e09297051b9921a05279a4024e659f236ba5d5e0f5a23bec",
-    "source/FACTUR-X_EN16931_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd": "5a3ce756cfa8d4f2ff3165d68123cfb7fbf3c7b64664edb0de38cca64d5c413b",
-    "source/FACTUR-X_EN16931_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd": "4a091d4339eddab30f6f5d29364ca2297607d72f03af7da2786637f08bdb3cf7",
-    "source/FACTUR-X_EN16931_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd": "f87a1b78d2b7177955957002f8c2a7917e326038d38803f875266cc7579ea857",
-    "source/FACTUR-X_EN16931.xslt": "d412c035cd790e0ea0de36b59f58a868f4d1a28bc2072fc2204f23dbeb2850d7"
+    "schemas.json": "f77dec7d5f02c8b3dabc01ea5546210d4d62fdff43b002fc46749d0160a27cd4",
+    "en16931.sef.json": "98500265a19d15ee487d1dd01ee733f1e5533b74106fd345e1b7f48d2df492b6",
+    "source/Factur-X_1.09.2_EN16931.xsd": "cb98b34e59398fcd8d48f29963a3fd6f4c49af9a8307569f4a1ced634f1aa885",
+    "source/Factur-X_1.09.2_EN16931_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd": "4bd1753b1f078ecc50468ec90e505a63a72c6c1f2449a893f37c72a2e933fe04",
+    "source/Factur-X_1.09.2_EN16931_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd": "d6bf8e38c3d5595c670655ccb7ee89655ae244943aaf09a31758160caabc7894",
+    "source/Factur-X_1.09.2_EN16931_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd": "60ee4d11da40c7ec42a4da1fb77b5d7bbffcdce42afd863fcd9da9334765315c",
+    "source/FACTUR-X_EN16931.xslt": "67f03050e3add4c83dc93de36e4501f6a11aae1ac790b3f9558feb0581019bcb",
+    "source/FACTUR-X_EN16931_codedb.xml": "70339a41d71b02bb97683f8eea04acbd764e077a88a446b32860d89c3351b62f"
   }
 }

@@ -130,18 +130,57 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    function applyXmlReport(result, report) {
+    function xmlStatus(result, report) {
         if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
-        const stages = report.schematron.stages || [];
+        const stages = report.schematron?.stages || [];
         const complete = result.profile !== 'XRechnung 3.0 (CII)' || (stages.length === 2
             && ['cen', 'xrechnung'].every(key => stages.some(s => s.key === key && s.status === 'valid' && s.fired > 0)));
         const passed = report.status === 'valid' && report.profileId === result.profileId
             && report.xsd.status === 'valid' && report.schematron.status === 'valid' && report.schematron.fired > 0 && complete;
-        const status = passed ? 'pass' : report.status === 'invalid' ? 'fail' : 'unknown';
-        const detail = passed ? `${result.profile}-Profilregeln bestanden: XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln. ${report.ruleset}.`
-            : report.status === 'unsupported' ? 'Dieses Profil wird angezeigt, aber von der JS-Prüfung noch nicht unterstützt.'
-            : status === 'fail' ? 'Die XML-Prüfung meldet Fehler. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
-            : 'Die XML-Prüfung wurde nicht vollständig abgeschlossen. Siehe Detailmeldungen.';
+        return passed ? 'pass' : report.status === 'invalid' ? 'fail' : 'unknown';
+    }
+
+    function applyXmlReport(result, report) {
+        if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
+        let status, detail;
+        if (report.versions) {
+            const releases = ['2.5.2', '2.6.0'];
+            if (report.profileId !== result.profileId || result.profile === 'XRechnung 3.0 (CII)'
+                || Object.keys(report.versions).length !== releases.length) {
+                throw new Error('Der Versionsvergleich passt nicht zum XML-Profil.');
+            }
+            const outcomes = releases.map(release => {
+                const part = report.versions[release];
+                if (part?.release !== release || part.profileId !== report.profileId) {
+                    throw new Error('Unvollständiger oder widersprüchlicher Versionsvergleich.');
+                }
+                const status = xmlStatus(result, part);
+                const warnings = part.issues.filter(issue => issue.severity === 'warning').length;
+                return { release, status, warnings };
+            });
+            result.xmlReleases = outcomes;
+            const passed = outcomes.every(o => o.status === 'pass') && report.status === 'valid';
+            const failed = outcomes.every(o => o.status === 'fail') && report.status === 'invalid';
+            const different = outcomes.some(o => o.status === 'pass') && outcomes.some(o => o.status === 'fail');
+            status = passed ? 'pass' : failed ? 'fail' : 'unknown';
+            const stageDetails = outcomes.map(({ release, status }) => {
+                const part = report.versions[release];
+                const checks = part.xsd.status === 'invalid' ? 'XSD-Fehler, Schematron entfällt'
+                    : status === 'unknown' ? 'Prüfung offen'
+                    : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgeführt`;
+                return `ZUGFeRD ${release} · ${checks}`;
+            });
+            detail = (different ? 'Das XML besteht nur einen der beiden Regelstände. '
+                : status === 'unknown' ? 'Mindestens eine Prüfung ist unvollständig. ' : '')
+                + 'Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.\n' + stageDetails.join('\n');
+        } else {
+            delete result.xmlReleases;
+            status = xmlStatus(result, report);
+            detail = status === 'pass' ? `${result.profile}-Profilregeln bestanden: XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln. ${report.ruleset}.`
+                : report.status === 'unsupported' ? 'Dieses Profil wird angezeigt, aber von der JS-Prüfung noch nicht unterstützt.'
+                : status === 'fail' ? 'Die XML-Prüfung meldet Fehler. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
+                : 'Die XML-Prüfung wurde nicht vollständig abgeschlossen. Siehe Detailmeldungen.';
+        }
         result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, 'XSD und Schematron (JavaScript)', detail) : c);
         result.xmlValidation = report;
         result.issues = [...(result.pdfValidation?.issues || []), ...report.issues];
@@ -220,6 +259,8 @@ window.InvoiceValidation = (() => {
         if (pdfA?.status === 'invalid') return { label: 'PDF/A-3-Regelverstoß', status: 'fail' };
         if (result.checks.some(c => c.status === 'fail')) return { label: 'Prüfung: Anforderungen nicht erfüllt', status: 'fail' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
+        if (result.xmlValidation?.status === 'different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
+        if (result.xmlReleases?.some(o => o.status === 'unknown')) return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
         if (pdfA?.status === 'unsupported') {
             const xmlPassed = result.checks.some(c => c.id === 'xml' && c.status === 'pass');
             return { label: `${xmlPassed ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };

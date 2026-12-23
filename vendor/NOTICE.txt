@@ -16,12 +16,13 @@ Der Browser-Build in ../dist/xml-validator.mjs enthält diese JS-/WASM-Laufzeit.
 Quelle: https://github.com/jameslan/libxml2-wasm
 
 Regeln und abgeleitetes SEF
-Herkunft und Originale liegen unter ../rules/en16931/, ../rules/basic/,
-../rules/extended/ und ../rules/xrechnung/, jeweils mit PROVENANCE.md.
-XRechnung enthält zusätzlich eigene KoSIT-/CEN-Lizenztexte; UN/CEFACT-Bedingungen
-stehen in den Original-XSDs. Gemeinsame Factur-X-Lizenztexte liegen
-unter ../rules/en16931/. EXTENDED enthält eine dokumentierte numerische
-Kompatibilitätsanpassung in der Compilerkopie; die Originale bleiben unverändert.
+Die FeRD-/FNFE-MPE-Regeln für ZUGFeRD 2.5.2 liegen unter ../rules/en16931/,
+../rules/basic/ und ../rules/extended/. Die Verzeichnisse für 2.6.0 tragen
+den Zusatz -260. Herkunft und Ableitungen sind je Profil in PROVENANCE.md
+dokumentiert. Die Apache-Lizenz liegt unter ../rules/en16931-260/Apache-2.0.txt.
+EXTENDED enthält eine numerische Anpassung in der Compilerkopie.
+Alle Originale bleiben unverändert. UN/CEFACT-Bedingungen stehen in den XSDs.
+XRechnung enthält eigene KoSIT-/CEN-Lizenztexte unter ../rules/xrechnung/.
 
 Mustangproject selbst wird nicht mit der Anwendung ausgeliefert. Es dient
 ausschließlich als optionale Entwicklungsreferenz.

@@ -90,7 +90,7 @@ test('BASIC and EXTENDED select their own complete rule packages', async t => {
         } else assert.equal(result.status, c.status, JSON.stringify(result.issues));
         if (c.status !== 'unsupported') {
             assert.equal(result.profile, c.profile);
-            assert.match(result.ruleset, new RegExp('Factur-X ' + c.profile + ' ZF_250'));
+            assert.equal(result.ruleset, 'ZUGFeRD 2.5.2 / Factur-X 1.09.2 ' + c.profile);
             assert.equal(result.rulesetSha256.length, 64);
         }
         if (c.stage) assert.ok(result.issues.some(i => i.stage === c.stage), JSON.stringify(result.issues));
@@ -132,6 +132,66 @@ test('Rule packages load lazily, cache by profile, and recover without fallback'
         assert.ok(loaded.some(n => n.startsWith('en16931/')));
         assert.ok(loaded.every(n => !n.startsWith('extended/')));
     } finally { validator.dispose(); }
+});
+
+test('A damaged or swapped release keeps its peer result, never substitutes it, and can retry', async t => {
+    let problem = 'manifest';
+    const calls = [];
+    const validator = await createCore({
+        SaxonJS,
+        loadAsset: async name => {
+            calls.push(name);
+            const text = await readFile(new URL('../rules/' + name, import.meta.url), 'utf8');
+            if (problem === 'manifest' && name === 'en16931-260/manifest.json') {
+                return JSON.stringify({ ...JSON.parse(text), release: '2.5.2' });
+            }
+            if (problem === 'codes' && name === 'en16931-260/source/FACTUR-X_EN16931_codedb.xml') return text + ' ';
+            return text;
+        }
+    });
+    t.after(() => validator.dispose());
+    await assert.rejects(validator.validateXml(xml, { release: '../other' }), /Regelstand/);
+    assert.equal(calls.length, 0);
+    for (problem of ['manifest', 'codes']) {
+        const report = await validator.validateXml(xml, { release: 'both' });
+        assert.equal(report.status, 'not-checked');
+        assert.equal(report.versions['2.5.2'].status, 'valid');
+        assert.equal(report.versions['2.6.0'].status, 'not-checked');
+        assert.equal(report.issues.length, 1);
+        assert.equal(report.issues[0].release, '2.6.0');
+        assert.equal(report.issues[0].rule, 'ENGINE-ERROR');
+    }
+    problem = null;
+    assert.equal((await validator.validateXml(xml, { release: 'both' })).status, 'valid');
+    assert.equal(calls.filter(n => n === 'en16931/manifest.json').length, 1);
+    assert.equal(calls.filter(n => n === 'en16931-260/manifest.json').length, 3);
+    assert.ok(calls.every(n => /^en16931(-260)?\//.test(n)));
+});
+
+test('Both versions use one immutable snapshot and display the same serialization once', async t => {
+    const sources = [], displayed = [];
+    const validator = await createCore({
+        SaxonJS: { ...SaxonJS, transform: (options, mode) => {
+            sources.push(options.sourceText);
+            return SaxonJS.transform(options, mode);
+        } },
+        loadAsset: name => readFile(new URL('../rules/' + name, import.meta.url), 'utf8')
+    });
+    t.after(() => validator.dispose());
+    const input = Buffer.from('\ufeff' + xml.replace('UTF-8', 'UTF-16'), 'utf16le');
+    const hash = createHash('sha256').update(input).digest('hex');
+    const pending = validator.validateXml(input, { release: 'both', onSourceText: text => displayed.push(text) });
+    input.fill(0);
+    assert.throws(() => validator.dispose(), /läuft/);
+    const result = await pending;
+    assert.equal(result.status, 'valid');
+    assert.equal(result.sourceSha256, hash);
+    assert.equal(displayed.length, 1);
+    assert.deepEqual(sources, [displayed[0], displayed[0]]);
+    for (const part of Object.values(result.versions)) {
+        assert.equal(part.sourceSha256, hash);
+        assert.equal(Object.hasOwn(part, 'sourceText'), false);
+    }
 });
 
 test('Disposed instances cannot validate', async () => {

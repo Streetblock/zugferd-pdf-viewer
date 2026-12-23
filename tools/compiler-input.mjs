@@ -3,7 +3,7 @@ export function compilerInput(source, pack, schemaHash) {
     const adaptations = ['Virtual xml:base for local resource resolution.'];
     let output = source.replace(/<xsl:(stylesheet|transform)\s/, `<xsl:$1 xml:base="https://zugferd-rules.invalid/${schemaHash}/" `);
     if (output === source) throw new Error('XSLT root not found for virtual XML base.');
-    if (pack.key === 'extended') {
+    if (pack.stem === 'FACTUR-X_EXTENDED') {
         let expressions = 0, literals = 0;
         output = output.replace(/<xsl:when test="([^"]*)"/g, (tag, expression) => {
             const count = expression.split('xs:decimal(100)').length - 1;

@@ -1,36 +1,39 @@
-# Herkunft des Regelstands
+# EN16931 für ZUGFeRD 2.5.2 und Factur-X 1.09.2
 
-Die sechs Dateien unter `source/` wurden unverändert aus der gepinnten
-`Mustang-CLI-2.26.0.jar` entnommen (ZIP-Lesen; kein Java-Build notwendig).
+Die Regeln stammen aus dem [deutschen FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+von FeRD und FNFE-MPE. Die Metadaten der Prüfdateien nennen den 4. August 2026
+als Veröffentlichung und den 1. September 2026 als Gültigkeitsbeginn.
 
-JAR SHA-256:
-`42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`
+- Originalarchiv `Factur-X-1.09.2-Zugferd-2.5.2-2026-08-04-FINAL-DE.zip`
+- SHA-256 `c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43`
+- Profilverzeichnis `4. FACTUR-X_1.09.2_XSD_SCHEMATRON/3. Factur-X_1.09.2_EN16931/`
 
-Upstream: https://github.com/ZUGFeRD/mustangproject/tree/core-2.26.0/validator/src/main/resources
+[Die sechs Originaldateien](source/) sind bytegetreu übernommen. Die vier
+XSDs stammen direkt aus dem Profilverzeichnis. Das Prüfstylesheet
+`FACTUR-X_EN16931.xslt` und die Codeliste `FACTUR-X_EN16931_codedb.xml`
+stammen aus dessen Unterverzeichnis `_XSLT_EN16931/`.
+[Die Quellprüfsummen](source-lock.json) beziehen sich auf die unveränderten
+Dateien. Die [Laufzeitprüfsummen](manifest.json) erfassen zusätzlich die
+abgeleiteten Dateien und die zum Übersetzen verwendeten Eingaben.
 
-- Vier XSDs: `schema/ZF_250/EN16931/FACTUR-X_EN16931*.xsd`.
-- Schematron-XSLT: `xslt/ZF_250/FACTUR-X_EN16931.xslt`.
-- Codelisten: `xslt/ZF_250/FACTUR-X_EN16931_codedb.xml`.
+## Ableitungen für die Browserprüfung
 
-`source-lock.json` hält die Original-Hashes fest. Ein Regelupdate erfordert eine
-bewusste Aktualisierung dieses Pins und der Referenztests. `manifest.json` enthält
-die Hashes der erzeugten Laufzeitdateien. Der Prüfkern verifiziert diese beim Laden;
-dies erkennt beschädigte Dateien, ersetzt aber keine Signatur.
+Am 23. Dezember 2026 wurde aus den XSDs `schemas.json` erstellt.
+`en16931.sef.json` ist die mit xslt3 2.7.0 kompilierte Version des Prüfstylesheets.
+Die [Compilerkopie](../../tools/compiler-input.mjs) erhält ein virtuelles
+`xml:base` für die lokale Auflösung der Codeliste.
 
-Die Originale bleiben verfügbar. Die Compilerkopie erhält nur ein virtuelles
-`xml:base`; keine Regel wird hinzugefügt, entfernt oder abgeschwächt.
-`schemas.json` bündelt die XSD-Texte, `en16931.sef.json` ist das mit xslt3 2.7.0
-übersetzte XSLT. Diese Ableitungen wurden am 11.09.2026 für die JS-Laufzeit erstellt.
+## Nutzung
 
-Die Lizenz-/Urheberhinweise des Bezugsprojekts liegen unverändert in
-`UPSTREAM-LICENSE.txt` und `UPSTREAM-NOTICE.txt`. Dessen NOTICE benennt unter
-anderem die europäischen EN16931-Artefakte. Für diese nennt das CEN-Projekt
-EUPL 1.2; der Originaltext liegt in `CEN-EUPL-1.2.txt` (die Mustang-NOTICE nennt
-abweichend „EUPL 2.0“). Das ist keine pauschale Umlizenzierung der eingebundenen
-Normartefakte auf Apache-2.0.
+Die [FeRD-Nutzungsbedingungen](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
+verweisen für die technischen Artefakte auf die [Apache-Lizenz 2.0](../en16931-260/Apache-2.0.txt).
+Die Anwendung nutzt EN 16931-1 und CEN/TS 16931-2 mit Erlaubnis der
+Rechteinhaber CEN und DIN. CEN und DIN übernehmen für die Nutzung und die
+Umsetzung in dieser Anwendung keine Haftung oder Gewähr. Im Zweifel gelten
+die offiziellen Veröffentlichungen des DIN.
 
-CEN-Quelle: https://github.com/ConnectingEurope/eInvoicing-EN16931
-
-Dieser Stand umfasst die Factur-X-EN16931-Profilregeln. Er ist keine vollständige
-Mustang-Portierung: eigene Java-Rechenprüfungen, XRechnung-Hinweise und zusätzliche
-nationale Regeln bleiben außerhalb dieses Prüfumfangs.
+Die früher aus Mustangproject übernommenen Regeldateien sind durch die
+Originale von FeRD und FNFE-MPE ersetzt. Die bisherigen Hinweise zu
+[Mustangproject](UPSTREAM-NOTICE.txt), den [Lizenztexten des Projekts](UPSTREAM-LICENSE.txt)
+und der [CEN EUPL 1.2](CEN-EUPL-1.2.txt) bleiben zur Einordnung der älteren
+Herkunft und der optionalen Entwicklungsreferenz erhalten.

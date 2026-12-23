@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, readViewerDownload, testInvoiceDisplay, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerDownload, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
@@ -287,6 +287,7 @@ try {
     });
     await page.goto(base);
     await testSelectionChanges(page, xml);
+    await testReleaseComparison(page, xml, await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8'));
     await testInvoiceDisplay(page, xml);
     for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
         const file = new URL(name, artifactDir); await writeFile(file, bytes);
@@ -309,6 +310,11 @@ try {
         const report = JSON.parse(await readViewerDownload(page, '#download-report'));
         assert.equal(report.sourceSha256, hash, name);
         assert.equal(report.xmlValidation.status, 'valid', name);
+        for (const release of ['2.5.2', '2.6.0']) {
+            const part = report.xmlValidation.versions[release];
+            assert.equal(part.status, 'valid', name);
+            assert.equal(part.sourceSha256, report.xmlSha256, name);
+        }
         assert.equal(report.xmlSha256, await sha256(new TextEncoder().encode(xml)), name);
         if (embedding) {
             assert.equal(report.checks.find(c => c.id === 'embedding').status, embedding, name);

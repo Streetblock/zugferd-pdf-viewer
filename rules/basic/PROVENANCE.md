@@ -1,23 +1,33 @@
-# BASIC-Regelherkunft
+# BASIC für ZUGFeRD 2.5.2 und Factur-X 1.09.2
 
-Sechs unveränderte Dateien aus Mustangproject 2.26.0:
+Die Regeln stammen aus dem [deutschen FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+von FeRD und FNFE-MPE. Die Metadaten der Prüfdateien nennen den 4. August 2026
+als Veröffentlichung und den 1. September 2026 als Gültigkeitsbeginn.
 
-- Vier XSDs aus `schema/ZF_250/BASIC/`.
-- `xslt/ZF_250/FACTUR-X_BASIC.xslt`.
-- `xslt/ZF_250/FACTUR-X_BASIC_codedb.xml`.
+- Originalarchiv `Factur-X-1.09.2-Zugferd-2.5.2-2026-08-04-FINAL-DE.zip`
+- SHA-256 `c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43`
+- Profilverzeichnis `4. FACTUR-X_1.09.2_XSD_SCHEMATRON/2. Factur-X_1.09.2_BASIC/`
 
-JAR SHA-256: `42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`.
-Originaldatei-Hashes stehen in `source-lock.json`, abgeleitete Laufzeit-Hashes
-in `manifest.json`. Die Compilerkopie erhält nur ein virtuelles `xml:base`.
+[Die sechs Originaldateien](source/) sind bytegetreu übernommen. Die vier
+XSDs stammen direkt aus dem Profilverzeichnis. Das Prüfstylesheet
+`FACTUR-X_BASIC.xslt` und die Codeliste `FACTUR-X_BASIC_codedb.xml`
+stammen aus dessen Unterverzeichnis `_XSLT_BASIC/`.
+[Die Quellprüfsummen](source-lock.json) beziehen sich auf die unveränderten
+Dateien. Die [Laufzeitprüfsummen](manifest.json) erfassen zusätzlich die
+abgeleiteten Dateien und die zum Übersetzen verwendeten Eingaben.
 
-Quelle: https://github.com/ZUGFeRD/mustangproject/tree/core-2.26.0/validator/src/main/resources
+## Ableitungen für die Browserprüfung
 
-Die unveränderten gemeinsamen Lizenztexte und Urheberhinweise sind Bestandteil
-dieser Auslieferung: [UPSTREAM-LICENSE](../en16931/UPSTREAM-LICENSE.txt),
-[UPSTREAM-NOTICE](../en16931/UPSTREAM-NOTICE.txt), [CEN EUPL 1.2](../en16931/CEN-EUPL-1.2.txt).
-Zu den unterschiedlichen Lizenzangaben siehe [EN16931-Herkunft](../en16931/PROVENANCE.md).
+Am 23. Dezember 2026 wurde aus den XSDs `schemas.json` erstellt.
+`basic.sef.json` ist die mit xslt3 2.7.0 kompilierte Version des Prüfstylesheets.
+Die [Compilerkopie](../../tools/compiler-input.mjs) erhält ein virtuelles
+`xml:base` für die lokale Auflösung der Codeliste.
 
-`schemas.json` und `basic.sef.json` wurden am 11.09.2026 für die JavaScript-Laufzeit
-abgeleitet. Die Originale bleiben verfügbar. Die beiden exakten Profilkennungen
-werden aus dem gepinnten Profil-Codelistenstand unterstützt; BASIC-WL ist ein
-anderes Profil und wird nicht auf dieses Paket umgeleitet.
+## Nutzung
+
+Die [FeRD-Nutzungsbedingungen](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
+verweisen für die technischen Artefakte auf die [Apache-Lizenz 2.0](../en16931-260/Apache-2.0.txt).
+Die Anwendung nutzt EN 16931-1 und CEN/TS 16931-2 mit Erlaubnis der
+Rechteinhaber CEN und DIN. CEN und DIN übernehmen für die Nutzung und die
+Umsetzung in dieser Anwendung keine Haftung oder Gewähr. Im Zweifel gelten
+die offiziellen Veröffentlichungen des DIN.

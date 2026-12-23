@@ -27,7 +27,7 @@
 
         <div class="content">
             <div class="validation-intro">
-                <p id="validator-status" role="status">XSD und Schematron für BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) direkt im Browser. PDF-Einbettung und Metadaten werden lokal auf Basisanforderungen geprüft. Die PDF/A-3-Vollprüfung bleibt offen.</p>
+                <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
                 <button id="new-file" type="button" class="viewer-button">Datei auswählen</button>
             </div>
@@ -54,7 +54,11 @@
                 <section id="validation-panel" class="validation-panel" aria-labelledby="validation-title">
                     <details id="validation-details">
                     <summary class="validation-toggle">
-                        <span class="validation-heading"><span id="validation-title">Konformitätsprüfung</span><span id="validation-summary" role="status" aria-live="polite"></span></span>
+                        <span class="validation-heading">
+                            <span id="validation-title">Konformitätsprüfung</span>
+                            <span id="validation-summary" role="status" aria-live="polite"></span>
+                            <span id="validation-releases" aria-live="polite"></span>
+                        </span>
                         <span id="validation-counts"></span>
                         <span class="validation-toggle-label" aria-hidden="true">Details</span>
                     </summary>
@@ -177,7 +181,11 @@
 
         <div class="footer">
             <a href="https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html" target="_blank" rel="noopener noreferrer">BMF: E-Rechnung</a> ·
-            <a href="https://github.com/ZUGFeRD/mustangproject" target="_blank" rel="noopener noreferrer">Mustangproject</a> · PDF.js
+            <a href="https://github.com/ZUGFeRD/mustangproject" target="_blank" rel="noopener noreferrer">Mustangproject</a> · PDF.js ·
+            <a href="rules/en16931-260/Apache-2.0.txt" target="_blank" rel="noopener noreferrer">Lizenz der ZUGFeRD-Prüfregeln</a>
+            <p>Dieser Viewer verwendet EN 16931-1 und CEN/TS 16931-2 mit Erlaubnis der Urheberrechtsinhaber CEN und DIN.
+                CEN und DIN übernehmen für die Wiedergabe und Umsetzung keine Haftung oder Gewähr.
+                Im Zweifel gelten die offiziellen Normtexte des DIN.</p>
         </div>
     </div>
 </body>

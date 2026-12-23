@@ -15,10 +15,17 @@ if (selected.some(key => !PROFILE_PACKS.some(p => p.key === key))) throw new Err
 for (const pack of PROFILE_PACKS.filter(p => !selected.length || selected.includes(p.key))) {
 const rules = 'rules/' + pack.key + '/';
 const sourceLock = JSON.parse(await readFile(rules + 'source-lock.json', 'utf8'));
+if (pack.release && (sourceLock.release !== pack.release || !sourceLock.ruleset || !sourceLock.source
+    || !/^[a-f0-9]{64}$/.test(sourceLock.archiveSha256))) {
+    throw new Error('Unvollständige oder falsche Regelversion für ' + pack.key);
+}
 for (const [name, expected] of [...Object.entries(sourceLock.sourceFiles).map(([name, hash]) => [rules + name, hash]), ['vendor/SaxonJS2.rt.js', sourceLock.saxonBrowserSha256]]) {
     if (createHash('sha256').update(await readFile(name)).digest('hex') !== expected) throw new Error('Originaldatei verändert: ' + name);
 }
 const names = (await readdir(rules + 'source')).filter(n => n.endsWith('.xsd')).sort();
+if (names.some(name => !sourceLock.sourceFiles['source/' + name]) || !names.includes(pack.schema)) {
+    throw new Error('Unbekannte XSD oder fehlendes Einstiegsschema für ' + pack.key);
+}
 const schemas = {};
 for (const name of names) schemas[name] = await readFile(rules + 'source/' + name, 'utf8');
 await writeFile(rules + 'schemas.json', JSON.stringify(schemas));
@@ -29,7 +36,7 @@ await mkdir('.test-artifacts/compiler', { recursive: true });
 const adaptations = [], compilerInputs = {};
 for (const stage of ruleStages(pack)) {
 const originalXslt = await readFile(rules + 'source/' + stage.source, 'utf8');
-const compilerInput = '.test-artifacts/compiler/' + stage.source;
+const compilerInput = '.test-artifacts/compiler/' + pack.key + '-' + stage.source;
 const prepared = prepareInput(originalXslt, pack, schemaHash);
 await writeFile(compilerInput, prepared.output);
 const { stderr } = await promisify(execFile)(process.execPath, ['node_modules/xslt3/xslt3.js',
@@ -57,8 +64,10 @@ for (const name of ['schemas.json', ...ruleStages(pack).map(s => s.sef), ...Obje
 }
 await writeFile(rules + 'manifest.json', JSON.stringify({
     profileKey: pack.key,
-    ruleset: sourceLock.ruleset || `Factur-X ${pack.label} ZF_250, bundled with Mustangproject 2.26.0`,
-    source: sourceLock.source || 'https://github.com/ZUGFeRD/mustangproject/tree/core-2.26.0/validator/src/main/resources',
+    release: pack.release,
+    sourceArchiveSha256: pack.release ? sourceLock.archiveSha256 : undefined,
+    ruleset: sourceLock.ruleset,
+    source: sourceLock.source,
     compiler: 'xslt3 2.7.0', compilerInputAdaptations: [...new Set(adaptations)],
     compilerInputHashes: compilerInputs, ...(pack.customLevels ? { customLevels: pack.customLevels } : {}), files
 }, null, 2) + '\n');

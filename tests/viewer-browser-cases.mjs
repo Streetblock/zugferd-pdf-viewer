@@ -17,7 +17,7 @@ export async function assertCleared(page, state) {
         const get = id => document.getElementById(id);
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
-            '[id^="val-"], #validation-summary, #validation-hash, #validation-counts, #validation-checks, #validation-issues');
+            '[id^="val-"], #validation-summary, #validation-releases, #validation-hash, #validation-counts, #validation-checks, #validation-issues');
         return {
             invoice: visible('invoice-view'), loading: visible('loader'), drop: visible('drop-zone'),
             error: visible('error-box') && !!get('error-text').textContent,
@@ -104,6 +104,38 @@ export async function testSelectionChanges(page, xml) {
     await cancel();
     await assertCleared(page, 'cancelled');
     console.log('PASS XML display, original download, failed file without CSS, stale read and cancellation.');
+}
+
+export async function testReleaseComparison(page, xml, xrechnung) {
+    const show = async (data, name, overall, expected) => {
+        await uploadXml(page, data, name);
+        await page.waitForFunction(name => document.querySelector('#val-filename').textContent === name
+            && !document.querySelector('#download-report').disabled, {}, name);
+        const badges = await page.$$eval('#validation-releases span', items =>
+            items.map(el => [el.textContent, el.dataset.status, el.checkVisibility()]));
+        assert.deepEqual(badges.map(([, status]) => status), expected);
+        assert.ok(badges.every(([, , visible]) => visible), 'Release verdicts visible with details collapsed');
+        assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), overall);
+        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        if (expected.length) {
+            assert.match(badges[0][0], /2\.5\.2/);
+            assert.match(badges[1][0], /2\.6\.0/);
+            for (const version of ['2.5.2', '2.6.0']) {
+                assert.equal(report.xmlValidation.versions[version].sourceSha256, createHash('sha256').update(data).digest('hex'));
+            }
+        } else assert.equal(report.xmlValidation.versions, undefined);
+        return report;
+    };
+    const strict = await show(xml.replace('unitCode="C62"', 'unitCode=""'), 'empty-unit.xml', 'unknown', ['pass', 'fail']);
+    assert.equal(strict.xmlValidation.status, 'different');
+    assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*XSD/);
+    await show(xml.replace(/<ram:ApplicableHeaderTradeDelivery>.*?<\/ram:ApplicableHeaderTradeDelivery>/s, ''),
+        'no-delivery.xml', 'unknown', ['fail', 'pass']);
+    await show(xml.replace(/<ram:SpecifiedTradePaymentTerms>.*?<\/ram:SpecifiedTradePaymentTerms>/s, ''),
+        'terms.xml', 'pass', ['pass', 'pass']);
+    assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-CO-25/);
+    await show(xrechnung, 'xrechnung.xml', 'pass', []);
+    console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');
 }
 
 export async function testInvoiceDisplay(page, xml) {

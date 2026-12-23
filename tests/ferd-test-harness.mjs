@@ -15,9 +15,9 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     const validator = await createValidator();
     t.after(() => validator.dispose());
 
-    async function validateXml(bytes) {
+    async function validateXml(bytes, options = {}) {
         let sourceText;
-        const report = await validator.validateXml(bytes, { onSourceText: text => { sourceText = text; } });
+        const report = await validator.validateXml(bytes, { ...options, onSourceText: text => { sourceText = text; } });
         if (checkDisplay) {
             const original = V.decode(bytes);
             const data = new dom.window.InvoiceXMLParser(sourceText ?? original).parse();
@@ -30,11 +30,11 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
         decodeXml: V.decode,
         validateXml,
         extract: bytes => extractInvoice(bytes, adapter),
-        async inspectPdf(bytes) {
+        async inspectPdf(bytes, options) {
             const sourceSha256 = await sha256(bytes);
             const { bytes: xmlBytes, content, pdfReport } = await extractInvoice(bytes, adapter);
             const xmlSha256 = await sha256(xmlBytes);
-            const xmlReport = await validateXml(xmlBytes);
+            const xmlReport = await validateXml(xmlBytes, options);
             assert.equal(pdfReport.sourceSha256, sourceSha256);
             assert.equal(pdfReport.xmlSha256, xmlSha256);
             assert.equal(xmlReport.sourceSha256, xmlSha256);
@@ -82,6 +82,16 @@ export function assertValidXml(report, profile) {
     assert.equal(report.xsd.status, 'valid');
     assert.equal(report.schematron.status, 'valid');
     assert.ok(report.schematron.fired > 0, 'Schematron must execute rules');
+}
+
+export function assertBothReleases(report, profile) {
+    assert.equal(report.status, 'valid', JSON.stringify(report.issues));
+    for (const release of ['2.5.2', '2.6.0']) {
+        const part = report.versions[release];
+        assertValidXml(part, profile);
+        assert.equal(part.release, release);
+        assert.equal(part.sourceSha256, report.sourceSha256);
+    }
 }
 
 export const checkStatus = (report, id) => report.checks.find(check => check.id === id)?.status;

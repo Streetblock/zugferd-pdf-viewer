@@ -2,14 +2,14 @@
 
 Stand der PDF/A-Prüfung vom 23. Dezember 2026 auf
 [`feat/local-pdf-inspection`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/feat/local-pdf-inspection).
-Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2
+Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2 und 2.6.0
 im Profil EN16931.
 
 ## Aktueller Stand
 
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
-| Erkennung und XML | Der Viewer extrahiert die Originalbytes aus einem eindeutigen Rechnungsanhang. BASIC, EN16931 und EXTENDED durchlaufen XSD und Schematron mit dem Regelpaket `ZF_250` aus Mustang 2.26.0. Im Abgleich mit den FeRD-2.5.2-Originalregeln stimmen die Ergebnisse in 112 XML-Fällen überein. | Der Bericht benötigt eine belegte Zuordnung zum tatsächlichen Regelstand. Mehrere FeRD-Ausgaben teilen sich XML- und XMP-Kennungen. |
+| Erkennung und XML | Der Viewer prüft dieselben XML-Bytes für BASIC, EN16931 und EXTENDED gegen die FeRD-Originalregeln für 2.5.2 und 2.6.0. Er zeigt je Regelstand ein eigenes Ergebnis. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Bei unterschiedlichen Urteilen bleibt die Unterversion offen. Weitere Ausgaben benötigen eigene Regeln. |
 | Hybrid-Einbettung | Der Viewer untersucht Dateiverweise, Zuordnung im Katalog, MIME-Typ, XMP und Profilkennung. Die XMP-Basisprüfung erkennt die ältere ZUGFeRD-Kennzeichnung und XRechnung 3.0 CII. | Versions- und profilabhängige Anforderungen an Namen, Zuordnung, `AFRelationship`, Zusatzanlagen und das XMP-Erweiterungsschema sind nur teilweise geprüft. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
@@ -36,15 +36,22 @@ im Profil EN16931.
   `/AFRelationship /Data`. PDF/A-Vollprüfung und Einbettungsbefund bleiben
   im Viewer offen.
   [FeRD-Musterseite](https://www.ferd-net.de/faqs/zugferd-beispielrechnungen)
-- Im **XML-Abgleich** mit `xmllint` und Saxon HE auf den offiziellen
-  FeRD-2.5.2-Artefakten stimmen XSD-Ergebnis, Gesamtentscheidung, Regel-IDs
-  und Schweregrade mit dem Viewer überein. Geprüft wurden 53 separate XMLs
-  aus 2.5.2, 57 aus dem 2.6.0-Musterarchiv und zwei synthetische Fehlerfälle.
+- Das **FeRD-Komplettpaket 2.6.0 DE** enthält 65 Rechnungs-PDFs und 65
+  separate XML-Dateien. Die 57 BASIC-, EN16931- und EXTENDED-Rechnungen
+  verwenden `/Alternative`. Vier weitere sind XRechnungen, jeweils zwei
+  gehören zu MINIMUM und BASIC-WL. Zehn zusätzliche PDF-Anlagen werden
+  von den Rechnungen getrennt. [FeRD 2.6](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch)
+- Im **XML-Abgleich** mit `xmllint` und Saxon HE stimmen für beide Stände
+  XSD-Ergebnis, Gesamtentscheidung, Regel-IDs und Schweregrade mit dem Viewer
+  überein. 334 XML-Eingaben der drei unterstützten Factur-X-Profile aus
+  den drei Archiven und 24 Gegenproben ergeben 716 Einzelvergleiche.
+  [Elf Unterschiede](../tests/xml-release.test.mjs) betreffen Prüfschritt,
+  Schweregrad oder Zulässigkeit, acht davon ändern das XML-Gesamturteil.
   [Offizielles FeRD-Paket 2.5.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
 
 Die [Testanleitung](../README.md#ferd-regression-mit-originalmustern) zeigt
-beide reproduzierbaren Musterläufe. Die unveränderten Originalarchive und
-das Inventar des vollständigen Regelpakets liegen in `../Referenzen/FeRD/`
+die drei reproduzierbaren Musterläufe. Die unveränderten Originalarchive und
+die Inventare beider Regelpakete liegen in `../Referenzen/FeRD/`
 neben dem Viewer-Repo.
 
 ### PDF.js-Fork
@@ -92,8 +99,8 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 
 | Schritt | Ergebnis | Stand |
 | --- | --- | --- |
-| 1. Testgrundlage | Wiederholbare Läufe mit beiden Musterarchiven und sechs Negativfällen | Erledigt |
-| 2. FeRD-Regelstand | Originalartefakte und Prüfumfang für ZUGFeRD 2.5.2 | Erledigt. Die offenen Fragen zur Hybridregel-Umsetzung stehen in Schritt 4. |
+| 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
+| 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
 | 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Hybridregeln und positive Referenzen können parallel zu 3 bearbeitet werden. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
@@ -101,9 +108,9 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 
 ### 1. Testgrundlage auf dem PDF-Zweig schaffen
 
-`npm test` prüft die Baseline und die XMP-Korrekturen. `npm run test:ferd`
-und `npm run test:ferd:252` lesen die lokalen, per SHA-256 festgelegten ZIPs
-und prüfen Extraktion, XML und bekannte Containerbefunde sowie gezielte
+`npm test` prüft die Baseline und die XMP-Korrekturen. `npm run test:ferd:all`
+liest die lokalen, per SHA-256 festgelegten ZIPs
+und prüft Extraktion, XML und bekannte Containerbefunde sowie gezielte
 Negativfälle. Ein separater Chromium-Lauf der Basis `a3d83b2` ist im README
 dokumentiert.
 
@@ -113,8 +120,9 @@ Das vollständige deutsche Paket 2.5.2 / Factur-X 1.09.2 vom 04.08.2026 ist
 die erste Prüfgrundlage. Die Originale für XSD, Schematron, Codelisten und
 Hybridregeln sind lokal mit ihren Prüfsummen erfasst. Anlage 3.d, Regel
 `BR-HYBRID-02`, nennt PDF/A-3a, 3b und 3u sowie PDF/A-4f als Option.
-Das Musterarchiv 2.6.0 ergänzt die Regression. Eine Bestätigung gegen 2.6.0
-setzt dessen eigenes vollständiges Regelpaket voraus.
+Für 2.6.0 / Factur-X 1.10.0 enthält das vollständige deutsche Paket die
+Regeln für CII D25A-1. Anhang 4.g (S. 110–113) beschreibt die Hybridregeln.
+Die XML-Prüfung liefert für beide Stände einen eigenen Nachweis.
 [Offizielles FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) ·
 [FeRD-Nutzungsrechte](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
 
@@ -1036,9 +1044,9 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
 
 ### 4. XML und Einbettung zuerst für EN16931 abschließen
 
-- In `tools/build-validator.mjs` und `src/xml-validator/` das
-  verifizierte FeRD-Profil mit XSD, Schematron, Codelisten und
-  einschlägigen Zusatzregeln einbinden. Technisch überprüfbare
+- Die verifizierten FeRD-Pakete für XSD, Schematron und Codelisten sind
+  für beide Versionen eingebunden. Noch offen sind ergänzende Prüfungen.
+  Technisch überprüfbare
   UStG-Pflichtangaben anhand der KoSIT-/FeRD-Zuordnung berücksichtigen.
   Die Vergleichstests prüfen identische Originalbytes im Viewer und
   durch einen separaten Lauf der offiziellen FeRD-Artefakte.
@@ -1047,7 +1055,9 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
   PDF-Dateiverweise, Katalogzuordnung, Namensbaum, `AFRelationship`
   und XMP nach gewählter Ausgabe und Profil zusammenpassen.
 - Die Befunde zur deutschen Belegung `Alternative` in § 6.2.2 und der
-  Warnstufe von `BR-HYBRID-11` in Anlage 3.d nachvollziehbar umsetzen.
+  Warnstufe von `BR-HYBRID-11` in Anlage 3.d von 2.5.2 nachvollziehbar umsetzen.
+  In 2.6.0 ist diese Regel fatal. Die zeitweilige Ausnahme in
+  `BR-FX-DE-03` für zwei deutsche Parteien umfasst diese Regel nicht.
   Für die Factur-X-XMP-URI § 6.3.1 und das mitgelieferte Muster mit
   `BR-HYBRID-04` abgleichen. Abweichende Fundstellen in der Regelzuordnung
   dokumentieren. Eine vollständige positive Hybrid-Referenz und isolierte

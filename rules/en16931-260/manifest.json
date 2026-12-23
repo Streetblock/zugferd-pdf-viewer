@@ -1,0 +1,24 @@
+{
+  "profileKey": "en16931-260",
+  "release": "2.6.0",
+  "sourceArchiveSha256": "9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e",
+  "ruleset": "ZUGFeRD 2.6.0 / Factur-X 1.10.0 EN16931",
+  "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch",
+  "compiler": "xslt3 2.7.0",
+  "compilerInputAdaptations": [
+    "Virtual xml:base for local resource resolution."
+  ],
+  "compilerInputHashes": {
+    "en16931-260": "dc6faa0b216a2f09891f3f0930d09f156aaca00f948b510142e3565c332feb70"
+  },
+  "files": {
+    "schemas.json": "49c72fffbd1a8bf2da9c472da06e9b554d1fd5fb7e4fcfe9d09a786caccde31d",
+    "en16931-260.sef.json": "646c86cf83c3ecb9afbe1de1fbb3d52f763f4794d89187ec21ed07b9c5e7b711",
+    "source/Factur-X_1.10.0_EN16931.xsd": "58be6d005a30bffc6b519d93f35be2a657c87db777ca39419964bf5f955de83c",
+    "source/Factur-X_1.10.0_EN16931_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd": "4bd1753b1f078ecc50468ec90e505a63a72c6c1f2449a893f37c72a2e933fe04",
+    "source/Factur-X_1.10.0_EN16931_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd": "94a85c5299cc9a1877dd749832fbe7b9feeee6b6c290d8b5f13305efd22fe0bc",
+    "source/Factur-X_1.10.0_EN16931_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd": "1c27eb07db18c2db4fcd8f36c3061434e2ca708f4b17d2d124a10e2e0a9b12b8",
+    "source/FACTUR-X_EN16931.xslt": "3a811a9ca36be14bf14eacc3014f5ea089438b19de4123b0cad6612fbf6b4ab8",
+    "source/FACTUR-X_EN16931_codedb.xml": "d4b3920ff3408d5501d68ec3d4c88c53627a2e714fcf0ef18cefbfc7e6f56de9"
+  }
+}

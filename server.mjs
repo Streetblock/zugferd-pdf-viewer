@@ -28,6 +28,7 @@ const assets = new Map([
         .map(name => ['/vendor/pdfjs/' + name, ['vendor/pdfjs/' + name, 'application/octet-stream']]),
     ['/vendor/SaxonJS2.rt.js', ['vendor/SaxonJS2.rt.js', 'text/javascript']],
     ['/dist/xml-validator.mjs', ['dist/xml-validator.mjs', 'text/javascript']],
+    ['/rules/en16931-260/Apache-2.0.txt', ['rules/en16931-260/Apache-2.0.txt', 'text/plain']],
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name =>
         ['/rules/' + pack.key + '/' + name, ['rules/' + pack.key + '/' + name, name.endsWith('.xml') ? 'application/xml' : 'application/json']]))
 ]);

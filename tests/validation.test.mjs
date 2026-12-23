@@ -33,6 +33,30 @@ test('JS reports bind exact XML bytes and keep incomplete stages open', () => {
     assert.equal(failed.xmlValidation.status, 'invalid');
     assert.equal(failed.referenceValidation.checks.find(c => c.id === 'xml').status, 'pass');
 });
+test('The viewer never certifies a partial or inconsistent XML comparison', async t => {
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const report = await validator.validateXml(xml, { release: 'both' });
+    const apply = data => V.applyXmlReport({ ...V.preflight(xml), xmlSha256: report.sourceSha256 }, data);
+    assert.equal(V.summary(apply(report)).status, 'pass');
+    for (const release of ['2.5.2', '2.6.0']) {
+        const update = changes => ({ ...report, versions: { ...report.versions, [release]: { ...report.versions[release], ...changes } } });
+        assert.throws(() => apply(update({ sourceSha256: 'wrong' })), /Prüfsumme/);
+        assert.throws(() => apply(update({ release: 'other' })), /Versionsvergleich/);
+        assert.throws(() => apply(update({ profileId: 'other' })), /Versionsvergleich/);
+        assert.equal(V.summary(apply(update({ schematron: { status: 'valid', fired: 0 } }))).status, 'unknown');
+        const partial = apply({ ...update({ status: 'not-checked' }), status: 'not-checked' });
+        assert.equal(V.summary(partial).status, 'unknown');
+        assert.match(V.summary(partial).label, /unvollständig/);
+    }
+    const conflict = await validator.validateXml(xml.replace('unitCode="C62"', 'unitCode=""'), { release: 'both' });
+    const result = V.applyXmlReport({ ...V.preflight(xml), xmlSha256: conflict.sourceSha256 }, conflict);
+    assert.equal(V.summary(result).status, 'unknown');
+    V.applyReferenceComparison(result, { report: `<validation><xml><info><profile>${profile}</profile><rules><fired>1</fired></rules></info><summary status="valid"/></xml></validation>` });
+    assert.equal(V.summary(result).status, 'unknown');
+    assert.equal(result.xmlValidation.status, 'different');
+});
+
 test('BASIC is allowed; MINIMUM and BASIC-WL are excluded; unknown lookalikes stay unknown', () => {
     for (const name of ['minimum', 'basicwl', 'basic']) {
         const result = V.preflight(xml.replace(profile, `urn:factur-x.eu:1p0:${name}`));

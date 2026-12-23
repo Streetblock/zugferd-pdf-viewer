@@ -7116,7 +7116,8 @@ var XsdValidator = (() => {
 
 // src/xml-validator/profiles.mjs
 var PROFILE_ID = "urn:cen.eu:en16931:2017";
-var PROFILE_PACKS = Object.freeze([
+var RELEASES = Object.freeze(["2.5.2", "2.6.0"]);
+var facturX = [
   { key: "en16931", label: "EN16931", stem: "FACTUR-X_EN16931", ids: [PROFILE_ID] },
   { key: "basic", label: "BASIC", stem: "FACTUR-X_BASIC", ids: [
     PROFILE_ID + "#compliant#urn:factur-x.eu:1p0:basic",
@@ -7125,7 +7126,11 @@ var PROFILE_PACKS = Object.freeze([
   { key: "extended", label: "EXTENDED", stem: "FACTUR-X_EXTENDED", ids: [
     PROFILE_ID + "#conformant#urn:factur-x.eu:1p0:extended",
     PROFILE_ID + "#conformant#urn:zugferd.de:2p0:extended"
-  ] },
+  ] }
+];
+var PROFILE_PACKS = Object.freeze([
+  ...facturX.map((p) => ({ ...p, release: "2.5.2", schema: `Factur-X_1.09.2_${p.label}.xsd` })),
+  ...facturX.map((p) => ({ ...p, key: p.key + "-260", release: "2.6.0", schema: `Factur-X_1.10.0_${p.label}.xsd` })),
   {
     key: "xrechnung",
     label: "XRechnung 3.0 (CII)",
@@ -7150,7 +7155,7 @@ var PROFILE_PACKS = Object.freeze([
     }
   }
 ].map((p) => Object.freeze({ ...p, ids: Object.freeze(p.ids) })));
-var SUPPORTED_PROFILES = Object.freeze(PROFILE_PACKS.flatMap((p) => p.ids));
+var SUPPORTED_PROFILES = Object.freeze([...new Set(PROFILE_PACKS.flatMap((p) => p.ids))]);
 var ruleStages = (pack) => pack.stages || [{
   key: pack.key,
   source: pack.stem + ".xslt",
@@ -7177,7 +7182,9 @@ async function sha256(bytes) {
 async function loadRules(pack, SaxonJS, loadAsset) {
   const asset = (name) => loadAsset(pack.key + "/" + name);
   const manifest = JSON.parse(await asset("manifest.json"));
-  if (manifest.profileKey !== pack.key) throw new Error("Regelpaket passt nicht zum erkannten Profil.");
+  if (manifest.profileKey !== pack.key || manifest.release !== pack.release) {
+    throw new Error("Regelpaket passt nicht zum Profil oder zur angeforderten Version.");
+  }
   const verified = async (name) => {
     const text = await asset(name);
     if (await sha256(encoder.encode(text)) !== manifest.files[name]) throw new Error(`Regeldatei besch\xE4digt: ${name}`);
@@ -7219,6 +7226,101 @@ async function createValidator({ SaxonJS, loadAsset }) {
   const loaded = /* @__PURE__ */ new Map();
   let disposed = false;
   let busy = false;
+  async function validatePack(pack, doc, getSourceText, common) {
+    const result = {
+      ...common,
+      xsd: { status: "not-checked" },
+      schematron: { status: "not-checked", fired: 0 },
+      issues: []
+    };
+    let svrl;
+    try {
+      result.profile = pack.label;
+      if (pack.release) result.release = pack.release;
+      result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
+      let rules = loaded.get(pack.key);
+      if (!rules) {
+        rules = await loadRules(pack, SaxonJS, loadAsset);
+        loaded.set(pack.key, rules);
+      }
+      const { schema, stages, base, manifest } = rules;
+      result.ruleset = manifest.ruleset;
+      if (pack.release) {
+        result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
+        result.codeListSha256 = manifest.files["source/" + stages[0].codes];
+      }
+      result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName] : await sha256(encoder.encode(stages.map((s) => manifest.files[s.sefName]).join("\n")));
+      result.schemaSha256 = manifest.files["schemas.json"];
+      result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
+      try {
+        schema.validate(doc);
+        result.xsd.status = "valid";
+      } catch (error2) {
+        result.xsd.status = "invalid";
+        for (const detail of error2.details?.length ? error2.details : [error2]) {
+          result.issues.push({ severity: "error", stage: "xsd", rule: "XSD", location: detail.line ? `Zeile ${detail.line}` : "", message: detail.message.trim() });
+        }
+        result.status = "invalid";
+        return result;
+      }
+      const sourceText = getSourceText();
+      result.schematron.stages = [];
+      result.customLevels = pack.customLevels || {};
+      for (const stage of stages) {
+        const transformed = await SaxonJS.transform({
+          stylesheetInternal: stage.sef,
+          stylesheetBaseURI: base + stage.sefName,
+          sourceText,
+          sourceBaseURI: "urn:invoice:input",
+          documentPool: stage.documentPool,
+          destination: "serialized",
+          nonInteractive: true
+        }, "async");
+        if (stages.length === 1) result.svrl = transformed.principalResult;
+        svrl = XmlDocument.fromString(transformed.principalResult, OPTIONS);
+        if (!svrl.get("/svrl:schematron-output", NS)) throw new Error("Kein SVRL-Pr\xFCfbericht erhalten.");
+        const fired = svrl.find("//svrl:fired-rule", NS).length;
+        if (!fired) throw new Error(`Keine Schematron-Regeln ausgef\xFChrt: ${stage.key}.`);
+        const stageIssues = [];
+        for (const assertion of svrl.find("//svrl:failed-assert | //svrl:successful-report", NS)) {
+          const message = content(assertion, "svrl:text");
+          const rule = content(assertion, "@id") || message.match(/\[([^\]]+)\]/)?.[1] || "SCHEMATRON";
+          const flag = (content(assertion, "@flag") || content(assertion, "@role")).toLowerCase();
+          const severity = pack.customLevels?.[rule] || (flag === "information" ? "info" : ["warning", "info"].includes(flag) ? flag : "error");
+          stageIssues.push({
+            severity,
+            originalFlag: flag,
+            stage: "schematron",
+            layer: stage.key,
+            rule,
+            location: content(assertion, "@location"),
+            test: content(assertion, "@test"),
+            message
+          });
+        }
+        result.issues.push(...stageIssues);
+        result.schematron.fired += fired;
+        result.schematron.stages.push({
+          key: stage.key,
+          status: stageIssues.some((i) => i.severity === "error") ? "invalid" : "valid",
+          fired,
+          sha256: manifest.files[stage.sefName],
+          svrl: transformed.principalResult
+        });
+        svrl.dispose();
+        svrl = void 0;
+      }
+      result.schematron.status = result.issues.some((i) => i.severity === "error") ? "invalid" : "valid";
+      result.status = result.schematron.status;
+      return result;
+    } catch (error2) {
+      result.status = "not-checked";
+      result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
+      return result;
+    } finally {
+      svrl?.dispose();
+    }
+  }
   return {
     dispose() {
       if (busy) throw new Error("Pr\xFCfung l\xE4uft.");
@@ -7228,7 +7330,11 @@ async function createValidator({ SaxonJS, loadAsset }) {
         disposed = true;
       }
     },
-    async validateXml(input, { onSourceText } = {}) {
+    async validateXml(input, { onSourceText, release = "2.5.2" } = {}) {
+      if (release === "2.6") release = "2.6.0";
+      if (release !== "both" && !RELEASES.includes(release)) {
+        throw new Error("Unbekannter ZUGFeRD-Regelstand.");
+      }
       if (disposed) throw new Error("Validator wurde geschlossen.");
       if (busy) throw new Error("Diese Validator-Instanz pr\xFCft bereits eine Datei.");
       const source = typeof input === "string" ? encoder.encode(input) : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
@@ -7237,7 +7343,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
       const bytes = typeof input === "string" ? source : new Uint8Array(source);
       busy = true;
-      let doc, svrl;
+      let doc;
       const result = {
         status: "not-checked",
         profileId: "",
@@ -7274,86 +7380,40 @@ async function createValidator({ SaxonJS, loadAsset }) {
           result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen." });
           return result;
         }
-        result.profile = pack.label;
-        result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
-        let rules = loaded.get(pack.key);
-        if (!rules) {
-          rules = await loadRules(pack, SaxonJS, loadAsset);
-          loaded.set(pack.key, rules);
-        }
-        const { schema, stages, base, manifest } = rules;
-        result.ruleset = manifest.ruleset;
-        result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName] : await sha256(encoder.encode(stages.map((s) => manifest.files[s.sefName]).join("\n")));
-        result.schemaSha256 = manifest.files["schemas.json"];
-        result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
-        try {
-          schema.validate(doc);
-          result.xsd.status = "valid";
-        } catch (error2) {
-          result.xsd.status = "invalid";
-          for (const detail of error2.details?.length ? error2.details : [error2]) {
-            result.issues.push({ severity: "error", stage: "xsd", rule: "XSD", location: detail.line ? `Zeile ${detail.line}` : "", message: detail.message.trim() });
+        let sourceText;
+        const getSourceText = () => {
+          if (sourceText === void 0) {
+            const text = doc.toString({ encoding: "utf-8" });
+            onSourceText?.(text);
+            sourceText = text;
           }
-          result.status = "invalid";
-          return result;
-        }
-        const sourceText = doc.toString({ encoding: "utf-8" });
-        onSourceText?.(sourceText);
-        result.schematron.stages = [];
-        result.customLevels = pack.customLevels || {};
-        for (const stage of stages) {
-          const transformed = await SaxonJS.transform({
-            stylesheetInternal: stage.sef,
-            stylesheetBaseURI: base + stage.sefName,
-            sourceText,
-            sourceBaseURI: "urn:invoice:input",
-            documentPool: stage.documentPool,
-            destination: "serialized",
-            nonInteractive: true
-          }, "async");
-          if (stages.length === 1) result.svrl = transformed.principalResult;
-          svrl = XmlDocument.fromString(transformed.principalResult, OPTIONS);
-          if (!svrl.get("/svrl:schematron-output", NS)) throw new Error("Kein SVRL-Pr\xFCfbericht erhalten.");
-          const fired = svrl.find("//svrl:fired-rule", NS).length;
-          if (!fired) throw new Error(`Keine Schematron-Regeln ausgef\xFChrt: ${stage.key}.`);
-          const stageIssues = [];
-          for (const assertion of svrl.find("//svrl:failed-assert | //svrl:successful-report", NS)) {
-            const message = content(assertion, "svrl:text");
-            const rule = content(assertion, "@id") || message.match(/\[([^\]]+)\]/)?.[1] || "SCHEMATRON";
-            const flag = (content(assertion, "@flag") || content(assertion, "@role")).toLowerCase();
-            const severity = pack.customLevels?.[rule] || (flag === "information" ? "info" : ["warning", "info"].includes(flag) ? flag : "error");
-            stageIssues.push({
-              severity,
-              originalFlag: flag,
-              stage: "schematron",
-              layer: stage.key,
-              rule,
-              location: content(assertion, "@location"),
-              test: content(assertion, "@test"),
-              message
-            });
-          }
-          result.issues.push(...stageIssues);
-          result.schematron.fired += fired;
-          result.schematron.stages.push({
-            key: stage.key,
-            status: stageIssues.some((i) => i.severity === "error") ? "invalid" : "valid",
-            fired,
-            sha256: manifest.files[stage.sefName],
-            svrl: transformed.principalResult
-          });
-          svrl.dispose();
-          svrl = void 0;
-        }
-        result.schematron.status = result.issues.some((i) => i.severity === "error") ? "invalid" : "valid";
-        result.status = result.schematron.status;
-        return result;
+          return sourceText;
+        };
+        const run = (selected) => validatePack(selected, doc, getSourceText, result);
+        if (!pack.release) return await run(pack);
+        const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
+        if (release !== "both") return await run(byRelease(release));
+        const versions = {};
+        for (const version of RELEASES) versions[version] = await run(byRelease(version));
+        const reports = Object.values(versions);
+        const statuses = new Set(reports.map((r) => r.status));
+        const status = statuses.has("not-checked") ? "not-checked" : statuses.size === 1 ? reports[0].status : "different";
+        return {
+          status,
+          versions,
+          profileId: result.profileId,
+          profile: pack.label,
+          scope: reports[0].scope,
+          engine: result.engine,
+          checkedAt: result.checkedAt,
+          sourceSha256: result.sourceSha256,
+          issues: reports.flatMap((r) => r.issues.map((issue) => ({ ...issue, release: r.release })))
+        };
       } catch (error2) {
         result.status = "not-checked";
         result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
         return result;
       } finally {
-        svrl?.dispose();
         doc?.dispose();
         busy = false;
       }

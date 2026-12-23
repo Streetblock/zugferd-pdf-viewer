@@ -1,6 +1,6 @@
 import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
-import { PROFILE_PACKS, ruleStages } from './profiles.mjs';
+import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
 export { PROFILE_ID, SUPPORTED_PROFILES } from './profiles.mjs';
 export const MAX_XML_BYTES = 5 * 1024 * 1024;
 const NS = {
@@ -23,7 +23,9 @@ export async function sha256(bytes) {
 async function loadRules(pack, SaxonJS, loadAsset) {
     const asset = name => loadAsset(pack.key + '/' + name);
     const manifest = JSON.parse(await asset('manifest.json'));
-    if (manifest.profileKey !== pack.key) throw new Error('Regelpaket passt nicht zum erkannten Profil.');
+    if (manifest.profileKey !== pack.key || manifest.release !== pack.release) {
+        throw new Error('Regelpaket passt nicht zum Profil oder zur angeforderten Version.');
+    }
     const verified = async name => {
         const text = await asset(name);
         if (await sha256(encoder.encode(text)) !== manifest.files[name]) throw new Error(`Regeldatei beschädigt: ${name}`);
@@ -61,78 +63,40 @@ export async function createValidator({ SaxonJS, loadAsset }) {
     let disposed = false;
     let busy = false;
 
-    return {
-        dispose() {
-            if (busy) throw new Error('Prüfung läuft.');
-            if (!disposed) { for (const rules of loaded.values()) rules.schema.dispose(); loaded.clear(); disposed = true; }
-        },
-        async validateXml(input, { onSourceText } = {}) {
-            if (disposed) throw new Error('Validator wurde geschlossen.');
-            if (busy) throw new Error('Diese Validator-Instanz prüft bereits eine Datei.');
-            const source = typeof input === 'string' ? encoder.encode(input)
-                : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-            if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
-                throw new Error('XML muss zwischen 1 Byte und 5 MB groß sein.');
+    async function validatePack(pack, doc, getSourceText, common) {
+        // Keep a complete per-release report even when another package fails to load.
+        const result = { ...common, xsd: { status: 'not-checked' },
+            schematron: { status: 'not-checked', fired: 0 }, issues: [] };
+        let svrl;
+        try {
+            result.profile = pack.label;
+            if (pack.release) result.release = pack.release;
+            result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
+            let rules = loaded.get(pack.key);
+            if (!rules) { rules = await loadRules(pack, SaxonJS, loadAsset); loaded.set(pack.key, rules); }
+            const { schema, stages, base, manifest } = rules;
+            result.ruleset = manifest.ruleset;
+            if (pack.release) {
+                result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
+                result.codeListSha256 = manifest.files['source/' + stages[0].codes];
             }
-            // Hash and parse the same snapshot, even if the caller reuses a Buffer
-            // during the first await. Buffer.slice() would still share its memory.
-            const bytes = typeof input === 'string' ? source : new Uint8Array(source);
-            busy = true;
-            let doc, svrl;
-            const result = {
-                status: 'not-checked', profileId: '', profile: '', scope: 'ZUGFeRD/Factur-X XML',
-                engine: 'libxml2-wasm 0.7.2 + SaxonJS 2.7.0', ruleset: '', rulesetSha256: '',
-                sourceSha256: '', checkedAt: new Date().toISOString(),
-                xsd: { status: 'not-checked' }, schematron: { status: 'not-checked', fired: 0 }, issues: []
-            };
-            try {
-                result.sourceSha256 = await sha256(bytes);
-                try {
-                    doc = XmlDocument.fromBuffer(bytes, OPTIONS);
-                    if (doc.dtd) throw new Error('DTD und Entitäten sind nicht erlaubt.');
-                } catch (error) {
-                    result.status = 'invalid';
-                    result.issues.push({ severity: 'error', stage: 'parse', rule: 'XML-PARSE', message: error.message });
-                    return result;
+            result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName]
+                : await sha256(encoder.encode(stages.map(s => manifest.files[s.sefName]).join('\n')));
+            result.schemaSha256 = manifest.files['schemas.json'];
+            result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
+            try { schema.validate(doc); result.xsd.status = 'valid'; }
+            catch (error) {
+                result.xsd.status = 'invalid';
+                for (const detail of error.details?.length ? error.details : [error]) {
+                    result.issues.push({ severity: 'error', stage: 'xsd', rule: 'XSD', location: detail.line ? `Zeile ${detail.line}` : '', message: detail.message.trim() });
                 }
-                if (!doc.get('/rsm:CrossIndustryInvoice', NS)) {
-                    result.status = 'unsupported';
-                    result.issues.push({ severity: 'warning', stage: 'profile', rule: 'SYNTAX-UNSUPPORTED', message: 'Nur CII CrossIndustryInvoice:100 wird unterstützt.' });
-                    return result;
-                }
-                result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
-                const pack = PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
-                if (!pack) {
-                    result.status = result.profileId ? 'unsupported' : 'invalid';
-                    result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
-                    return result;
-                }
-                result.profile = pack.label;
-                result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
-                let rules = loaded.get(pack.key);
-                if (!rules) { rules = await loadRules(pack, SaxonJS, loadAsset); loaded.set(pack.key, rules); }
-                const { schema, stages, base, manifest } = rules;
-                result.ruleset = manifest.ruleset;
-                result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName]
-                    : await sha256(encoder.encode(stages.map(s => manifest.files[s.sefName]).join('\n')));
-                result.schemaSha256 = manifest.files['schemas.json'];
-                result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
-                try { schema.validate(doc); result.xsd.status = 'valid'; }
-                catch (error) {
-                    result.xsd.status = 'invalid';
-                    for (const detail of error.details?.length ? error.details : [error]) {
-                        result.issues.push({ severity: 'error', stage: 'xsd', rule: 'XSD', location: detail.line ? `Zeile ${detail.line}` : '', message: detail.message.trim() });
-                    }
-                    result.status = 'invalid';
-                    return result; // Prevent arithmetic/cast failures on schema-invalid data.
-                }
-                // Give the viewer the same serialization used by every Schematron
-                // stage. Keep the invoice itself out of the downloadable report.
-                const sourceText = doc.toString({ encoding: 'utf-8' });
-                onSourceText?.(sourceText);
-                result.schematron.stages = [];
-                result.customLevels = pack.customLevels || {};
-                for (const stage of stages) {
+                result.status = 'invalid';
+                return result; // Prevent arithmetic/cast failures on schema-invalid data.
+            }
+            const sourceText = getSourceText();
+            result.schematron.stages = [];
+            result.customLevels = pack.customLevels || {};
+            for (const stage of stages) {
                 const transformed = await SaxonJS.transform({
                     stylesheetInternal: stage.sef, stylesheetBaseURI: base + stage.sefName,
                     sourceText, sourceBaseURI: 'urn:invoice:input',
@@ -161,15 +125,100 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                 result.schematron.stages.push({ key: stage.key, status: stageIssues.some(i => i.severity === 'error') ? 'invalid' : 'valid',
                     fired, sha256: manifest.files[stage.sefName], svrl: transformed.principalResult });
                 svrl.dispose(); svrl = undefined;
+            }
+            result.schematron.status = result.issues.some(i => i.severity === 'error') ? 'invalid' : 'valid';
+            result.status = result.schematron.status;
+            return result;
+        } catch (error) {
+            result.status = 'not-checked';
+            result.issues.push({ severity: 'warning', stage: 'engine', rule: 'ENGINE-ERROR', message: error.message });
+            return result;
+        } finally { svrl?.dispose(); }
+    }
+
+    return {
+        dispose() {
+            if (busy) throw new Error('Prüfung läuft.');
+            if (!disposed) { for (const rules of loaded.values()) rules.schema.dispose(); loaded.clear(); disposed = true; }
+        },
+        async validateXml(input, { onSourceText, release = '2.5.2' } = {}) {
+            if (release === '2.6') release = '2.6.0';
+            if (release !== 'both' && !RELEASES.includes(release)) {
+                throw new Error('Unbekannter ZUGFeRD-Regelstand.');
+            }
+            if (disposed) throw new Error('Validator wurde geschlossen.');
+            if (busy) throw new Error('Diese Validator-Instanz prüft bereits eine Datei.');
+            const source = typeof input === 'string' ? encoder.encode(input)
+                : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
+            if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
+                throw new Error('XML muss zwischen 1 Byte und 5 MB groß sein.');
+            }
+            // Hash and parse the same snapshot, even if the caller reuses a Buffer
+            // during the first await. Buffer.slice() would still share its memory.
+            const bytes = typeof input === 'string' ? source : new Uint8Array(source);
+            busy = true;
+            let doc;
+            const result = {
+                status: 'not-checked', profileId: '', profile: '', scope: 'ZUGFeRD/Factur-X XML',
+                engine: 'libxml2-wasm 0.7.2 + SaxonJS 2.7.0', ruleset: '', rulesetSha256: '',
+                sourceSha256: '', checkedAt: new Date().toISOString(),
+                xsd: { status: 'not-checked' }, schematron: { status: 'not-checked', fired: 0 }, issues: []
+            };
+            try {
+                result.sourceSha256 = await sha256(bytes);
+                try {
+                    doc = XmlDocument.fromBuffer(bytes, OPTIONS);
+                    if (doc.dtd) throw new Error('DTD und Entitäten sind nicht erlaubt.');
+                } catch (error) {
+                    result.status = 'invalid';
+                    result.issues.push({ severity: 'error', stage: 'parse', rule: 'XML-PARSE', message: error.message });
+                    return result;
                 }
-                result.schematron.status = result.issues.some(i => i.severity === 'error') ? 'invalid' : 'valid';
-                result.status = result.schematron.status;
-                return result;
+                if (!doc.get('/rsm:CrossIndustryInvoice', NS)) {
+                    result.status = 'unsupported';
+                    result.issues.push({ severity: 'warning', stage: 'profile', rule: 'SYNTAX-UNSUPPORTED', message: 'Nur CII CrossIndustryInvoice:100 wird unterstützt.' });
+                    return result;
+                }
+                result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
+                const pack = PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
+                if (!pack) {
+                    result.status = result.profileId ? 'unsupported' : 'invalid';
+                    result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
+                    return result;
+                }
+                // Profile IDs identify a profile, never a particular Factur-X release.
+                // Parse once, then run each schema and stylesheet against the same snapshot.
+                let sourceText;
+                const getSourceText = () => {
+                    if (sourceText === undefined) {
+                        const text = doc.toString({ encoding: 'utf-8' });
+                        onSourceText?.(text);
+                        sourceText = text;
+                    }
+                    return sourceText;
+                };
+                const run = selected => validatePack(selected, doc, getSourceText, result);
+                if (!pack.release) return await run(pack); // KoSIT has its own versioning.
+                const byRelease = version => PROFILE_PACKS.find(p =>
+                    p.release === version && p.ids.includes(result.profileId));
+                if (release !== 'both') return await run(byRelease(release));
+                const versions = {};
+                for (const version of RELEASES) versions[version] = await run(byRelease(version));
+                const reports = Object.values(versions);
+                const statuses = new Set(reports.map(r => r.status));
+                const status = statuses.has('not-checked') ? 'not-checked'
+                    : statuses.size === 1 ? reports[0].status : 'different';
+                return {
+                    status, versions, profileId: result.profileId, profile: pack.label,
+                    scope: reports[0].scope, engine: result.engine, checkedAt: result.checkedAt,
+                    sourceSha256: result.sourceSha256,
+                    issues: reports.flatMap(r => r.issues.map(issue => ({ ...issue, release: r.release })))
+                };
             } catch (error) {
                 result.status = 'not-checked';
                 result.issues.push({ severity: 'warning', stage: 'engine', rule: 'ENGINE-ERROR', message: error.message });
                 return result;
-            } finally { svrl?.dispose(); doc?.dispose(); busy = false; }
+            } finally { doc?.dispose(); busy = false; }
         }
     };
 }

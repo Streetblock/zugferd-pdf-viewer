@@ -1,8 +1,9 @@
 # ZUGFeRD Viewer
 
 Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
-**XSD und Schematron für BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII)
-direkt im Browser**. Derselbe
+**ZUGFeRD 2.5.2 und 2.6.0 parallel im Browser**. Für BASIC, EN16931 und
+EXTENDED zeigt er beide XML-Ergebnisse an. XRechnung 3.0 CIUS (CII)
+folgt der eigenen KoSIT-Prüfung. Derselbe
 Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. Mustangproject bleibt eine optionale Entwicklungsreferenz.
 
@@ -34,14 +35,24 @@ Links im Fußbereich öffnen sich erst nach einem Klick.
   KoSIT-Konfiguration `2026-08-31`, CEN `1.3.16`, XRechnung-Schematron `2.6.0`.
 - Automatische Auswahl anhand exakter Profilkennungen. BASIC und EXTENDED
   unterstützen die Kennungen sowohl von Factur-X als auch von ZUGFeRD.
-- Original-XSDs und profilbezogene Schematron-Regeln einschließlich Codelisten
-  aus dem Mustang-Regelstand `ZF_250`. Keine automatische Auswahl sämtlicher
-  ZUGFeRD-Unterversionen.
+- Je Profil und Regelstand eigene FeRD-Originale für XSD, Schematron-XSLT
+  und Codelisten. Die XML-Profilkennung und `fx:Version=1.0` unterscheiden
+  die beiden Ausgaben nicht zuverlässig. Die angezeigten Versionen bezeichnen
+  deshalb die angewandten Prüfregeln.
 - Echte Schema-, Datentyp-, Pflichtfeld-, Steuer-, Summen- und Codeprüfungen.
 - Originale Regelkennungen, XPath-Fundstellen, SVRL, Regelstand, Zeit und
   SHA-256 der geprüften XML-Bytes im JSON-Bericht.
-- Status `valid`, `invalid`, `unsupported` oder `not-checked`. Nur vollständig
-  abgeschlossene XSD- und Schematron-Prüfungen können `valid` ergeben.
+- Bei zwei bestandenen XML-Prüfungen lautet das Ergebnis `valid`, bei zwei
+  Ablehnungen `invalid`. Besteht das XML nur einen Stand, zeigt der Viewer
+  beide Urteile und lässt das Gesamtergebnis mit `different` offen. Ein
+  technischer Ausfall führt zu `not-checked`. Die andere Prüfung bleibt
+  sichtbar. Für unbekannte Profile gilt weiterhin `unsupported`.
+
+Beispielsweise scheitert ein leeres `unitCode` erst am XSD von 2.6.0.
+Ein fehlender Lieferblock ist dagegen nach dem XSD von 2.5.2 ein Fehler
+und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
+zugeordnet. Der Vergleich gilt für das XML. Die Prüfung von PDF/A, Einbettung
+und Metadaten bleibt separat und deckt die Hybridregeln bisher nur teilweise ab.
 
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
@@ -122,8 +133,11 @@ import { readFile } from 'node:fs/promises';
 import { createValidator } from './src/xml-validator/node.mjs';
 const validator = await createValidator();
 try {
-    const result = await validator.validateXml(await readFile('rechnung.xml'));
+    const result = await validator.validateXml(await readFile('rechnung.xml'), { release: 'both' });
     console.log(result.status, result.issues);
+    for (const [version, report] of Object.entries(result.versions ?? {})) {
+        console.log(version, report.xsd.status, report.schematron.status);
+    }
 } finally {
     validator.dispose();
 }
@@ -137,20 +151,32 @@ Browser, auf HTTP-Loopback oder HTTPS:
   import { createValidator } from './dist/xml-validator.mjs';
   const validator = await createValidator();
   // file stammt aus einem <input type="file">.
-  // const result = await validator.validateXml(await file.arrayBuffer());
+  // const result = await validator.validateXml(await file.arrayBuffer(), { release: 'both' });
   // validator.dispose(); // nach Abschluss aller Prüfungen
 </script>
 ```
+
+Der Viewer setzt `release: 'both'`. Für einen einzelnen Regelstand akzeptiert
+die API `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
+Einzelbericht für 2.5.2 erhalten. Unbekannte Werte werden abgewiesen.
+Im Vergleich stehen die beiden vollständigen Einzelberichte unter
+`versions['2.5.2']` und `versions['2.6.0']`, im Viewer-Download unter
+`xmlValidation.versions`. Beide enthalten den SHA-256 der identischen XML-Eingabe
+sowie Prüfsummen von Quellarchiv, Schemabündel, Codeliste und kompilierten Regeln.
+Der Kern prüft die beiden Stände nacheinander auf demselben eingelesenen Dokument.
+Für XRechnung, nicht unterstützte Profile und Syntaxfehler bleibt es bei einem
+einzigen Bericht ohne `versions`.
 
 Die API akzeptiert `Uint8Array`/Node `Buffer`, `ArrayBuffer` und UTF-8-Text.
 Originalbytes sind insbesondere für UTF-16 und andere Kodierungen vorzuziehen.
 Der Prüfkern kopiert veränderliche Eingaben vor dem ersten asynchronen Schritt.
 Der optionale Callback `validateXml(input, { onSourceText })` erhält nach
-erfolgreicher XSD-Prüfung die für Schematron verwendete XML-Zeichenfolge.
+der ersten erfolgreichen XSD-Prüfung einmal die für Schematron verwendete XML-Zeichenfolge.
 Sie ist kein Bestandteil des zurückgegebenen Berichts.
 `createValidator({ assetBaseUrl })` erlaubt im Browser einen anderen Ablageort
-der Regeln; die URL bezeichnet jetzt den gemeinsamen Ordner `rules/` mit den
-Unterordnern `basic/`, `en16931/`, `extended/`, `xrechnung/`.
+der Regeln. Die URL bezeichnet den gemeinsamen Ordner `rules/` mit den
+Unterordnern `basic/`, `en16931/`, `extended/` für 2.5.2, ihren Gegenstücken
+mit der Endung `-260` für 2.6.0 und `xrechnung/` für KoSIT.
 `SUPPORTED_PROFILES` exportiert alle sechs unterstützten Kennungen. Die Pakete
 werden erst beim ersten Dokument des jeweiligen Profils geladen und je Instanz
 wiederverwendet. `dispose()` gibt alle geladenen XSD-Validatoren frei.
@@ -198,6 +224,21 @@ abweichendes Archiv führt zu einem Fehler. [Offizieller FeRD/AWV-Download](http
   Profilwiderspruch und mehrdeutige Rechnungsanhänge. Sie prüfen den
   Fehlerbefund und, soweit nach der Extraktion verfügbar, die Ergebnisse
   der anderen Schichten.
+
+Mit `npm run test:ferd:260` läuft zusätzlich das deutsche
+[FeRD-Komplettpaket 2.6.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
+Erwartet wird `../Referenzen/FeRD/ZUGFeRD_2.6.0_DE.zip` oder der
+Pfad aus `FERD_SAMPLES_260_ZIP`. Der Test ordnet alle 65 Rechnungs-PDFs
+ihren separaten XMLs zu. Für die 57 BASIC-, EN16931- und EXTENDED-PDFs
+prüft er unter anderem `/Alternative` und die XMP-Metadaten. Die vier
+XRechnung-Muster verwenden `xrechnung.xml`. Je zwei MINIMUM- und BASIC-WL-
+Muster bleiben von einem positiven XML-Urteil ausgeschlossen.
+
+`npm run test:ferd:all` prüft alle drei Archive. Bei den unterstützten
+Factur-X-Profilen werden sowohl die separaten als auch die extrahierten
+Originalbytes jeweils mit beiden Regelständen geprüft. Die synthetischen
+[Tests zu den elf Regelunterschieden](tests/xml-release.test.mjs)
+gehören zu `npm test` und benötigen keine FeRD-Archive.
 
 ```sh
 npm run test:ferd:252
@@ -683,9 +724,10 @@ Für XRechnung verwendet die IBAN-Funktion in der Compilerkopie `xs:decimal`
 statt `xs:integer`, um die Modulo-97-Rechnung jenseits der JS-Ganzzahlpräzision
 exakt auszuführen. Der Build prüft außerdem Kennung, Regelstufen und Fehlerstufen
 gegen das unveränderte KoSIT-Szenario. Siehe [XRechnung-Regelherkunft](rules/xrechnung/PROVENANCE.md).
-Compiler-Metadaten können sich beim Neubauen ändern. Mit `npm run build -- basic`
-oder `npm run build -- extended` lassen sich einzelne Pakete gezielt neu bauen.
-Für XRechnung: `npm run build -- xrechnung`.
+Compiler-Metadaten können sich beim Neubauen ändern. Mit
+`npm run build -- basic basic-260` lassen sich beide BASIC-Pakete neu bauen.
+Entsprechend heißen die Schlüssel für die anderen Profile `en16931`,
+`en16931-260`, `extended`, `extended-260` und `xrechnung`.
 
 Normale Tests brauchen kein Java. Sie umfassen positive und negative Rechnungen,
 Summen, Steuerangaben, Codes, XSD-Datentypen, Kodierungen, nicht unterstützte
@@ -778,16 +820,17 @@ KoSIT-Regeln sowie den separaten PDF/A-Referenzlauf mit veraPDF.
 
 ## Herkunft und Lizenzen
 
-Für den Ausbau zur Vollprüfung ist ZUGFeRD 2.5.2 / Factur-X 1.09.2
-vom 4. August 2026 als Zielregelstand festgelegt. Das deutsche Original
-`Factur-X-1.09.2-Zugferd-2.5.2-2026-08-04-FINAL-DE.zip` liegt mit
-Regeldatei-Prüfsummen unter `../Referenzen/FeRD/`. SHA-256 des ZIPs ist
-`c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43`.
-[Offizielle FeRD-Spezifikation und Paketbeschreibung](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+Die vollständigen deutschen FeRD-Archive bleiben außerhalb des Repositories.
+Für die XML-Prüfung liegen die verwendeten Originalartefakte mit Prüfsummen
+und Herkunftsnachweis je Profil vor.
 
-Siehe die Regelherkunft für [EN16931](rules/en16931/PROVENANCE.md),
-[BASIC](rules/basic/PROVENANCE.md), [EXTENDED](rules/extended/PROVENANCE.md),
-[XRechnung](rules/xrechnung/PROVENANCE.md) und
+| FeRD-Paket | BASIC | EN16931 | EXTENDED |
+| --- | --- | --- | --- |
+| [ZUGFeRD 2.5.2 / Factur-X 1.09.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) | [BASIC](rules/basic/PROVENANCE.md) | [EN16931](rules/en16931/PROVENANCE.md) | [EXTENDED](rules/extended/PROVENANCE.md) |
+| [ZUGFeRD 2.6.0 / Factur-X 1.10.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch) | [BASIC](rules/basic-260/PROVENANCE.md) | [EN16931](rules/en16931-260/PROVENANCE.md) | [EXTENDED](rules/extended-260/PROVENANCE.md) |
+
+Siehe auch die [Nutzungsbedingungen von FeRD](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte),
+die Regelherkunft für [XRechnung](rules/xrechnung/PROVENANCE.md) und die
 [Drittanbieter-Hinweise](vendor/NOTICE.txt). SaxonJS ist kostenlos nutzbar,
 aber **nicht Open Source**. Die Browserdatei bleibt unverändert; ihre Bedingungen
 gelten auch bei einer späteren eigenständigen Bibliotheksauslieferung.

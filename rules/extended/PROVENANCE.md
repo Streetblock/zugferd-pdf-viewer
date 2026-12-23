@@ -1,44 +1,43 @@
-# EXTENDED-Regelherkunft und Compileranpassung
+# EXTENDED für ZUGFeRD 2.5.2 und Factur-X 1.09.2
 
-Sechs unveränderte Dateien aus Mustangproject 2.26.0:
+Die Regeln stammen aus dem [deutschen FeRD-Paket](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+von FeRD und FNFE-MPE. Die Metadaten der Prüfdateien nennen den 4. August 2026
+als Veröffentlichung und den 1. September 2026 als Gültigkeitsbeginn.
 
-- Vier XSDs aus `schema/ZF_250/EXTENDED/`.
-- `xslt/ZF_250/FACTUR-X_EXTENDED.xslt`.
-- `xslt/ZF_250/FACTUR-X_EXTENDED_codedb.xml`.
+- Originalarchiv `Factur-X-1.09.2-Zugferd-2.5.2-2026-08-04-FINAL-DE.zip`
+- SHA-256 `c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43`
+- Profilverzeichnis `4. FACTUR-X_1.09.2_XSD_SCHEMATRON/4. Factur-X_1.09.2_EXTENDED/`
 
-JAR SHA-256: `42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`.
-Originaldatei-Hashes stehen in `source-lock.json`, abgeleitete Laufzeit-Hashes
-und Compileranpassungen in `manifest.json`.
+[Die sechs Originaldateien](source/) sind bytegetreu übernommen. Die vier
+XSDs stammen direkt aus dem Profilverzeichnis. Das Prüfstylesheet
+`FACTUR-X_EXTENDED.xslt` und die Codeliste `FACTUR-X_EXTENDED_codedb.xml`
+stammen aus dessen Unterverzeichnis `_XSLT_EXTENDED/`.
+[Die Quellprüfsummen](source-lock.json) beziehen sich auf die unveränderten
+Dateien. Die [Laufzeitprüfsummen](manifest.json) erfassen zusätzlich die
+abgeleiteten Dateien und die zum Übersetzen verwendeten Eingaben.
 
-Quelle: https://github.com/ZUGFeRD/mustangproject/tree/core-2.26.0/validator/src/main/resources
+## Ableitungen für die Browserprüfung
 
-Gemeinsame Lizenztexte und Urheberhinweise: [UPSTREAM-LICENSE](../en16931/UPSTREAM-LICENSE.txt),
-[UPSTREAM-NOTICE](../en16931/UPSTREAM-NOTICE.txt), [CEN EUPL 1.2](../en16931/CEN-EUPL-1.2.txt).
-Zu den unterschiedlichen Lizenzangaben siehe [EN16931-Herkunft](../en16931/PROVENANCE.md).
+Am 23. Dezember 2026 wurde aus den XSDs `schemas.json` erstellt.
+`extended.sef.json` ist die mit xslt3 2.7.0 kompilierte Version des Prüfstylesheets.
+Die [Compilerkopie](../../tools/compiler-input.mjs) erhält ein virtuelles
+`xml:base` für die lokale Auflösung der Codeliste.
 
-Die Ableitungen wurden am 11.09.2026 erstellt. Die Compilerkopie erhält ein
-virtuelles `xml:base`. Zusätzlich wendet `tools/compiler-input.mjs` folgende
-Kompatibilitätsanpassung an:
+SaxonJS 2.7 kann bei Summen nicht typisierter XML-Knoten in
+`BR-FXEXT-CO-10` und `BR-FXEXT-CO-13` den Typfehler `XPTY0004` auslösen.
+In den zwei ausführbaren `xsl:when/@test`-Ausdrücken der Compilerkopie
+werden deshalb vier Vorkommen von `xs:decimal(100)` durch `100` ersetzt.
+Die numerische Typanpassung von XPath erhält den Faktor für Multiplikation
+und Division. Rundung, Endkonvertierung, Toleranz und der im SVRL gemeldete
+Originalausdruck bleiben erhalten. Der Build prüft die Anzahl der Ersetzungen.
+[Grenzfälle](../../tests/profile-cases.mjs) prüfen für beide Regeln Beträge
+innerhalb und außerhalb der Cent-Toleranz.
 
-- Betroffene Regeln: `BR-FXEXT-CO-10` und `BR-FXEXT-CO-13`.
-- SaxonJS 2.7 bricht bei deren Originalausdrücken mit `XPTY0004` ab: Die
-  numerische Berechnung erwartet `xs:decimal`, erhält aber `xs:double` aus
-  einer Summe nicht typisierter XML-Knoten.
-- In diesen zwei ausführbaren `xsl:when/@test` werden insgesamt vier Literale
-  `xs:decimal(100)` durch `100` ersetzt. Numerische Typ-Promotion erhält den
-  Wert bei Multiplikation/Division. Rundungsoperationen, Endkonvertierungen
-  und Toleranzbedingungen bleiben erhalten.
-- Die Original-XSLT-Datei und die ursprünglichen `svrl:failed-assert/@test`
-  bleiben unverändert. Keine Regel wird übersprungen oder herabgestuft.
-- Der Build erwartet genau zwei Ausdrücke und vier Ersetzungen; ein abweichender
-  Quellstand führt zum Abbruch. Anpassung und Compiler-Eingabehash werden
-  protokolliert; der JSON-Prüfbericht nennt die Anpassung ebenfalls.
+## Nutzung
 
-Acht Mustang-Vergleichsfälle prüfen die konkreten Regelmeldungen für Abweichungen
-von -0,02, -0,01, +0,01 und +0,02 bei einer Rechnungsposition. Dadurch werden die
-zulässigen Grenzwerte beider Regeln und die unmittelbar unzulässigen Nachbarwerte
-gegen die unveränderte Java-Referenz geprüft.
-
-Die EXTENDED-Testrechnung enthält außerdem `BrandName`, ein zusätzliches Produktfeld.
-Wird sie als BASIC oder EN16931 umetikettiert, muss die jeweilige XSD-Prüfung
-fehlschlagen. Damit wird die tatsächliche Auswahl unterschiedlicher Regeln geprüft.
+Die [FeRD-Nutzungsbedingungen](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
+verweisen für die technischen Artefakte auf die [Apache-Lizenz 2.0](../en16931-260/Apache-2.0.txt).
+Die Anwendung nutzt EN 16931-1 und CEN/TS 16931-2 mit Erlaubnis der
+Rechteinhaber CEN und DIN. CEN und DIN übernehmen für die Nutzung und die
+Umsetzung in dieser Anwendung keine Haftung oder Gewähr. Im Zweifel gelten
+die offiziellen Veröffentlichungen des DIN.

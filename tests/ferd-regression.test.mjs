@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { ferdNegativeCases } from './ferd-negative-cases.mjs';
 import { loadFerdSamples } from './ferd-samples.mjs';
-import { assertValidXml, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertBothReleases, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_ZIP
     ? resolve(process.env.FERD_SAMPLES_ZIP)
@@ -28,16 +28,16 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
         const key = comparableXml(harness.decodeXml(bytes));
         unmatchedXml.set(key, (unmatchedXml.get(key) ?? 0) + 1);
         await t.test(name, async () => {
-            const report = await harness.validateXml(bytes);
-            assertValidXml(report, profile);
+            const report = await harness.validateXml(bytes, { release: 'both' });
+            assertBothReleases(report, profile);
             assert.equal(report.sourceSha256, await sha256(bytes));
         });
     }
 
     for (const { name, bytes, profile } of pdfs) {
         await t.test(name, async () => {
-            const { content, pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes);
-            assertValidXml(xmlReport, profile);
+            const { content, pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes, { release: 'both' });
+            assertBothReleases(xmlReport, profile);
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
             assert.equal(pdfReport.pdfA.profile, '3u');
@@ -82,7 +82,7 @@ test('Targeted XML, PDF/A and hybrid failures', async t => {
                 await assert.rejects(harness.extract(bytes), extractionError);
                 return;
             }
-            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes);
+            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes, { release: 'both' });
             const { xml, pdfA, embedding, metadata, xmlRule, pdfRule, hybridRule } = expected;
             assert.equal(xmlReport.status, xml);
             assert.equal(pdfReport.pdfA.status, pdfA);

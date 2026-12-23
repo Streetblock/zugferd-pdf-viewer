@@ -125,7 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
-            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
+            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
                 field.replaceChildren();
             }
             document.getElementById('download-report').disabled = true;
@@ -296,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selection !== this.selectionId) return false;
                 document.getElementById('validator-status').textContent = health.available
                     ? `XML-Prüfung im Browser. Zusätzlich ${health.engine} als Entwicklungsreferenz aktiv: Originaldateien werden zur Vergleichsprüfung an diesen lokalen Server gesendet.`
-                    : 'XSD und Schematron für BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) direkt im Browser. PDF-Einbettung, Metadaten sowie ausgewählte PDF/A-Datei- und Objektregeln werden lokal geprüft. Die PDF/A-3-Vollprüfung bleibt offen.';
+                    : 'Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.';
                 return Boolean(health.available);
             } catch {
                 if (selection !== this.selectionId) return false;
@@ -319,6 +319,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const checks = document.getElementById('validation-checks');
             checks.replaceChildren();
             const labels = { pass: 'Bestanden', fail: 'Fehler', unknown: 'Offen', info: 'Hinweis' };
+            const releases = document.getElementById('validation-releases');
+            releases.replaceChildren();
+            for (const { release, status, warnings } of result.xmlReleases || []) {
+                const badge = document.createElement('span');
+                badge.dataset.status = status;
+                badge.textContent = `XML ZUGFeRD ${release} · ${labels[status]}`
+                    + (warnings ? ` · ${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '');
+                releases.append(badge);
+            }
             for (const check of result.checks) {
                 const row = document.createElement('div');
                 row.className = 'validation-check'; row.dataset.status = check.status;
@@ -331,7 +340,8 @@ document.addEventListener("DOMContentLoaded", () => {
             issues.replaceChildren();
             for (const issue of result.issues) {
                 const line = document.createElement('p'); line.className = 'validation-issue';
-                line.textContent = `${issue.severity.toUpperCase()} ${issue.rule} ${issue.location || ''}\n${issue.message}`;
+                const version = issue.release ? `ZUGFeRD ${issue.release} · ` : '';
+                line.textContent = `${version}${issue.severity.toUpperCase()} ${issue.rule} ${issue.location || ''}\n${issue.message}`;
                 issues.append(line);
             }
             if (!result.issues.length) issues.textContent = 'Keine Detailmeldungen vorhanden. Offene Prüfungen oben beachten.';
@@ -384,7 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         });
                         const validator = await this.xmlValidatorPromise;
                         if (selection !== this.selectionId) return;
-                        return validator.validateXml(xmlData.bytes, { onSourceText: text => { sourceText = text; } });
+                        return validator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
                     });
                     // Keep the queue barrier, never the previous invoice's report.
                     this.xmlJob = job.then(() => undefined, () => undefined);

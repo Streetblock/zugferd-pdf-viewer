@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertValidXml, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertBothReleases, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -15,7 +15,7 @@ const isOldXRechnung = name => name.includes('/XRECHNUNG_Betriebskostenabrechnun
 
 function assertXmlResult(report, { name, profile }) {
     if (supportedProfiles.has(profile)) {
-        assertValidXml(report, profile);
+        assertBothReleases(report, profile);
     } else if (profile === 'XRECHNUNG' && !isOldXRechnung(name)) {
         // The pinned KoSIT configuration treats excess BT-41 values as an error.
         assert.equal(report.profile, 'XRechnung 3.0 (CII)');
@@ -37,7 +37,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
     // In a PDF the extracted attachment is the input, regardless of the adjacent XML.
     for (const sample of xmls) {
         await t.test(sample.name, async () => {
-            const report = await harness.validateXml(sample.bytes);
+            const report = await harness.validateXml(sample.bytes, { release: 'both' });
             assertXmlResult(report, sample);
             assert.equal(report.sourceSha256, await sha256(sample.bytes));
         });
@@ -45,7 +45,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
 
     for (const sample of pdfs) {
         await t.test(sample.name, async () => {
-            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes);
+            const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes, { release: 'both' });
             assertXmlResult(xmlReport, sample);
             for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']) {
                 assert.equal(pdfReport.pdfA.rules.find(rule => rule.id === id)?.status, 'pass', id);
