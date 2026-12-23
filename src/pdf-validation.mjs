@@ -1,4 +1,5 @@
 import { selectInvoice, inspectAttachments } from './hybrid-attachments.mjs';
+import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
 import { assessHybrid, invoiceContext } from './hybrid-validation.mjs';
@@ -45,11 +46,11 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     const { selected, hashes, roles } = await selectInvoice(evidence, parseXml, decodeXml);
     const { file, filename, doc } = selected;
     const report = { engine: `Streetblock PDF.js ${pdfjs.version} (${pdfjs.build})`, sourceSha256, xmlSha256: selected.xmlSha256,
-        checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
+        checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, Textdarstellung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
         parser: evidence.parser, limits: evidence.limits, checks: [], issues: [], metadata: {}, files: [],
         limitations: ['Keine vollständige PDF/A-3-Prüfung.', 'Keine vollständigen versionsabhängigen Einbettungsregeln.',
             'Parser-Reparaturen werden noch nicht vollständig erfasst.', 'Einbettungen im Seiteninhalt und XMP-Wertetypen werden nur teilweise erfasst.',
-            'Keine Prüfung der PDF-Bild/XML-Übereinstimmung.'] };
+            'Textmerkmale und Bildflächen sind Indizien. Die inhaltliche Übereinstimmung von PDF und XML bleibt manuell zu prüfen.'] };
     const add = (stage, rule, message, severity = 'error', location = '') => report.issues.push({ stage, rule, message, severity, location });
     for (const issue of evidence.issues) {
         const incomplete = ['byte-limit', 'tree-limit', 'entry-limit', 'unreadable-object', 'encrypted-stream-unavailable'].includes(issue.code);
@@ -125,8 +126,9 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     }
     const { part, conformance, namespace, DocumentFileName, ConformanceLevel } = report.metadata;
     const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add, descriptions);
+    const presentation = await inspectInvoiceText(pdfjs, source, doc, evidence.parser, fileInspection?.content);
     report.hybrid = assessHybrid(context, {
-        attachments,
+        attachments, presentation,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
         filename: consistentName ? filename : null,
         xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,

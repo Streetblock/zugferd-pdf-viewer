@@ -54,7 +54,7 @@ und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
 zugeordnet.
 
 Bei PDFs zeigt der Viewer zusätzlich je Regelstand das Ergebnis für XMP,
-Dateinamen und die Beziehung des primären XML-Anhangs zur PDF. Im JSON-Bericht
+Einbettung, Zusatzanhänge und die Textdarstellung. Im JSON-Bericht
 stehen die Einzelbefunde unter `pdfValidation.hybrid.versions`. Besteht das XML
 nur in einer Ausgabe und scheitert die Einbettung genau dort, meldet der
 Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
@@ -74,6 +74,7 @@ Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
 | `BR-HYBRID-16` · eindeutige primäre Rechnungsdatei | keine eigene Regel | Fehler | Fehler |
 | `BR-HYBRID-19` · zulässiges Format und passender MIME-Typ jeder Zusatzanlage | § 6.4 | Fehler | Fehler |
 | `BR-HYBRID-20` · ergänzende UBL- und EDIFACT-Darstellungen | § 6.4 | Fehler | Fehler |
+| `BR-HYBRID-21` · textbasierte Rechnungsdarstellung | keine eigene Regel | Fehler | Warnung |
 | `BR-HYBRID-22` · erkennbare Funktion der Begleitdateien | keine eigene Regel | Warnung | Warnung |
 
 ¹ Für die Ausnahme zu `-03` in 2.5.2 fehlt der Nachweis, dass sämtliche
@@ -97,11 +98,20 @@ müssen `factur-xubl.xml` oder `factur-xedifact.edi` heißen. Für andere
 XML- und Textanlagen gibt es diese Namensvorgabe nicht. Ein unklarer
 Verwendungszweck führt in 2.6.0 zu einer Warnung.
 
-Die drei Regelnummern gibt es erst ab 2.6.0. Der Viewer weist die älteren
+Die Regeln `-19`, `-20` und `-22` gibt es erst ab 2.6.0. Der Viewer weist die älteren
 Vorgaben zu Formaten und Dateinamen unter `§ 6.4` aus. Bei PNG ist 2.5.2
 widersprüchlich. In 2.6.0 gehören PNG-Dateien nicht zu den zulässigen
 PDF-Anhängen. Das betrifft auch zwei der 183 Musterrechnungen im
 [Archivtest](docs/zugferd-vollpruefung.md#dateiformate-und-funktion-der-zusatzanlagen).
+
+Für `BR-HYBRID-21` untersucht der Viewer die PDF-Seiten lokal. Er sucht
+Rechnungsnummer und Gesamt- oder Zahlbetrag in gezeichnetem Text.
+Reine Bildseiten mit unsichtbarer OCR-Schicht reichen nicht aus. Logos
+auf der Seite sind zulässig. Bei gemischten oder unklaren Inhalten sollte
+man prüfen, ob Angaben ausschließlich als Bild vorliegen. Fundseiten und
+[Grenzen der Textprüfung](docs/zugferd-vollpruefung.md#textbasierte-rechnungsdarstellung)
+helfen bei der Sichtkontrolle. Der technische Befund entscheidet nicht
+über den Vorsteuerabzug.
 Für Binärdaten innerhalb der Rechnungs-XML gelten eigene Regeln.
 
 Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,

@@ -1053,8 +1053,8 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
   Die Vergleichstests prüfen identische Originalbytes im Viewer und
   durch einen separaten Lauf der offiziellen FeRD-Artefakte.
 - Für `BR-HYBRID-17` und `-18` die Sichtkontrolle der PDF- und XML-Inhalte
-  unterstützen. Für `-21` klären, wie sich textbasierte Rechnungsdaten
-  von rein gerasterten Rechnungsseiten unterscheiden lassen.
+  unterstützen. Für `-21` die [technische Textprüfung](#textbasierte-rechnungsdarstellung)
+  um weitere belegbare Fälle gemischter Text- und Bildseiten ergänzen.
 - Wiederverwendete XML- oder XMP-Kennungen als solche behandeln.
   Der Bericht nennt die geprüfte Ausgabe und das Profil. Eine genaue
   Ausgabe des Eingabedokuments wird nur bei belegbarer Kennung angezeigt.
@@ -1195,12 +1195,65 @@ scheitert jeweils `-19`. In 2.5.2 nennt S. 36 PNG und DWG als Beispiele,
 die Liste auf S. 36–37 lässt beide aus. Der Viewer lässt diesen
 Widerspruch offen. Das Ergebnis gilt für die eigenständig in der PDF
 eingebetteten Dateien. Eine Kopie in BG-24 wird gesondert geprüft.
+Auch die [französische und die englische Ausgabe von Factur-X 1.10.0](https://fnfe-mpe.org/factur-x/)
+lassen PNG in § 6.4 aus (FR S. 29, EN S. 28). Ob die Auslassung beabsichtigt
+ist, lässt sich aus den Beispielen nicht ableiten.
 
 [Gegenproben für die Anhänge](../tests/hybrid-supplements.test.mjs) und
 [Tests der Tabellenformate](../tests/hybrid-spreadsheets.test.mjs)
 ergänzen die Prüfungen der drei Archive. Im JSON-Bericht stehen die
 einzelnen Dateiverweise unter `pdfValidation.hybrid.attachments.files[].formats`
 und die versionsbezogenen Ergebnisse unter `pdfValidation.hybrid.versions`.
+
+#### Textbasierte Rechnungsdarstellung
+
+ZUGFeRD 2.6.0 beschreibt in § 2.2 (S. 13, Fußnote 2) und Anhang 4.g
+(S. 112–113) die Regel `BR-HYBRID-21`. Die lesbare Rechnung muss
+textbasiert sein. Rechnungsdaten dürfen dort nicht ausschließlich als
+Rasterbilder stehen. Logos und dekorative Grafiken sind zulässig.
+Der Schweregrad ist „Fatal“. Bei eindeutigem DE/DE gilt vorübergehend
+die Warnung nach `BR-FX-DE-03`. Die manuelle Wahl der deutschen Anwendung
+allein genügt dafür nicht. Auch 2.5.2 spricht in § 2.2 (S. 20) von einem
+textbasierten PDF. Eine eigene Regel `-21` gibt es dort noch nicht.
+
+Die [lokale Prüfung](../src/hybrid-text.mjs) liest die Zeichenoperationen
+aller Seiten einschließlich Form-XObjects in einem separaten, strikten
+PDF.js-Durchlauf. Anmerkungen und Dateianhänge zählen nicht als Seitentext.
+Der Bericht speichert unter `pdfValidation.hybrid.presentation` je Seite
+Zähler und gefundene Feldkennungen. Er speichert dort keine Textauszüge.
+
+- **Positives Indiz** liegt vor, wenn jede Seite gezeichneten Text enthält,
+  die Rechnungsnummer (BT-1) und der Gesamt- oder Zahlbetrag (BT-112 oder
+  BT-115) im Dokument erkennbar sind und höchstens 5 % Bildfläche pro
+  Seite festgestellt werden. Die Felder dürfen auf verschiedenen Seiten
+  stehen. Kleine Grafiken müssen bei der Sichtkontrolle berücksichtigt werden.
+- **Verstoß** liegt im geprüften Fall vor, wenn auf jeder Seite mindestens
+  ein Rasterbild die halbe sichtbare Seite oder mehr belegt und kein
+  gezeichneter Text erkennbar ist. Eine unsichtbare OCR-Schicht wird
+  nicht als gezeichneter Text gewertet.
+- **Offen** bleiben insbesondere gemischte Seiten mit größeren Bildern,
+  leere Seiten, fehlende Texttreffer, unklare Masken, Ebenen oder
+  Schnittpfade, reparierte Querverweise und unvollständige Auswertungen.
+  Ein fehlender Treffer kann auch an der Formatierung oder Kodierung liegen.
+
+Die Feldauswahl und Flächengrenzen dienen der Erkennung im Viewer. Die
+Spezifikation nennt keine Prozentwerte. Die Prüfung berücksichtigt unter
+anderem Schriftgröße, Textmodus, Deckkraft, Transformationen, Zeichenursprünge
+und rechteckige Ausschnitte. Sie kann weder alle Überdeckungen noch die
+Lesbarkeit einzelner Zeichen oder den Inhalt einer Grafik bestimmen.
+Die Übereinstimmung von PDF und XML bleibt eine gesonderte Sichtkontrolle.
+Bei mehr als 100 Seiten, 250.000 Operatoren, einem gemeinsamen Budget von
+einer Million Glyphenoperanden und UTF-16-Codeeinheiten oder Bildern mit
+mehr als 16 Millionen Pixeln kann die Prüfung offen bleiben. Ein Fehler
+beim Lesen der Seiten verwirft keine extrahierte Rechnung und verändert
+keinen PDF/A-Befund.
+
+Die [Gegenproben](../tests/hybrid-text.test.mjs) prüfen unter anderem
+Scans, versteckten Text, kleine Grafiken, Ziffernfolgen und ausgeblendete
+Ebenen. In den drei deutschen Archiven enthalten alle 183 Rechnungs-PDFs
+auf insgesamt 544 Seiten Text. Die Rechnungsnummer ist jeweils auf der
+ersten Seite nachweisbar. Die PNG-Dateianhänge der beiden Elektron-Muster
+betreffen `-19` und sind keine Rasterbilder im Seiteninhalt.
 
 #### XMP-Erweiterungsschema und Rechnungsfelder
 
@@ -1211,7 +1264,7 @@ Für die sechs Regeln `-03` bis `-07` und `-09` gilt in beiden Ausgaben die
 Fehlerstufe „Fatal“. Bei DE/DE greift in 2.6.0 die zeitweise Ausnahme
 `BR-FX-DE-03`. In 2.5.2 verweist die Anmerkung nur auf `-03` und setzt
 den oben beschriebenen zusätzlichen Nachweis voraus. Die Ausnahme
-verändert keine ISO-Befunde. Die Regeln `-17` und `-21` sind noch offen.
+verändert keine ISO-Befunde. Die inhaltliche Prüfung von `-17` bleibt offen.
 
 **Abweichende URI-Angaben bei `BR-HYBRID-04`.** Der Viewer prüft die
 vollständige URI aus dem Fachkapitel einschließlich des abschließenden

@@ -118,7 +118,12 @@ export function assertAttachmentRules(report, { name, profile }, { fnfe252 = fal
     // The 51 older PDFs without FX metadata also use application/xml.
     const applicationXml = fnfe252 && !singleAF && !/^(E04|E14)_01_/.test(basename);
     const mime = applicationXml ? 'application/xml' : 'text/xml';
-    const { attachments, versions } = report.hybrid;
+    const { attachments, presentation, versions } = report.hybrid;
+    assert.equal(presentation.satisfied, true, basename + ' ' + JSON.stringify(presentation));
+    assert.equal(presentation.pages.length, presentation.pageCount);
+    assert.ok(presentation.pages.every(p => p.textRuns > 0 && !p.images), basename);
+    assert.ok(presentation.pages[0].matches.includes('BT-1'), basename);
+    assert.ok(presentation.pages.some(p => p.matches.some(id => ['BT-112', 'BT-115'].includes(id))), basename);
     const { primaryId, files } = attachments;
     assert.deepEqual(attachments.conflicts, []);
     assert.deepEqual(attachments.open, []);
@@ -172,6 +177,7 @@ export function assertAttachmentRules(report, { name, profile }, { fnfe252 = fal
         const current = release === '2.6.0';
         assert.deepEqual(statuses('BR-HYBRID-19'), current ? [images.length ? 'fail' : 'pass'] : [], basename);
         assert.deepEqual(statuses('BR-HYBRID-20'), current ? ['pass'] : [], basename);
+        assert.deepEqual(statuses('BR-HYBRID-21'), current ? ['pass'] : [], basename);
         assert.deepEqual(statuses('BR-HYBRID-22'), current ? ['pass'] : [], basename);
         assert.deepEqual(statuses('§ 6.4'), !current && extra.length ? [images.length ? 'unknown' : 'pass'] : [], basename);
         if (images.length && current) {

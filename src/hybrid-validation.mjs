@@ -20,6 +20,20 @@ function scalar(element) {
     return element && !element.children.length ? element.textContent : null;
 }
 
+// These values are used transiently. Never include invoice text in the evidence.
+export function invoiceTextMarkers(doc) {
+    const root = unique(doc, CII, 'CrossIndustryInvoice');
+    const header = unique(root, CII, 'ExchangedDocument');
+    const trade = unique(root, CII, 'SupplyChainTradeTransaction');
+    const settlement = unique(trade, RAM, 'ApplicableHeaderTradeSettlement');
+    const totals = unique(settlement, RAM, 'SpecifiedTradeSettlementHeaderMonetarySummation');
+    return {
+        'BT-1': scalar(unique(header, RAM, 'ID')),
+        'BT-112': scalar(unique(totals, RAM, 'GrandTotalAmount')),
+        'BT-115': scalar(unique(totals, RAM, 'DuePayableAmount')),
+    };
+}
+
 export function invoiceContext(doc, profileOf, germanApplication) {
     const root = unique(doc, CII, 'CrossIndustryInvoice');
     const context = unique(root, CII, 'ExchangedDocumentContext');
@@ -61,7 +75,7 @@ function relationshipCheck({ profile, application }, relationship) {
     return [false, 'Die Beziehung ist in keiner der beiden Anwendungstabellen vorgesehen.'];
 }
 
-export function assessHybrid(context, { attachments, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
+export function assessHybrid(context, { attachments, presentation, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
     const { profile, domesticDE } = context;
     const supported = standardProfiles.includes(profile) || dataProfiles.includes(profile);
     const expected = profile === XR ? 'xrechnung.xml' : 'factur-x.xml';
@@ -84,6 +98,7 @@ export function assessHybrid(context, { attachments, relationship, filename, xmp
         }
         checkHybridXmp(record, context, metadata);
         checkAttachments(record, modern, attachments, context.application);
+        if (modern) record('21', 'presentation', presentation.satisfied, presentation.message);
         record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).
@@ -103,5 +118,5 @@ export function assessHybrid(context, { attachments, relationship, filename, xmp
         const status = ['fail', 'unknown', 'warning', 'pass'].find(value => rules.some(r => r.status === value));
         versions[release] = { release, status, rules };
     }
-    return { ...context, relationship, filename, xmpFilename, attachments, versions };
+    return { ...context, relationship, filename, xmpFilename, attachments, presentation, versions };
 }

@@ -271,7 +271,7 @@ test('Successful basis checks never certify the PDF/A container', async () => {
     V.applyPdfReport(result, data.pdfReport);
     V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 100 }, issues: [] });
     assert.equal(V.summary(result).status, 'unknown');
-    assert.match(V.summary(result).label, /PDF-Basisprüfungen bestanden.*PDF\/A offen/);
+    assert.match(V.summary(result).label, /Textdarstellung und PDF\/A offen/);
 });
 
 test('A PDF/A-4f declaration leaves compliance open without applying PDF/A-3 rules', async () => {

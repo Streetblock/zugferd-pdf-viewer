@@ -114,7 +114,7 @@ window.InvoiceValidation = (() => {
             ...(isPdf ? [check('embedding', 'unknown', 'XML-Einbettung (Basisprüfungen)', 'Noch nicht abgeschlossen.'),
                 check('metadata', 'unknown', 'Metadaten (Basisprüfungen)', 'Noch nicht abgeschlossen.')] : []),
             check('pdf', isPdf ? 'unknown' : 'info', 'PDF/A-3-Konformität', isPdf ? 'Datei- und Strukturregeln noch nicht ausgewertet.' : 'Bei einer reinen XML-Datei nicht anwendbar.'),
-            check('authority', 'info', 'XML ist die Datenquelle', 'Alle angezeigten Rechnungswerte stammen aus dem XML. Ein inhaltlicher Abgleich mit dem PDF-Bild erfolgt nicht.'),
+            check('authority', 'info', 'XML ist die Datenquelle', 'Alle angezeigten Rechnungswerte stammen aus dem XML.'),
             check('archive', 'info', 'Original aufbewahren', 'Originaldatei bzw. ursprüngliches XML unversehrt aufbewahren. Download und SHA-256-Prüfsumme sind kein revisionssicheres Archiv; GoBD-Prozesse werden hier nicht geprüft.')
         ];
         return { profile: name, profileId: id, buyerCountry, isPdf, b2g, checks, issues: [] };
@@ -127,18 +127,35 @@ window.InvoiceValidation = (() => {
         result.pdfValidation = report;
         result.checks = result.checks.map(c => report.checks.find(p => p.id === c.id) || c);
         if (report.hybrid) {
-            const { application, applicationSource, domesticDE, sellerCountry, buyerCountry, versions, attachments } = report.hybrid;
+            const { application, applicationSource, domesticDE, sellerCountry, buyerCountry, versions, attachments, presentation } = report.hybrid;
             const countries = `Verkäufer (BT-40) ${sellerCountry || 'offen'} · Käufer (BT-55) ${buyerCountry || 'offen'}`;
             const origin = applicationSource === 'user' ? 'Deutsche Regeln manuell gewählt.'
                 : application ? `Anwendung ${application} aus beiden Ländern abgeleitet.` : 'Nationale Anwendung offen.';
             const exception = domesticDE
-                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09 und -14 vorübergehend als Warnungen ein. -11 bis -13, -16, -19 und -20 bleiben verbindlich.'
+                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09, -14, -17 und -21 vorübergehend als Warnungen ein. -11 bis -13, -16, -19 und -20 bleiben verbindlich.'
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
             const lines = Object.values(versions).map(({ release, rules }) =>
                 `${release} · ` + rules.map(r => `${r.id} ${labels[r.status]}`).join(', '));
-            const open = new Set(Object.values(versions).flatMap(v => v.rules.filter(r => r.status === 'unknown').map(r => r.message)));
-            result.checks = result.checks.filter(c => !['hybrid', 'attachments'].includes(c.id));
+            const open = new Set(Object.values(versions).flatMap(v => v.rules
+                .filter(r => r.status === 'unknown' && r.stage !== 'presentation').map(r => r.message)));
+            result.checks = result.checks.filter(c => !['hybrid', 'attachments', 'presentation'].includes(c.id));
+            const rule = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
+            if (presentation && rule) {
+                const detail = [`${rule.id} · ${labels[rule.status]}${rule.exception ? ' · ' + rule.exception : ''}`, rule.message];
+                if (presentation.pageCount) detail.push(`Untersuchte Seiten · ${presentation.pages.length} von ${presentation.pageCount}`);
+                for (const [label, fields] of [['Rechnungsnummer', ['BT-1']], ['Rechnungsbetrag oder Zahlbetrag', ['BT-112', 'BT-115']]]) {
+                    const pages = presentation.pages.filter(p => p.matches.some(id => fields.includes(id))).map(p => p.number);
+                    if (pages.length) detail.push(`${label} im PDF-Text auf S. ${pages.join(', ')}`);
+                }
+                const images = presentation.pages.filter(p => p.images).map(p => p.number);
+                if (images.length) {
+                    detail.push(`Rasterbilder auf S. ${images.join(', ')}. Logos sind zulässig. Prüfen Sie, ob Rechnungsangaben nur im Bild stehen.`);
+                }
+                detail.push('Bitte vergleichen Sie die sichtbare Rechnung mit den XML-Daten. Die Textprüfung belegt keine inhaltliche Übereinstimmung.');
+                // A finding for 2.6.0 alone must not reject both releases.
+                result.checks.push(check('presentation', 'info', 'Textbasierte Rechnungsdarstellung · ZUGFeRD 2.6.0', detail.join('\n')));
+            }
             if (attachments) {
                 const roles = { primary: 'Primäre Rechnungs-XML', supporting: 'Begleitanhang',
                     'supporting-xml': 'Begleit-XML', ubl: 'UBL-Darstellung', edifact: 'Mögliche EDIFACT-Darstellung' };
@@ -156,7 +173,7 @@ window.InvoiceValidation = (() => {
                 list.push('BR-HYBRID-16 prüft die strukturelle Zuordnung. Bitte Inhalt und Zweck der Anlagen sowie die Übereinstimmung mit dem PDF-Bild selbst kontrollieren.');
                 result.checks.push(check('attachments', 'info', `Rechnungsdatei und weitere Anhänge (${additional.length})`, list.join('\n')));
             }
-            result.checks.push(check('hybrid', 'info', 'XMP, Dateiname und Beziehung zur Rechnungs-XML',
+            result.checks.push(check('hybrid', 'info', 'Hybridregeln nach ZUGFeRD-Version',
                 [countries, origin, exception, ...lines, ...open].join('\n')));
         }
         result.issues = [...report.issues, ...(result.xmlValidation?.issues || [])];
@@ -292,17 +309,23 @@ window.InvoiceValidation = (() => {
         if (pdfA?.status === 'invalid') return { label: 'PDF/A-3-Regelverstoß', status: 'fail' };
         if (result.checks.some(c => c.status === 'fail')) return { label: 'Prüfung: Anforderungen nicht erfüllt', status: 'fail' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
-        const hybrid = Object.values(result.pdfValidation?.hybrid?.versions || {});
+        const versions = result.pdfValidation?.hybrid?.versions || {};
+        const hybrid = Object.values(versions);
         if (hybrid.length && hybrid.every(v => v.status === 'fail'
             || result.xmlReleases?.some(xml => xml.release === v.release && xml.status === 'fail'))) {
-            return { label: 'Kein Regelstand besteht XML- und Einbettungsprüfung gemeinsam', status: 'fail' };
+            return { label: 'Kein Regelstand besteht XML- und Hybridprüfung gemeinsam', status: 'fail' };
         }
-        if (hybrid.some(v => v.status === 'fail')) return { label: 'PDF-Einbettung hängt vom Regelstand ab', status: 'unknown' };
+        if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
         if (result.xmlValidation?.status === 'different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
         if (result.xmlReleases?.some(o => o.status === 'unknown')) return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
         if (pdfA?.status === 'unsupported') {
             const xmlPassed = result.checks.some(c => c.id === 'xml' && c.status === 'pass');
             return { label: `${xmlPassed ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };
+        }
+        const presentation = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
+        if (presentation && presentation.status !== 'pass' && result.checks.some(c => c.id === 'xml' && c.status === 'pass')) {
+            return { label: presentation.status === 'unknown' ? 'XML bestanden · Textdarstellung und PDF/A offen'
+                : 'XML bestanden · Warnung zur Textdarstellung · PDF/A offen', status: 'unknown' };
         }
         if (result.checks.some(c => c.status === 'unknown')) return { label: result.isPdf && result.checks.find(c => c.id === 'xml')?.status === 'pass'
             ? (result.pdfValidation && (!pdfA || pdfA.rules.every(rule => ['pass', 'not-applicable'].includes(rule.status)))

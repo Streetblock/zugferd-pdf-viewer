@@ -68,7 +68,7 @@ test('DE/DE relaxation applies to XMP name and match independently of the actual
             expectRule(report, 'BR-HYBRID-13', 'pass', 'pass');
             expectRule(report, 'BR-HYBRID-14', 'warning', 'warning');
             assert.equal(report.hybrid.versions['2.5.2'].status, 'fail');
-            assert.equal(report.hybrid.versions['2.6.0'].status, 'warning');
+            assert.equal(report.hybrid.versions['2.6.0'].status, 'unknown'); // Empty page, BR-HYBRID-21 open.
         });
     }
     const element = xmpFor().replace(filename, '').replace('/></rdf:RDF>',
@@ -173,7 +173,9 @@ test('XML and embedding cannot be combined across different successful releases'
         assert.equal(xmlReport.versions[validXml].status, 'valid');
         assert.equal(xmlReport.versions[validHybrid].status, 'invalid');
         assert.equal(pdfReport.hybrid.versions[validXml].status, 'fail');
-        assert.equal(pdfReport.hybrid.versions[validHybrid].status, 'warning');
+        const edition = pdfReport.hybrid.versions[validHybrid];
+        assert.equal(edition.status, validHybrid === '2.6.0' ? 'unknown' : 'warning');
+        assert.ok(edition.rules.some(r => r.status === 'warning'));
         assert.equal(summary.status, 'fail');
         assert.match(summary.label, /Kein Regelstand/);
     }

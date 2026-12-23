@@ -154,7 +154,7 @@ test('BR-HYBRID-20 does not treat unrelated XML, orders or quoted EDI text as in
 test('BR-HYBRID-22 warns on ambiguous roles and accepts useful names or descriptions', async () => {
     for (const name of ['file-1.txt', 'Anlage_01.txt', '123.txt']) {
         const { pdfReport } = await check(make(name, plain, 'Note'), ['pass', 'pass', 'warning']);
-        assert.equal(pdfReport.hybrid.versions['2.6.0'].status, 'warning');
+        assert.equal(pdfReport.hybrid.versions['2.6.0'].status, 'unknown'); // Empty page, BR-HYBRID-21 open.
         assert.equal(pdfReport.hybrid.versions['2.5.2'].status, 'pass');
         const { file } = await check(make(name, plain, 'Note', { extraDescription: 'Lieferschein Nr. 42' }), passed);
         assert.equal(file.description, 'Lieferschein Nr. 42');
