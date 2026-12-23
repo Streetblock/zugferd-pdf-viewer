@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { ferdNegativeCases } from './ferd-negative-cases.mjs';
 import { loadFerdSamples } from './ferd-samples.mjs';
-import { assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_ZIP
     ? resolve(process.env.FERD_SAMPLES_ZIP)
@@ -39,6 +39,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             const { content, pdfReport, xmlReport, summary } = await harness.inspectPdf(bytes, { release: 'both' });
             assertBothReleases(xmlReport, profile);
             assertXmpRules(pdfReport);
+            assertAttachmentRules(pdfReport, { name, profile });
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             assert.equal(checkStatus(pdfReport, 'embedding'), 'unknown');
             const invoice = pdfReport.files.find(file => file.embeddedFiles.some(stream => stream.sha256 === pdfReport.xmlSha256));

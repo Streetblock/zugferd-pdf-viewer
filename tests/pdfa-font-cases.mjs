@@ -90,6 +90,7 @@ function adobeCidSystemInfo(ordering = 'Identity', supplement = 0) {
 // Reuse the established invoice fixture and declare the requested XMP conformance level.
 // The page, fonts and streams are introduced by a real incremental revision.
 export function makePdfaFontFixture(xml, {
+    invoiceMime,
     font = 'standard',
     mode = 0,
     cid = 1,
@@ -176,7 +177,7 @@ export function makePdfaFontFixture(xml, {
         entries.set(9, standardFont);
     }
     const xmp = xmpFor().replace('pdfaid:conformance="B"', `pdfaid:conformance="${conformance}"`);
-    return appendPdfRevision(makePdf(xml, { xmp }), entries);
+    return appendPdfRevision(makePdf(xml, { xmp, mime: invoiceMime }), entries);
 }
 
 export function makePdfaUnicodeCases(xml) {

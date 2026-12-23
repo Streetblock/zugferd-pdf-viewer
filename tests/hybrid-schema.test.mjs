@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { extractInvoice } from '../src/pdf-validation.mjs';
-import { makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
 
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;

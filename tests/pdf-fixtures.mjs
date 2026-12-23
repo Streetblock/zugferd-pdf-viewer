@@ -20,6 +20,12 @@ const facturXExtension = `<rdf:Description rdf:about=""
   </rdf:li></rdf:Bag></pdfaExtension:schemas>
 </rdf:Description>`;
 export const xmpFor = (profile = 'EN 16931', { extension = true } = {}) => `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">${extension ? facturXExtension : ''}<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="3" pdfaid:conformance="B" xmlns:fx="${facturX}" fx:DocumentType="INVOICE" fx:DocumentFileName="factur-x.xml" fx:Version="1.0" fx:ConformanceLevel="${profile}"/></rdf:RDF></x:xmpmeta>`;
+// Hybrid tests default to the MIME type shared by both releases. Keep the
+// original application/xml byte fixtures for the pinned ISO reference corpus.
+export function makeHybridPdf(xml, options) {
+    return makePdf(xml, { mime: 'text#2fxml', ...options });
+}
+
 // Synthetic containers with real invoice XML. They are NOT full PDF/A fixtures.
 export function makePdf(xml, options = {}) {
     const fileId = '/ID [<00112233445566778899aabbccddeeff> <00112233445566778899aabbccddeeff>]';

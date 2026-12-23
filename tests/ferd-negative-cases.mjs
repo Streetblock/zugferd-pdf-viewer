@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { makePdfaFontFixture } from './pdfa-font-cases.mjs';
 import { cases as xmlCases } from './xml-cases.mjs';
 
@@ -21,7 +21,7 @@ export async function ferdNegativeCases() {
         },
         {
             name: 'PDF/A: used font without embedding',
-            bytes: makePdfaFontFixture(xml),
+            bytes: makePdfaFontFixture(xml, { invoiceMime: 'text#2fxml' }),
             expected: { xml: 'valid', embedding: 'pass', metadata: 'pass', pdfA: 'invalid', pdfRule: '6.2.11.4.1-1' },
         },
         {

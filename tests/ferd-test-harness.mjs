@@ -96,6 +96,79 @@ export function assertBothReleases(report, profile) {
 
 export const checkStatus = (report, id) => report.checks.find(check => check.id === id)?.status;
 
+// These are Filespecs in the PDFs, independent of BG-24 binaries in the XML
+// and of any separate companion files in the ZIP.
+function supportingFilenames(name, fnfe252) {
+    if (/^(XR01_01|XRECHNUNG)_Betriebskostenabrechnung_/.test(name)) return ['Betriebskostenabrechnung.pdf'];
+    if (/^(XR03_01|XRECHNUNG)_Elektron_/.test(name)) return ['Aufmass.png', 'EN16931_Elektron_Aufmass.png', 'ElektronRapport.pdf'];
+    if (/^(XR04_01|XRECHNUNG)_Reisekostenabrechnung_/.test(name)) return ['Hotelrechnung-Immo.pdf', 'Taxi-Nue-und-Berlin.pdf'];
+    if (fnfe252) return [];
+    if (name.startsWith('E04_01_')) return ['Betriebskostenabrechnung_2025.pdf'];
+    if (name.startsWith('E08_01_')) return ['Aufmass.pdf'];
+    if (/^X01_0[123]_/.test(name)) return ['Mietvertrag.pdf', 'NKD_2026.pdf', 'VIP_2026.pdf'];
+    if (/^X05_0[1236]_/.test(name)) return ['Zahlungsaufstellung.pdf'];
+    return [];
+}
+
+export function assertAttachmentRules(report, { name, profile }, { fnfe252 = false } = {}) {
+    const basename = name.split('/').at(-1);
+    const invoice = profile === 'XRECHNUNG' ? 'xrechnung.xml' : 'factur-x.xml';
+    const extra = supportingFilenames(basename, fnfe252);
+    const singleAF = fnfe252 && ['MINIMUM', 'BASIC-WL', 'XRECHNUNG'].includes(profile);
+    // The 51 older PDFs without FX metadata also use application/xml.
+    const applicationXml = fnfe252 && !singleAF && !/^(E04|E14)_01_/.test(basename);
+    const mime = applicationXml ? 'application/xml' : 'text/xml';
+    const { attachments, versions } = report.hybrid;
+    const { primaryId, files } = attachments;
+    assert.deepEqual(attachments.conflicts, []);
+    assert.deepEqual(attachments.open, []);
+    assert.deepEqual(attachments.mimeTypes, [mime]);
+    assert.deepEqual(files.map(f => f.filename).sort(), [invoice, ...extra].sort());
+    assert.equal(new Set(files.map(f => f.id)).size, files.length);
+    assert.equal(report.files.length, files.length);
+    assert.equal(report.nameTreeEntries.length, files.length);
+    assert.equal(report.associatedFiles.length, files.length * (singleAF ? 1 : 2));
+    for (const file of files) {
+        const primary = file.filename === invoice;
+        const raw = report.files.find(f => f.id === file.id);
+        assert.equal(file.id === primaryId, primary);
+        assert.equal(file.kind, primary ? 'primary' : 'supporting');
+        assert.equal(file.readable, true);
+        assert.equal(file.xmpTarget, primary && !applicationXml);
+        assert.equal(file.catalogReferences, singleAF ? 1 : 2);
+        assert.deepEqual(file.nameTreeKeys, [file.filename]);
+        assert.equal(raw.filename.value, file.filename);
+        assert.equal(raw.unicodeFilename.value, file.filename);
+        // A repeated reference to one Filespec is still a single attachment.
+        assert.ok(raw.ref);
+        assert.deepEqual(report.associatedFiles.filter(a => a.fileId === file.id).map(a => a.ref),
+            Array(file.catalogReferences).fill(raw.ref));
+        assert.deepEqual(report.nameTreeEntries.filter(n => n.fileId === file.id).map(n => [n.key.value, n.ref]),
+            [[file.filename, raw.ref]]);
+        assert.deepEqual(raw.embeddedFiles.map(e => e.key), primary && singleAF ? ['F', 'UF'] : ['F']);
+        if (primary) {
+            assert.ok(raw.embeddedFiles.every(e => e.sha256 === report.xmlSha256 && e.subtype.value === mime));
+            assert.equal(new Set(raw.embeddedFiles.map(e => e.ref)).size, 1);
+        } else {
+            assert.equal(raw.relationship.value, fnfe252 ? 'Unspecified' : 'Data');
+            assert.equal(raw.embeddedFiles[0].subtype.value, file.filename.endsWith('.png') ? 'image/png' : 'application/pdf');
+        }
+    }
+    // The two PNGs are separate Filespecs even though their payloads match.
+    const images = report.files.filter(f => f.filename.value.endsWith('.png'));
+    if (images.length) {
+        assert.equal(images.length, 2);
+        assert.notEqual(images[0].ref, images[1].ref);
+        assert.equal(images[0].embeddedFiles[0].sha256, images[1].embeddedFiles[0].sha256);
+    }
+    for (const release of ['2.5.2', '2.6.0']) {
+        const { rules } = versions[release];
+        const statuses = id => rules.filter(r => r.id === id).map(r => r.status);
+        assert.deepEqual(statuses('BR-HYBRID-12'), [release === '2.5.2' && applicationXml ? 'fail' : 'pass'], release);
+        assert.deepEqual(statuses('BR-HYBRID-16'), release === '2.6.0' ? ['pass'] : [], release);
+    }
+}
+
 // The two 2.6.0 archives have complete FX declarations. The FNFE archive
 // also exercises absent declarations and the misspelled EN 16931 code.
 export function assertXmpRules(report, { absent = false, badLevel = false, domestic = false } = {}) {

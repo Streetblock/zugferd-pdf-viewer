@@ -1,3 +1,4 @@
+import { selectInvoice, inspectAttachments } from './hybrid-attachments.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
 import { assessHybrid, invoiceContext } from './hybrid-validation.mjs';
@@ -8,76 +9,12 @@ export { loadPdfRuntime, sha256 };
 // The PDF.js fork collects evidence for the invoice and PDF/A basis checks.
 const named = (field, value) => field?.type === 'name' && field.value === value;
 const string = field => field?.type === 'string' ? field.value : '';
-const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 const PDFA = 'http://www.aiim.org/pdfa/ns/id/';
 // Factur-X 1.09.2 § 6.3.2 and the namespace previously accepted by the viewer.
 const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:1p0#';
 const ZF_HISTORICAL = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
 const XRECHNUNG_30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
-const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(name);
 const check = (id, status, title, detail) => ({ id, status, title, detail });
-function requireUniqueStream(file, distinct) {
-    if (distinct > 1) throw new Error('Widersprüchliche XML-Streams hinter den Dateiverweisen: keine eindeutige Rechnungsquelle.');
-    if (!distinct || file.embeddedFiles.some(entry => !entry.stream?.bytes)) {
-        throw new Error('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
-    }
-}
-
-async function selectInvoice(evidence, parseXml, decodeXml) {
-    const namedFiles = new Set();
-    const xmlFiles = new Set();
-    for (const { key, fileId } of evidence.nameTreeEntries ?? []) {
-        if (/\.xml$/i.test(string(key))) xmlFiles.add(fileId);
-        if (!invoiceName(string(key))) continue;
-        if (!fileId) throw new Error('Ein Rechnungsverweis im Namensbaum ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
-        namedFiles.add(fileId);
-    }
-    const hashes = new Map();
-    let selected;
-    for (const file of evidence.files) {
-        const filename = string(file.unicodeFilename) || string(file.filename);
-        const recognized = namedFiles.has(file.id) || invoiceName(filename) || invoiceName(string(file.filename));
-        const xmlName = xmlFiles.has(file.id) || [filename, string(file.filename)].some(name => /\.xml$/i.test(name));
-        // A Filespec can point to different content through F, UF or platform-specific keys.
-        // Inspect every distinct payload until we can rule out a second invoice or prove a conflict.
-        const streams = new Map();
-        for (const entry of file.embeddedFiles) {
-            const bytes = entry.stream?.bytes;
-            const xmlType = /(?:\/|\+)xml$/i.test(entry.stream?.subtype?.value ?? '');
-            if (!bytes) {
-                if (xmlName || xmlType) throw new Error('Ein XML-Dateiverweis ist nicht lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.');
-                continue;
-            }
-            if (!hashes.has(bytes)) hashes.set(bytes, await sha256(bytes));
-            const hash = hashes.get(bytes);
-            streams.set(hash, { bytes, xmlType: xmlType || streams.get(hash)?.xmlType });
-        }
-        if (recognized || (xmlName && !streams.size)) requireUniqueStream(file, streams.size);
-        for (const [xmlSha256, { bytes, xmlType }] of streams) {
-            let content, doc;
-            try {
-                content = decodeXml(bytes);
-                doc = parseXml(content);
-            } catch (error) {
-                if (recognized) throw error;
-                // Unsupported encodings must not make another potential invoice disappear.
-                // Ordinary non-XML attachments (including plain text) are still allowed.
-                if (xmlName || xmlType || /^\s*<\?xml\s/.test(new TextDecoder().decode(bytes.subarray(0, 64)))) {
-                    throw new Error('Ein weiterer XML-Anhang ist nicht sicher lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.', { cause: error });
-                }
-                continue;
-            }
-            if (!recognized) {
-                if (doc.documentElement.localName !== 'CrossIndustryInvoice' || doc.documentElement.namespaceURI !== CII) continue;
-                requireUniqueStream(file, streams.size);
-            }
-            if (selected) throw new Error('Mehrere mögliche Rechnungs-XML-Anhänge gefunden. Keine eindeutige Datenquelle; Prüfung abgebrochen.');
-            selected = { filename, bytes, content, file, doc, xmlSha256 };
-        }
-    }
-    if (!selected) throw new Error('Kein lesbarer Rechnungs-XML-Anhang gefunden. Die PDF-Einbettung konnte nicht geprüft werden.');
-    return { selected, hashes };
-}
 
 export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs, germanApplication = false } = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('PDF muss zwischen 1 Byte und 20 MB groß sein.');
@@ -98,7 +35,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         }
     } finally { await task.destroy(); }
     if (evidence.version !== 1) throw new Error('Nicht unterstützte PDF-Prüfschnittstelle.');
-    const { selected, hashes } = await selectInvoice(evidence, parseXml, decodeXml);
+    const { selected, hashes, roles } = await selectInvoice(evidence, parseXml, decodeXml);
     const { file, filename, doc } = selected;
     const report = { engine: `Streetblock PDF.js ${pdfjs.version} (${pdfjs.build})`, sourceSha256, xmlSha256: selected.xmlSha256,
         checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
@@ -112,18 +49,9 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         add('embedding', `PDF-${issue.code}`, 'PDF-Struktur konnte nicht vollständig gelesen werden: ' + issue.code, incomplete ? 'warning' : 'error', issue.path);
     }
     if (evidence.parser?.recoveryMode || evidence.parser?.xrefSectionsComplete !== true) add('embedding', 'PDF-RECOVERY', 'PDF.js musste die Querverweise reparieren oder konnte sie nicht vollständig lesen. Prüfung bleibt offen.', 'warning');
-    if (!named(file.type, 'Filespec')) add('embedding', 'PDF-FILESPEC', 'Die Dateispezifikation hat keinen korrekten Type /Filespec.');
     const consistentName = string(file.filename) && string(file.filename) === string(file.unicodeFilename);
-    if (!consistentName) add('embedding', 'PDF-FILENAME', 'F und UF müssen die gleiche, lesbare XML-Datei bezeichnen.');
-    if (!evidence.associatedFiles?.some(a => a.fileId === file.id)) add('embedding', 'PDF-AF', 'Das Rechnungs-XML ist nicht dem Dokument über den Katalog-AF zugeordnet.');
-    const names = evidence.nameTreeEntries.filter(e => e.fileId === file.id);
-    if (!names.length) add('embedding', 'PDF-NAME-TREE', 'Der Rechnungsanhang fehlt im EmbeddedFiles-Namensbaum; weitere Formatprüfung erforderlich.', 'warning');
     if (new Set(evidence.nameTreeEntries.map(e => e.key?.value)).size !== evidence.nameTreeEntries.length) add('embedding', 'PDF-DUPLICATE-NAME', 'Der Namensbaum enthält doppelte Dateischlüssel.');
     if (file.relationship?.type !== 'name' || !['Alternative', 'Source', 'Data', 'Supplement', 'Unspecified'].includes(file.relationship.value)) add('embedding', 'PDF-RELATIONSHIP', 'AFRelationship fehlt oder ist kein gültiger PDF-Beziehungstyp.');
-    for (const entry of file.embeddedFiles) {
-        if (!named(entry.stream?.type, 'EmbeddedFile')) add('embedding', 'PDF-STREAM-TYPE', `EF/${entry.key} ist kein korrekt gekennzeichneter EmbeddedFile-Stream.`);
-        if (entry.stream?.subtype?.type !== 'name' || !['text/xml', 'application/xml'].includes(entry.stream.subtype.value)) add('embedding', 'PDF-MIME', `EF/${entry.key}: XML-MIME-Type fehlt oder ist falsch.`);
-    }
     for (const item of evidence.files) {
         const streams = [];
         for (const entry of item.embeddedFiles) streams.push({ key: entry.key, ref: entry.stream?.ref,
@@ -189,7 +117,9 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
     const { part, conformance, namespace, DocumentFileName, ConformanceLevel } = report.metadata;
+    const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add);
     report.hybrid = assessHybrid(context, {
+        attachments,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
         filename: consistentName ? filename : null,
         xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,
@@ -231,7 +161,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         // A release-specific error must not invalidate both editions.
         if (editions.every(v => issues.some(i => i.severity === 'error' && (!i.release || i.release === v.release)))) return 'fail';
         if (issues.length || editions.some(v => v.rules.some(r => r.stage === stage && r.status === 'unknown'
-            && (r.id === 'BR-HYBRID-11' || namespace === FX)))) return 'unknown';
+            && (['BR-HYBRID-11', 'BR-HYBRID-12', 'BR-HYBRID-16'].includes(r.id) || namespace === FX)))) return 'unknown';
         return 'pass';
     };
     report.checks = [

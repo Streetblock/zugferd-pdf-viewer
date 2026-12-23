@@ -67,14 +67,25 @@ Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
 | `BR-HYBRID-09` · zulässige Version, bei XRechnung gemäß § 7.7 | Fehler | Fehler | Warnung |
 | `BR-HYBRID-10` · empfohlene Version für aktuelle Factur-X-Profile | Warnung | Warnung | Warnung |
 | `BR-HYBRID-11` · profilspezifische `/AFRelationship` | Warnung | Fehler | Fehler |
+| `BR-HYBRID-12` · Einbettung, Dokumentzuordnung und XML-MIME-Typ | Fehler | Fehler | Fehler |
 | `BR-HYBRID-13` · vorgeschriebener Name des XML-Anhangs | Fehler | Fehler | Fehler |
 | `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
 | `BR-HYBRID-15` · Übereinstimmung von Profilcode und Rechnungs-XML | Warnung | Warnung | Warnung |
+| `BR-HYBRID-16` · eindeutige primäre Rechnungsdatei | keine eigene Regel | Fehler | Fehler |
 
 ¹ Für die Ausnahme zu `-03` in 2.5.2 fehlt der Nachweis, dass sämtliche
 anwendbaren deutschen Geschäftsregeln bestanden sind. Der Viewer weist
 bei einem Verstoß auf diese Voraussetzung hin. Die [Quellen zur XMP-Prüfung](docs/zugferd-vollpruefung.md#xmp-erweiterungsschema-und-rechnungsfelder)
 erklären auch die abweichenden URI-Angaben in 2.5.2.
+
+Für `BR-HYBRID-12` müssen der Dokumentkatalog und der Namensbaum auf
+dieselbe eingebettete Rechnungsdatei verweisen. Für die Rechnungs-XML
+verlangt 2.5.2 `text/xml`. Seit 2.6.0 ist auch `application/xml` zulässig.
+Der Viewer zeigt die primäre CII-Rechnung und die weiteren Anhänge getrennt.
+Zwei mögliche CII-Rechnungen führen auch bei identischem Inhalt zum Abbruch.
+Wiederholte Verweise auf dasselbe Dateiobjekt zählen einmal. Die Einzelheiten
+stehen im JSON-Bericht unter `pdfValidation.hybrid.attachments` und in der
+[Dokumentation zur Zuordnung](docs/zugferd-vollpruefung.md#zuordnung-der-rechnung-und-weiterer-anhänge).
 
 Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,
 EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.
@@ -887,10 +898,10 @@ Herkunft, Fork-Commit, SHA-256-Dateihashes und Buildvariante stehen in
 Änderungshinweis liegen daneben. Ein gemeinsamer Legacy-Build wird für Browser
 und Node verwendet.
 
-Der Viewer zeigt neben den versionsabhängigen Hybridregeln drei Basisprüfungen.
+Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der Anhänge drei Basisprüfungen.
 
 - **XML-Einbettung (Basisprüfungen):** eindeutige Rechnungsquelle, F-/UF-Verweise,
-  Streamtyp, XML-MIME-Type und Dokument-AF. Exakte XML-Bytes und Original-PDF
+  Streamtyp, XML-MIME-Typ, Namensbaum und Dokument-AF. Exakte XML-Bytes und Original-PDF
   werden gehasht. Die Auswahl berücksichtigt alle vom Parser gelieferten
   EF-Verweise und die Namensbaumeinträge. Mehrere Rechnungen, widersprüchliche
   Rechnungsstreams und nicht sicher lesbare weitere XML-Kandidaten führen

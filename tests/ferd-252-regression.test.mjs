@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -38,7 +38,8 @@ function assertHybrid(report, { name, profile }) {
         assert.equal(rules.find(r => r.id === 'BR-HYBRID-11')?.status, relation, release);
         assert.equal(rules.find(r => r.id === 'BR-HYBRID-14')?.status, hasName ? 'pass' : 'unknown', release);
     }
-    assert.equal(checkStatus(report, 'embedding'), regular ? 'unknown' : 'pass');
+    // In 48 domestic samples 2.5.2 rejects the MIME type and 2.6.0 rejects /Data.
+    assert.equal(checkStatus(report, 'embedding'), !hasName && domestic ? 'fail' : regular ? 'unknown' : 'pass');
 }
 
 function assertXmlResult(report, { name, profile }) {
@@ -75,6 +76,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
         await t.test(sample.name, async () => {
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes, { release: 'both' });
             assertXmlResult(xmlReport, sample);
+            assertAttachmentRules(pdfReport, sample, { fnfe252: true });
             if (isOldXRechnung(sample.name)) {
                 assert.equal(pdfReport.metadata.Version, '2.1');
                 assertXmpRules(pdfReport);

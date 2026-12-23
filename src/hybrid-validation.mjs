@@ -1,3 +1,4 @@
+import { checkAttachments } from './hybrid-attachments.mjs';
 import { checkHybridXmp } from './hybrid-xmp.mjs';
 
 // Factur-X 1.09.2 §§6.2–6.3, Annex 3.d and 1.10.0 §§6.2–6.3, Annex 4.g.
@@ -60,7 +61,7 @@ function relationshipCheck({ profile, application }, relationship) {
     return [false, 'Die Beziehung ist in keiner der beiden Anwendungstabellen vorgesehen.'];
 }
 
-export function assessHybrid(context, { relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
+export function assessHybrid(context, { attachments, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
     const { profile, domesticDE } = context;
     const supported = standardProfiles.includes(profile) || dataProfiles.includes(profile);
     const expected = profile === XR ? 'xrechnung.xml' : 'factur-x.xml';
@@ -82,6 +83,7 @@ export function assessHybrid(context, { relationship, filename, xmpFilename, cur
             rules.push(rule);
         }
         checkHybridXmp(record, context, metadata);
+        checkAttachments(record, modern, attachments);
         record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).
@@ -101,5 +103,5 @@ export function assessHybrid(context, { relationship, filename, xmpFilename, cur
         const status = ['fail', 'unknown', 'warning', 'pass'].find(value => rules.some(r => r.status === value));
         versions[release] = { release, status, rules };
     }
-    return { ...context, relationship, filename, xmpFilename, versions };
+    return { ...context, relationship, filename, xmpFilename, attachments, versions };
 }

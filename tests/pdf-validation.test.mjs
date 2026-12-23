@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { extractInvoice, loadPdfRuntime, sha256 } from '../src/pdf-validation.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
-import { appendPdfRevision, makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { appendPdfRevision, makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
 import { makeAmbiguousPdfaIdentification, makePdfaIdentificationPrefixCases } from './pdfa-identification-cases.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
@@ -169,7 +169,7 @@ for (const [name, options, stage, expected, expectedPdf = 'unknown'] of [
     ['missing AF', { missingAF: true }, 'embedding', 'fail', 'fail'],
     ['page association does not satisfy the invoice catalog check', { missingAF: true, pageAF: true }, 'embedding', 'fail'],
     ['wrong MIME', { mime: 'text#2fplain' }, 'embedding', 'fail'],
-    ['AF only', { afOnly: true }, 'embedding', 'unknown'],
+    ['AF only', { afOnly: true }, 'embedding', 'fail'],
     ['Source in DE is a warning in 2.5.2 and fatal in 2.6.0', { relationship: 'Source' }, 'embedding', 'unknown'],
     ['repaired PDF', { recovery: true }, 'embedding', 'unknown', 'fail'],
     ['missing XMP', { missingXMP: true }, 'metadata', 'fail', 'fail'],

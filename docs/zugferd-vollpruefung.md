@@ -10,7 +10,7 @@ im Profil EN16931.
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
 | Erkennung und XML | Der Viewer prüft dieselben XML-Bytes für BASIC, EN16931 und EXTENDED gegen die FeRD-Originalregeln für 2.5.2 und 2.6.0. Er zeigt je Regelstand ein eigenes Ergebnis. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Bei unterschiedlichen Urteilen bleibt die Unterversion offen. Weitere Ausgaben benötigen eigene Regeln. |
-| Hybrid-Einbettung | Der Viewer untersucht Dateiverweise, Zuordnung im Katalog und MIME-Typ. Für das XMP-Erweiterungsschema, Rechnungsfelder, Dateinamen und `AFRelationship` zeigt er getrennte Ergebnisse für 2.5.2 und 2.6.0 an. | Die vollständige Zuordnung, Zusatzanlagen und ältere Metadatenkonventionen sind nur teilweise geprüft. |
+| Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, XML-MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er trennt die primäre CII-Rechnung von Zusatzanlagen. | Weitere Darstellungen, tatsächliche Dateiformate der Anlagen, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen sind nur teilweise geprüft. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
 
@@ -104,7 +104,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
-| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-11` sowie `-13` bis `-15` werden je nach Anwendungsfall geprüft. Dokumentzuordnung und weitere Anhänge bleiben offen. |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für `-16` gelten die unten beschriebenen Grenzen. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
 
@@ -1052,12 +1052,9 @@ von `.notdef` offen. Alle zwölf Ablehnungsentscheidungen stimmen überein.
   UStG-Pflichtangaben anhand der KoSIT-/FeRD-Zuordnung berücksichtigen.
   Die Vergleichstests prüfen identische Originalbytes im Viewer und
   durch einen separaten Lauf der offiziellen FeRD-Artefakte.
-- In `src/pdf-validation.mjs` die eindeutige Bindung des
-  Rechnungsanhangs vervollständigen. Prüfen, ob Dateiname, MIME,
-  PDF-Dateiverweise, Katalogzuordnung, Namensbaum, `AFRelationship`
-  und XMP nach gewählter Ausgabe und Profil zusammenpassen.
-- Die Abgrenzung der primären Rechnungsdatei von Zusatzanlagen nach
-  `BR-HYBRID-12` und `-16` mit isolierten Gegenproben abschließen.
+- Die Formate und MIME-Typen zusätzlicher Dateien sowie die Namen
+  ergänzender Rechnungsdarstellungen nach `BR-HYBRID-19` und `-20`
+  überprüfen. Die Erkennbarkeit der Funktion nach `-22` gesondert bewerten.
 - Wiederverwendete XML- oder XMP-Kennungen als solche behandeln.
   Der Bericht nennt die geprüfte Ausgabe und das Profil. Eine genaue
   Ausgabe des Eingabedokuments wird nur bei belegbarer Kennung angezeigt.
@@ -1098,6 +1095,50 @@ Die [Tests](../tests/hybrid-validation.test.mjs) unterscheiden vier Regeln.
   anwendbaren deutschen Geschäftsregeln besteht. Der Viewer bestätigt
   diese Voraussetzung noch nicht. Die technischen PDF/A-Befunde bleiben
   in beiden Ständen erhalten.
+
+#### Zuordnung der Rechnung und weiterer Anhänge
+
+Die [Auswahl und Prüfung](../src/hybrid-attachments.mjs) folgt § 6.2 und
+§ 6.4 in beiden Ausgaben. `BR-HYBRID-12` ist in beiden Regelständen
+verbindlich. `BR-HYBRID-16` ist in 2.6.0 neu (Anhang 4.g, S. 111).
+Keine der beiden Regeln fällt unter die deutsche Ausnahme.
+
+- Katalog-`/AF` und `/Names/EmbeddedFiles` müssen dasselbe
+  `/Filespec` der Rechnung erreichen. Ein Verweis ausschließlich auf einer
+  Seite kann PDF/A genügen, für die primäre Factur-X-Rechnung reicht er
+  nicht aus. Der Viewer folgt auch `/Kids`. Ein Namensbaumschlüssel dient
+  der Suche und kann vom Dateinamen abweichen.
+- Der Standardverweis `/EF/F` muss lesbar sein. Weitere Zuordnungen über
+  `/UF`, `/DOS`, `/Mac` oder `/Unix` dürfen keine zweite Rechnungsquelle
+  verbergen. Maßgeblich sind die tatsächlichen XML-Bytes und die Wurzel
+  `CrossIndustryInvoice` im CII-Namensraum. Dateireihenfolge, MIME-Typ
+  oder Dateiname allein belegen keine Rechnung.
+- 2.5.2, S. 30, verlangt `text/xml`. 2.6.0, S. 25 und Änderungsübersicht
+  S. 56, lässt auch `application/xml` zu. Die 51 FNFE-Muster ohne
+  Factur-X-Rechnungsfelder im XMP verwenden bereits `application/xml`.
+  Bei 48 davon verletzt zusätzlich `/Data` die deutsche Anforderung
+  aus `-11` in 2.6.0. Damit scheitert die Einbettung in beiden Ausgaben
+  aus unterschiedlichen Gründen.
+- Der technische Teil von `-16` erfasst die primäre Datei und die
+  Abgrenzung der Anhänge in Katalog und Namensbaum. Zwei CII-Dateiobjekte
+  führen auch bei identischen Bytes zum Abbruch. Zusätzliche XML-Dateien
+  wie Lieferscheine sind zulässig. Verweist `fx:DocumentFileName` tatsächlich
+  auf eine Begleitanlage, meldet der Viewer einen Zuordnungskonflikt.
+  Bei `factur-xubl.xml` vergleicht er die Rechnungsnummer einer UBL-Rechnung
+  oder Gutschrift mit der CII. Die Zuordnung von EDIFACT bleibt offen.
+- Der Viewer gleicht den Bestand mit der objektübergreifenden PDF/A-Prüfung
+  ab. Weitere dort erkannte, aber nicht auslesbare Dateiverweise, begrenzte
+  Prüfungen und reparierte Querverweise lassen die Eindeutigkeit offen.
+  Der Bericht zählt nicht untersuchte Inhaltspfade unter
+  `uninspectedContentPaths`. Die Prüfung bestätigt weder die inhaltliche
+  Gleichheit weiterer Darstellungen noch die Anzahl der Rechnungen im PDF-Bild.
+
+Die [Gegenproben](../tests/hybrid-attachments.test.mjs) ergänzen die drei
+Originalarchive. Von 183 Rechnungs-PDFs haben 175 doppelte Katalogverweise
+auf jeweils dasselbe Objekt. In 24 Rechnungen liegen 42 Begleitdateien
+(38 PDF, 4 PNG). Verschiedene Dateiobjekte mit identischem Inhalt bleiben
+getrennt. In der XML enthaltene Binärdaten aus BG-24 zählen unabhängig
+von den Dateianhängen der PDF.
 
 #### XMP-Erweiterungsschema und Rechnungsfelder
 

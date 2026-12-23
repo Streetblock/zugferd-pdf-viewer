@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
 import { assertCleared, readViewerDownload, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
-import { makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
+import { makeHybridPdf as makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
@@ -140,6 +140,9 @@ const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeFo
     exactOtherSubrFor, uncertainOtherSubrFor, exactOtherSubrRealFor, uncertainOtherSubrRealFor];
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
+    ['catalog-only.pdf', makePdf(xml, { afOnly: true }), 'fail', 'fail', 'pass'],
+    ['application-xml.pdf', makePdf(xml, { mime: 'application#2fxml' }), 'unknown', 'unknown', 'pass'],
+    ['supplement.pdf', makePdf(xml, { extraMime: 'text#2fplain' }), 'unknown', 'pass', 'pass'],
     ['incremental.pdf', makePdf(xml, { incremental: true, compressed: true }), 'unknown', 'pass', 'pass'],
     ['missing-af.pdf', makePdf(xml, { missingAF: true }), 'fail', 'fail', 'pass', '6.8-4'],
     ['wrong-xmp.pdf', makePdf(xml, { xmp: xmpFor('EXTENDED') }), 'unknown', 'pass', 'unknown'],
@@ -149,6 +152,14 @@ const cases = [
     ['xmp-name.pdf', makePdf(xml, { xmp: xmpFor().replace('factur-x.xml', 'other.xml') }), 'unknown', 'pass', 'unknown'],
     ['trailing-data.pdf', Buffer.concat([makePdf(xml), Buffer.from('trailing data')]), 'fail', 'pass', 'pass', '6.1.3-3'],
     ['bad-xref-eol.pdf', invalidXrefEol, 'fail', 'pass', 'pass', '6.1.4-2'],
+    ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
+    ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
+        'fail', 'pass', 'unknown', '6.6.2.3.1-1'],
+    ['invoice.xml', new TextEncoder().encode(xml), 'pass', null, null],
+];
+// The pinned PDF/A fixtures use application/xml. Their expected embedding
+// result below covers the 2.6.0 binding. The release comparison must stay open.
+const isoCases = [
     ['document-objects.pdf', makePdfaDocumentFixture(xml), 'unknown', 'pass', 'pass'],
     ['forbidden-action.pdf', makePdfaDocumentFixture(xml, { action: '<< /S /Launch /F (x.exe) >>' }),
         'fail', 'pass', 'pass', '6.5.1-1'],
@@ -170,9 +181,6 @@ const cases = [
     [badObjectBoundary.file, badObjectBoundary.bytes, 'fail', 'pass', 'pass', '6.1.9-1'],
     [invalidName.file, invalidName.bytes, 'fail', 'pass', 'pass', '6.1.8-1'],
     [oversizedName.file, oversizedName.bytes, 'fail', 'pass', 'pass', '6.1.13-4'],
-    ['invalid-other-attachment.pdf', makePdf(xml, { extraMime: 'unknown' }), 'fail', 'pass', 'pass', '6.8-1'],
-    ['missing-xmp-schema.pdf', makePdf(xml, { xmp: xmpFor('EN 16931', { extension: false }) }),
-        'fail', 'pass', 'unknown', '6.6.2.3.1-1'],
     ['unembedded-font.pdf', makePdfaFontFixture(xml), 'fail', 'pass', 'pass', '6.2.11.4.1-1'],
     ['missing-unicode.pdf', makePdfaFontFixture(xml, { font: 'cid', conformance: 'U', unicodeMappings: null }),
         'fail', 'pass', 'pass', '6.2.11.7.2-1'],
@@ -260,7 +268,6 @@ const cases = [
     ['jp2-open-ended.pdf', makePdfaJpxOpenEndedFixture(xml), 'unknown', 'pass', 'pass'],
     ['nonfinal-jp2-open-ended.pdf', makePdfaJpxOpenEndedFixture(xml, { mutation: 'following-tile' }),
         'fail', 'pass', 'pass', 'PDF-JPX-CODESTREAM'],
-    ['invoice.xml', new TextEncoder().encode(xml), 'pass', null, null],
 ];
 const server = createServer();
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -295,7 +302,8 @@ try {
     const foreign = new URL('cross-border.pdf', artifactDir);
     await writeFile(foreign, makePdf(xml.replace('<ram:CountryID>DE', '<ram:CountryID>AT'), { relationship: 'Data' }));
     await testHybridApplication(page, fileURLToPath(foreign), await sha256(await readFile(foreign)));
-    for (const [name, bytes, overall, embedding, metadata, pdfaFailure] of cases) {
+    for (const entry of [...cases, ...isoCases]) {
+        const [name, bytes, overall, embedding, metadata, pdfaFailure] = entry;
         const file = new URL(name, artifactDir); await writeFile(file, bytes);
         await (await page.$('#file-input')).uploadFile(fileURLToPath(file));
         const hash = await sha256(bytes);
@@ -316,6 +324,19 @@ try {
         const report = JSON.parse(await readViewerDownload(page, '#download-report'));
         const badges = await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status));
         if (name === 'good.pdf') assert.deepEqual(badges, ['pass', 'pass']);
+        if (name === 'catalog-only.pdf' || name === 'application-xml.pdf') {
+            const applicable = name === 'catalog-only.pdf' ? ['fail', 'fail'] : ['fail', 'pass'];
+            assert.deepEqual(badges, applicable);
+            assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.5\.2 .*BR-HYBRID-12/);
+        }
+        if (name === 'supplement.pdf') {
+            assert.deepEqual(badges, ['pass', 'pass']);
+            assert.match(await page.$eval('#validation-checks', el => el.textContent), /Begleitanhang · readme\.txt/);
+            const { attachments, versions } = report.pdfValidation.hybrid;
+            assert.deepEqual(attachments.files.map(f => f.kind), ['primary', 'supporting']);
+            assert.ok(!versions['2.5.2'].rules.some(r => r.id === 'BR-HYBRID-16'));
+            assert.equal(versions['2.6.0'].rules.find(r => r.id === 'BR-HYBRID-16').status, 'pass');
+        }
         if (name === 'missing-xmp-schema.pdf') {
             assert.deepEqual(badges, ['fail', 'unknown']);
             assert.deepEqual(report.issues.filter(i => i.rule === 'BR-HYBRID-03').map(i => i.severity), ['error', 'warning']);
@@ -350,7 +371,12 @@ try {
         }
         assert.equal(report.xmlSha256, await sha256(new TextEncoder().encode(xml)), name);
         if (embedding) {
-            assert.equal(report.checks.find(c => c.id === 'embedding').status, embedding, name);
+            const binding = release => report.pdfValidation.hybrid.versions[release].rules.find(r => r.id === 'BR-HYBRID-12');
+            if (isoCases.includes(entry)) {
+                assert.equal(binding('2.5.2').status, 'fail', name);
+                assert.equal(binding('2.6.0').status, embedding, name);
+            }
+            assert.equal(report.checks.find(c => c.id === 'embedding').status, isoCases.includes(entry) ? 'unknown' : embedding, name);
             assert.equal(report.checks.find(c => c.id === 'metadata').status, metadata, name);
             assert.equal(report.checks.find(c => c.id === 'pdf').status, pdfaFailure ? 'fail' : 'unknown', name);
             const failures = report.pdfValidation.pdfA.rules.filter(rule => rule.status === 'fail').map(rule => rule.id);
@@ -467,6 +493,7 @@ try {
     await (await page.$('#file-input')).uploadFile(fileURLToPath(duplicate));
     await page.waitForFunction(() => document.querySelector('#error-text').textContent.includes('Mehrere'), { timeout: 20000 });
     await assertCleared(page, 'error');
+    assert.match(await page.$eval('#error-text', el => el.textContent), /BR-HYBRID-16/);
     const standaloneCases = [
         ...pdfaCases.map(([name, bytes]) => ({ name, bytes })),
         ...makePdfaStructureCases(xml),
