@@ -2,9 +2,9 @@
 
 Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 **ZUGFeRD 2.5.2 und 2.6.0 parallel im Browser**. Für BASIC, EN16931 und
-EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung 3.0 CIUS** prüft
-er als CII sowie als eigenständige UBL-Rechnung oder UBL-Gutschrift
-mit den passenden KoSIT-Regeln. Derselbe
+EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung CIUS** prüft er
+in den Versionen **1.1, 1.2, 2.0, 2.1, 2.2, 2.3 und 3.0** als CII sowie als
+eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln. Derselbe
 Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
 Vergleichswerkzeuge in der Entwicklung.
@@ -56,12 +56,49 @@ Auswertung bestätigt keinen Vorsteuerabzug. In Node steht dafür
 
 ## Historische XML-Prüfung
 
-### Vergleich im Browser
+### Historische XRechnung im Browser und in Node
+
+Für ältere XRechnungen startet die Prüfung automatisch anhand der
+Spezifikationskennung BT-24. Sie benötigt keine Einrichtung und keinen
+ZUGFeRD-Versionsschalter. Die mitgelieferten [KoSIT-Regeln](rules/xrechnung-historical/PROVENANCE.md)
+werden je nach Syntax und Version geladen. Sie umfassen das XML-Schema
+sowie die damaligen europäischen und deutschen Geschäftsregeln mit den
+Fehlerstufen des jeweiligen KoSIT-Szenarios.
+
+| BT-24 | Verwendete XRechnung-Ausgabe | KoSIT-Konfiguration |
+| --- | --- | --- |
+| 1.1 | 1.1 | 31.08.2018 |
+| 1.2 | 1.2.2 | 30.12.2019 |
+| 2.0 | 2.0.1 | 31.12.2020 |
+| 2.1 | 2.1.1 | 15.11.2021 |
+| 2.2 | 2.2.0 | 15.11.2022 |
+| 2.3 | 2.3.1 | 12.05.2023 |
+
+BT-24 unterscheidet keine Korrekturausgaben einer Reihe. Der Viewer
+verwendet pro Kennung den letzten veröffentlichten KoSIT-Stand. Das
+Rechnungsdatum löst keinen Versionswechsel aus. Für 1.1 gelten drei
+[dokumentierte Schreibweisen](rules/xrechnung-historical/PROVENANCE.md#routing).
+Eine allgemeine EN-16931-Kennung genügt dafür nicht.
+
+Besteht die Rechnung alle historischen XML-Prüfungen, enthält der
+Einzelbericht `status: "valid"`. Die Gesamtbewertung bleibt mit dem Hinweis
+**Historische XML-Prüfung bestanden** offen. Daraus folgt keine Freigabe
+für eine heutige Einreichung. XML-Fehler und unabhängige PDF-Verstöße
+bleiben Fehler. Fehlen Regeln oder stimmen Prüfsummen nicht, bleibt die
+Prüfung offen. Der nächste Aufruf versucht das Laden erneut.
+
+In Node genügt `validator.validateXml(bytes)`. Der Bericht nennt
+`historical: true`, `xrechnungVersion`, `xrechnungRelease`,
+`configurationDate` und die Prüfsummen der verwendeten Quellen.
+Ein expliziter historischer Parameter wie `{ release: '2.3' }` wählt
+ausschließlich ZUGFeRD 2.3 aus.
+
+### Ältere ZUGFeRD-Regeln im Browser vergleichen
 
 Für den Vergleich gibt es zwei Wege. Beide funktionieren ohne Prüfserver
 für einzelne XML-Dateien und für das aus PDFs extrahierte Rechnungs-XML.
 
-- **Dateien lokal auswählen.** Unter **Historische XML-Regeln einrichten**
+- **Dateien lokal auswählen.** Unter **Historische ZUGFeRD-Regeln einrichten**
   alle vorbereiteten JSON-Dateien der gewünschten Ausgaben aus
   `rules/historical/` gemeinsam auswählen. Das funktioniert auch auf einer
   Seite ohne historische Regeldaten. Die Auswahl ersetzt für diesen Tab
@@ -153,7 +190,7 @@ ausgelieferten XSLT-Fassung mit seiner eigenen Codeliste. Für 2.5 und
 Codelisten. Nur die EXTENDED-Quelle enthält die Korrektur zur Behandlung
 von Unterpositionen. Die beigefügten XSLT-Dateien sind in beiden Paketen
 identisch. Ein technisch bestandenes MINIMUM- oder BASIC-WL-Profil genügt nicht für die deutsche B2B-E-Rechnung.
-Historische XRechnungen benötigen eigene KoSIT-Regeln.
+Die separate XRechnung-Prüfung verwendet die zur Kennung passenden KoSIT-Regeln.
 
 In Node wählt `validator.validateXml(bytes, { release: '2.5.1' })` die
 Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'`, `'2.2'`, `'2.3'`, `'2.3.2'`, `'2.3.3'`, `'2.4'` und `'2.5'`.
@@ -230,6 +267,8 @@ oder die Sicherheit der Datei aus. Die Prüfregeln gelten für jeden Verweis.
   und `CreditNote`) mit eigenem Einstiegsschema und beiden vollständigen
   Schematron-Stufen (CEN EN16931 und KoSIT XRechnung). Gepinnt auf XRechnung 3.0.2,
   KoSIT-Konfiguration `2026-08-31`, CEN `1.3.16`, XRechnung-Schematron `2.6.0`.
+- Die [sechs älteren CIUS-Reihen](#historische-xrechnung-im-browser-und-in-node)
+  verwenden für dieselben drei XML-Formen jeweils ihre eigenen KoSIT-Szenarien.
 - Automatische Auswahl anhand exakter Profilkennungen. BASIC und EXTENDED
   unterstützen die Kennungen sowohl von Factur-X als auch von ZUGFeRD.
 - Je Profil und Regelstand eigene FeRD-Originale für XSD, Schematron-XSLT
@@ -363,7 +402,7 @@ häufig mehrere ZUGFeRD-Ausgaben. Ein Ergebnis für 2.5.2 und 2.6.0 entscheidet
 deshalb nicht über ältere Regelstände oder den Vorsteuerabzug.
 [Umfang und Ausbau der XML-Prüfung](docs/zugferd-vollpruefung.md#6-den-prüfumfang-ausbauen)
 
-Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
+Die Prüfung nach XRechnung 3.0 startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
 Bei UBL ist die `CustomizationID` (BT-24) maßgeblich. Die `ProfileID`
 bezeichnet den Geschäftsprozess. Rechnung und Gutschrift teilen die
@@ -373,7 +412,7 @@ Einstiegsschema. Der Browser lädt die [UBL-Regeln](rules/xrechnung-ubl/PROVENAN
 erst bei Bedarf. Das Paket ist im Repository enthalten und lässt sich mit
 `npm run build:ubl` separat aus dem offiziellen KoSIT-Bundle erzeugen.
 
-Ältere XRechnung-Versionen, andere UBL-Profile, XRechnung Extension und CVD
+XRechnung 1.0, andere UBL-Profile, XRechnung Extension und CVD
 haben noch keine eigene XML-Prüfung. Die ZUGFeRD-Hauptrechnung bleibt CII.
 Bei der PDF-Einbettung kann der Viewer auch
 ältere XRechnung-Kennungen erkennen und etwa `xrechnung.xml` verlangen.
@@ -540,19 +579,22 @@ Sie ist kein Bestandteil des zurückgegebenen Berichts.
 `createValidator({ assetBaseUrl })` erlaubt im Browser einen anderen Ablageort
 der Regeln. Die URL bezeichnet den gemeinsamen Ordner `rules/` mit den
 Unterordnern `basic/`, `en16931/`, `extended/` für 2.5.2, ihren Gegenstücken
-mit der Endung `-260` für 2.6.0 und `xrechnung/` für KoSIT.
-`SUPPORTED_PROFILES` exportiert alle sechs unterstützten Kennungen. Die Pakete
-werden erst beim ersten Dokument des jeweiligen Profils geladen und je Instanz
-wiederverwendet. `dispose()` gibt alle geladenen XSD-Validatoren frei.
+mit der Endung `-260` für 2.6.0 sowie `xrechnung/`, `xrechnung-ubl/`
+und `xrechnung-historical/` für KoSIT. Statische Server müssen auch die
+komprimierten Dateien mit der Endung `.sef.gz` bereitstellen.
+`SUPPORTED_PROFILES` exportiert die automatisch erkannten Kennungen.
+Der Viewer lädt Pakete bei Bedarf. Bei historischen XRechnungen hält er
+je Instanz nur die zuletzt geprüfte Versionsreihe im Speicher. `dispose()` gibt alle geladenen XSD-Validatoren frei.
 SaxonJS muss vorher geladen sein. Parameter- und Parallelitätsfehler werfen
 Exceptions. Fehler beim Laden eines Regelpakets und bei seiner Ausführung
 ergeben `not-checked` mit Detailmeldung. Ein fehlgeschlagener Ladevorgang wird
 beim nächsten Prüfversuch wiederholt.
 
 `schematron.stages` enthält pro Stufe Status, Anzahl ausgeführter Regeln,
-SEF-SHA-256 und den unveränderten SVRL-Bericht. Bei XRechnung müssen `cen` und
-`xrechnung` erfolgreich abgeschlossen sein; es gibt keinen Rückfall auf eine
-einzige Stufe. Das bisherige `svrl`-Feld bleibt für einstufige Profile erhalten.
+SEF-SHA-256 und den SVRL-Bericht der ausgeführten Stufe. Fehlen in älteren
+XRechnung-Prüfregeln Nachweise über ausgeführte Regeln, ergänzt der Build
+in der Compilerkopie `fired-rule`-Markierungen. Für eine bestandene XRechnung müssen `cen` und
+`xrechnung` erfolgreich abgeschlossen sein. Das bisherige `svrl`-Feld bleibt für einstufige Profile erhalten.
 Bei mehreren Stufen ist `rulesetSha256` der SHA-256 der in Ausführungsreihenfolge
 mit LF verbundenen SEF-Prüfsummen; die einzelnen Prüfsummen stehen in den Stufen.
 
@@ -619,9 +661,10 @@ da sich einige Paare im Archiv unterscheiden. Die 53 Beispiele pro Dateityp
 für BASIC, EN16931 und EXTENDED müssen die XML-Prüfung bestehen. Bei 51 dieser
 PDFs fehlen die Factur-X-Rechnungsfelder im XMP. In den übrigen zwei steht
 `EN16931` statt des vorgeschriebenen Werts `EN 16931`. Der Test erwartet
-die entsprechenden Metadatenbefunde. Die MINIMUM- und BASIC-WL-Beispiele
-sowie XRechnung 2.1 sind außerhalb der
-XML-Regelpakete des Viewers. Die drei XRechnung-3.0-Beispiele pro Dateityp
+die entsprechenden Metadatenbefunde. MINIMUM und BASIC-WL bleiben außerhalb
+der beiden aktuellen XML-Regelpakete. Die Betriebskostenabrechnung mit
+XRechnung 2.1 besteht einzeln und als PDF-Anhang die historische Prüfung
+nach 2.1.1. Die drei XRechnung-3.0-Beispiele pro Dateityp
 müssen nach der festgelegten KoSIT-Konfiguration vom 31.08.2026
 `CII-SR-465` als Fehler melden.
 
@@ -1216,6 +1259,34 @@ Weitere Tests prüfen unter anderem IBANs mit Leerzeichen, Buchstaben und
 langen Kontonummern, fehlende oder beschädigte Regelstufen, unvollständige
 Berichte und das erneute Laden der Regeln nach einem Fehler.
 
+### Historischer KoSIT-Abgleich
+
+`npm run test:kosit:historical` verwendet dieselbe lokale Java-Laufzeit und
+die sechs [geprüften Originalkonfigurationen](src/xml-validator/xrechnung-archives.mjs).
+Die Konfigurations-ZIPs gehören unter `../Referenzen/KoSIT/` oder in
+`KOSIT_HISTORICAL_DIR`. Die [Testsuiten und das 1.1-Quellarchiv](tests/kosit-historical-samples.mjs)
+liegen im selben Standardordner oder in `KOSIT_HISTORICAL_SAMPLES_DIR`.
+Die [zusätzlichen FeRD-Fälle](tests/kosit-ferd-samples.mjs) verwenden
+`../Referenzen/FeRD/`, `FERD_HISTORICAL_DIR` und `FERD_SAMPLES_252_ZIP`.
+Fehlende optionale Standardarchive werden als übersprungen gemeldet.
+Fehlende explizite Pfade, eine falsche Prüfsumme oder ein fehlendes
+KoSIT-Regelpaket lassen den Test scheitern.
+
+Der vollständige Vergleich enthält 270 KoSIT-Geschäftsbeispiele, 132
+eigene Fälle und 23 FeRD-Dateien mit historischen XRechnungen. Im
+Referenzlauf nahmen beide Validatoren 370 Rechnungen an und lehnten 55 ab.
+Im 1.1-Quellarchiv tragen sieben Beispiele nur die allgemeine EN-Kennung.
+Sie dienen separat als Gegenproben für die Profilerkennung.
+Eindeutige 1.1-Kennungen und UBL-Gutschriften prüfen wir mit eigenen
+Dateien gegen den Java-Validator. Bei den Konfigurationen 1.1 und 1.2
+kann der Prozess auch Warnungen als Ablehnungen zählen. Der Test gleicht
+die Entscheidung im XML-Bericht und den Exitcode getrennt ab.
+
+Für den Neubau aus den unveränderten Originalkonfigurationen gibt es
+`npm run build:xrechnung:historical`. Nach einer Änderung der Prüfsummen
+mit `npm run build` auch das Browsermodul erneuern.
+[Quellen, Prüfsummen und Anpassungen](rules/xrechnung-historical/PROVENANCE.md)
+
 ## ELSTER als Referenz für die Rechnungsanzeige
 
 Der E-Rechnungsviewer der Finanzverwaltung bietet eine unverbindliche
@@ -1239,8 +1310,9 @@ und Herkunftsnachweis je Profil vor.
 | [ZUGFeRD 2.6.0 / Factur-X 1.10.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch) | [BASIC](rules/basic-260/PROVENANCE.md) | [EN16931](rules/en16931-260/PROVENANCE.md) | [EXTENDED](rules/extended-260/PROVENANCE.md) |
 
 Siehe auch die [Nutzungsbedingungen von FeRD](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte),
-die Regelherkunft für [XRechnung CII](rules/xrechnung/PROVENANCE.md) und
-[XRechnung UBL](rules/xrechnung-ubl/PROVENANCE.md) sowie die
+die Regelherkunft für [XRechnung CII](rules/xrechnung/PROVENANCE.md),
+[XRechnung UBL](rules/xrechnung-ubl/PROVENANCE.md) und
+[historische XRechnungen](rules/xrechnung-historical/PROVENANCE.md) sowie die
 [Drittanbieter-Hinweise](vendor/NOTICE.txt). SaxonJS ist kostenlos nutzbar,
 aber **nicht Open Source**. Die Browserdatei bleibt unverändert; ihre Bedingungen
 gelten auch bei einer späteren eigenständigen Bibliotheksauslieferung.

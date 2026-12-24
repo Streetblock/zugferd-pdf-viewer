@@ -1,0 +1,100 @@
+{
+  "version": "1.1",
+  "ruleset": "XRechnung 1.1 CIUS · KoSIT 2018-08-31",
+  "source": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/release-2018-08-31/validator-configuration-xrechnung_1.1_2018-08-31.zip",
+  "sourceArchiveSha256": "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08",
+  "scenariosSha256": "2f08a5b005a8511f1e6dc494239999e82d36c2540e61c04f384d99bc6d59fbe5",
+  "compiler": "xslt3 2.7.0",
+  "scenarios": {
+    "cii": {
+      "name": "EN16931 CIUS XRechnung (CII)",
+      "schema": "CrossIndustryInvoice_100pD16B.xsd",
+      "schemaHash": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7",
+      "customLevels": {},
+      "stages": [
+        "cen-cii.sef.gz",
+        "xr-cii.sef.gz"
+      ]
+    },
+    "ubl-invoice": {
+      "name": "EN16931 CIUS XRechnung (UBL Invoice)",
+      "schema": "maindoc/UBL-Invoice-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl-invoice.sef.gz"
+      ]
+    },
+    "ubl-creditnote": {
+      "name": "EN16931 CIUS XRechnung (UBL CreditNote)",
+      "schema": "maindoc/UBL-CreditNote-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {},
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl-creditnote.sef.gz"
+      ]
+    }
+  },
+  "stages": {
+    "cen-cii.sef.gz": {
+      "source": "resources/cii/16b/xsl/EN16931-CII-validation.xsl",
+      "sourceSha256": "50212ce48ad6274774558fff64a3b137d2908f184bae33e90ec9ed46e0a4906f",
+      "compilerInputSha256": "6cfa91c2f4a7327cc0d999e66fb5cfe90762095e703969f4f125627d70b46590",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 104 assertion templates in the compiler input."
+      ],
+      "sha256": "927e6ae96d64d726281ee901b3d49c96e2dcab3898318605cd36d7f8ad6fdf0d",
+      "gzipSha256": "340ecb9afa1069b3f9025eeea208f44509d65f8286ce6886a94b477d718f61c1"
+    },
+    "xr-cii.sef.gz": {
+      "source": "resources/xrechnung/1.1/xsl/XRechnung-CII-validation.xsl",
+      "sourceSha256": "8d55de8a528a604202c59ad7c7013dcafc4c27e3b92ae88b1455830d593bcbf0",
+      "compilerInputSha256": "6d1193034c93af812e4f835348eb0c55a711adbb47b3e87038d2857c2c1f14cf",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 7 assertion templates in the compiler input."
+      ],
+      "sha256": "d58a223adde918a66ef78dd874858c54a629c1a1533e05897e90e27ffd70afc9",
+      "gzipSha256": "0bc6d131cc8981fe0abc54edc7a902b895e753d3d3379c50b2aecbc0fe37443d"
+    },
+    "cen-ubl.sef.gz": {
+      "source": "resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl",
+      "sourceSha256": "7dcebb982a54b52ee8ca98e87b38f1559fc0587aa4566ee4a2829d19b3d3916c",
+      "compilerInputSha256": "ebe452771c5ce8aad5c484a1ecb3b547ef55a1110d1a7ae88c1e6cc9e01c4e64",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 99 assertion templates in the compiler input."
+      ],
+      "sha256": "8cefd585d4716b0df8a2400a15cf152c953edc691ff8ba72fd56969b6678771f",
+      "gzipSha256": "29c883809b1c1407af4b3dc1ba74fc0eb7aba654242b07fe53ab706201fd295e"
+    },
+    "xr-ubl-invoice.sef.gz": {
+      "source": "resources/xrechnung/1.1/xsl/XRechnung-UBL-validation-Invoice.xsl",
+      "sourceSha256": "bb54fdb40349cbbb0097b87b682441b43c1c18566b56f28293d5a92c8ce2fd65",
+      "compilerInputSha256": "55acc639f724b4d57f45d5f06d5e6785efd0e941afd37daa8d9d758f704a6588",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 7 assertion templates in the compiler input."
+      ],
+      "sha256": "b66c34d9346ee39a2265d0a6be97879d3be64d85ac9ed2d8bf9459e49dfcb23d",
+      "gzipSha256": "40a0e748c1e5e1680a53fbd34dec2942943c4526dc822ad7b77634eabf5c9f22"
+    },
+    "xr-ubl-creditnote.sef.gz": {
+      "source": "resources/xrechnung/1.1/xsl/XRechnung-UBL-validation-CreditNote.xsl",
+      "sourceSha256": "c44e06b61d3e5f46dc844a0590de72010c95130c1772073bc46e171aeeff2210",
+      "compilerInputSha256": "ad0ca251710ddf4a1d95ebde48d8d97ab7be0d7f27a5ee1d00644626c0a68859",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 7 assertion templates in the compiler input."
+      ],
+      "sha256": "573615ebeef4ec61f25b4c02963944d350fdfac53663bc9647226d56b93c67d9",
+      "gzipSha256": "3fbf58776b5422b09a5c1b634b87160eaaa377d6d47c2d0439ed879d30af8234"
+    }
+  }
+}

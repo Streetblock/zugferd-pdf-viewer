@@ -1,0 +1,95 @@
+{
+  "version": "2.3",
+  "ruleset": "XRechnung 2.3.1 CIUS · KoSIT 2023-05-12",
+  "source": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/release-2023-05-12/validator-configuration-xrechnung_2.3.1_2023-05-12.zip",
+  "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a",
+  "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981",
+  "compiler": "xslt3 2.7.0",
+  "scenarios": {
+    "cii": {
+      "name": "EN16931 XRechnung (CII)",
+      "schema": "CrossIndustryInvoice_100pD16B.xsd",
+      "schemaHash": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-cii.sef.gz",
+        "xr-cii.sef.gz"
+      ]
+    },
+    "ubl-invoice": {
+      "name": "EN16931 XRechnung (UBL Invoice)",
+      "schema": "maindoc/UBL-Invoice-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl.sef.gz"
+      ]
+    },
+    "ubl-creditnote": {
+      "name": "EN16931 XRechnung (UBL CreditNote)",
+      "schema": "maindoc/UBL-CreditNote-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl.sef.gz"
+      ]
+    }
+  },
+  "stages": {
+    "cen-cii.sef.gz": {
+      "source": "resources/cii/16b/xsl/EN16931-CII-validation.xsl",
+      "sourceSha256": "f569307f11005963332f2f7283ae79841078c4714310a754147f96f43dbc8d2f",
+      "compilerInputSha256": "ee774b69e250d802f12744e70e53efb2f9929f56c820e9ffb398f38a44471f27",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 109 assertion templates in the compiler input."
+      ],
+      "sha256": "807f2b8e14363e1964a35dd0b7c2a2215d086eb1aa2e68eb072cee760fe48975",
+      "gzipSha256": "cabbdf03d5e17ec545ee65443f17700e900f79c291f74bd322e9dde430012ab8"
+    },
+    "xr-cii.sef.gz": {
+      "source": "resources/xrechnung/2.3.1/xsl/XRechnung-CII-validation.xsl",
+      "sourceSha256": "75abe9c1379e08f43a9c12783971d8d05259e999cc22bb6c2ed884b87e421616",
+      "compilerInputSha256": "3d18cd7bed411a147028f04c7091c59382d83f17d957e337a1e904fc86e78353",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SaxonJS 2.7 precision workaround for IBAN mod 97 using xs:decimal instead of xs:integer for payment codes 58."
+      ],
+      "sha256": "1b7e6dfa19b4e851ebc5741bd1ff41b1fe024b3d39f56fff43dfd1742af783c2",
+      "gzipSha256": "950b45228c47528bcc969a1ed7e536dc2afa5f654143be842af99d42e13462ed"
+    },
+    "cen-ubl.sef.gz": {
+      "source": "resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl",
+      "sourceSha256": "99fc2ba676ca120bdf1b4ba0bde7a90e80439276165f530a3e047f2f416ccbc4",
+      "compilerInputSha256": "9577e017036aae5652b5f7823bbf01a13560e2cdb60d92ebf1d566341e3f5fd1",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 104 assertion templates in the compiler input."
+      ],
+      "sha256": "1014fcf3570ea5ba806044e8e52177cbde079b77df54175b6e3b757205e0261b",
+      "gzipSha256": "c98d9a840fa8e410082ab09c43dc6716aa9d3a5618b9c65487d70f03130cbba3"
+    },
+    "xr-ubl.sef.gz": {
+      "source": "resources/xrechnung/2.3.1/xsl/XRechnung-UBL-validation.xsl",
+      "sourceSha256": "eb65d7ccd736c462b0320b61d12b51667c2550d6dda8f372289cf3ccfbec6643",
+      "compilerInputSha256": "d2219322c09d0565d93721878c334926bde71800f06d9827059d997026dce9be",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SaxonJS 2.7 precision workaround for IBAN mod 97 using xs:decimal instead of xs:integer for payment codes 58."
+      ],
+      "sha256": "0fb8b205ac9d2d37f242e284b27d28dba9986855bc6d4befe8df91999764abbe",
+      "gzipSha256": "844b76b070655d1fdecfbdfec77fb0cc3d3ef876143b6fca0faabfd6d558777a"
+    }
+  }
+}

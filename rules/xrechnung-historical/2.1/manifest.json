@@ -1,0 +1,109 @@
+{
+  "version": "2.1",
+  "ruleset": "XRechnung 2.1.1 CIUS · KoSIT 2021-11-15",
+  "source": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/release-2021-11-15/validator-configuration-xrechnung_2.1.1_2021-11-15.zip",
+  "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799",
+  "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa",
+  "compiler": "xslt3 2.7.0",
+  "scenarios": {
+    "cii": {
+      "name": "EN16931 XRechnung (CII)",
+      "schema": "CrossIndustryInvoice_100pD16B.xsd",
+      "schemaHash": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7",
+      "customLevels": {
+        "BR-CL-01": "info",
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-cii.sef.gz",
+        "xr-cii.sef.gz"
+      ]
+    },
+    "ubl-invoice": {
+      "name": "EN16931 XRechnung (UBL Invoice)",
+      "schema": "maindoc/UBL-Invoice-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {
+        "BR-CL-01": "info",
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl-invoice.sef.gz"
+      ]
+    },
+    "ubl-creditnote": {
+      "name": "EN16931 XRechnung (UBL CreditNote)",
+      "schema": "maindoc/UBL-CreditNote-2.1.xsd",
+      "schemaHash": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+      "customLevels": {
+        "BR-CL-01": "info",
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      },
+      "stages": [
+        "cen-ubl.sef.gz",
+        "xr-ubl-creditnote.sef.gz"
+      ]
+    }
+  },
+  "stages": {
+    "cen-cii.sef.gz": {
+      "source": "resources/cii/16b/xsl/EN16931-CII-validation.xsl",
+      "sourceSha256": "76a6f268ecfc0d4a8b7aaeced6e672c1238f768f630a50e5fd000dadd2f57775",
+      "compilerInputSha256": "46d60fb3dad9be726810600cb1c09f8f49b5222762dd3643d2e86414e39698b0",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 109 assertion templates in the compiler input."
+      ],
+      "sha256": "a5d73a800cf7a45b56c4f42238d433cd61438fc2a6fca976ae0d0425473f9fac",
+      "gzipSha256": "0e1ea1215697975152ef9fa2e8cb2fabf0e639321e8d6cec7b660d6583eff355"
+    },
+    "xr-cii.sef.gz": {
+      "source": "resources/xrechnung/2.1.1/xsl/XRechnung-CII-validation.xsl",
+      "sourceSha256": "34e2310d0856ac90995f4d57847d07a09dc243e41ed0024bcfcdd1718f218caa",
+      "compilerInputSha256": "ad52eddb7bb4a6f2588495d6c6d520b3f9105731903094649b516d7280393377",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SaxonJS 2.7 precision workaround for IBAN mod 97 using xs:decimal instead of xs:integer for payment codes 58, 59."
+      ],
+      "sha256": "0a0699c98827bd8602c3de69989bddba5b925aecbe21d26f7d803a103bb824b6",
+      "gzipSha256": "c45b0c9e27d4b0d339f16250d500069f51906fb71f127cec337acd4928d513d7"
+    },
+    "cen-ubl.sef.gz": {
+      "source": "resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl",
+      "sourceSha256": "d663e3fb5edae63bbf055132b51fba529d2294514ca21cb3e5680eeaa81757d9",
+      "compilerInputSha256": "3bc3ba4483394a1fa9ebc0df17793bc84bbfc2be3f3869391b241b112a3e89ec",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SVRL fired-rule markers added to 103 assertion templates in the compiler input."
+      ],
+      "sha256": "2dbff66c928cd4298b27873d871a74290bb5ce1e072fec15d267805bdcd9d66f",
+      "gzipSha256": "083584e19c0253a58fa31d33f2015cba763eefdd4badd733954ccdb4c78027dd"
+    },
+    "xr-ubl-invoice.sef.gz": {
+      "source": "resources/xrechnung/2.1.1/xsl/XRechnung-UBL-validation-Invoice.xsl",
+      "sourceSha256": "e243dfda7d3f5f5d1a351c2dca08fb76d89fa650273345071af3577ca0e3d2fb",
+      "compilerInputSha256": "56cef9dfa8c8e6496026848034b44fa45465000dc7d779de1f2a8eb4ef7dbf0e",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SaxonJS 2.7 precision workaround for IBAN mod 97 using xs:decimal instead of xs:integer for payment codes 58, 59."
+      ],
+      "sha256": "4a31379ae93a93bbcf7ab3318d53aec45d695663ab59b03abf3b0ad2f6693659",
+      "gzipSha256": "a0aca1f395213d888981a7c11e4e95ea1dfcda3294eb1cc0de156cb7c71e98fe"
+    },
+    "xr-ubl-creditnote.sef.gz": {
+      "source": "resources/xrechnung/2.1.1/xsl/XRechnung-UBL-validation-CreditNote.xsl",
+      "sourceSha256": "51d5a91c9527499f5f113acffb11f985a7b1d2e58bddce7e5dc4c6fc30609cd0",
+      "compilerInputSha256": "08b1e16a21fd42fe91c4c24f2e993af12bcd4ed37cf4430852518a102f18728f",
+      "adaptations": [
+        "Virtual xml:base for local resource resolution.",
+        "SaxonJS 2.7 precision workaround for IBAN mod 97 using xs:decimal instead of xs:integer for payment codes 58, 59."
+      ],
+      "sha256": "980e9c6184f0d754e98e6021cb9c45d3ce3e6f5636440498bdf7bdbff6d596ce",
+      "gzipSha256": "718f17f0d52f7ed82aa85e50eb4c6f707c3874e154740e175df2dd51d154cb4c"
+    }
+  }
+}

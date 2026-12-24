@@ -9,7 +9,7 @@ export const cases = [
     { name: 'wrong VAT amount', edit: x => x.replace('<ram:CalculatedAmount>19.00', '<ram:CalculatedAmount>20.00'), status: 'invalid', rule: 'BR-S-09' },
     { name: 'March 2019 packaging unit without X prefix', edit: x => x.replace('unitCode="C62"', 'unitCode="43"'), status: 'invalid', rule: 'FX-SCH-A-000613' },
     { name: 'packaging unit with X prefix', edit: x => x.replace('unitCode="C62"', 'unitCode="X43"'), status: 'valid' },
-    { name: 'unsupported xrechnung profile', edit: x => x.replace('urn:cen.eu:en16931:2017', 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_2.3'), status: 'unsupported' },
+    { name: 'unsupported xrechnung 2.3 with 3.0 prefix', edit: x => x.replace('urn:cen.eu:en16931:2017', 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_2.3'), status: 'unsupported' },
     { name: 'spoofed profile', edit: x => x.replace('urn:cen.eu:en16931:2017', 'fake:en16931'), status: 'unsupported' },
     { name: 'wrong namespace', edit: x => x.replace('CrossIndustryInvoice:100', 'CrossIndustryInvoice:999'), status: 'unsupported' },
     { name: 'malformed', edit: x => x.slice(0, -100), status: 'invalid', stage: 'parse' },

@@ -1502,7 +1502,8 @@ auch bei abweichenden Ergebnissen einsehbar.
 - Ältere in Deutschland gebräuchliche ZUGFeRD-Ausgaben ab 2.0.1 mit
   belastbaren Referenzen erfassen. Das Hybrid-Referenzprofil XRECHNUNG
   separat abnehmen. Den Umfang je offizieller Ausgabe und Profil ausweisen.
-- XRechnung 3.0 CIUS ist für CII und eigenständige
+- XRechnung 3.0 CIUS sowie die [historischen Stände 1.1, 1.2 und 2.0 bis 2.3](../rules/xrechnung-historical/PROVENANCE.md)
+  sind für CII und eigenständige
   [UBL-Rechnungen und Gutschriften](../rules/xrechnung-ubl/PROVENANCE.md)
   umgesetzt. Eine ergänzende UBL-Darstellung im ZUGFeRD-PDF bleibt
   Gegenstand der Hybridregeln. Sie ersetzt die eingebettete CII nicht.
@@ -1715,7 +1716,7 @@ Archiven zählen je Ausgabe. Die ersten vier Ergebnisspalten schließen
 einander aus. Regelausführungen zählen auch Wiederholungen über mehrere
 Rechnungspositionen.
 
-| Ausgabe | Ohne Befund | Mit Warnung bestanden | Fehler | XRechnung ohne Regelpaket | FeRD-Regelausführungen | Codelistenabfragen | CEN-Regelausführungen |
+| Ausgabe | Ohne Befund | Mit Warnung bestanden | Fehler | XRechnung außerhalb der FeRD-Regeln | FeRD-Regelausführungen | Codelistenabfragen | CEN-Regelausführungen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2.0.1 | 23 | 0 | 6 | 0 | 2.737 | 540 | — |
 | 2.1 | 32 | 3 | 0 | 5 | 2.904 | 621 | 2.377 |
@@ -1772,8 +1773,8 @@ FeRD-XMLs. Bei `EXTENDED_Projektabschlussrechnung` und `XRECHNUNG_Einfach`
 unterscheiden sich die XML-Bytes der beiden Lieferformen durch Zeilenumbrüche
 bzw. den Leerraum im öffnenden Tag des Wurzelelements. Die vier XRechnungen (einmal 2.1,
 dreimal 3.0) bleiben in diesem historischen Vergleich ohne Profilprüfung.
-Das entspricht dem Umfang von § 6.6, Seiten 35–37. Das heutige KoSIT-Szenario
-für XRechnung 3.0 bleibt davon unabhängig.
+Das entspricht dem Umfang von § 6.6, Seiten 35–37. Die separaten KoSIT-Szenarien
+für XRechnung 2.1 und 3.0 bleiben davon unabhängig.
 
 **Originalmuster in 2.4.** Die 55 Rechnungs-PDFs und 55 separaten XMLs
 liefern paarweise dieselben Ergebnisse. Die XML-Bytes unterscheiden sich
@@ -1938,7 +1939,7 @@ prüft zusätzlich beide Lieferformen gegen beide heutigen Ausgaben. Bei
 Für BASIC, EN16931 und EXTENDED sind die eingebetteten und separaten XMLs
 bytegleich. Die Tabelle zählt nur die eingebetteten XMLs dieser drei Profile.
 
-| Archiv | Damaliges Profil-XSD bestanden | Heute beide bestanden | Heute beide mit Fehler | Nur 2.6.0 bestanden | Alte XRechnung ohne heutiges Prüfpaket |
+| Archiv | Damaliges Profil-XSD bestanden | Heute beide bestanden | Heute beide mit Fehler | Nur 2.6.0 bestanden | Separat mit KoSIT geprüft |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2.0.1 | 28 | 18 | 9 | 1 | 0 |
 | 2.1 | 34 | 26 | 5 | 0 | 3 |
@@ -1957,7 +1958,17 @@ Bei den drei Preisabschlägen aus 2.0.1 verlangen beide heutigen Schemata
 bereits vor `ActualAmount` das Element `ChargeIndicator`.
 
 Drei in 2.1 unter EN16931 abgelegte XRechnungen bestehen das dortige
-Basisschema. Für ihre zusätzlichen Profilregeln ist das kein Nachweis.
+Basisschema und die eigenständige KoSIT-Prüfung für XRechnung 1.2.2.
+Das Elektron-Muster enthält dabei die Warnungen `BR-DE-17` und `BR-DE-19`.
+
+Eine weitere Gegenprobe zeigt die Bedeutung des jeweiligen KoSIT-Szenarios.
+Im FeRD-Paket 2.1.1 enthält `zugferd_2p1_XRECHNUNG_Elektron.pdf` den
+Rechnungstyp 877. Die eingebettete XRechnung 1.2 scheitert an `BR-CL-01`
+und enthält eine IBAN-Warnung. Im FeRD-Paket 2.2 verwendet das entsprechende
+Muster XRechnung 2.1. Die Konfiguration von 2021 stuft `BR-CL-01` beim
+gleichen Code auf einen Hinweis herab. Der [Java-Abgleich](../tests/kosit-historical-reference.test.mjs)
+prüft beide Einstufungen mit den unveränderten Konfigurationen.
+
 Bei 22 der 122 Archiveinträge aus 2.0.1 bis 2.2 lehnen beide aktuellen
 Regelstände die XML ab, unter anderem wegen `schemeID` und `ReasonCode`.
 Der Regressionstest prüft diese 22 XMLs zusätzlich gegen das jeweilige

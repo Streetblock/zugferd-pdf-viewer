@@ -43,7 +43,16 @@ function assertHybrid(report, { name, profile }) {
 function assertXmlResult(report, { name, profile }) {
     if (supportedProfiles.has(profile)) {
         assertBothReleases(report, profile);
-    } else if (profile === 'XRECHNUNG' && !isOldXRechnung(name)) {
+    } else if (isOldXRechnung(name)) {
+        assert.equal(report.profile, 'XRechnung 2.1 (CII)');
+        assert.equal(report.historical, true);
+        assert.equal(report.xrechnungRelease, '2.1.1');
+        assert.equal(report.configurationDate, '2021-11-15');
+        assert.equal(report.status, 'valid');
+        assert.equal(report.xsd.status, 'valid');
+        assert.deepEqual(report.schematron.stages.map(s => s.key), ['cen', 'xrechnung']);
+        assert.deepEqual(report.issues, []);
+    } else if (profile === 'XRECHNUNG') {
         // The pinned KoSIT configuration treats excess BT-41 values as an error.
         assert.equal(report.profile, 'XRechnung 3.0 (CII)');
         assert.equal(report.xsd.status, 'valid');
@@ -85,6 +94,8 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
             });
             if (isOldXRechnung(sample.name)) {
                 assert.equal(pdfReport.metadata.Version, '2.1');
+                assert.equal(summary.status, 'unknown');
+                assert.match(summary.label, /Historische XML-Prüfung bestanden/);
                 assertXmpRules(pdfReport);
             } else assertHybrid(pdfReport, sample);
             for (const id of ['PDF-FONT-FLAGS', 'PDF-FONT-FLAGS-RESERVED']) {

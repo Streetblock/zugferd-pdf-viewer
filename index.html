@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZUGFeRD und XRechnung · EN 16931 prüfen</title>
-    <meta name="description" content="ZUGFeRD-PDFs und XRechnung 3.0 in CII oder UBL lokal im Browser anzeigen und prüfen.">
+    <meta name="description" content="ZUGFeRD-PDFs und aktuelle oder historische XRechnungen in CII oder UBL lokal im Browser anzeigen und prüfen.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Cpath d='M18 14h18l10 10v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23ffffff'/%3E%3Cpath d='M36 14v10h10' fill='none' stroke='%231e293b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 31h16M24 39h16M24 47h12' stroke='%231e293b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
     <script src="src/validation.js" defer></script>
@@ -20,7 +20,7 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/></svg>
                     ZUGFeRD Viewer
                 </h1>
-                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII und UBL) prüfen</p>
+                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung (CII und UBL) prüfen</p>
             </div>
             <div id="status-badge" hidden></div>
         </div>
@@ -36,7 +36,7 @@
                         <select id="historical-release" aria-label="Historische ZUGFeRD-Ausgabe" autocomplete="off"></select>
                     </div>
                     <details id="historical-setup">
-                        <summary>Historische XML-Regeln einrichten</summary>
+                        <summary>Historische ZUGFeRD-Regeln einrichten</summary>
                         <p id="historical-source" role="status"><span id="historical-origin">Suche vorbereitete Regeldateien …</span> <span id="historical-releases"></span></p>
                         <p id="historical-help">Alle JSON-Dateien der gewünschten Ausgaben aus <code>rules/historical/</code> zusammen auswählen. Die Dateien bleiben im Browser und gelten bis zum Neuladen.</p>
                         <div class="historical-choice">

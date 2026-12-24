@@ -7,6 +7,6 @@ export function createValidator({ assetBaseUrl = new URL('../rules/', import.met
         if (name.startsWith('historical/')) return readHistoricalAsset(name, files, assetBaseUrl);
         const response = await fetch(new URL(name, assetBaseUrl), { signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error('Regeldateien konnten nicht geladen werden.');
-        return response.text();
+        return name.endsWith('.sef.gz') ? new Uint8Array(await response.arrayBuffer()) : response.text();
     } });
 }

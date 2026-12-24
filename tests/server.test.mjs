@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createServer } from '../server.mjs';
 import { historicalManifest } from '../tools/historical-manifest.mjs';
 import { historicalArchives, historicalAssets } from '../src/xml-validator/historical-profiles.mjs';
+import { XR_ASSET_PATHS } from '../src/xml-validator/xrechnung-archives.mjs';
 import { UBL_ASSETS, UBL_PACKS } from '../src/xml-validator/ubl-profiles.mjs';
 import { PROFILE_PACKS, ruleAssets } from '../src/xml-validator/profiles.mjs';
 
@@ -65,6 +66,15 @@ test('Normal viewer serves files with reference validation disabled', async t =>
         assert.equal(response.status, 200, asset);
         assert.ok((await response.text()).length > 100, asset);
     }
+    for (const name of XR_ASSET_PATHS) {
+        const response = await fetch(url + '/rules/' + name);
+        assert.equal(response.status, 200, name);
+        if (name.endsWith('.gz')) {
+            assert.equal(response.headers.get('Content-Type'), 'application/gzip');
+            assert.deepEqual([...new Uint8Array(await response.arrayBuffer()).slice(0, 2)], [31, 139]);
+        } else assert.equal((await response.json()).version, name.split('/')[1]);
+    }
+    assert.equal((await fetch(url + '/rules/xrechnung-historical/2.3/scenarios.xml')).status, 404);
     for (const name of ['UniJIS-UCS2-H.bcmap', 'Adobe-Japan1-UCS2.bcmap']) {
         const response = await fetch(url + '/vendor/pdfjs/cmaps/' + name);
         assert.equal(response.status, 200, name);

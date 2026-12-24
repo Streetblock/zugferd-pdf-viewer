@@ -6,8 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
-import { UBL_ASSETS, UBL_PACKS } from '../src/xml-validator/ubl-profiles.mjs';
-import { uploadUbl } from '../tests/ubl-browser-cases.mjs';
+import { XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
+import { UBL_ASSETS, UBL_PACKS, UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
+import { uploadXRechnung } from '../tests/ubl-browser-cases.mjs';
 import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
 import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
 import { cenCodeCases } from '../tests/cen-code-cases.mjs';
@@ -21,6 +22,7 @@ const base = 'https://viewer.invalid/invoices/viewer/';
 const catalog = 'rules/historical/manifest.json';
 const releases = Object.keys(historicalArchives);
 const rules = new Set([
+    ...XR_ASSET_PATHS.map(name => 'rules/' + name),
     ...ruleAssets(UBL_PACKS[0]).map(name => 'rules/' + UBL_ASSETS + '/' + name),
     ...Object.keys(assetHashes).map(name => 'rules/' + name),
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name => 'rules/' + pack.key + '/' + name)),
@@ -115,7 +117,7 @@ try {
         }
         requests.push(name);
         if ((!hosted && name === catalog) || name === missing) return request.respond({ status: 404 });
-        const contentType = { html: 'text/html', css: 'text/css', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()] || 'text/javascript';
+        const contentType = { gz: 'application/gzip', html: 'text/html', css: 'text/css', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()] || 'text/javascript';
         try {
             await request.respond({ contentType, body: await readFile(new URL(name, root)) });
         } catch (error) {
@@ -158,17 +160,56 @@ try {
     const credit = await readFile(new URL('tests/fixtures/creditnote-xrechnung-ubl.xml', root));
     missing = 'rules/xrechnung-ubl/xrechnung.sef.json';
     await page.click('#historical-xml');
-    const unavailable = await uploadUbl(page, credit);
+    const unavailable = await uploadXRechnung(page, credit);
     assert.equal(unavailable.summary.status, 'unknown');
     assert.equal(unavailable.xmlValidation.status, 'not-checked');
     assert.equal(unavailable.germanVat.status, 'review');
     missing = undefined;
-    const retried = await uploadUbl(page, credit);
+    const retried = await uploadXRechnung(page, credit);
     assert.equal(retried.summary.status, 'pass');
     assert.deepEqual(retried.germanVat, unavailable.germanVat);
     assert.equal(plans().size, 0, 'No historical rule loads for UBL');
     assert.equal(requests.filter(name => name === 'rules/xrechnung-ubl/xrechnung.sef.json').length, 2);
     console.log('PASS UBL under static HTTPS, missing KoSIT stage, isolated VAT assessment and retry.');
+
+    const archived = () => requests.filter(name => name.startsWith('rules/xrechnung-historical/'));
+    assert.equal(archived().length, 0, 'No historical KoSIT downloads for a current invoice');
+    await load();
+    const fixtures = {
+        cii: await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8'),
+        'ubl-invoice': await readFile(new URL('tests/fixtures/invoice-xrechnung-ubl.xml', root), 'utf8'),
+        'ubl-creditnote': credit.toString('utf8')
+    };
+    const xr = await createValidator();
+    try {
+        for (const pack of XR_PACKS) {
+            const original = fixtures[pack.syntax].replace(UBL_PROFILE, pack.archive.profileId);
+            const broken = original.replace(/<(ram|cbc):BuyerReference>[^<]+<\/\1:BuyerReference>/, '');
+            for (const [xml, valid] of [[original, true], [broken, false]]) {
+                const report = await uploadXRechnung(page, xml);
+                const reference = await xr.validateXml(xml, { release: 'both' });
+                assert.deepEqual(comparable(report.xmlValidation), comparable(reference), pack.key);
+                assert.equal(report.summary.status, valid ? 'unknown' : 'fail');
+                assert.equal(report.xmlValidation.status, valid ? 'valid' : 'invalid');
+                assert.equal(report.checks.find(c => c.id === 'xml').status, valid ? 'pass' : 'fail');
+                assert.ok(report.summary.label.includes(pack.label));
+            }
+        }
+        assert.deepEqual(new Set(archived()), new Set(XR_ASSET_PATHS.map(n => 'rules/' + n)));
+        assert.equal(plans().size, 0);
+        const first = XR_PACKS[0];
+        const xml = fixtures.cii.replace(UBL_PROFILE, first.archive.profileId);
+        missing = 'rules/' + first.assetKey + '/' + first.stages[1].sef;
+        const partial = await uploadXRechnung(page, xml);
+        assert.equal(partial.xmlValidation.status, 'not-checked');
+        assert.equal(partial.summary.status, 'unknown');
+        missing = undefined;
+        const restored = await uploadXRechnung(page, xml);
+        assert.equal(restored.xmlValidation.status, 'valid');
+        assert.deepEqual(restored.germanVat, partial.germanVat);
+        assert.deepEqual(errors, []);
+        console.log('PASS historical XRechnung, 18 scenarios with positive and negative controls, missing stage and retry.');
+    } finally { xr.dispose(); }
     await load();
     assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
     await page.select('#historical-release', '2.1');

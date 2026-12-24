@@ -33,8 +33,15 @@ function schemaFor(files, release, digest, profile) {
 function compareCurrent(report, name) {
     if (name.includes('_XRechnung')) {
         // Three historical XRechnung samples shipped in the 2.1 EN16931 folder.
-        assert.match(report.profileId, /:xrechnung_\d+\.\d+$/);
-        assert.equal(report.status, 'unsupported');
+        assert.match(report.profileId, /:xrechnung_1\.2$/);
+        assert.equal(report.historical, true);
+        assert.equal(report.xrechnungRelease, '1.2.2');
+        assert.equal(report.configurationDate, '2019-12-30');
+        assert.equal(report.status, 'valid');
+        assert.equal(report.xsd.status, 'valid');
+        assert.deepEqual(report.schematron.stages.map(s => s.key), ['cen', 'xrechnung']);
+        assert.deepEqual(report.issues.map(i => [i.rule, i.severity]), name.endsWith('_Elektron_XRechnung.pdf')
+            ? [['BR-DE-17', 'warning'], ['BR-DE-19', 'warning']] : []);
         assert.equal(report.versions, undefined);
         return;
     }

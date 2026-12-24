@@ -23,7 +23,7 @@ export const xrechnungCases = [
     { name: 'xrechnung valid iban letters', edit: iban('GB82WEST12345698765432'), status: 'valid', clean: true },
     { name: 'xrechnung valid iban long', edit: iban('MT84MALT011000012345MTLCAST001S'), status: 'valid', clean: true },
     { name: 'xrechnung invalid iban long', edit: iban('MT85MALT011000012345MTLCAST001S'), status: 'valid', rule: 'BR-DE-19', severity: 'warning' },
-    { name: 'xrechnung older version unsupported', edit: x => x.replace(XR_ID, XR_ID.replace('3.0', '2.3')), status: 'unsupported' },
+    { name: 'xrechnung 2.3 with mistaken 3.0 prefix unsupported', edit: x => x.replace(XR_ID, XR_ID.replace('3.0', '2.3')), status: 'unsupported' },
     { name: 'xrechnung extension unsupported', edit: x => x.replace(XR_ID, XR_ID + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0'), status: 'unsupported' },
     { name: 'xrechnung cvd unsupported', edit: x => x.replace(XR_ID, XR_ID + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9'), status: 'unsupported' },
     { name: 'xrechnung unknown suffix', edit: x => x.replace(XR_ID, XR_ID + ':fake'), status: 'unsupported' },

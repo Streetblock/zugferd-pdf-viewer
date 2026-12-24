@@ -25,6 +25,8 @@ Alle Originale bleiben unverändert. UN/CEFACT-Bedingungen stehen in den XSDs.
 Die KoSIT-/CEN-Lizenztexte für XRechnung liegen unter ../rules/xrechnung/.
 Die UBL-Schemata in ../rules/xrechnung-ubl/schemas.json enthalten die
 ursprünglichen OASIS-Hinweise. Details stehen in ../rules/xrechnung-ubl/PROVENANCE.md.
+Für die historischen KoSIT-Szenarien sind Herkunft, Lizenzen und Änderungen
+der Compilerkopien in ../rules/xrechnung-historical/PROVENANCE.md beschrieben.
 
 Mustangproject selbst wird nicht mit der Anwendung ausgeliefert. Es dient
 ausschließlich als optionale Entwicklungsreferenz.

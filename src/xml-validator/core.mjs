@@ -4,6 +4,8 @@ import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
 import { UBL_BASIC, UBL_CONFIG_HASH, UBL_PACKS, UBL_PROFILE } from './ubl-profiles.mjs';
+import { XR_PACKS } from './xrechnung-archives.mjs';
+import { loadArchivedXr } from './xrechnung-historical.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
 export { PROFILE_ID, SUPPORTED_PROFILES } from './profiles.mjs';
 export const MAX_XML_BYTES = 5 * 1024 * 1024;
@@ -61,6 +63,10 @@ function compileSchema(pack, schemas, manifest) {
 
 /** Pure JS/WASM validation. loadAsset reads only the shipped rules, never invoice URLs. */
 async function loadRules(pack, SaxonJS, loadAsset, cached) {
+    if (pack.archive) {
+        const { schemas, stages, manifest, customLevels } = await loadArchivedXr(pack, loadAsset, sha256);
+        return { ...compileSchema(pack, schemas, manifest), stages, manifest, customLevels };
+    }
     if (pack.historical) {
         const { schemas, stages, manifest } = await loadHistorical(pack, loadAsset, text => sha256(encoder.encode(text)), SaxonJS);
         return { ...compileSchema(pack, schemas, manifest), stages, manifest };
@@ -114,13 +120,28 @@ export async function createValidator({ SaxonJS, loadAsset }) {
         let svrl;
         try {
             result.profile = pack.label;
+            if (pack.archive) {
+                result.historical = true;
+                result.xrechnungVersion = pack.archive.version;
+                result.xrechnungRelease = pack.archive.release;
+                result.configurationDate = pack.archive.date;
+            }
             if (pack.release) result.release = pack.release;
             result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
             let rules = loaded.get(pack.key);
             if (!rules) {
                 // Both UBL scenarios use the same schema pool and SEFs, but
                 // the XSD entry point and the severity overrides are distinct.
-                const shared = pack.syntax && UBL_PACKS.map(p => loaded.get(p.key)).find(Boolean);
+                // Bound memory when a folder contains several retired releases.
+                // Keep both syntaxes of one edition. Never reuse 3.0 stages here.
+                if (pack.archive) {
+                    for (const old of XR_PACKS) {
+                        if (old.archive === pack.archive || !loaded.has(old.key)) continue;
+                        loaded.get(old.key).schema.dispose();
+                        loaded.delete(old.key);
+                    }
+                }
+                const shared = !pack.archive && pack.syntax && UBL_PACKS.map(p => loaded.get(p.key)).find(Boolean);
                 rules = await loadRules(pack, SaxonJS, loadAsset, shared);
                 loaded.set(pack.key, rules);
             }
@@ -149,7 +170,8 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             }
             const sourceText = getSourceText();
             result.schematron.stages = [];
-            result.customLevels = pack.customLevels || {};
+            // Do not expose mutable, cached scenario settings to a caller.
+            result.customLevels = { ...(rules.customLevels || pack.customLevels) };
             for (const stage of stages) {
                 if (stage.patterns) {
                     const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
@@ -177,7 +199,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     const flag = (content(assertion, '@flag') || content(assertion, '@role')).toLowerCase();
                     // KoSIT's explicit scenario overrides are versioned and disclosed;
                     // Factur-X keeps upstream severity unchanged.
-                    const severity = pack.customLevels?.[rule] || (flag === 'information' ? 'info'
+                    const severity = result.customLevels[rule] || (flag === 'information' ? 'info'
                         : ['warning', 'info'].includes(flag) ? flag : 'error');
                     stageIssues.push({ severity, originalFlag: flag, stage: 'schematron', layer: stage.key, rule,
                         location: content(assertion, '@location'), test: content(assertion, '@test'), message });
@@ -196,7 +218,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             // SaxonJS checks a compiled stylesheet's checksum on first use.
             // Reload the affected package on retry after the file was repaired.
             if (error.code === 'SXJS0006' && loaded.has(pack.key)) {
-                const keys = pack.syntax ? UBL_PACKS.map(p => p.key) : [pack.key];
+                const keys = !pack.archive && pack.syntax ? UBL_PACKS.map(p => p.key) : [pack.key];
                 for (const key of keys) {
                     loaded.get(key)?.schema.dispose();
                     loaded.delete(key);
@@ -257,21 +279,36 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     result.profileId = ids[0]?.content || '';
                     if (!historical && result.profileId === UBL_PROFILE) pack = ubl;
                 } else if (doc.get('/rsm:CrossIndustryInvoice', NS)) {
-                    result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
+                    const contexts = doc.find('/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext', NS);
+                    const guidelines = contexts[0]?.find('ram:GuidelineSpecifiedDocumentContextParameter', NS) || [];
+                    const ids = guidelines[0]?.find('ram:ID', NS) || [];
+                    if (contexts.length > 1 || guidelines.length > 1 || ids.length > 1 || ids[0]?.get('*')) {
+                        result.status = 'invalid';
+                        result.issues.push({ severity: 'error', stage: 'profile', rule: 'PROFILE-AMBIGUOUS',
+                            message: 'CII benötigt eine eindeutige Spezifikationskennung (BT-24) ohne Unterelemente.' });
+                        return result;
+                    }
+                    const raw = ids[0]?.content || '';
+                    result.profileId = raw.includes('xrechnung_') ? raw : raw.trim();
                     pack = historical ? historicalPack(release, result.profileId)
                         : PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
                 } else {
                     result.status = 'unsupported';
                     result.issues.push({ severity: 'warning', stage: 'profile', rule: 'SYNTAX-UNSUPPORTED',
-                        message: 'Unterstützt werden CII CrossIndustryInvoice:100 und UBL Invoice oder CreditNote für XRechnung 3.0.' });
+                        message: 'Unterstützt werden CII CrossIndustryInvoice:100 und UBL Invoice oder CreditNote für XRechnung.' });
                     return result;
+                }
+                // Earlier CIUS names share neither the current prefix nor a
+                // ZUGFeRD release. Select by exact BT-24 and document root.
+                if (!pack && !historical) {
+                    pack = XR_PACKS.find(p => p.syntax === (result.syntax || 'cii') && p.archive.ids.includes(result.profileId));
                 }
                 if (!pack) {
                     result.status = result.profileId ? 'unsupported' : 'invalid';
                     result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: historical
                             ? 'Für diese Profilkennung ist keine historische Prüfung nach ZUGFeRD ' + release + ' verfügbar.'
-                            : ubl ? 'Für UBL wird die genaue CustomizationID der XRechnung 3.0 CIUS benötigt.'
-                            : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
+                            : ubl ? 'Für UBL wird die genaue CustomizationID einer unterstützten XRechnung CIUS benötigt.'
+                            : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung CIUS (CII) mit den festgelegten Profilkennungen.' });
                     return result;
                 }
                 // Profile IDs identify a profile, never a particular Factur-X release.
