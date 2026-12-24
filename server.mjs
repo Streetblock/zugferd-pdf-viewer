@@ -1,5 +1,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { assetHashes } from './src/xml-validator/historical-profiles.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROFILE_PACKS, ruleAssets } from './src/xml-validator/profiles.mjs';
@@ -49,6 +51,7 @@ const assets = new Map([
     ['/vendor/SaxonJS2.rt.js', ['vendor/SaxonJS2.rt.js', 'text/javascript']],
     ['/dist/xml-validator.mjs', ['dist/xml-validator.mjs', 'text/javascript']],
     ['/rules/en16931-260/Apache-2.0.txt', ['rules/en16931-260/Apache-2.0.txt', 'text/plain']],
+    ...Object.keys(assetHashes).map(name => ['/rules/' + name, ['rules/' + name, 'application/json']]),
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name =>
         ['/rules/' + pack.key + '/' + name, ['rules/' + pack.key + '/' + name, name.endsWith('.xml') ? 'application/xml' : 'application/json']]))
 ]);
@@ -67,7 +70,8 @@ export function createServer({ ready = false, runner = null, engine = 'Browsermo
             reply(403, { error: 'Nur lokaler Zugriff über 127.0.0.1 erlaubt.' }); return;
         }
         if (req.method === 'GET' && req.url === '/api/health') {
-            reply(200, { available: ready, engine }); return;
+            const historicalXml = Object.keys(assetHashes).every(name => existsSync(path.join(root, 'rules', name)));
+            reply(200, { available: ready, engine, historicalXml }); return;
         }
         if (req.method === 'POST' && req.url === '/api/validate') {
             if (req.headers['x-viewer-request'] !== 'validate') { reply(403, { error: 'Ungültige Anfrage.' }); return; }

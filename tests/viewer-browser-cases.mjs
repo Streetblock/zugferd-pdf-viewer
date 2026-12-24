@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeHybridPdf } from './pdf-fixtures.mjs';
+import { historicalVectors } from './historical-vectors.mjs';
 
 async function readViewerDownload(page, selector) {
     // A missed click must never reuse the previous report or XML.
@@ -196,6 +197,88 @@ export async function testHybridApplication(page, pdf, hash) {
     console.log('PASS cross-border relationship, explicit German application and reset.');
 }
 
+function uploadPdf(page, bytes, name) {
+    return page.evaluate(([data, name]) => {
+        const input = document.getElementById('file-input'), transfer = new DataTransfer();
+        const body = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+        transfer.items.add(new File([body], name, { type: 'application/pdf' }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [Buffer.from(bytes).toString('base64'), name]);
+}
+
+export async function testHistoricalXml(page, xml, xrechnung, available) {
+    const selector = '#historical-xml';
+    const state = await page.$eval(selector, el => [el.checkVisibility(), el.disabled, el.checked]);
+    assert.deepEqual(state, [available, !available, false], 'Only installed historical rules may be enabled explicitly');
+    if (!available) {
+        console.log('PASS historical XML option hidden without local packages.');
+        return;
+    }
+
+    const vector = historicalVectors.find(v => v.profile === 'EN16931' && v.name.startsWith('listed classification'));
+    const classified = vector.edit(xml);
+    assert.ok(classified.includes('<ram:ClassCode listID="TST">12345678</ram:ClassCode>'));
+    const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+    const check = async (data, enabled) => {
+        await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
+            && !document.querySelector('#download-report').disabled, {}, hash(data));
+        const report = await readViewerReport(page);
+        const details = await page.$eval('#validation-checks', el => el.textContent);
+        assert.equal(report.sourceSha256, hash(data));
+        assert.equal(report.xmlValidation.status, 'valid');
+        assert.equal(details.includes('Historischer XML-Vergleich'), enabled);
+        if (!enabled) {
+            assert.equal(report.historicalXml, undefined);
+            return report;
+        }
+        assert.equal(report.xmlSha256, hash(classified));
+        assert.deepEqual(Object.keys(report.historicalXml), ['2.1', '2.1.1']);
+        for (const [release, status] of [['2.1', 'invalid'], ['2.1.1', 'valid']]) {
+            const part = report.historicalXml[release];
+            assert.equal(part.sourceSha256, report.xmlSha256);
+            assert.equal(part.profileId, report.profileId);
+            assert.equal(part.release, release);
+            assert.equal(part.status, status);
+            assert.equal(part.xsd.status, 'valid');
+            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status], ['cen', 'valid']]);
+        }
+        const [issue] = report.historicalXml['2.1'].issues;
+        assert.match(issue.message, vector.expected['2.1'][0].message);
+        assert.ok(details.includes(issue.rule));
+        assert.match(details, /ZUGFeRD 2\.1 · Fehler · XSD bestanden · FeRD Fehler .*CEN bestanden/);
+        assert.match(details, /ZUGFeRD 2\.1\.1 · bestanden · XSD bestanden · FeRD bestanden .*CEN bestanden/);
+        assert.equal(report.historicalXml['2.1.1'].issues.length, 0);
+        assert.ok(!report.issues.some(i => i.rule === issue.rule));
+        assert.deepEqual(await page.$$eval('#validation-releases span', items => items.map(el => el.dataset.status)), ['pass', 'pass']);
+        return report;
+    };
+    await uploadXml(page, classified, 'class-code.xml');
+    const current = await check(classified, false);
+    await page.click(selector);
+    const comparison = await check(classified, true);
+    assert.deepEqual(comparison.summary, current.summary);
+    assert.deepEqual(comparison.xmlReleases, current.xmlReleases);
+    await page.click(selector);
+    assert.deepEqual((await check(classified, false)).summary, current.summary);
+
+    // Re-enable on a PDF and require the embedded XML hash in both reports.
+    const pdf = makeHybridPdf(classified);
+    await uploadPdf(page, pdf, 'class-code.pdf');
+    const original = await check(pdf, false);
+    await page.click(selector);
+    const hybrid = await check(pdf, true);
+    assert.deepEqual(hybrid.summary, original.summary);
+    assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
+    await uploadXml(page, xrechnung, 'historical-isolation.xml');
+    const xr = await check(xrechnung, false);
+    assert.equal(xr.profile, 'XRechnung 3.0 (CII)');
+    assert.equal(await page.$eval(selector, el => el.checked), true);
+    await page.click(selector);
+    await check(xrechnung, false);
+    console.log('PASS historical XML and PDF ClassCode comparison, export, reset and XRechnung isolation.');
+}
+
 export async function testHybridCompatibility(page, xml, pngPdf) {
     const selector = '#hybrid-compatibility';
     const checked = () => page.$eval(selector, el => el.checked);
@@ -209,13 +292,7 @@ export async function testHybridCompatibility(page, xml, pngPdf) {
         ['PNG', 'BR-HYBRID-19', pngPdf],
         ['Data', 'BR-HYBRID-11', makeHybridPdf(xml, { relationship: 'Data' })],
     ]) {
-        await page.evaluate(([data, kind]) => {
-            const input = document.getElementById('file-input'), transfer = new DataTransfer();
-            const body = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-            transfer.items.add(new File([body], kind + '.pdf', { type: 'application/pdf' }));
-            input.files = transfer.files;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-        }, [Buffer.from(bytes).toString('base64'), kind]);
+        await uploadPdf(page, bytes, kind + '.pdf');
         const check = async enabled => {
             await waitForReport(hash(bytes));
             assert.equal(await checked(), enabled);

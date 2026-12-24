@@ -34,6 +34,109 @@ test('BT-24 is always visible without inferring an exact release from a shared i
     }
 });
 
+function historicalPart(release, id = profile) {
+    const stages = (id === profile ? ['ferd', 'cen'] : ['ferd']).map(key => ({ key, status: 'valid', fired: 10 }));
+    return { release, profileId: id, status: 'valid', sourceSha256: 'xml-hash', issues: [], xsd: { status: 'valid' },
+        schematron: { status: 'valid', fired: stages.length * 10, stages } };
+}
+function modernResult(id = profile, status = 'valid') {
+    const result = { ...V.preflight(xml.replace(profile, id), { compareHistory: true }), xmlSha256: 'xml-hash' };
+    const versions = status === 'unsupported' ? undefined : Object.fromEntries(['2.5.2', '2.6.0'].map(release =>
+        [release, { ...historicalPart(release, id), status }]));
+    return V.applyXmlReport(result, { ...historicalPart(undefined, id), status, versions });
+}
+
+test('A standalone historical report cannot replace the main XML assessment', () => {
+    const result = modernResult(profile, 'invalid');
+    const original = result.xmlValidation;
+    for (const release of ['2.1', '2.1.1']) {
+        assert.throws(() => V.applyXmlReport(result, historicalPart(release)), /Historische XML-Berichte/);
+        assert.equal(result.xmlValidation, original);
+        assert.equal(V.summary(result).status, 'fail');
+    }
+});
+
+test('Historical comparisons preserve current failures, badges and issues even when both earlier releases pass', () => {
+    const result = modernResult(profile, 'invalid');
+    const releases = result.xmlReleases;
+    const reports = { '2.1': historicalPart('2.1'), '2.1.1': historicalPart('2.1.1') };
+    V.applyHistoricalXmlReports(result, reports);
+    assert.equal(result.xmlReleases, releases);
+    assert.equal(result.xmlValidation.status, 'invalid');
+    assert.equal(result.historicalXml['2.1'], reports['2.1']);
+    assert.equal(result.issues.length, 0);
+    assert.equal(V.summary(result).status, 'fail');
+    assert.match(V.summary(result).label, /2\.5\.2 und 2\.6\.0/);
+    const detail = result.checks.find(c => c.id === 'historical-xml').detail;
+    assert.match(detail, /ZUGFeRD 2\.1 · bestanden · XSD bestanden · FeRD bestanden .* CEN bestanden/);
+    assert.match(detail, /ZUGFeRD 2\.1\.1 · bestanden/);
+    assert.doesNotMatch(result.checks.find(c => c.id === 'profile').detail, /Ältere Regelstände .* offen/);
+});
+
+test('Historical XML failures remain separate, including XSD rejection and CEN errors', () => {
+    const result = modernResult();
+    const verdict = V.summary(result);
+    const invalid = historicalPart('2.1');
+    invalid.status = invalid.schematron.status = invalid.schematron.stages[1].status = 'invalid';
+    for (let n = 0; n < 6; n++) invalid.issues.push({ rule: 'WARN-' + n, severity: 'warning', message: 'Hinweis' });
+    invalid.issues.push({ rule: 'BR-CO-15', severity: 'error', message: 'Abweichende Summe' });
+    const xsd = { ...historicalPart('2.1.1'), status: 'invalid', xsd: { status: 'invalid' },
+        schematron: { status: 'not-checked', fired: 0 }, issues: [{ rule: 'XSD', severity: 'error', message: 'Feld fehlt' }] };
+    V.applyHistoricalXmlReports(result, { '2.1': invalid, '2.1.1': xsd });
+    assert.deepEqual(V.summary(result), verdict);
+    assert.equal(result.issues.length, 0);
+    const detail = result.checks.find(c => c.id === 'historical-xml').detail;
+    assert.match(detail, /ZUGFeRD 2\.1 · Fehler .*CEN Fehler/);
+    assert.match(detail, /BR-CO-15 · Abweichende Summe/);
+    assert.match(detail, /2 weitere Befunde im JSON-Bericht/);
+    assert.equal(result.historicalXml['2.1'].issues[0].rule, 'WARN-0');
+    assert.match(detail, /ZUGFeRD 2\.1\.1 · Fehler · XSD Fehler · Schematron entfällt/);
+    assert.match(detail, /XSD · Feld fehlt/);
+});
+
+test('Unbound, failed or incomplete historical reports stay open only in the affected release', () => {
+    const part = historicalPart('2.1');
+    const [ferd, cen] = part.schematron.stages;
+    const stages = (...items) => ({ ...part, schematron: { ...part.schematron, stages: items } });
+    for (const broken of [
+        null, { ...part, status: 'not-checked' }, { ...part, sourceSha256: 'different' },
+        { ...part, profileId: 'other' }, { ...part, release: '2.1.1' }, { ...part, issues: null },
+        { ...part, xsd: undefined }, { ...part, issues: [{ severity: 'error' }] },
+        stages(ferd), stages(ferd, ferd), stages(ferd, { ...cen, fired: 0 }),
+        stages(ferd, { ...cen, fired: 11 }), stages(ferd, { ...cen, status: 'invalid' }),
+    ]) {
+        const result = modernResult();
+        V.applyHistoricalXmlReports(result, { '2.1': broken, '2.1.1': historicalPart('2.1.1') });
+        assert.equal(result.historicalXml['2.1'].status, 'not-checked');
+        assert.equal(result.historicalXml['2.1.1'].status, 'valid');
+        assert.equal(V.summary(result).status, 'pass');
+        assert.match(result.checks.find(c => c.id === 'historical-xml').detail, /ZUGFeRD 2\.1 · offen/);
+    }
+});
+
+test('Only supported profiles participate and historical MINIMUM or BASIC-WL never pass the German B2B check', () => {
+    for (const suffix of ['minimum', 'basicwl']) {
+        const id = 'urn:factur-x.eu:1p0:' + suffix;
+        const result = modernResult(id, 'unsupported');
+        V.applyHistoricalXmlReports(result, { '2.1': historicalPart('2.1', id), '2.1.1': historicalPart('2.1.1', id) });
+        assert.equal(result.historicalXml['2.1'].status, 'valid');
+        assert.equal(result.xmlValidation.status, 'unsupported');
+        assert.equal(V.summary(result).status, 'fail');
+        assert.match(result.checks.find(c => c.id === 'historical-xml').detail, /B2B-E-Rechnung ausgeschlossen/);
+        assert.equal(V.supportsHistoricalXml({ profileId: id + '-fake' }), false);
+        assert.equal(V.supportsHistoricalXml({ profileId: 'urn:zugferd.de:2p0:' + suffix }), true);
+    }
+    for (const id of [profile + '#compliant#urn:factur-x.eu:1p0:basic', profile + '#conformant#urn:factur-x.eu:1p0:extended']) {
+        const result = modernResult(id);
+        V.applyHistoricalXmlReports(result, { '2.1': historicalPart('2.1', id), '2.1.1': historicalPart('2.1.1', id) });
+        assert.equal(result.historicalXml['2.1'].status, 'valid');
+        assert.doesNotMatch(result.checks.find(c => c.id === 'historical-xml').detail, /CEN/);
+    }
+    assert.equal(V.supportsHistoricalXml({ profileId: profile }), false);
+    assert.equal(V.supportsHistoricalXml(null), false);
+    assert.equal(V.supportsHistoricalXml({ profileId: profile + '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0', versions: {} }), false);
+});
+
 test('JS reports bind exact XML bytes and keep incomplete stages open', () => {
     const make = () => ({ ...V.preflight(xml), xmlSha256: 'xml-hash' });
     const valid = { sourceSha256: 'xml-hash', profileId: profile, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 61 }, issues: [] };

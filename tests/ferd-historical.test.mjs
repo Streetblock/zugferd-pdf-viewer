@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { ParseOption, XmlBufferInputProvider, XmlDocument, XsdValidator, xmlRegisterInputProvider } from 'libxml2-wasm';
 import { readPinnedZip, sha256 } from '../tools/pinned-zip.mjs';
 import { createHarness } from './ferd-test-harness.mjs';
+import { historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 
 const directory = process.env.FERD_HISTORICAL_DIR ?? fileURLToPath(new URL('../../Referenzen/FeRD/', import.meta.url));
 const archives = [
-    ['2.1', 'ZUGFeRD21_DE.zip', 'DE/', 'e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5'],
-    ['2.1.1', 'ZUGFeRD211_DE.zip', 'ZUGFeRD211_DE/', 'f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be'],
+    ...Object.entries(historicalArchives).map(([release, { file, base, hash }]) => [release, file, base, hash]),
     ['2.2', 'ZF22_DE.zip', '', 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f'],
 ];
 const provider = new XmlBufferInputProvider({});

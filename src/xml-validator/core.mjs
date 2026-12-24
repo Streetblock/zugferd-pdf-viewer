@@ -1,5 +1,7 @@
 import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
+import { historicalArchives } from './historical-profiles.mjs';
+import { historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
 export { PROFILE_ID, SUPPORTED_PROFILES } from './profiles.mjs';
 export const MAX_XML_BYTES = 5 * 1024 * 1024;
@@ -19,8 +21,21 @@ export async function sha256(bytes) {
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function compileSchema(pack, schemas, manifest) {
+    const base = `https://zugferd-rules.invalid/${manifest.files['schemas.json']}/`;
+    for (const [name, source] of Object.entries(schemas)) provider.addBuffer(base + name, encoder.encode(source));
+    const schemaName = pack.schema || pack.stem + '.xsd';
+    const doc = XmlDocument.fromString(schemas[schemaName], { ...OPTIONS, url: base + schemaName });
+    try { return { schema: XsdValidator.fromDoc(doc), base }; }
+    finally { doc.dispose(); }
+}
+
 /** Pure JS/WASM validation. loadAsset reads only the shipped rules, never invoice URLs. */
 async function loadRules(pack, SaxonJS, loadAsset) {
+    if (pack.historical) {
+        const { schemas, stages, manifest } = await loadHistorical(pack, loadAsset, text => sha256(encoder.encode(text)));
+        return { ...compileSchema(pack, schemas, manifest), stages, manifest };
+    }
     const asset = name => loadAsset(pack.key + '/' + name);
     const manifest = JSON.parse(await asset('manifest.json'));
     if (manifest.profileKey !== pack.key || manifest.release !== pack.release) {
@@ -31,17 +46,7 @@ async function loadRules(pack, SaxonJS, loadAsset) {
         if (await sha256(encoder.encode(text)) !== manifest.files[name]) throw new Error(`Regeldatei beschädigt: ${name}`);
         return text;
     };
-    const schemasText = await verified('schemas.json');
-    const schemas = JSON.parse(schemasText);
-    const base = `https://zugferd-rules.invalid/${manifest.files['schemas.json']}/`;
-    for (const [name, source] of Object.entries(schemas)) provider.addBuffer(base + name, encoder.encode(source));
-    let schemaDoc;
-    let schema;
-    try {
-        const schemaName = pack.schema || pack.stem + '.xsd';
-        schemaDoc = XmlDocument.fromString(schemas[schemaName], { ...OPTIONS, url: base + schemaName });
-        schema = XsdValidator.fromDoc(schemaDoc);
-    } finally { schemaDoc?.dispose(); }
+    const { schema, base } = compileSchema(pack, JSON.parse(await verified('schemas.json')), manifest);
     const stages = [];
     try {
         for (const stage of ruleStages(pack)) {
@@ -78,10 +83,10 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.ruleset = manifest.ruleset;
             if (pack.release) {
                 result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
-                result.codeListSha256 = manifest.files['source/' + stages[0].codes];
+                result.codeListSha256 = manifest.codeListSha256 || manifest.files['source/' + stages[0].codes];
             }
-            result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName]
-                : await sha256(encoder.encode(stages.map(s => manifest.files[s.sefName]).join('\n')));
+            const digests = stages.map(s => s.sha256 || manifest.files[s.sefName]);
+            result.rulesetSha256 = stages.length === 1 ? digests[0] : await sha256(encoder.encode(digests.join('\n')));
             result.schemaSha256 = manifest.files['schemas.json'];
             result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
             try { schema.validate(doc); result.xsd.status = 'valid'; }
@@ -97,6 +102,12 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.schematron.stages = [];
             result.customLevels = pack.customLevels || {};
             for (const stage of stages) {
+                if (stage.key === 'ferd') {
+                    const outcome = runHistoricalSchematron(doc, stage, result.issues);
+                    result.schematron.fired += outcome.fired;
+                    result.schematron.stages.push(outcome);
+                    continue;
+                }
                 const transformed = await SaxonJS.transform({
                     stylesheetInternal: stage.sef, stylesheetBaseURI: base + stage.sefName,
                     sourceText, sourceBaseURI: 'urn:invoice:input',
@@ -123,7 +134,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                 result.issues.push(...stageIssues);
                 result.schematron.fired += fired;
                 result.schematron.stages.push({ key: stage.key, status: stageIssues.some(i => i.severity === 'error') ? 'invalid' : 'valid',
-                    fired, sha256: manifest.files[stage.sefName], svrl: transformed.principalResult });
+                    fired, sha256: stage.sha256 || manifest.files[stage.sefName], svrl: transformed.principalResult });
                 svrl.dispose(); svrl = undefined;
             }
             result.schematron.status = result.issues.some(i => i.severity === 'error') ? 'invalid' : 'valid';
@@ -143,7 +154,8 @@ export async function createValidator({ SaxonJS, loadAsset }) {
         },
         async validateXml(input, { onSourceText, release = '2.5.2' } = {}) {
             if (release === '2.6') release = '2.6.0';
-            if (release !== 'both' && !RELEASES.includes(release)) {
+            const historical = typeof release === 'string' && Object.hasOwn(historicalArchives, release);
+            if (!historical && release !== 'both' && !RELEASES.includes(release)) {
                 throw new Error('Unbekannter ZUGFeRD-Regelstand.');
             }
             if (disposed) throw new Error('Validator wurde geschlossen.');
@@ -159,7 +171,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             busy = true;
             let doc;
             const result = {
-                status: 'not-checked', profileId: '', profile: '', scope: 'ZUGFeRD/Factur-X XML',
+                ...(historical ? { release } : {}), status: 'not-checked', profileId: '', profile: '', scope: 'ZUGFeRD/Factur-X XML',
                 engine: 'libxml2-wasm 0.7.2 + SaxonJS 2.7.0', ruleset: '', rulesetSha256: '',
                 sourceSha256: '', checkedAt: new Date().toISOString(),
                 xsd: { status: 'not-checked' }, schematron: { status: 'not-checked', fired: 0 }, issues: []
@@ -180,10 +192,13 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     return result;
                 }
                 result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
-                const pack = PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
+                const pack = historical ? historicalPack(release, result.profileId)
+                    : PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
                 if (!pack) {
                     result.status = result.profileId ? 'unsupported' : 'invalid';
-                    result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
+                    result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: historical
+                            ? 'Für diese Profilkennung ist keine historische Prüfung nach ZUGFeRD ' + release + ' verfügbar.'
+                            : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
                     return result;
                 }
                 // Profile IDs identify a profile, never a particular Factur-X release.
@@ -198,7 +213,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     return sourceText;
                 };
                 const run = selected => validatePack(selected, doc, getSourceText, result);
-                if (!pack.release) return await run(pack); // KoSIT has its own versioning.
+                if (historical || !pack.release) return await run(pack); // Explicit archive or KoSIT scenario.
                 const byRelease = version => PROFILE_PACKS.find(p =>
                     p.release === version && p.ids.includes(result.profileId));
                 if (release !== 'both') return await run(byRelease(release));

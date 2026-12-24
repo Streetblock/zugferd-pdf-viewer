@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, readViewerReport, testFrenchXRechnung, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerReport, testFrenchXRechnung, testHistoricalXml, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { testAttachments } from '../tests/attachment-browser-cases.mjs';
 import { makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from '../tests/pdf-fixtures.mjs';
@@ -302,7 +302,7 @@ try {
         { urlPattern: '*://*:*/*', block: true },
     ] });
     // Prove the filter is active using another origin on the same machine.
-    await page.goto(base + '/api/health');
+    const health = await (await page.goto(base + '/api/health')).json();
     let blockedReason;
     cdp.once('Network.loadingFailed', event => { blockedReason = event.blockedReason; });
     await assert.rejects(page.evaluate(url => fetch(url, { mode: 'no-cors' }),
@@ -327,6 +327,10 @@ try {
     await testSelectionChanges(page, xml);
     const xr = await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8');
     await testReleaseComparison(page, xml, xr);
+    const historicalRequested = () => urls.some(r => r.url.startsWith(base + '/rules/historical/'));
+    assert.equal(historicalRequested(), false, 'Historical assets require explicit opt-in');
+    await testHistoricalXml(page, xml, xr, health.historicalXml === true);
+    assert.equal(historicalRequested(), health.historicalXml === true);
     await testInvoiceDisplay(page, xml);
     await testAttachments(page, xml);
     const foreign = new URL('cross-border.pdf', artifactDir);
@@ -696,6 +700,7 @@ try {
     }
     assert.deepEqual(urls.filter(({ url }) => !url.startsWith(base + '/') && !/^(data|blob):/.test(url)), []);
     assert.ok(!urls.some(r => r.method === 'POST'));
+    if (health.historicalXml !== true) assert.equal(historicalRequested(), false);
     assert.deepEqual(errors, []);
     console.log('PASS ambiguous upload rejected; local worker; no Java/upload requests; no page errors.');
 } finally {

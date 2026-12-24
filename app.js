@@ -71,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         bindEvents() {
             document.getElementById('new-file').addEventListener('click', () => this.fileInput.click());
-            for (const id of ['b2g-context', 'german-application', 'hybrid-compatibility']) document.getElementById(id).addEventListener('change', () => {
+            for (const id of ['b2g-context', 'german-application', 'hybrid-compatibility', 'historical-xml']) document.getElementById(id).addEventListener('change', () => {
                 if (!this.currentFile || (id === 'hybrid-compatibility' && !isPdfFile(this.currentFile))) return;
                 this.handleFiles([this.currentFile]);
             });
@@ -297,16 +297,22 @@ document.addEventListener("DOMContentLoaded", () => {
         async detectValidator() {
             if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1') return false;
             const selection = this.selectionId;
+            const historical = document.getElementById('historical-xml');
             try {
                 const response = await fetch('/api/health', { signal: AbortSignal.timeout(3000) });
+                if (!response.ok) throw new Error('Lokaler Prüfstatus nicht verfügbar.');
                 const health = await response.json();
                 if (selection !== this.selectionId) return false;
+                historical.disabled = historical.parentElement.hidden = health.historicalXml !== true;
+                if (historical.disabled) historical.checked = false;
                 document.getElementById('validator-status').textContent = health.available
                     ? `XML-Prüfung im Browser. Zusätzlich ${health.engine} als Entwicklungsreferenz aktiv: Originaldateien werden zur Vergleichsprüfung an diesen lokalen Server gesendet.`
                     : 'Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.';
                 return Boolean(health.available);
             } catch {
                 if (selection !== this.selectionId) return false;
+                historical.disabled = historical.parentElement.hidden = true;
+                historical.checked = false;
                 document.getElementById('validator-status').textContent = 'XML-Prüfung im Browser. Keine zusätzliche Mustang-Entwicklungsreferenz erreichbar.';
                 return false;
             }
@@ -408,7 +414,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const xmlSha256 = isPdf ? await V.hash(xmlData.bytes) : sourceSha256;
                 if (selection !== this.selectionId) return;
                 this.updateStatus("XML-Prüfung läuft …", "unknown");
-                let sourceText, xmlReport, engineError;
+                const historical = document.getElementById('historical-xml');
+                const compareHistory = !historical.disabled && historical.checked;
+                let sourceText, xmlReport, historicalXml, engineError;
                 try {
                     // Serialize use of the shared WASM instance. An older file must never
                     // paint its result over a newer selection.
@@ -420,7 +428,20 @@ document.addEventListener("DOMContentLoaded", () => {
                         });
                         const validator = await this.xmlValidatorPromise;
                         if (selection !== this.selectionId) return;
-                        return validator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
+                        const report = await validator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
+                        if (compareHistory && V.supportsHistoricalXml(report)) {
+                            historicalXml = {};
+                            for (const release of V.historicalReleases) {
+                                if (selection !== this.selectionId) return;
+                                try {
+                                    historicalXml[release] = await validator.validateXml(xmlData.bytes, { release });
+                                } catch {
+                                    // An unavailable archive must not discard the current verdict or the other edition.
+                                    historicalXml[release] = null;
+                                }
+                            }
+                        }
+                        return report;
                     });
                     // Keep the queue barrier, never the previous invoice's report.
                     this.xmlJob = job.then(() => undefined, () => undefined);
@@ -429,10 +450,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     engineError = error;
                 }
                 if (selection !== this.selectionId) return;
-                const result = sourceText ? V.preflight(sourceText, context) : preliminary;
+                const result = sourceText ? V.preflight(sourceText, { ...context, compareHistory: !!historicalXml }) : preliminary;
                 Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256 });
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                 if (xmlReport) V.applyXmlReport(result, xmlReport);
+                if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml);
                 if (engineError) result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: engineError.message });
                 const invoice = new InvoiceXMLParser(sourceText ?? xmlData.content);
                 const invoiceData = invoice.parse();

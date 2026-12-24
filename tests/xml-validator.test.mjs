@@ -10,6 +10,33 @@ import { profileCases } from './profile-cases.mjs';
 
 const bytes = await readFile(new URL('fixtures/invoice.xml', import.meta.url));
 const xml = bytes.toString('utf8');
+test('Historical profiles require explicit, local rule packages and never fall back to another release', async t => {
+    const requested = [];
+    const validator = await createCore({ SaxonJS, loadAsset: async name => {
+        requested.push(name);
+        if (name.startsWith('historical/')) throw new Error('not installed');
+        return readFile(new URL('../rules/' + name, import.meta.url), 'utf8');
+    } });
+    t.after(() => validator.dispose());
+    const profile = 'urn:cen.eu:en16931:2017';
+    for (const release of ['2.1', '2.1.1']) {
+        for (const suffix of ['-fake', '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0']) {
+            const result = await validator.validateXml(xml.replace(profile, profile + suffix), { release });
+            assert.equal(result.status, 'unsupported');
+            assert.equal(result.schematron.fired, 0);
+        }
+        const report = await validator.validateXml(xml, { release });
+        assert.equal(report.status, 'not-checked');
+        assert.equal(report.issues[0].rule, 'ENGINE-ERROR');
+        assert.deepEqual(requested.splice(0), ['historical/EN16931-' + release + '.json']);
+    }
+    await assert.rejects(validator.validateXml(xml, { release: '2.2' }), /Unbekannter/);
+    const modern = await validator.validateXml(xml, { release: 'both' });
+    assert.equal(modern.status, 'valid');
+    assert.deepEqual(Object.keys(modern.versions), ['2.5.2', '2.6.0']);
+    assert.ok(requested.every(name => !name.startsWith('historical/')));
+});
+
 test('Original XSD and Schematron run in Node without Java', async t => {
     const validator = await createValidator();
     t.after(() => validator.dispose());

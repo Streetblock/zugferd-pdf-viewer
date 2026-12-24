@@ -1,0 +1,161 @@
+// Local build only. Do not copy the archives or derived assets into Git.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { JSDOM } from 'jsdom';
+import { readPinnedZip, sha256 } from './pinned-zip.mjs';
+import { assetHashes, cenAsset, cenContent, cenSourceHash, historicalArchives, historicalProfiles,
+    planAsset } from '../src/xml-validator/historical-profiles.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const directory = process.env.FERD_HISTORICAL_DIR ?? join(root, '..', 'Referenzen', 'FeRD');
+const decoder = new TextDecoder('utf-8', { fatal: true });
+const ns = 'http://purl.oclc.org/dsdl/schematron';
+const attr = (node, key) => {
+    assert.ok(node.getAttribute(key), node.localName + ' requires ' + key);
+    return node.getAttribute(key);
+};
+
+function readXml(bytes, process) {
+    const dom = new JSDOM(decoder.decode(bytes), { contentType: 'application/xml' });
+    try { return process(dom.window.document.documentElement); }
+    finally { dom.window.close(); }
+}
+
+function listsFrom(xml) {
+    assert.equal(xml.tagName, 'codedb');
+    const lists = {};
+    for (const list of xml.children) {
+        const id = attr(list, 'id');
+        assert.equal(list.tagName, 'cl');
+        assert.match(id, /^[1-9]\d*$/);
+        assert.ok(!Object.hasOwn(lists, id));
+        lists[id] = [...list.children].map(element => {
+            assert.equal(element.tagName, 'enumeration');
+            assert.ok(element.hasAttribute('value'));
+            return element.getAttribute('value');
+        });
+        assert.ok(lists[id].length);
+    }
+    return lists;
+}
+
+// The pinned ISO schemas use one rule per pattern, absolute XPath 1.0
+// contexts and only one form of external lookup. Reject unexpected syntax
+// rather than ignoring rules, reordering tests or resolving arbitrary URLs.
+function readSchematron(xml, codeFile, lists) {
+    assert.equal(xml.namespaceURI, ns);
+    assert.equal(xml.localName, 'schema');
+    const namespaces = {}, patterns = [];
+    for (const node of xml.children) {
+        assert.equal(node.namespaceURI, ns);
+        if (node.localName === 'title') continue;
+        if (node.localName === 'ns') {
+            namespaces[attr(node, 'prefix')] = attr(node, 'uri');
+            continue;
+        }
+        assert.equal(node.localName, 'pattern');
+        assert.equal(node.children.length, 1);
+        const rule = node.firstElementChild;
+        assert.equal(rule.namespaceURI, ns);
+        assert.equal(rule.localName, 'rule');
+        const context = attr(rule, 'context');
+        assert.ok(context.startsWith('/'));
+        const checks = [];
+        let binding;
+        for (const item of rule.children) {
+            assert.equal(item.namespaceURI, ns);
+            assert.equal(item.children.length, 0);
+            const kind = item.localName;
+            if (kind === 'let') {
+                assert.ok(!binding && !checks.length);
+                binding = { name: attr(item, 'name'), value: attr(item, 'value') };
+                assert.match(binding.value, /^(?:\.|@[a-zA-Z]+)$/);
+                continue;
+            }
+            assert.ok(kind === 'assert' || kind === 'report');
+            const test = attr(item, 'test');
+            const check = { kind, test, message: item.textContent.trim() };
+            if (test.includes('document(') || test.includes('$')) {
+                const match = /^document\('([^']+)'\)\/\/cl\[@id=(\d+)\]\/enumeration\[@value=\$(\w+)\]$/.exec(test);
+                assert.ok(match && binding && kind === 'assert', test);
+                assert.equal(match[1], codeFile);
+                assert.equal(match[3], binding.name);
+                assert.ok(lists[match[2]]);
+                check.list = match[2];
+                check.value = binding.value;
+                binding = undefined;
+            }
+            checks.push(check);
+        }
+        assert.ok(!binding && checks.length);
+        patterns.push({ context, checks });
+    }
+    assert.ok(patterns.length);
+    return { namespaces, patterns };
+}
+
+async function compileCen(bytes) {
+    assert.equal(sha256(bytes), cenSourceHash);
+    const dir = await mkdtemp(join(tmpdir(), 'ferd-cen-'));
+    try {
+        const file = join(dir, 'EN16931-CII-validation.xslt');
+        const source = decoder.decode(bytes).replace('<xsl:stylesheet ',
+            '<xsl:stylesheet xml:base="https://zugferd-rules.invalid/historical/" ');
+        await writeFile(file, source);
+        await promisify(execFile)(process.execPath, [join(root, 'node_modules/xslt3/xslt3.js'), '-xsl:' + file,
+            '-export:' + file + '.json', '-nogo', '-relocate:on']);
+        return await readFile(file + '.json', 'utf8');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+const assets = new Map();
+for (const [release, { file, base, hash, ext }] of Object.entries(historicalArchives)) {
+    const files = await readPinnedZip(await readFile(join(directory, file)), hash, n => n.startsWith(base + 'Schema/'));
+    for (const label of Object.keys(historicalProfiles)) {
+        const prefix = base + 'Schema/' + label + '/';
+        const stem = 'FACTUR-X_' + label;
+        const schemas = Object.fromEntries([...files].filter(([name]) => name.startsWith(prefix) && name.endsWith('.xsd'))
+            .map(([name, bytes]) => [name.slice(prefix.length), decoder.decode(bytes)]).sort(([a], [b]) => a < b ? -1 : 1));
+        assert.equal(Object.keys(schemas).length, 4);
+        assert.ok(schemas[stem + '.xsd']);
+        const folder = prefix + 'Schematron/';
+        const source = files.get(folder + stem + '.' + ext);
+        const codeFile = stem + '_codedb.xml', codes = files.get(folder + codeFile);
+        const lists = readXml(codes, listsFrom);
+        const { namespaces, patterns } = readXml(source, xml => readSchematron(xml, codeFile, lists));
+        const plan = JSON.stringify({ label, schemas, namespaces, patterns, lists,
+            schematronSha256: sha256(source), codeListSha256: sha256(codes) });
+        const name = planAsset(release, label);
+        if (assets.has(name)) assert.equal(sha256(plan), sha256(assets.get(name)));
+        assets.set(name, plan);
+        if (label === 'EN16931') {
+            const cen = files.get(folder + 'EN16931-CII-validation.xslt');
+            assert.equal(sha256(cen), cenSourceHash);
+            if (!assets.has(cenAsset)) assets.set(cenAsset, await compileCen(cen));
+        }
+    }
+}
+
+assert.deepEqual([...assets.keys()].sort(), Object.keys(assetHashes).sort());
+for (const [name, text] of assets) {
+    const hash = sha256(name === cenAsset ? cenContent(JSON.parse(text)) : text);
+    assert.equal(hash, assetHashes[name], name + ' differs from the reviewed build');
+    console.log(name, hash);
+}
+// Install only verified assets. Never expose a partially written plan to
+// a running viewer, even if a build is interrupted.
+const target = join(root, 'rules/historical');
+await mkdir(target, { recursive: true });
+const staging = await mkdtemp(join(target, '.build-'));
+try {
+    for (const [name, text] of assets) {
+        const path = join(staging, basename(name));
+        await writeFile(path, text);
+        await rename(path, join(root, 'rules', name));
+    }
+} finally { await rm(staging, { recursive: true, force: true }); }

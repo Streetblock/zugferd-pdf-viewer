@@ -7,3 +7,4 @@ tools/*.jar
 tools/*.download
 node_modules/
 .test-artifacts/
+rules/historical/

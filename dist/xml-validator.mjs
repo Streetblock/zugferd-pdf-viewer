@@ -7114,6 +7114,129 @@ var XsdValidator = (() => {
   return XsdValidator2 = _classThis;
 })();
 
+// src/xml-validator/historical-profiles.mjs
+var historicalArchives = {
+  "2.1": { file: "ZUGFeRD21_DE.zip", base: "DE/", ext: "scmt", hash: "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5" },
+  "2.1.1": { file: "ZUGFeRD211_DE.zip", base: "ZUGFeRD211_DE/", ext: "sch", hash: "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be" }
+};
+var en = "urn:cen.eu:en16931:2017";
+var fx = "urn:factur-x.eu:1p0:";
+var zf = "urn:zugferd.de:2p0:";
+var historicalProfiles = {
+  BASIC: [en + "#compliant#" + fx + "basic", en + "#compliant#" + zf + "basic"],
+  EN16931: [en],
+  EXTENDED: [en + "#conformant#" + fx + "extended", en + "#conformant#" + zf + "extended"],
+  MINIMUM: [fx + "minimum", zf + "minimum"],
+  "BASIC-WL": [fx + "basicwl", zf + "basicwl"]
+};
+var cenAsset = "historical/EN16931-CII.sef.json";
+var cenSourceHash = "365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc";
+function planAsset(release, label) {
+  const changed = ["EN16931", "EXTENDED"].includes(label);
+  return "historical/" + label + (changed ? "-" + release : "") + ".json";
+}
+function cenContent(sef) {
+  const { buildDateTime, "\u03A3": checksum, ...compiled } = sef;
+  return JSON.stringify(compiled);
+}
+var assetHashes = Object.freeze({
+  "historical/BASIC.json": "05e403ab67bb99b4927b725179d8c8862e43e0e3d7874addd1394e9c83e8565d",
+  "historical/EN16931-2.1.json": "d005f2789d85c79348c903a50a0dedaedb4c77097e50fa7a944534c387654876",
+  "historical/EN16931-CII.sef.json": "8b669e66a09ab1f0c39c4617d25b16fdc38fa786e9300d27539d6bd49b6c20e5",
+  "historical/EXTENDED-2.1.json": "bda0e1ff1732879f362b17dfc22cebb5a3a9f2061370bd9ddd07b645eb8aa6ef",
+  "historical/MINIMUM.json": "df9a1088db993a4477deb111b2e031ac1355e5aa74929f36711f1c8b1539265d",
+  "historical/BASIC-WL.json": "13bdbc1e6ec42b4a08a1d7c9e5d98ce64d04ec2ba18d841fccdea3dbeb4a067e",
+  "historical/EN16931-2.1.1.json": "3b7ea9a409c08f4d11c0f6d67962107dd5c80114f5a0cd99201891ae562f59ad",
+  "historical/EXTENDED-2.1.1.json": "b9c9118ed9bb34467034afdccfda4b010e2503cef15556fa4ff55679afe1d0bb"
+});
+
+// src/xml-validator/historical.mjs
+function historicalPack(release, id) {
+  const label = Object.keys(historicalProfiles).find((label2) => historicalProfiles[label2].includes(id));
+  if (!label) return null;
+  return {
+    key: "historical/" + release + "/" + label,
+    label,
+    release,
+    historical: true,
+    schema: "FACTUR-X_" + label + ".xsd",
+    scope: "ZUGFeRD " + release + " \xB7 " + label + " XML"
+  };
+}
+async function loadHistorical(pack, loadAsset, hash) {
+  const { release, label } = pack;
+  const name = planAsset(release, label);
+  const raw = await loadAsset(name);
+  if (await hash(raw) !== assetHashes[name]) throw new Error("Historisches Regelpaket besch\xE4digt: " + name);
+  const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
+  const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
+  const stages = [{ key: "ferd", label, patterns, namespaces, codes, sha256: schematronSha256 }];
+  if (label === "EN16931") {
+    const sef = JSON.parse(await loadAsset(cenAsset));
+    if (await hash(cenContent(sef)) !== assetHashes[cenAsset]) throw new Error("Historische CEN-Pr\xFCfung besch\xE4digt.");
+    stages.push({ key: "cen", sef, sefName: "EN16931-CII.sef.json", documentPool: {}, sha256: cenSourceHash });
+  }
+  const manifest = {
+    ruleset: pack.scope,
+    sourceArchiveSha256: historicalArchives[release].hash,
+    codeListSha256,
+    files: { "schemas.json": await hash(JSON.stringify(schemas)) },
+    compilerInputAdaptations: ["FeRD XPath 1.0 with local lookup of the original profile code lists."]
+  };
+  if (label === "EN16931") manifest.compilerInputAdaptations.push("Virtual xml:base for the additional CEN stylesheet.");
+  return { schemas, stages, manifest };
+}
+function runHistoricalSchematron(doc, stage, issues) {
+  const { patterns, namespaces, codes } = stage;
+  let fired = 0, evaluated = 0, lookups = 0, failed = 0, reported = 0;
+  for (const [patternIndex, { context, checks }] of patterns.entries()) {
+    for (const node of doc.find(context, namespaces)) {
+      if (++fired > 25e4) throw new Error("Pr\xFCflimit f\xFCr historisches Schematron erreicht.");
+      for (const [index, check] of checks.entries()) {
+        const { kind, test, list, value, message } = check;
+        evaluated++;
+        let matches;
+        if (list) {
+          lookups++;
+          const source = value === "." ? node : node.get(value);
+          matches = source !== null && codes[list].has(source.content);
+        } else {
+          matches = node.eval("boolean(" + test + ")", namespaces);
+        }
+        if (kind === "assert" ? matches : !matches) continue;
+        if (kind === "assert") failed++;
+        else reported++;
+        if (failed + reported > 1e3) throw new Error("Zu viele historische Schematron-Befunde.");
+        const conflict = stage.label === "EN16931" && patternIndex === 1180 && kind === "report" && node.eval("udt:Indicator = 'false' or udt:Indicator = '0'", namespaces);
+        issues.push({
+          stage: "schematron",
+          layer: stage.key,
+          kind,
+          severity: "error",
+          originalFlag: "",
+          rule: "FeRD-P" + (patternIndex + 1) + "-" + (index + 1),
+          location: context + " \xB7 Zeile " + node.line,
+          test,
+          message,
+          ...conflict ? { note: "Das Schematron beanstandet den Preisabschlag. Der technische Anhang erlaubt an dieser Stelle einen Abschlag (S. 35). Die Fehlerstufe stammt vom Viewer." } : {},
+          ...list ? { codeList: list, selector: value } : {}
+        });
+      }
+    }
+  }
+  if (!fired) throw new Error("Keine historischen Schematron-Regeln ausgef\xFChrt.");
+  return {
+    key: stage.key,
+    status: failed + reported ? "invalid" : "valid",
+    fired,
+    evaluated,
+    lookups,
+    failedAssertions: failed,
+    successfulReports: reported,
+    sha256: stage.sha256
+  };
+}
+
 // src/xml-validator/profiles.mjs
 var PROFILE_ID = "urn:cen.eu:en16931:2017";
 var RELEASES = Object.freeze(["2.5.2", "2.6.0"]);
@@ -7179,7 +7302,22 @@ async function sha256(bytes) {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function compileSchema(pack, schemas, manifest) {
+  const base = `https://zugferd-rules.invalid/${manifest.files["schemas.json"]}/`;
+  for (const [name, source] of Object.entries(schemas)) provider.addBuffer(base + name, encoder.encode(source));
+  const schemaName = pack.schema || pack.stem + ".xsd";
+  const doc = XmlDocument.fromString(schemas[schemaName], { ...OPTIONS, url: base + schemaName });
+  try {
+    return { schema: XsdValidator.fromDoc(doc), base };
+  } finally {
+    doc.dispose();
+  }
+}
 async function loadRules(pack, SaxonJS, loadAsset) {
+  if (pack.historical) {
+    const { schemas, stages: stages2, manifest: manifest2 } = await loadHistorical(pack, loadAsset, (text) => sha256(encoder.encode(text)));
+    return { ...compileSchema(pack, schemas, manifest2), stages: stages2, manifest: manifest2 };
+  }
   const asset = (name) => loadAsset(pack.key + "/" + name);
   const manifest = JSON.parse(await asset("manifest.json"));
   if (manifest.profileKey !== pack.key || manifest.release !== pack.release) {
@@ -7190,19 +7328,7 @@ async function loadRules(pack, SaxonJS, loadAsset) {
     if (await sha256(encoder.encode(text)) !== manifest.files[name]) throw new Error(`Regeldatei besch\xE4digt: ${name}`);
     return text;
   };
-  const schemasText = await verified("schemas.json");
-  const schemas = JSON.parse(schemasText);
-  const base = `https://zugferd-rules.invalid/${manifest.files["schemas.json"]}/`;
-  for (const [name, source] of Object.entries(schemas)) provider.addBuffer(base + name, encoder.encode(source));
-  let schemaDoc;
-  let schema;
-  try {
-    const schemaName = pack.schema || pack.stem + ".xsd";
-    schemaDoc = XmlDocument.fromString(schemas[schemaName], { ...OPTIONS, url: base + schemaName });
-    schema = XsdValidator.fromDoc(schemaDoc);
-  } finally {
-    schemaDoc?.dispose();
-  }
+  const { schema, base } = compileSchema(pack, JSON.parse(await verified("schemas.json")), manifest);
   const stages = [];
   try {
     for (const stage of ruleStages(pack)) {
@@ -7247,9 +7373,10 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.ruleset = manifest.ruleset;
       if (pack.release) {
         result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
-        result.codeListSha256 = manifest.files["source/" + stages[0].codes];
+        result.codeListSha256 = manifest.codeListSha256 || manifest.files["source/" + stages[0].codes];
       }
-      result.rulesetSha256 = stages.length === 1 ? manifest.files[stages[0].sefName] : await sha256(encoder.encode(stages.map((s) => manifest.files[s.sefName]).join("\n")));
+      const digests = stages.map((s) => s.sha256 || manifest.files[s.sefName]);
+      result.rulesetSha256 = stages.length === 1 ? digests[0] : await sha256(encoder.encode(digests.join("\n")));
       result.schemaSha256 = manifest.files["schemas.json"];
       result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
       try {
@@ -7267,6 +7394,12 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.schematron.stages = [];
       result.customLevels = pack.customLevels || {};
       for (const stage of stages) {
+        if (stage.key === "ferd") {
+          const outcome = runHistoricalSchematron(doc, stage, result.issues);
+          result.schematron.fired += outcome.fired;
+          result.schematron.stages.push(outcome);
+          continue;
+        }
         const transformed = await SaxonJS.transform({
           stylesheetInternal: stage.sef,
           stylesheetBaseURI: base + stage.sefName,
@@ -7304,7 +7437,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
           key: stage.key,
           status: stageIssues.some((i) => i.severity === "error") ? "invalid" : "valid",
           fired,
-          sha256: manifest.files[stage.sefName],
+          sha256: stage.sha256 || manifest.files[stage.sefName],
           svrl: transformed.principalResult
         });
         svrl.dispose();
@@ -7332,7 +7465,8 @@ async function createValidator({ SaxonJS, loadAsset }) {
     },
     async validateXml(input, { onSourceText, release = "2.5.2" } = {}) {
       if (release === "2.6") release = "2.6.0";
-      if (release !== "both" && !RELEASES.includes(release)) {
+      const historical = typeof release === "string" && Object.hasOwn(historicalArchives, release);
+      if (!historical && release !== "both" && !RELEASES.includes(release)) {
         throw new Error("Unbekannter ZUGFeRD-Regelstand.");
       }
       if (disposed) throw new Error("Validator wurde geschlossen.");
@@ -7345,6 +7479,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       busy = true;
       let doc;
       const result = {
+        ...historical ? { release } : {},
         status: "not-checked",
         profileId: "",
         profile: "",
@@ -7374,10 +7509,10 @@ async function createValidator({ SaxonJS, loadAsset }) {
           return result;
         }
         result.profileId = content(doc, "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID");
-        const pack = PROFILE_PACKS.find((p) => p.ids.includes(result.profileId));
+        const pack = historical ? historicalPack(release, result.profileId) : PROFILE_PACKS.find((p) => p.ids.includes(result.profileId));
         if (!pack) {
           result.status = result.profileId ? "unsupported" : "invalid";
-          result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen." });
+          result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen." });
           return result;
         }
         let sourceText;
@@ -7390,7 +7525,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
           return sourceText;
         };
         const run = (selected) => validatePack(selected, doc, getSourceText, result);
-        if (!pack.release) return await run(pack);
+        if (historical || !pack.release) return await run(pack);
         const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
         if (release !== "both") return await run(byRelease(release));
         const versions = {};
