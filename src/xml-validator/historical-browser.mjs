@@ -1,11 +1,4 @@
-import { assetHashes, historicalArchives, historicalAssets } from './historical-profiles.mjs';
-
-// The catalogue is only a list of names. Neither filenames, release identifiers
-// nor integrity checks used for validation are supplied by the catalogue.
-function completeReleases(names) {
-    return Object.keys(historicalArchives).filter(release =>
-        historicalAssets(release).every(name => names.has(name)));
-}
+import { assetHashes, completeReleases } from './historical-profiles.mjs';
 
 // An EXTENDED plan can exceed 17 MiB. Bound decoded HTTP bodies too, even
 // without Content-Length or when the web server compresses the response.

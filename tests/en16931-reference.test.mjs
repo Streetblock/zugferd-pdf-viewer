@@ -94,7 +94,16 @@ test('Standalone CII and UBL EN 16931 vs. KoSIT 1.3.16 and EU 1.3.17 in SaxonJ',
         const old = kosit.get(sample.id), current = eu.get(sample.id);
         const previous = await validator.validateEn16931(sample.bytes, { cenVersion: '1.3.16' });
         const latest = await validator.validateEn16931(sample.bytes);
+        // Keep the European decision independent of FeRD and of whichever
+        // optional historical archives the developer has locally installed.
+        const invoice = await validator.validateInvoice(sample.bytes, { history: 'off' });
+        const european = invoice.assessment.layers.find(layer => layer.id === 'en16931');
+        assert.equal(invoice.xmlSha256, sha256(sample.bytes));
+        assert.equal(invoice.germanVat.sourceSha256, invoice.xmlSha256);
+        assert.equal(invoice.summary.status, invoice.assessment.status);
         if (!sample.scenario) {
+            assert.equal(european, undefined);
+            assert.notEqual(invoice.summary.status, 'pass');
             // SaxonJ checks business rules without enforcing the dispatch
             // policy. Its silence cannot confirm a Peppol or ZUGFeRD 1 profile.
             assert.equal(old.matched, false);
@@ -104,6 +113,9 @@ test('Standalone CII and UBL EN 16931 vs. KoSIT 1.3.16 and EU 1.3.17 in SaxonJ',
             return;
         }
 
+        const expectedStatus = latest.status === 'valid' ? 'pass' : 'fail';
+        assert.equal(european.status, expectedStatus);
+        assert.equal(invoice.summary.status, expectedStatus);
         assert.equal(old.xsd, sample.xsdError ? 'false' : 'true');
         assert.equal(old.accepted, !sample.xsdError && !(sample.previousFatal ?? sample.fatal)?.length);
         checkEnvelope(previous, sample, '1.3.16', old.accepted ? 'valid' : 'invalid');

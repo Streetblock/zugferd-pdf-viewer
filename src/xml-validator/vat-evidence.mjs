@@ -234,3 +234,15 @@ export function readVatEvidence(doc, selected) {
     if (credit) return readUbl(credit, true, selected);
     return { problem: 'Unterstützt werden CII-Rechnungen sowie UBL Invoice und CreditNote.' };
 }
+
+// Fields for the optional B2G context also apply outside the German VAT scope.
+export function buyerFields(doc, syntax) {
+    if (syntax) {
+        const root = one(doc, syntax === 'ubl-invoice' ? '/inv:Invoice' : '/cn:CreditNote');
+        return { reference: value(root, 'cbc:BuyerReference'),
+            buyerCountry: value(root, 'cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode') };
+    }
+    const agreement = one(doc, '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement');
+    return { reference: value(agreement, 'ram:BuyerReference'),
+        buyerCountry: value(agreement, 'ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID') };
+}

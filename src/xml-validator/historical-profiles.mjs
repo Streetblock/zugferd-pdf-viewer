@@ -94,6 +94,13 @@ export function historicalAssets(release) {
     return [...new Set(plans)];
 }
 
+// The catalogue is only a list of names. Neither filenames, release identifiers
+// nor integrity checks used for validation are supplied by the catalogue.
+export function completeReleases(names) {
+    return Object.keys(historicalArchives).filter(release =>
+        historicalAssets(release).every(name => names.has(name)));
+}
+
 // xslt3 records the compilation time and a related export checksum.
 // Pin the complete executable content independently of both.
 function executable(sef) {

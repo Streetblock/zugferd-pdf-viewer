@@ -1660,8 +1660,10 @@ Der [Browser](../src/xml-validator/historical-browser.mjs) ermittelt die
 vollständigen Ausgaben aus dem statischen Katalog oder einer lokalen
 Dateiauswahl. Der Katalog liefert ausschließlich Dateinamen. Die Zuordnung
 zu Profil und Version sowie die geprüften Hashwerte stammen aus dem Viewer.
-Er liest erst nach Aktivierung die ausgewählten Profilregeln und bei Bedarf
-die separate CEN-Stufe. Beim Wechsel der Quelle verwirft er die historischen
+Er liest nur die für den Vergleich benötigten Profilregeln und bei Bedarf
+die separate CEN-Stufe. Standardmäßig startet der Vergleich bei zwei aktuellen
+FeRD-Ablehnungen. Eine manuelle Auswahl oder das Ausschalten der Automatik
+hat Vorrang. Beim Wechsel der Quelle verwirft er die historischen
 Schemata nach Abschluss der laufenden Prüfung. Die aktuellen Regeln bleiben
 im Speicher. Bei fehlenden oder beschädigten Dateien liefert die angeforderte
 Prüfung `not-checked`. Ein fremdes Profil bleibt `unsupported`.
@@ -1695,7 +1697,22 @@ Erforderliche FeRD- und CEN-Stufen müssen tatsächlich gelaufen sein.
 | Nur eine bestanden, andere abgelehnt | beliebig | offen | `current-different` |
 | Prüfung unvollständig | beliebig | offen | `incomplete` |
 
-Die Tabelle gilt für BASIC, EN16931 und EXTENDED. `xmlValidation` und
+Die Tabelle beschreibt den FeRD-Vergleich für BASIC, EN16931 und EXTENDED.
+Die [Gesamtbewertung](../README.md#gemeinsame-gesamtbewertung) übernimmt die
+Ergebnisse aus demselben XML-Dokument für Browser und Node. Ein Treffer
+bei einer früheren Ausgabe hebt eine eigenständige erfolgreiche EN-Prüfung
+weder auf noch bestätigt er die Hybriddatei. B2G- und PDF-Fehler bleiben
+wirksam. Bei fehlenden Regeln unterscheidet der Bericht die betroffene
+Einzelprüfung vom Ergebnis der tatsächlich gelaufenen Prüfungen.
+
+Der [Regressionstest mit 22 Originalbeispielen](../tests/ferd-historical.test.mjs)
+prüft diese Trennung. Beide aktuellen FeRD-Ausgaben lehnen das XML jeweils ab.
+15 Beispiele bestehen ihre ursprüngliche Ausgabe, zwei weitere aus 2.2 nur
+frühere Ausgaben. Fünf bestehen keine verfügbare FeRD-Ausgabe. Vier der
+22 XML-Dateien bestehen unabhängig davon die europäische Prüfung, darunter
+eine mit historischem FeRD-Treffer und drei ohne Treffer.
+
+`xmlValidation` und
 `xmlReleases` enthalten weiterhin die aktuellen Befunde. Der optionale
 Mustang-Abgleich bezieht sich auf das aktuelle XML-Ergebnis. `historicalXml`
 enthält die ausgewählten früheren Ausgaben mit ihren eigenen Warnungen

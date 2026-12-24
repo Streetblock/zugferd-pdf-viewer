@@ -73,6 +73,7 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
         viewer: V,
         decodeXml: V.decode,
         validateXml,
+        validateInvoice: bytes => validator.validateInvoice(bytes),
         downloads,
         extract,
         async inspectPdf(bytes, options) {

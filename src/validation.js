@@ -142,7 +142,7 @@ const InvoiceValidation = (() => {
         const country = ['AccountingCustomerParty', 'Party', 'PostalAddress', 'Country']
             .reduce((parent, name) => one(parent, name, CAC), root);
         return {
-            id, name: id === enId ? `EN 16931 (${enSyntax[syntax]})` : xrProfile(id, syntax)?.label || 'Unbekannt',
+            id,
             syntax, reference: scalar(root, 'BuyerReference').trim(),
             buyerCountry: scalar(country, 'IdentificationCode').trim()
         };
@@ -155,7 +155,7 @@ const InvoiceValidation = (() => {
         const id = rawId.includes('xrechnung_') || rawId.trim() === enId ? rawId : rawId.trim();
         const transaction = child(root, 'SupplyChainTradeTransaction', CII);
         const agreement = child(transaction, 'ApplicableHeaderTradeAgreement', RAM);
-        return { id, name: profile(id), reference: text(child(agreement, 'BuyerReference', RAM)),
+        return { id, reference: text(child(agreement, 'BuyerReference', RAM)),
             buyerCountry: text(at(agreement, 'BuyerTradeParty', 'PostalTradeAddress', 'CountryID')) };
     }
 
@@ -165,13 +165,19 @@ const InvoiceValidation = (() => {
         if (!ubl && (root.localName !== 'CrossIndustryInvoice' || root.namespaceURI !== CII)) {
             throw new Error('Unterstützt werden CII-Rechnungen sowie eigenständige UBL-Rechnungen und Gutschriften. Für ZUGFeRD wird die eingebettete CII-Rechnung benötigt.');
         }
-        const { id, name, reference, buyerCountry, syntax } = ubl ? ublFields(root) : ciiFields(root);
+        return invoiceChecks(ubl ? ublFields(root) : ciiFields(root), { isPdf, b2g, compareHistory });
+    }
+
+    // Shared by DOM preflight and the document already parsed by libxml2.
+    function invoiceChecks({ id, reference, buyerCountry, syntax }, { isPdf, b2g, compareHistory }) {
         const xr = xrProfile(id, syntax);
+        const ubl = !!syntax;
+        const name = ubl ? id === enId ? `EN 16931 (${enSyntax[syntax]})` : xr?.label || 'Unbekannt' : profile(id);
         // For hybrid invoices, evaluate the national scope per release using
         // the unambiguous fields from the actual embedded document.
         const excluded = name === 'ZUGFeRD 1 (veraltet)' || (!isPdf && ['MINIMUM', 'BASIC-WL'].includes(name));
         const checks = [
-            check('syntax', 'pass', 'XML lesbar', (ubl ? 'UBL ' + root.localName : 'CII') + '-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
+            check('syntax', 'pass', 'XML lesbar', (ubl ? enSyntax[syntax] : 'CII') + '-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
                 `BT-24 · ${id || 'Profilkennung fehlt.'}\n` + (excluded
                     ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
@@ -202,7 +208,10 @@ const InvoiceValidation = (() => {
             throw new Error('PDF- oder XML-Prüfsumme stimmt nicht mit dem Einbettungsbericht überein.');
         }
         result.pdfValidation = report;
-        result.checks = result.checks.map(c => report.checks.find(p => p.id === c.id) || c);
+        // A matching file digest does not give the PDF examiner authority
+        // over XML syntax, profile identification or the B2G context.
+        result.checks = result.checks.map(c => ['embedding', 'metadata', 'pdf'].includes(c.id)
+            ? report.checks.find(p => p.id === c.id) || c : c);
         if (report.hybrid) {
             const { application, applicationSource, domesticDE, sellerCountry, buyerCountry, versions, attachments, presentation } = report.hybrid;
             const countries = `Verkäufer (BT-40) ${sellerCountry || 'offen'} · Käufer (BT-55) ${buyerCountry || 'offen'}`;
@@ -597,7 +606,9 @@ const InvoiceValidation = (() => {
     // Keep the independent JS result authoritative in the normal viewer. Reference-only
     // extras are retained in the download, including PDF/A; they cannot turn a JS failure green.
     function applyReferenceComparison(result, response) {
-        const reference = applyReport({ ...result, checks: result.checks.filter(c => c.id !== 'reference-engine'), issues: [] }, response, result.xmlSha256);
+        // A reference report must never inherit the local verdict.
+        const { summary: localSummary, assessment, referenceValidation, ...input } = result;
+        const reference = applyReport({ ...input, checks: result.checks.filter(c => c.id !== 'reference-engine'), issues: [] }, response, result.xmlSha256);
         const jsStatus = result.en16931Assessment?.primary ? result.en16931Assessment.status
             : result.xmlAssessment?.currentStatus ?? result.checks.find(c => c.id === 'xml')?.status;
         const referenceStatus = reference.checks.find(c => c.id === 'xml')?.status;
@@ -605,6 +616,16 @@ const InvoiceValidation = (() => {
         result.checks.push(check('reference-engine', jsStatus === referenceStatus ? 'info' : 'unknown', 'Mustang-Entwicklungsreferenz',
             jsStatus === referenceStatus ? 'XML-Ergebnis stimmt überein. Zusätzliche Mustang-Prüfungen stehen separat im JSON-Bericht.'
                 : 'XML-Ergebnisse weichen ab oder sind nicht vergleichbar. Separate Berichte im JSON-Download prüfen.'));
+        return finishReference(result);
+    }
+
+    function finishReference(result) {
+        if (result.assessment) {
+            result.summary = summary(result);
+            if (result.summary.status !== result.assessment.status) {
+                result.assessment = { ...result.assessment, status: result.summary.status, reason: 'reference-incomplete' };
+            }
+        }
         return result;
     }
 
@@ -736,9 +757,11 @@ const InvoiceValidation = (() => {
         const value = await crypto.subtle.digest('SHA-256', bytes);
         return [...new Uint8Array(value)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
-    return { decode, parse, profile, preflight, applyPdfReport, applyXmlReport, applyReferenceComparison, applyReport, summary, hash,
+    return { decode, parse, profile, preflight, invoiceChecks, applyPdfReport, applyXmlReport, applyReferenceComparison, finishReference, applyReport, summary, hash,
         historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports, assessXmlReleases };
 })();
 
-if (typeof window !== 'undefined') window.InvoiceValidation = InvoiceValidation;
-if (typeof module !== 'undefined') module.exports.assessXmlReleases = InvoiceValidation.assessXmlReleases;
+if (typeof module !== 'undefined') {
+    module.exports = InvoiceValidation;
+    module.exports.assessXmlReleases = InvoiceValidation.assessXmlReleases;
+} else if (typeof window !== 'undefined') window.InvoiceValidation = InvoiceValidation;

@@ -326,6 +326,14 @@ try {
         };
     });
     await page.goto(base);
+    if (health.historicalXml) {
+        // The static browser suite checks the automatic fallback. First
+        // exercise explicit opt-out here, then select every installed edition.
+        await page.waitForSelector('#historical-xml:enabled', { visible: true });
+        assert.equal(await page.$eval('#historical-xml', input => input.checked), true);
+        assert.equal(await page.$eval('#historical-release', select => select.value), 'auto');
+        await page.click('#historical-xml');
+    }
     await testSelectionChanges(page, xml);
     const xr = await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8');
     await testReleaseComparison(page, xml, xr);
@@ -338,7 +346,7 @@ try {
     assert.ok(urls.some(request => request.url === catalogUrl && request.method === 'GET'));
     const historicalRequests = () => new Set(urls.filter(r => r.url.startsWith(base + '/rules/historical/') &&
         r.url !== catalogUrl).map(r => r.url));
-    assert.equal(historicalRequests().size, 0, 'Historical assets require explicit opt-in');
+    assert.equal(historicalRequests().size, 0, 'No historical assets while comparison is disabled');
     assert.equal(health.historicalXml, health.historicalReleases.length > 0);
     const testedIds = await testHistoricalXml(page, xml, xr, health.historicalReleases);
     const expectedAssets = new Set(health.historicalReleases.flatMap(release => {

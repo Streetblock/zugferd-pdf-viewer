@@ -35,11 +35,16 @@ const fixture = await readFile(new URL('tests/fixtures/invoice.xml', root), 'utf
 const xml = fixture.replaceAll('EUR', 'HRK');
 const validator = await createValidator();
 const expected = {};
+let automatic;
 try {
     for (const release of releases) {
         expected[release] = await validator.validateXml(xml, { release });
         assert.ok(['valid', 'invalid'].includes(expected[release].status), 'Build historical rules for ' + release + ' first');
     }
+    automatic = await validator.validateInvoice(xml);
+    assert.equal(automatic.assessment.history.mode, 'auto');
+    assert.equal(automatic.assessment.status, 'unknown');
+    assert.deepEqual(comparable(automatic.historicalXml), comparable(expected));
 } finally { validator.dispose(); }
 
 // Compare all findings, stages, counters and fingerprints. The execution time
@@ -261,8 +266,9 @@ try {
         await page.goto(base, { waitUntil: 'networkidle0' });
         assert.deepEqual(errors, []);
         assert.ok(requests.includes(catalog));
-        assert.equal(plans().size, 0, 'Discovery downloaded historical rules before opt-in');
-        assert.equal(await page.$eval('#historical-xml', input => input.checked), false);
+        assert.equal(plans().size, 0, 'Discovery must only load the catalogue');
+        assert.deepEqual(await page.$eval('#historical-xml', input => [input.checked, input.disabled]), [hosted, !hosted]);
+        if (hosted) assert.equal(await page.$eval('#historical-release', input => input.value), 'auto');
     };
     const invoice = () => page.$eval('#file-input', (input, content) => {
         const transfer = new DataTransfer();
@@ -285,10 +291,10 @@ try {
     await load();
     const credit = await readFile(new URL('tests/fixtures/creditnote-xrechnung-ubl.xml', root));
     missing = 'rules/xrechnung-ubl/xrechnung.sef.json';
-    await page.click('#historical-xml');
     const unavailable = await uploadXRechnung(page, credit);
     assert.equal(unavailable.summary.status, 'unknown');
     assert.equal(unavailable.xmlValidation.status, 'not-checked');
+    assert.equal(unavailable.assessment.layers.find(layer => layer.id === 'xrechnung').status, 'unknown');
     assert.equal(unavailable.germanVat.status, 'review');
     missing = undefined;
     const retried = await uploadXRechnung(page, credit);
@@ -322,6 +328,9 @@ try {
         assert.equal(restored.summary.status, 'pass');
         assert.equal(requests.filter(path => path === stage).length, 2);
     }
+    // The following tests isolate the current EN rules, including inputs
+    // rejected by both FeRD editions. Check automatic comparison separately.
+    await page.click('#historical-xml');
     await compareEn16931(page, fixtures);
     assert.deepEqual(errors, []);
     assert.equal(plans().size, 0);
@@ -352,22 +361,71 @@ try {
         assert.deepEqual(errors, []);
         console.log('PASS historical XRechnung, 18 scenarios with positive and negative controls, missing stage and retry.');
     } finally { xr.dispose(); }
+    const required = selected => new Set(selected.flatMap(key => [planAsset(key, 'EN16931'), cenAsset(key)].filter(Boolean)).map(name => 'rules/' + name));
+    await load();
+    // An unavailable current FeRD stage must not cause a fallback to any
+    // older rule set, even when both EN 16931 and the other edition fail.
+    missing = 'rules/en16931-260/manifest.json';
+    const incomplete = await uploadInvoiceXml(page, xml);
+    assert.equal(incomplete.xmlValidation.versions['2.6.0'].status, 'not-checked');
+    assert.equal(incomplete.xmlValidation.versions['2.5.2'].status, 'invalid');
+    assert.equal(incomplete.xmlValidation.en16931.status, 'invalid');
+    missing = undefined;
+    const valid = await uploadInvoiceXml(page, fixture);
+    assert.equal(valid.assessment.history.mode, 'auto');
+    assert.equal(valid.assessment.status, 'pass');
+    const differing = await uploadInvoiceXml(page, fixture.replace('unitCode="C62"', 'unitCode=""'));
+    assert.equal(differing.xmlValidation.status, 'different');
+    assert.equal(plans().size, 0, 'Automatic comparison requires conclusive current failures');
+    const independentXml = fixture.replace('</ram:SpecifiedLineTradeSettlement>',
+        '<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>TEST</ram:IssuerAssignedID></ram:AdditionalReferencedDocument>$&');
+    await page.evaluate(content => {
+        const input = document.querySelector('#file-input');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([content], 'line-reference.xml', { type: 'application/xml' }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, independentXml);
+    const independent = await report();
+    assert.equal(independent.xmlValidation.status, 'invalid');
+    assert.equal(independent.xmlValidation.en16931.status, 'valid');
+    assert.equal(independent.assessment.status, 'pass');
+    assert.deepEqual(plans(), required(releases));
+    await invoice();
+    const auto = await report();
+    assert.deepEqual(comparable(auto.assessment), comparable(automatic.assessment));
+    assert.deepEqual(auto.summary, automatic.summary);
+    assert.deepEqual(comparable(auto.historicalXml), comparable(expected));
+    assert.deepEqual(plans(), required(releases));
+    await page.click('#b2g-context');
+    const publicSector = await report();
+    assert.equal(publicSector.checks.find(c => c.id === 'reference').status, 'fail');
+    assert.equal(publicSector.assessment.status, 'fail');
+    assert.deepEqual(publicSector.xmlAssessment, auto.xmlAssessment);
+    assert.deepEqual(publicSector.germanVat, auto.germanVat);
+    console.log('PASS automatic comparison on joint failure, Node parity, EN and B2G isolation.');
+
     await load();
     assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
     await page.select('#historical-release', '2.1');
+    await page.click('#historical-xml');
     await invoice();
-    assert.equal((await report()).historicalXml, undefined);
+    const disabled = await report();
+    assert.equal(disabled.historicalXml, undefined);
+    assert.equal(disabled.assessment.history.mode, 'off');
+    assert.equal(disabled.summary.status, 'fail');
     assert.equal(plans().size, 0);
     await page.click('#historical-xml');
-    assert.deepEqual(comparable((await report()).historicalXml), comparable({ '2.1': expected['2.1'] }));
-    const required = selected => new Set(selected.flatMap(key => [planAsset(key, 'EN16931'), cenAsset(key)].filter(Boolean)).map(name => 'rules/' + name));
+    const selected = await report();
+    assert.equal(selected.assessment.history.mode, 'manual');
+    assert.deepEqual(comparable(selected.historicalXml), comparable({ '2.1': expected['2.1'] }));
     assert.deepEqual(plans(), required(['2.1']));
     await page.select('#historical-release', '');
     const all = await report();
     assert.deepEqual(comparable(all.historicalXml), comparable(expected));
     assert.deepEqual(all.xmlAssessment.historicalPasses, ['2.0.1', '2.1', '2.1.1', '2.2', '2.3']);
     assert.deepEqual(plans(), required(releases));
-    console.log('PASS static HTTPS subpath, opt-in and on-demand selection, browser/Node parity for ' + releases.length + ' releases.');
+    console.log('PASS static HTTPS subpath, opt-out and manual selection, browser/Node parity for ' + releases.length + ' releases.');
 
     await load();
     await compareCenCases(page);
@@ -378,7 +436,6 @@ try {
     // the affected edition and retry the missing CEN stage on the next run.
     missing = 'rules/' + cenAsset('2.2');
     await load();
-    await page.click('#historical-xml');
     await invoice();
     const partial = await report();
     assert.equal(partial.historicalXml['2.2'].status, 'not-checked');
@@ -402,8 +459,8 @@ try {
     }, { capture: true, once: true }));
     await files.uploadFile(...historicalAssets('2.1').map(name => fileURLToPath(new URL('rules/' + name, root))));
     await page.waitForSelector('#historical-xml:enabled', { visible: true });
-    assert.equal(await page.$eval('#historical-xml', input => input.checked), false);
-    await page.click('#historical-xml');
+    assert.equal(await page.$eval('#historical-xml', input => input.checked), true);
+    assert.equal(await page.$eval('#historical-release', input => input.value), 'auto');
     await invoice();
     assert.deepEqual(comparable((await report()).historicalXml), comparable({ '2.1': expected['2.1'] }));
     const currentRequests = () => requests.filter(name => name.startsWith('rules/') && !name.startsWith('rules/historical/'));

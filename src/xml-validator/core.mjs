@@ -1,5 +1,6 @@
 import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
+import { assessInvoice, invoiceOptions } from './invoice.mjs';
 import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
@@ -118,7 +119,7 @@ async function loadRules(pack, SaxonJS, loadAsset, cached) {
     return { schema, stages, base, manifest, ...(pack.syntax ? { schemas } : {}) };
 }
 
-export async function createValidator({ SaxonJS, loadAsset }) {
+export async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () => [] }) {
     if (!SaxonJS?.transform || !loadAsset) throw new Error('XML-Laufzeit oder Regeldateien fehlen.');
     // A failed load is not cached: retrying after a missing asset is restored works.
     const loaded = new Map();
@@ -175,7 +176,11 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     }
                 }
                 const shared = cacheKeys(pack).map(key => loaded.get(key)).find(Boolean);
-                rules = await loadRules(pack, SaxonJS, loadAsset, shared);
+                try { rules = await loadRules(pack, SaxonJS, loadAsset, shared); }
+                catch (error) {
+                    result.failure = 'rules-unavailable';
+                    throw error;
+                }
                 loaded.set(pack.key, rules);
             }
             const { schema, stages, base, manifest } = rules;
@@ -277,16 +282,29 @@ export async function createValidator({ SaxonJS, loadAsset }) {
     }
 
     return {
+        validateInvoice: async (input, options) => {
+            const settings = invoiceOptions(options);
+            return validate(input, { release: 'both', includeEn16931: true, onSourceText: settings.onSourceText },
+                undefined, settings);
+        },
         validateXml: (input, options) => validate(input, options),
         validateEn16931: (input, { cenVersion = DEFAULT_CEN, onSourceText } = {}) =>
             validate(input, { onSourceText }, cenVersion),
+        clearHistoricalCache() {
+            if (busy) throw new Error('Prüfung läuft.');
+            for (const [key, rules] of loaded) {
+                if (!key.startsWith('historical/')) continue;
+                rules.schema.dispose();
+                loaded.delete(key);
+            }
+        },
         dispose() {
             if (busy) throw new Error('Prüfung läuft.');
             if (!disposed) { for (const rules of loaded.values()) rules.schema.dispose(); loaded.clear(); disposed = true; }
         }
     };
 
-    async function validate(input, { onSourceText, release = '2.5.2', includeEn16931 = false } = {}, cenVersion) {
+    async function validate(input, { onSourceText, release = '2.5.2', includeEn16931 = false } = {}, cenVersion, invoice) {
         if (cenVersion !== undefined && cenVersion !== DEFAULT_CEN && cenVersion !== '1.3.16') {
             throw new Error('Unbekannter EN-16931-Regelstand.');
         }
@@ -300,20 +318,44 @@ export async function createValidator({ SaxonJS, loadAsset }) {
         const bytes = xmlSnapshot(input);
         busy = true;
         let doc;
-        const result = {
-            ...(historical ? { release } : {}), status: 'not-checked', profileId: '', profile: '', scope: cenVersion ? 'EN 16931 XML' : 'ZUGFeRD/Factur-X XML',
-            engine: 'libxml2-wasm 0.7.2 + SaxonJS 2.7.0', ruleset: '', rulesetSha256: '',
-            sourceSha256: '', checkedAt: new Date().toISOString(),
-            xsd: { status: 'not-checked' }, schematron: { status: 'not-checked', fired: 0 }, issues: []
-        };
         try {
-            result.sourceSha256 = await sha256(bytes);
+            const sourceSha256 = await sha256(bytes);
+            let parseError;
             try {
                 doc = XmlDocument.fromBuffer(bytes, OPTIONS);
                 if (doc.dtd) throw new Error('DTD und Entitäten sind nicht erlaubt.');
-            } catch (error) {
+            } catch (error) { parseError = error; }
+            let sourceText;
+            const getSourceText = () => {
+                if (sourceText === undefined) {
+                    const text = doc.toString({ encoding: 'utf-8' });
+                    onSourceText?.(text);
+                    sourceText = text;
+                }
+                return sourceText;
+            };
+            // Keep the lock and the same immutable input through every
+            // edition, including the optional historical comparisons.
+            const run = edition => validateDocument(doc, parseError, sourceSha256, getSourceText,
+                edition, cenVersion, includeEn16931);
+            const report = await run(release);
+            if (!invoice) return report;
+            return await assessInvoice(parseError ? null : doc, report, invoice, run, discoverHistory);
+        } finally { doc?.dispose(); busy = false; }
+    }
+
+    async function validateDocument(doc, parseError, sourceSha256, getSourceText, release, cenVersion, includeEn16931) {
+        const historical = Object.hasOwn(historicalArchives, release);
+        const result = {
+            ...(historical ? { release } : {}), status: 'not-checked', profileId: '', profile: '', scope: cenVersion ? 'EN 16931 XML' : 'ZUGFeRD/Factur-X XML',
+            engine: 'libxml2-wasm 0.7.2 + SaxonJS 2.7.0', ruleset: '', rulesetSha256: '',
+            sourceSha256, checkedAt: new Date().toISOString(),
+            xsd: { status: 'not-checked' }, schematron: { status: 'not-checked', fired: 0 }, issues: []
+        };
+        try {
+            if (parseError) {
                 result.status = 'invalid';
-                result.issues.push({ severity: 'error', stage: 'parse', rule: 'XML-PARSE', message: error.message });
+                result.issues.push({ severity: 'error', stage: 'parse', rule: 'XML-PARSE', message: parseError.message });
                 return result;
             }
             const ubl = UBL_PACKS.find(p => doc.get('/u:' + p.root, { u: p.namespace }));
@@ -378,15 +420,6 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             }
             // Profile IDs identify a profile, never a particular Factur-X release.
             // Parse once, then run each schema and stylesheet against the same snapshot.
-            let sourceText;
-            const getSourceText = () => {
-                if (sourceText === undefined) {
-                    const text = doc.toString({ encoding: 'utf-8' });
-                    onSourceText?.(text);
-                    sourceText = text;
-                }
-                return sourceText;
-            };
             const run = selected => validatePack(selected, doc, getSourceText, result, variant);
             if (historical || !pack.release) return await run(pack); // Explicit archive or KoSIT scenario.
             const byRelease = version => PROFILE_PACKS.find(p =>
@@ -412,6 +445,6 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.status = 'not-checked';
             result.issues.push({ severity: 'warning', stage: 'engine', rule: 'ENGINE-ERROR', message: error.message });
             return result;
-        } finally { doc?.dispose(); busy = false; }
+        }
     }
 }

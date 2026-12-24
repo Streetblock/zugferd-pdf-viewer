@@ -593,3 +593,22 @@ test('Multiple invoice attachments fail closed and PDF resources are destroyed',
     await assert.rejects(extractInvoice(new Uint8Array([1]), { pdfjs, parseXml: V.parse, decodeXml: V.decode, profileOf: V.profile }), /Mehrere/);
     assert.equal(destroyed, true);
 });
+
+test('An unavailable or contradictory optional reference cannot leave a green exported verdict', async t => {
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const invoice = await validator.validateInvoice(xml);
+    assert.equal(invoice.assessment.status, 'pass');
+    const offline = structuredClone(invoice);
+    offline.checks.push({ id: 'service', status: 'unknown' });
+    V.finishReference(offline);
+    V.applyReferenceComparison(invoice, report('', 'invalid'));
+    assert.equal(invoice.referenceValidation.summary, undefined);
+    assert.equal(invoice.referenceValidation.assessment, undefined);
+    for (const result of [invoice, offline]) {
+        assert.equal(result.summary.status, 'unknown');
+        assert.equal(result.assessment.status, result.summary.status);
+        assert.equal(result.assessment.reason, 'reference-incomplete');
+        assert.equal(result.en16931Assessment.status, 'pass');
+    }
+});

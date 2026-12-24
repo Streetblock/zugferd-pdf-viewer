@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { assessGermanVat, createValidator } from '../src/xml-validator/node.mjs';
+import { assertXRechnungAssessment } from './kosit-assessment.mjs';
 import { ublKositCases } from './kosit-ubl-cases.mjs';
 import { xrechnungCases } from './xrechnung-cases.mjs';
 import { loadKositSamples, loadKositUblSamples } from './kosit-samples.mjs';
@@ -89,7 +90,8 @@ test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned
     const rejectedSamples = { cii: 0, 'ubl-invoice': 0 };
     for (const [n, c] of cases.entries()) await t.test(c.name, async () => {
         const bytes = c.bytes;
-        const r = await validator.validateXml(bytes, { release: 'both' });
+        const invoice = await validator.validateInvoice(bytes);
+        const r = invoice.xmlValidation;
         assert.equal(r.sourceSha256, digest(bytes));
         if (c.syntax !== 'cii') {
             assert.equal(r.syntax, c.syntax);
@@ -108,6 +110,7 @@ test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned
                 .map(item => [item.textContent, severity(item)]));
             const accepted = nodes('accept').length;
             assert.equal(accepted + nodes('reject').length, 1, 'Expected exactly one KoSIT decision');
+            assertXRechnungAssessment(invoice, accepted === 1, '3.0');
             if (!accepted) rejected++;
             if (!accepted && !c.status) rejectedSamples[c.syntax]++;
             if (c.status) assert.equal(r.status, c.status);

@@ -32,7 +32,7 @@
                 <label><input type="checkbox" id="german-application"> Deutsche Umsatzsteuerangaben, Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
                 <div class="historical-controls">
                     <div class="historical-choice" hidden>
-                        <label hidden><input type="checkbox" id="historical-xml" disabled autocomplete="off"> XML zusätzlich mit älteren ZUGFeRD-Regeln vergleichen</label>
+                        <label hidden><input type="checkbox" id="historical-xml" disabled autocomplete="off"> Ältere ZUGFeRD-Regeln einbeziehen</label>
                         <select id="historical-release" aria-label="Historische ZUGFeRD-Ausgabe" autocomplete="off"></select>
                     </div>
                     <details id="historical-setup">
@@ -84,6 +84,7 @@
                         <span id="validation-counts"></span>
                         <span class="validation-toggle-label" aria-hidden="true">Details</span>
                     </summary>
+                    <dl id="validation-layers" aria-label="Prüfergebnisse im Überblick"></dl>
                     <p class="validation-caption">Geprüft werden technische Regeln des erkannten Profils. Steuerliche Sachverhalte, PDF/XML-Inhaltsgleichheit und Archivprozesse sind nicht Teil des Nachweises.</p>
                     <div id="validation-checks"></div>
                     <h3 class="validation-issues-title">Fehler und Warnungen</h3><div id="validation-issues"></div>

@@ -10,7 +10,8 @@ in den Versionen **1.1, 1.2, 2.0, 2.1, 2.2, 2.3 und 3.0** als CII sowie als
 eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln.
 Für [XRechnung Extension](#xrechnung-extension) und [XRechnung CVD 0.9](#xrechnung-cvd-09)
 wendet der Viewer die jeweiligen KoSIT-Szenarien an.
-Derselbe Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
+Browser und Node verwenden für die [Gesamtbewertung](#javascript-api)
+denselben Aufruf `validateInvoice`. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
 Vergleichswerkzeuge in der Entwicklung.
 
@@ -230,12 +231,20 @@ für einzelne XML-Dateien und für das aus PDFs extrahierte Rechnungs-XML.
   nur den Katalog. Der lokale Entwicklungsserver erstellt ihn bei jeder
   Anfrage aus den vorhandenen Dateien.
 
-Der Schalter **XML zusätzlich mit älteren ZUGFeRD-Regeln vergleichen** ist
-anfangs aus. Er erscheint, sobald die Dateien für mindestens eine vollständige
-Ausgabe vorliegen. Eine einzelne Ausgabe oder alle verfügbaren Ausgaben wählen
-und den Vergleich einschalten. Das Ergebnis steht in der Ansicht und im
-JSON-Bericht unter `historicalXml`. Bei einem Wechsel prüft der Viewer die
-geöffnete Rechnung erneut.
+**Ältere ZUGFeRD-Regeln einbeziehen** ist bei verfügbaren Paketen
+standardmäßig aktiv. In der Einstellung **Automatisch bei zwei XML-Ablehnungen**
+vergleicht der Viewer die passenden älteren Ausgaben, wenn 2.5.2 und 2.6.0
+beide die Prüfung für BASIC, EN16931 oder EXTENDED mit Fehlern abschließen.
+Das gilt auch bei einem separaten EN-Erfolg. Bei einem abweichenden Urteil
+der aktuellen Ausgaben, fehlenden aktuellen Regeln, UBL und XRechnung
+startet kein automatischer FeRD-Vergleich.
+
+Für einen gezielten Vergleich eine einzelne Ausgabe oder alle verfügbaren
+Ausgaben wählen. Das funktioniert auch bei bestandenem aktuellem XML und
+für die eingeschränkten Profile MINIMUM und BASIC-WL. Das Entfernen des
+Häkchens schaltet die historische Prüfung aus. Bei einem Wechsel prüft der
+Viewer die geöffnete Rechnung erneut. Die Einzelberichte stehen im
+JSON-Download unter `historicalXml`.
 
 Beim Start lädt die Seite nur das kleine Verzeichnis der historischen Dateien.
 Erst beim Vergleich liest sie die für Profil und Ausgabe benötigten Regeln.
@@ -283,16 +292,18 @@ Bereits installierte Ausgaben bleiben erhalten.
 
 ### Einordnung der Ergebnisse
 
-**Wenn beide aktuellen Ausgaben das XML ablehnen**, bleibt das XML-Urteil
-**offen**, sobald das XML die vollständige Prüfung einer älteren Ausgabe
-besteht. Der Viewer nennt die bestandenen älteren Regelstände neben den
+**Wenn beide aktuellen FeRD-Ausgaben das XML ablehnen**, bleibt die
+ZUGFeRD-Version **offen**, sobald das XML die vollständige Prüfung einer
+älteren Ausgabe besteht. Der Viewer nennt die bestandenen älteren Regelstände neben den
 beiden aktuellen Ablehnungen.
 Welche Ausgabe der Aussteller verwendet hat, bleibt ungeklärt. Fehler der
 PDF-Prüfung, der nationalen Profilregeln und des gewählten B2G-Kontexts
 gelten weiterhin. Bei ausgeschaltetem Vergleich zählen nur die aktuellen
 Prüfungen.
 
-Im JSON-Bericht fasst `xmlAssessment` die XML-Prüfungen zusammen.
+Im JSON-Bericht fasst `xmlAssessment` die ZUGFeRD-XML-Prüfungen zusammen.
+Bei eigenständiger CII mit allgemeiner Kennung bleibt ein erfolgreicher
+europäischer Befund auch bei abweichenden FeRD-Ergebnissen maßgeblich.
 `currentStatus` gilt für 2.5.2 und 2.6.0, `historicalPasses` nennt die
 bestandenen älteren Ausgaben. Bei einem Konflikt mit beiden aktuellen
 Ablehnungen stehen dort `status: "unknown"` und `reason: "historical-match"`.
@@ -607,44 +618,70 @@ Isolation und abbrechbare Rechenzeit sind nächste Schritte.
 
 ## JavaScript-API
 
-XML-Prüfkern in Node:
+### Gemeinsame Gesamtbewertung
+
+`validateInvoice` ist der gemeinsame Einstieg für Browser und Node. Der
+Aufruf erhält die XML-Bytes, bei einer Hybridrechnung die extrahierte
+Hauptrechnung. Er ermittelt die passenden Regelsätze aus BT-24 und der
+Dokumentwurzel. Alle Prüfschritte verwenden denselben XML-Datenstand.
+Das folgende Beispiel läuft in Node.
 
 ```js
 import { readFile } from 'node:fs/promises';
 import { createValidator } from './src/xml-validator/node.mjs';
 const validator = await createValidator();
 try {
-    const result = await validator.validateXml(await readFile('rechnung.xml'), { release: 'both' });
-    console.log(result.status, result.issues);
-    for (const [version, report] of Object.entries(result.versions ?? {})) {
-        console.log(version, report.xsd.status, report.schematron.status);
-    }
+    const result = await validator.validateInvoice(await readFile('rechnung.xml'));
+    console.log(result.summary.label, result.assessment.reason);
+    console.table(result.assessment.layers);
+    console.log(result.assessment.history, result.issues);
 } finally {
     validator.dispose();
 }
 ```
 
-Für den [historischen Vergleich](#historische-xml-prüfung) kann Node die
-Berichte für dieselben XML-Bytes zusammenführen. `assessXmlReleases` erwartet
-den Bericht mit beiden aktuellen Versionen und die gewünschten historischen
-Einzelberichte aus dem lokalen Validator. Im Viewer steht dieselbe Funktion
-unter `window.InvoiceValidation.assessXmlReleases` bereit.
+Unter `assessment.layers` stehen die getrennten Ergebnisse für XML-Syntax,
+zutreffende Profile, deutsche Umsatzsteuerangaben und PDF/A. Bei Bedarf
+kommen historische Ausgaben, Käuferreferenz und die Hybridprüfung hinzu.
+Jeder Eintrag nennt `id`, `label`, `status` und `detail`. Bei reinem XML entfällt
+PDF/A (`not-applicable`). Umsatzsteuerhinweise ändern das technische Urteil
+nicht. `summary` enthält die Kurzfassung für die Anzeige. Die vollständigen
+Einzelberichte einschließlich XML-Prüfsummen bleiben separat verfügbar.
 
-```js
-import { assessXmlReleases } from './src/validation.js';
+| `assessment.status` | `assessment.reason` | Bedeutung |
+| --- | --- | --- |
+| `pass` | `passed` | Maßgebliche technische Prüfungen bestanden |
+| `fail` | `technical-error` | Technische Anforderung im gewählten Prüfkontext verletzt |
+| `unknown` | `version-uncertain` | Unterschiedliche aktuelle Urteile oder nur historischer FeRD-Treffer |
+| `unknown` | `rules-unavailable` | Maßgebliches Regelpaket fehlt oder lässt sich nicht laden |
+| `unknown` | `unsupported-profile` | Kein passendes Profil oder keine unterstützte Syntax |
+| `unknown` | `historical-profile` | Historische XRechnung bestanden, heutige Verwendbarkeit offen |
+| `unknown` | `engine-error`, `incomplete` | Laufzeitfehler oder offene Prüfung, etwa PDF/A |
+| `unknown` | `reference-incomplete` | Optionale Mustang-Entwicklungsreferenz ist ausgefallen oder weicht ab |
 
-async function compareXml(validator, bytes) {
-    const current = await validator.validateXml(bytes, { release: 'both' });
-    if (!current.versions) return current;
-    const history = {};
-    for (const release of ['2.1', '2.1.1', '2.2']) {
-        history[release] = await validator.validateXml(bytes, { release });
-    }
-    return { current, history, xmlAssessment: assessXmlReleases(current, history) };
-}
-```
+`assessment.history` beschreibt unabhängig davon die Abdeckung des
+FeRD-Vergleichs. `checked` und `matches` nennen geprüfte und bestandene
+Ausgaben. `unavailable` nennt fehlende oder unvollständige Prüfungen.
+Ein Fehler nach aktuellen Regeln belegt keine Ablehnung nach fehlenden
+historischen Regeln.
 
-Browser, auf HTTP-Loopback oder HTTPS:
+| Option für `validateInvoice(bytes, options)` | Wirkung |
+| --- | --- |
+| `history: 'auto'` | Voreinstellung. Bei zwei FeRD-Ablehnungen passende ältere Pakete verwenden |
+| `history: 'off'` | Keine historischen FeRD-Regeln laden |
+| `history: 'all'` oder `history: ['2.1', '2.2']` | Alle installierten oder gezielt ausgewählte Ausgaben vergleichen |
+| `availableReleases` | Optionales Inventar für Automatik und alle Ausgaben. Sonst ermittelt der Prüfkern die vollständigen Ausgaben selbst |
+| `b2g: true` | Käuferreferenz auf Vorhandensein prüfen |
+| `germanApplication: true` | Deutsche Umsatzsteuerangaben auch außerhalb der automatischen Länderauswahl auswerten |
+| `pdfReport` und `sourceSha256` | Vorhandenen PDF-Prüfbericht und SHA-256 der Original-PDF übergeben. XML- und PDF-Prüfsumme müssen übereinstimmen |
+| `signal` | Über ein AbortSignal weitere historische Prüfschritte abbrechen |
+
+Die PDF-Extraktion und die PDF/A-Prüfung erfolgen vor dem XML-Aufruf.
+`validateInvoice` verarbeitet keine PDF-Bytes. Bei einer PDF bindet der
+Viewer den Bericht des PDF-Prüfers an die XML-Datei. Ein erfolgreicher
+XML-Vergleich ersetzt keine fehlende PDF-Prüfung.
+
+### Aufruf im Browser
 
 ```html
 <script src="./vendor/SaxonJS2.rt.js"></script>
@@ -652,7 +689,7 @@ Browser, auf HTTP-Loopback oder HTTPS:
   import { createValidator } from './dist/xml-validator.mjs';
   const validator = await createValidator();
   // file stammt aus einem <input type="file">.
-  // const result = await validator.validateXml(await file.arrayBuffer(), { release: 'both' });
+  // const result = await validator.validateInvoice(await file.arrayBuffer());
   // validator.dispose(); // nach Abschluss aller Prüfungen
 </script>
 ```
@@ -669,19 +706,20 @@ async function compareSelected(bytes, fileList) {
     const { files, releases } = selectHistoricalFiles(fileList);
     const validator = await createValidator({ historicalFiles: files });
     try {
-        const reports = {};
-        for (const release of releases) {
-            reports[release] = await validator.validateXml(bytes, { release });
-        }
-        return reports;
+        return await validator.validateInvoice(bytes, { history: releases });
     } finally {
         validator.dispose();
     }
 }
 ```
 
-Der Viewer setzt für die aktuellen ZUGFeRD-Versionen `release: 'both'` und `includeEn16931: true`. Für einen einzelnen aktuellen Regelstand akzeptiert
-die API `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
+### Einzelprüfungen und bestehende Schnittstellen
+
+`validateXml` bleibt für Einzelprüfungen verfügbar. Intern verwendet die
+Gesamtbewertung für ZUGFeRD `release: 'both'` und `includeEn16931: true`.
+Bereits erzeugte FeRD-Berichte lassen sich weiterhin über
+`assessXmlReleases(current, history)` aus `src/validation.js` zusammenführen.
+Für einen einzelnen aktuellen Regelstand akzeptiert `validateXml` `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
 Einzelbericht für 2.5.2 erhalten. Unbekannte Werte werden abgewiesen.
 Im Vergleich stehen die beiden vollständigen Einzelberichte unter
 `versions['2.5.2']` und `versions['2.6.0']`, im Viewer-Download unter

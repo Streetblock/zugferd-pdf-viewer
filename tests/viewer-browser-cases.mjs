@@ -38,7 +38,7 @@ export async function assertCleared(page, state) {
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
             '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues, '
-            + '#german-vat-summary, #german-vat-scope, #german-vat-checks');
+            + '#validation-layers, #german-vat-summary, #german-vat-scope, #german-vat-checks');
         return {
             invoice: visible('invoice-view'), loading: visible('loader'), drop: visible('drop-zone'),
             error: visible('error-box') && !!get('error-text').textContent,
@@ -130,6 +130,17 @@ export async function testSelectionChanges(page, xml) {
 }
 
 export async function testReleaseComparison(page, xml, xrechnung) {
+    const checkLayers = async report => {
+        await page.$eval('#validation-details', el => { el.open = true; });
+        const rows = await page.$$eval('#validation-layers > div', items => items.map(row => [
+            row.dataset.layerId, row.dataset.status, row.firstElementChild.textContent,
+            row.children[1].textContent, row.children[2]?.textContent || '', row.checkVisibility()
+        ]));
+        const verdicts = { pass: 'Bestanden', fail: 'Fehler', warning: 'Hinweis', unknown: 'Offen', 'not-applicable': 'Nicht anwendbar' };
+        assert.deepEqual(rows, report.assessment.layers.map(layer =>
+            [layer.id, layer.status, layer.label, verdicts[layer.status], layer.detail || '', true]));
+        return Object.fromEntries(rows.map(([id, status]) => [id, status]));
+    };
     const show = async (data, name, overall, expected) => {
         await uploadXml(page, data, name);
         await page.waitForFunction(name => document.querySelector('#val-filename').textContent === name
@@ -169,6 +180,12 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     assert.equal(standalone.xmlAssessment.status, 'fail');
     assert.equal(standalone.en16931Assessment.primary, true);
     assert.equal(standalone.checks.find(c => c.id === 'ferd-comparison').status, 'info');
+    const layers = await checkLayers(standalone);
+    assert.equal(layers.syntax, 'pass');
+    assert.equal(layers.en16931, 'pass');
+    assert.equal(layers['zugferd-2.5.2'], 'fail');
+    assert.equal(layers['zugferd-2.6.0'], 'fail');
+    assert.ok(layers['german-vat']);
     const pdf = makeHybridPdf(line);
     await uploadPdf(page, pdf, 'line-reference.pdf');
     await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
@@ -181,7 +198,9 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     assert.equal(embedded.checks.find(c => c.id === 'en16931').status, 'info');
     assert.equal(embedded.checks.find(c => c.id === 'xml').status, 'fail');
     assert.equal(embedded.summary.status, 'fail');
-    await show(xrechnung, 'xrechnung.xml', 'pass', []);
+    assert.ok((await checkLayers(embedded)).pdfa);
+    const xr = await show(xrechnung, 'xrechnung.xml', 'pass', []);
+    assert.equal((await checkLayers(xr)).xrechnung, 'pass');
     console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');
 }
 
@@ -325,7 +344,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const selector = '#historical-xml';
     const available = releases.length > 0;
     const state = await page.$eval(selector, el => [el.checkVisibility(), el.disabled, el.checked]);
-    assert.deepEqual(state, [available, !available, false], 'Only installed historical rules may be enabled explicitly');
+    assert.deepEqual(state, [available, !available, false], 'Historical comparison stays disabled after explicit opt-out');
     if (!available) {
         console.log('PASS historical XML option hidden without local packages.');
         return testedIds;
@@ -402,8 +421,14 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     };
     await uploadXml(page, classified, 'class-code.xml');
     const current = await check(classified, false);
+    assert.equal(current.assessment.history.mode, 'off');
     await page.click(selector);
+    const automatic = await check(classified, false);
+    assert.equal(automatic.assessment.history.mode, 'auto');
+    assert.deepEqual(automatic.summary, current.summary);
+    await page.select('#historical-release', releases.length === 1 ? releases[0] : '');
     const comparison = await check(classified, true);
+    assert.equal(comparison.assessment.history.mode, 'manual');
     assert.deepEqual(comparison.summary, current.summary);
     assert.deepEqual(comparison.xmlReleases, current.xmlReleases);
     assert.deepEqual(comparison.germanVat, current.germanVat);

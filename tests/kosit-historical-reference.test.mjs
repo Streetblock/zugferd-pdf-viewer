@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { XmlDocument } from 'libxml2-wasm';
 import { createValidator } from '../src/xml-validator/node.mjs';
+import { assertXRechnungAssessment } from './kosit-assessment.mjs';
 import { XR_ARCHIVES } from '../src/xml-validator/xrechnung-archives.mjs';
 import { sha256 } from '../tools/pinned-zip.mjs';
 import { loadHistoricalSamples, loadLegacyEnSamples } from './kosit-historical-samples.mjs';
@@ -69,7 +70,9 @@ test('Historical XRechnung CIUS vs. original KoSIT XML reports', { timeout: 9000
             finally { doc.dispose(); }
             if (!expected.accepted) rejected++;
             if (!expected.cliAccepted) cliRejected++;
-            const result = await validator.validateXml(sample.bytes);
+            const invoiceReport = await validator.validateInvoice(sample.bytes);
+            assertXRechnungAssessment(invoiceReport, expected.accepted, archive.version);
+            const result = invoiceReport.xmlValidation;
             assert.equal(result.sourceSha256, sha256(sample.bytes));
             assert.equal(result.sourceArchiveSha256, archive.sha256);
             assert.equal(result.historical, true);

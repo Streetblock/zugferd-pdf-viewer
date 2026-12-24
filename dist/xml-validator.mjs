@@ -1,3 +1,736 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// src/validation.js
+var require_validation = __commonJS({
+  "src/validation.js"(exports, module) {
+    var InvoiceValidation = (() => {
+      const CII = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
+      const RAM = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+      const child = (node, name, ns2) => [...node?.children || []].find((n) => n.localName === name && (!ns2 || n.namespaceURI === ns2));
+      const at = (node, ...names) => names.reduce((n, name) => child(n, name), node);
+      const text = (node) => node?.textContent?.trim() || "";
+      const check = (id, status, title, detail) => ({ id, status, title, detail });
+      function declaredEncoding(xml) {
+        if (!/^<\?xml[ \t\r\n]/.test(xml)) return "";
+        const end = xml.indexOf("?>");
+        if (end < 0) throw new Error("Unvollst\xE4ndige XML-Deklaration.");
+        return xml.slice(0, end).match(/[ \t\r\n]encoding[ \t\r\n]*=[ \t\r\n]*(["'])([A-Za-z][A-Za-z0-9._-]*)\1/)?.[2].toLowerCase() || "";
+      }
+      function decode(bytes) {
+        if (typeof bytes === "string") return bytes;
+        if (!ArrayBuffer.isView(bytes)) bytes = new Uint8Array(bytes);
+        const [a, b, c, d] = bytes.subarray(0, 4);
+        if (a === 0 && b === 0 && (c === 254 && d === 255 || c === 0 && d === 60) || (a === 255 && b === 254 || a === 60 && b === 0) && c === 0 && d === 0) {
+          throw new Error("UTF-32 wird f\xFCr die XML-Anzeige nicht unterst\xFCtzt.");
+        }
+        let signature;
+        if (a === 255 && b === 254 || a === 60 && b === 0) signature = "utf-16le";
+        else if (a === 254 && b === 255 || a === 0 && b === 60) signature = "utf-16be";
+        else if (a === 239 && b === 187 && c === 191) signature = "utf-8";
+        if (signature) {
+          const xml = new TextDecoder(signature, { fatal: true }).decode(bytes);
+          const declared = declaredEncoding(xml);
+          if (declared && declared !== signature && !(declared === "utf-16" && signature.startsWith("utf-16")) && !(declared === "utf8" && signature === "utf-8")) {
+            throw new Error("XML-Kodierung widerspricht der Byte-Signatur.");
+          }
+          return xml;
+        }
+        const end = a === 60 && b === 63 ? bytes.indexOf(62) : -1;
+        const header = end < 0 ? "" : new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, end + 1));
+        const encoding = declaredEncoding(header) || "utf-8";
+        if (!/^(?:utf-?8|(?:us-)?ascii|latin1|iso-?8859-(?:[1-9]|1[013-6])|windows-125[0-8])$/.test(encoding)) {
+          throw new Error("Nicht unterst\xFCtzte XML-Kodierung: " + encoding);
+        }
+        if (encoding.endsWith("ascii") && bytes.some((byte) => byte >= 128) || /^(?:latin1|iso-?8859-(?:1|9|11))$/.test(encoding) && bytes.some((byte) => byte >= 128 && byte <= 159)) {
+          throw new Error("XML-Kodierung kann nicht eindeutig angezeigt werden.");
+        }
+        return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+      }
+      const literalEnds = { "<!--": "-->", "<![CDATA[": "]]>", "<?": "?>" };
+      function parse2(xml) {
+        const markup = /<!--|<!\[CDATA\[|<\?|<!DOCTYPE|<!ENTITY/g;
+        let token;
+        while (token = markup.exec(xml)) {
+          const terminator = literalEnds[token[0]];
+          if (!terminator) throw new Error("XML mit DTD oder Entit\xE4ten wird nicht verarbeitet.");
+          const end = xml.indexOf(terminator, markup.lastIndex);
+          if (end < 0) throw new Error("XML ist nicht wohlgeformt.");
+          markup.lastIndex = end + terminator.length;
+        }
+        const doc = new DOMParser().parseFromString(xml, "application/xml");
+        if (doc.doctype) throw new Error("XML mit DTD oder Entit\xE4ten wird nicht verarbeitet.");
+        if (doc.querySelector("parsererror")) throw new Error("XML ist nicht wohlgeformt.");
+        return doc;
+      }
+      const enId = "urn:cen.eu:en16931:2017";
+      const enVersion = "1.3.17";
+      const enSyntax = { cii: "CII", "ubl-invoice": "UBL Invoice", "ubl-creditnote": "UBL CreditNote" };
+      const xrechnungId = enId + "#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+      const xrechnungCvdId = xrechnungId + "#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9";
+      function historicalXrVersion(id) {
+        if (/^urn:cen?\.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1\.1$/.test(id)) return "1.1";
+        return /^urn:cen\.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_(1\.[12]|2\.[0-3])$/.exec(id)?.[1];
+      }
+      function xrProfile(id, syntax = "cii") {
+        if (typeof id !== "string") return null;
+        const split = id.indexOf("#conformant#");
+        const cvd = id === xrechnungCvdId;
+        const base = cvd ? xrechnungId : split < 0 ? id : id.slice(0, split);
+        const version = base === xrechnungId ? "3.0" : historicalXrVersion(base);
+        if (!version) return null;
+        let variant, scenario;
+        let suffix = "";
+        if (cvd) {
+          variant = "cvd";
+          suffix = " CVD 0.9";
+          const root = syntax === "cii" ? "CII" : syntax === "ubl-invoice" ? "UBL Invoice" : "UBL CreditNote";
+          scenario = "EN16931 XRechnung CVD (" + root + ")";
+        } else if (split >= 0) {
+          const domain = version === "3.0" ? "xeinkauf.de" : "xoev-de";
+          if (id.slice(split) !== `#conformant#urn:${domain}:kosit:extension:xrechnung_${version}` || version.startsWith("1.") || syntax === "ubl-creditnote" || syntax === "cii" && ["2.0", "2.1"].includes(version)) return null;
+          variant = "extension";
+          suffix = " Extension";
+          scenario = "EN16931 XRechnung Extension (" + (syntax === "cii" ? "CII" : "UBL Invoice") + ")";
+        }
+        const label = `XRechnung ${version}${suffix} (${syntax === "cii" ? "CII" : "UBL"})`;
+        return { version, label, variant, scenario, suffix, historical: version !== "3.0" };
+      }
+      function profile(id) {
+        if (id === enId) return "EN 16931";
+        if (/^urn:(factur-x\.eu:1p0|zugferd\.de:2p0):(minimum|basicwl|basic)$/.test(id)) {
+          return id.endsWith(":basicwl") ? "BASIC-WL" : id.split(":").pop().toUpperCase();
+        }
+        if (/^urn:cen\.eu:en16931:2017#conformant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):extended$/.test(id)) return "EXTENDED";
+        if (/^urn:cen\.eu:en16931:2017#compliant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):basic$/.test(id)) return "BASIC";
+        const xr = xrProfile(id);
+        if (xr) return xr.label;
+        if (/^urn:cen\.eu:en16931:2017#compliant#urn:xeinkauf\.de:kosit:xrechnung_[0-9]+\.[0-9]+$/.test(id)) return "XRECHNUNG";
+        if (id.startsWith("urn:ferd:CrossIndustryDocument:invoice:1p0:")) return "ZUGFeRD 1 (veraltet)";
+        return "Unbekannt";
+      }
+      const UBL = "urn:oasis:names:specification:ubl:schema:xsd:";
+      const CAC = UBL + "CommonAggregateComponents-2", CBC = UBL + "CommonBasicComponents-2";
+      function one2(parent, name, ns2) {
+        const nodes = [...parent?.children || []].filter((n) => n.localName === name && n.namespaceURI === ns2);
+        return nodes.length === 1 ? nodes[0] : null;
+      }
+      function scalar(parent, name, ns2 = CBC) {
+        const node = one2(parent, name, ns2);
+        return node && !node.childElementCount ? node.textContent : "";
+      }
+      function ublFields(root) {
+        const id = scalar(root, "CustomizationID");
+        const syntax = "ubl-" + root.localName.toLowerCase();
+        const country = ["AccountingCustomerParty", "Party", "PostalAddress", "Country"].reduce((parent, name) => one2(parent, name, CAC), root);
+        return {
+          id,
+          syntax,
+          reference: scalar(root, "BuyerReference").trim(),
+          buyerCountry: scalar(country, "IdentificationCode").trim()
+        };
+      }
+      function ciiFields(root) {
+        const context = one2(root, "ExchangedDocumentContext", CII);
+        const guideline = one2(context, "GuidelineSpecifiedDocumentContextParameter", RAM);
+        const rawId = scalar(guideline, "ID", RAM);
+        const id = rawId.includes("xrechnung_") || rawId.trim() === enId ? rawId : rawId.trim();
+        const transaction = child(root, "SupplyChainTradeTransaction", CII);
+        const agreement = child(transaction, "ApplicableHeaderTradeAgreement", RAM);
+        return {
+          id,
+          reference: text(child(agreement, "BuyerReference", RAM)),
+          buyerCountry: text(at(agreement, "BuyerTradeParty", "PostalTradeAddress", "CountryID"))
+        };
+      }
+      function preflight(xml, { isPdf = false, b2g = false, compareHistory: compareHistory2 = false } = {}) {
+        const root = parse2(xml).documentElement;
+        const ubl = !isPdf && ["Invoice", "CreditNote"].includes(root.localName) && root.namespaceURI === UBL + root.localName + "-2";
+        if (!ubl && (root.localName !== "CrossIndustryInvoice" || root.namespaceURI !== CII)) {
+          throw new Error("Unterst\xFCtzt werden CII-Rechnungen sowie eigenst\xE4ndige UBL-Rechnungen und Gutschriften. F\xFCr ZUGFeRD wird die eingebettete CII-Rechnung ben\xF6tigt.");
+        }
+        return invoiceChecks(ubl ? ublFields(root) : ciiFields(root), { isPdf, b2g, compareHistory: compareHistory2 });
+      }
+      function invoiceChecks({ id, reference, buyerCountry, syntax }, { isPdf, b2g, compareHistory: compareHistory2 }) {
+        const xr = xrProfile(id, syntax);
+        const ubl = !!syntax;
+        const name = ubl ? id === enId ? `EN 16931 (${enSyntax[syntax]})` : xr?.label || "Unbekannt" : profile(id);
+        const excluded = name === "ZUGFeRD 1 (veraltet)" || !isPdf && ["MINIMUM", "BASIC-WL"].includes(name);
+        const checks = [
+          check("syntax", "pass", "XML lesbar", (ubl ? enSyntax[syntax] : "CII") + "-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Pr\xFCfung."),
+          check(
+            "profile",
+            excluded ? "fail" : name === "Unbekannt" ? "unknown" : "info",
+            `Profilkennung: ${name}`,
+            `BT-24 \xB7 ${id || "Profilkennung fehlt."}
+` + (excluded ? "Dieses Profil gen\xFCgt nicht als vollst\xE4ndige deutsche B2B-E-Rechnung." : id === enId && ubl ? "F\xFCr diese XML-Datei gelten das UBL-Schema und die europ\xE4ischen Gesch\xE4ftsregeln." : xr?.historical ? "Historisches Profil. BT-24 nennt keine genaue Korrekturfassung. Die Pr\xFCfung belegt keine Eignung f\xFCr eine heutige Einreichung." : (id === enId && !isPdf ? "F\xFCr das XML gilt EN 16931. ZUGFeRD wird zus\xE4tzlich verglichen. " : "Die Profilkennung allein ist kein Konformit\xE4tsnachweis. ") + (["BASIC", "EN 16931", "EXTENDED"].includes(name) ? "Gepr\xFCft werden die Regelst\xE4nde 2.5.2 und 2.6.0. BT-24 belegt keine genaue Unterversion. " + (compareHistory2 ? "Der Vergleich ber\xFCcksichtigt auch die gew\xE4hlten \xE4lteren Regelst\xE4nde. Die steuerliche Zul\xE4ssigkeit bleibt offen." : "\xC4ltere Regelst\xE4nde und die steuerliche Zul\xE4ssigkeit bleiben offen.") : "Das XML-Ergebnis steht separat unter XSD und Schematron."))
+          ),
+          check(
+            "reference",
+            b2g && !reference ? "fail" : "info",
+            "K\xE4uferreferenz / Leitweg-ID",
+            xr ? `${reference ? "Vorhanden: " + reference + "." : "BuyerReference fehlt."} Die XRechnung-Regeln pr\xFCfen BT-10 unabh\xE4ngig vom B2G-Schalter. Empf\xE4ngerzuordnung und Leitweg-ID-Pr\xFCfziffer werden nicht gepr\xFCft.` : b2g ? reference ? `Vorhanden: ${reference}. Der Schalter pr\xFCft nur das Vorhandensein; Zuordnung und Leitweg-ID-Pr\xFCfziffer werden nicht gepr\xFCft.` : "F\xFCr den gew\xE4hlten B2G-Kontext fehlt BuyerReference (BT-10)." : reference ? `Vorhanden: ${reference}.` : "Im allgemeinen B2B-Kontext nicht pauschal verpflichtend."
+          ),
+          check("xml", "unknown", "XSD und Schematron", "JavaScript-Pr\xFCfung noch nicht abgeschlossen."),
+          ...isPdf ? [
+            check("embedding", "unknown", "XML-Einbettung (Basispr\xFCfungen)", "Noch nicht abgeschlossen."),
+            check("metadata", "unknown", "Metadaten (Basispr\xFCfungen)", "Noch nicht abgeschlossen.")
+          ] : [],
+          check("pdf", isPdf ? "unknown" : "info", "PDF/A-3-Konformit\xE4t", isPdf ? "Datei- und Strukturregeln noch nicht ausgewertet." : "Bei einer reinen XML-Datei nicht anwendbar."),
+          check("authority", "info", "XML ist die Datenquelle", "Alle angezeigten Rechnungswerte stammen aus dem XML."),
+          check("archive", "info", "Original aufbewahren", "Originaldatei bzw. urspr\xFCngliches XML unversehrt aufbewahren. Download und SHA-256-Pr\xFCfsumme sind kein revisionssicheres Archiv; GoBD-Prozesse werden hier nicht gepr\xFCft.")
+        ];
+        return { profile: name, profileId: id, ...ubl ? { syntax } : {}, buyerCountry, isPdf, b2g, checks, issues: [] };
+      }
+      function applyPdfReport(result, report) {
+        if (!report || report.sourceSha256 !== result.sourceSha256 || report.xmlSha256 !== result.xmlSha256) {
+          throw new Error("PDF- oder XML-Pr\xFCfsumme stimmt nicht mit dem Einbettungsbericht \xFCberein.");
+        }
+        result.pdfValidation = report;
+        result.checks = result.checks.map((c) => ["embedding", "metadata", "pdf"].includes(c.id) ? report.checks.find((p) => p.id === c.id) || c : c);
+        if (report.hybrid) {
+          const { application, applicationSource, domesticDE, sellerCountry, buyerCountry, versions, attachments, presentation } = report.hybrid;
+          const countries = `Verk\xE4ufer (BT-40) ${sellerCountry || "offen"} \xB7 K\xE4ufer (BT-55) ${buyerCountry || "offen"}`;
+          const origin = applicationSource === "user" ? "Deutsche Regeln manuell gew\xE4hlt." : application ? `Anwendung ${application} aus beiden L\xE4ndern abgeleitet.` : "Nationale Anwendung offen.";
+          const exception = domesticDE ? "In 2.6.0 stuft BR-FX-DE-03 Verst\xF6\xDFe gegen -03 bis -09, -14, -17 und -21 vor\xFCbergehend als Warnungen ein. -02, -11 bis -13, -16 und -18 bis -20 bleiben verbindlich." : "F\xFCr die deutsche Ausnahme m\xFCssen beide L\xE4ndercodes eindeutig DE sein.";
+          const labels = {
+            pass: "bestanden",
+            fail: "Fehler",
+            warning: "Warnung",
+            unknown: "offen",
+            info: "Hinweis",
+            manual: "manuell pr\xFCfen",
+            "not-applicable": "nicht anwendbar"
+          };
+          const editions3 = Object.values(versions);
+          const lines = editions3.map(({ release, status, strictStatus, rules }) => `${release} \xB7 ${labels[status]}${report.hybrid.compatibilityMode ? ` \xB7 streng ${labels[strictStatus]}` : ""}
+` + rules.filter((r) => r.stage !== "national" || r.status === "not-applicable").map((r) => `${r.id} ${labels[r.status]}${r.compatibility ? ` (streng ${labels[r.strictStatus]})` : ""}`).join(", "));
+          const guidance = new Set(editions3.flatMap((v) => v.rules.filter((r) => ["info", "manual"].includes(r.status)).map((r) => {
+            const severity = r.exception ? ` \xB7 Fatal \u2192 Warnung (${r.exception})` : r.severity === "fatal" ? " \xB7 Fatal" : "";
+            return `${r.id} \xB7 ${labels[r.status]}${severity} \xB7 ${r.message}`;
+          })));
+          const open = new Set(editions3.flatMap((v) => v.rules.filter((r) => r.status === "unknown" && !["presentation", "national"].includes(r.stage)).map((r) => r.message)));
+          result.checks = result.checks.filter((c) => !["hybrid", "national", "attachments", "presentation"].includes(c.id));
+          const national = editions3.map((v) => v.rules.filter((r) => r.stage === "national" && r.status !== "not-applicable"));
+          if (national.some((rules) => rules.length)) {
+            const failed = national.every((rules) => rules.some((r) => r.status === "fail"));
+            const status = failed ? "fail" : national.flat().some((r) => r.status !== "pass") ? "unknown" : "pass";
+            const details = national.flatMap((rules, i) => rules.map((r) => `${editions3[i].release} \xB7 ${r.id} \xB7 ${labels[r.status]}` + (r.status === "pass" ? "" : " \xB7 " + r.message)));
+            result.checks.push(check("national", status, "Nationale Profilregeln", [countries, origin, ...details].join("\n")));
+          }
+          const rule = versions["2.6.0"]?.rules.find((r) => r.id === "BR-HYBRID-21");
+          if (presentation && rule) {
+            const detail = [`${rule.id} \xB7 ${labels[rule.status]}${rule.exception ? " \xB7 " + rule.exception : ""}`, rule.message];
+            if (presentation.pageCount) detail.push(`Untersuchte Seiten \xB7 ${presentation.pages.length} von ${presentation.pageCount}`);
+            for (const [label, fields] of [["Rechnungsnummer", ["BT-1"]], ["Rechnungsbetrag oder Zahlbetrag", ["BT-112", "BT-115"]]]) {
+              const pages = presentation.pages.filter((p) => p.matches.some((id) => fields.includes(id))).map((p) => p.number);
+              if (pages.length) detail.push(`${label} im PDF-Text auf S. ${pages.join(", ")}`);
+            }
+            const images = presentation.pages.filter((p) => p.images).map((p) => p.number);
+            if (images.length) {
+              detail.push(`Rasterbilder auf S. ${images.join(", ")}. Logos sind zul\xE4ssig. Pr\xFCfen Sie, ob Rechnungsangaben nur im Bild stehen.`);
+            }
+            detail.push("Bitte vergleichen Sie die sichtbare Rechnung mit den XML-Daten. Die Textpr\xFCfung belegt keine inhaltliche \xDCbereinstimmung.");
+            result.checks.push(check("presentation", "info", "Textbasierte Rechnungsdarstellung \xB7 ZUGFeRD 2.6.0", detail.join("\n")));
+          }
+          if (attachments) {
+            const roles = {
+              primary: "Prim\xE4re Rechnungs-XML",
+              supporting: "Begleitanhang",
+              "supporting-xml": "Begleit-XML",
+              ubl: "UBL-Darstellung",
+              edifact: "M\xF6gliche EDIFACT-Darstellung"
+            };
+            const primary = attachments.files.find((f) => f.id === attachments.primaryId);
+            const additional = attachments.files.filter((f) => f !== primary);
+            const pngWaiver = versions["2.6.0"]?.rules.some((r) => r.compatibility === "PNG");
+            const list = [primary, ...additional].map((f) => {
+              const formats = new Set((f.formats || []).map((s) => {
+                const name = s.format === "unknown" ? "Format offen" : s.format === "unsupported" ? "Nicht zugelassen" : s.format.toUpperCase();
+                const verdict = pngWaiver && s.format === "png" ? "Warnung im Kompatibilit\xE4tsmodus \xB7 streng Fehler" : labels[s.status];
+                return name + " \xB7 " + (s.mime || "MIME-Typ fehlt") + " \xB7 2.6.0 " + verdict;
+              }));
+              return [roles[f.kind], f.filename || "Name fehlt", f.description, ...formats].filter(Boolean).join(" \xB7 ");
+            });
+            list.push(`Rechnungs-XML \xB7 MIME-Typ ${attachments.mimeTypes.filter(Boolean).join(", ") || "fehlt"} \xB7 Verweise im Katalog ${primary.catalogReferences} \xB7 Eintr\xE4ge im Namensbaum ${primary.nameTreeKeys.length}`);
+            if (additional.length) list.push("Anlagen nach 2.6.0 \xB7 Format und MIME-Typ (-19), Rechnungsdarstellungen (-20) und Hinweise auf den Zweck (-22).");
+            list.push("BR-HYBRID-16 pr\xFCft die strukturelle Zuordnung. Bitte Inhalt und Zweck der Anlagen sowie die \xDCbereinstimmung mit dem PDF-Bild selbst kontrollieren.");
+            result.checks.push(check("attachments", "info", `Rechnungsdatei und weitere Anh\xE4nge (${additional.length})`, list.join("\n")));
+          }
+          result.checks.push(check(
+            "hybrid",
+            "info",
+            "Hybridregeln nach ZUGFeRD-Version",
+            [countries, origin, exception, ...guidance, ...open, ...lines].join("\n")
+          ));
+        }
+        result.issues = [...report.issues, ...xmlIssues(result)];
+        return result;
+      }
+      function xrEdition(result, report, xr) {
+        if (!xr?.historical && !xr?.variant) return null;
+        const { version, variant, scenario } = xr;
+        const release = report.xrechnungRelease;
+        if ((xr.historical ? report.historical !== true : report.historical) || report.xrechnungVersion !== version || report.xrechnungVariant !== variant || variant && report.scenario !== scenario || !result.xmlSha256 || report.profile !== result.profile || report.profileId !== result.profileId || result.syntax !== report.syntax || typeof release !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(release) || release !== version && !release.startsWith(version + ".") || typeof report.configurationDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(report.configurationDate)) return null;
+        return { release, date: report.configurationDate };
+      }
+      function xmlStatus(result, report, xr, edition) {
+        if (report.sourceSha256 !== result.xmlSha256) throw new Error("XML-Pr\xFCfsumme stimmt nicht mit dem JS-Bericht \xFCberein.");
+        const stages2 = report.schematron?.stages || [];
+        if ((xr?.historical || xr?.variant) && !edition || !xr?.historical && report.historical || report.xrechnungVariant !== xr?.variant || result.profile === "XRECHNUNG") return "unknown";
+        const complete = !xr || Array.isArray(stages2) && stages2.length === 2 && ["cen", "xrechnung"].every((key, index) => {
+          const stage = stages2[index];
+          return stage?.key === key && stage.status === "valid" && Number.isSafeInteger(stage.fired) && stage.fired > 0;
+        }) && stages2[0].fired + stages2[1].fired === report.schematron.fired && onlyAdvisories(report.issues);
+        if (result.syntax !== report.syntax || result.syntax && (!xr || report.profile !== result.profile)) {
+          return report.status === "invalid" ? "fail" : "unknown";
+        }
+        const passed = report.status === "valid" && report.profileId === result.profileId && report.xsd?.status === "valid" && report.schematron?.status === "valid" && report.schematron.fired > 0 && complete;
+        return passed ? "pass" : report.status === "invalid" ? "fail" : "unknown";
+      }
+      function currentOutcomes(result, report) {
+        const releases = ["2.5.2", "2.6.0"];
+        if (!report.versions || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256 || report.profileId !== result.profileId || !result.profileId.startsWith("urn:cen.eu:en16931:2017") || !["BASIC", "EN 16931", "EXTENDED"].includes(result.profile) || Object.keys(report.versions).length !== releases.length) {
+          throw new Error("Der Versionsvergleich passt nicht zum XML-Profil.");
+        }
+        return releases.map((release) => {
+          const part = report.versions[release];
+          if (part?.release !== release || part.profileId !== report.profileId) {
+            throw new Error("Unvollst\xE4ndiger oder widerspr\xFCchlicher Versionsvergleich.");
+          }
+          let status = xmlStatus(result, part);
+          if (status === "pass") {
+            const { fired, stages: stages2 } = part.schematron;
+            if (!Array.isArray(stages2) || stages2.length !== 1 || stages2[0]?.status !== "valid" || !Number.isSafeInteger(fired) || stages2[0].fired !== fired || !onlyAdvisories(part.issues)) {
+              status = "unknown";
+            }
+          }
+          const warnings = part.issues.filter((issue) => issue.severity === "warning").length;
+          return { release, status, warnings };
+        });
+      }
+      function onlyAdvisories(issues) {
+        return Array.isArray(issues) && issues.every((i) => i?.severity === "warning" || i?.severity === "info");
+      }
+      function assessOutcomes(report, outcomes, history) {
+        const historicalPasses = Object.keys(history).filter((key) => history[key].status === "valid");
+        const passed = outcomes.every((o) => o.status === "pass") && report.status === "valid" && onlyAdvisories(report.issues);
+        const failed = outcomes.every((o) => o.status === "fail") && report.status === "invalid";
+        const currentStatus = passed ? "pass" : failed ? "fail" : "unknown";
+        const different = outcomes.some((o) => o.status === "pass") && outcomes.some((o) => o.status === "fail");
+        const reason = passed ? "current-pass" : failed ? historicalPasses.length ? "historical-match" : "current-fail" : different ? "current-different" : "incomplete";
+        return { status: reason === "historical-match" ? "unknown" : currentStatus, currentStatus, historicalPasses, reason };
+      }
+      function europeanStatus(result, report) {
+        const syntax = result.syntax || "cii";
+        const root = enSyntax[syntax];
+        if (!report || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256 || report.profileId !== enId || report.syntax !== syntax || report.profile !== `EN 16931 (${root})` || report.scope !== `EN 16931 (${root}) XML` || report.scenario !== `EN16931 (${root})` || report.cenVersion !== enVersion || report.release || report.historical || report.xrechnungVariant || Object.keys(report.customLevels || {}).length || !Array.isArray(report.issues)) return "unknown";
+        const failed = report.status === "invalid";
+        if (report.xsd?.status === "invalid") {
+          return failed && report.issues.some((i) => i?.stage === "xsd" && i.severity === "error") ? "fail" : "unknown";
+        }
+        const { stages: stages2, fired, status } = report.schematron || {};
+        if (report.xsd?.status !== "valid" || !failed && report.status !== "valid" || status !== report.status || !Number.isSafeInteger(fired) || fired < 1 || !Array.isArray(stages2) || stages2.length !== 1 || stages2[0]?.key !== "cen" || stages2[0].status !== status || stages2[0].fired !== fired) return "unknown";
+        if (failed) return report.issues.some((i) => i?.severity === "error" && i.stage === "schematron" && i.layer === "cen") ? "fail" : "unknown";
+        return onlyAdvisories(report.issues) ? "pass" : "unknown";
+      }
+      function xmlIssues(result) {
+        const report = result.xmlValidation;
+        if (!result.en16931Assessment) return report?.issues || [];
+        const eu = report.versions || report.release ? report.en16931 : report;
+        const issues = Array.isArray(eu?.issues) && eu.sourceSha256 === result.xmlSha256 ? eu.issues.filter((i) => typeof i?.severity === "string").map((i) => ({ ...i, cenVersion: eu.cenVersion })) : [];
+        if (report.versions) return [...issues, ...report.issues];
+        if (report.release) return [...issues, ...report.issues.map((i) => ({ ...i, release: report.release }))];
+        return issues;
+      }
+      function showEuropeanCheck(result, comparison) {
+        const { status, primary } = result.en16931Assessment;
+        const title = `EN 16931 (${enSyntax[result.syntax || "cii"]}) \xB7 CEN ${enVersion}`;
+        const detail = status === "pass" ? "XML-Schema und europ\xE4ische Gesch\xE4ftsregeln bestanden." : status === "fail" ? "Die aktuelle europ\xE4ische Pr\xFCfung meldet Fehler. Die Einzelbefunde stehen unter \u201EFehler und Warnungen\u201C." : "Die europ\xE4ische Pr\xFCfung ist unvollst\xE4ndig oder der Bericht passt nicht zur Rechnung.";
+        const checks = [];
+        if (primary) {
+          const historicalMatch = status === "fail" && result.xmlAssessment?.reason === "historical-match";
+          checks.push(check("xml", historicalMatch ? "unknown" : status, title, detail));
+          if (comparison) checks.push(check("ferd-comparison", "info", "Zus\xE4tzlicher ZUGFeRD-Vergleich", comparison.detail));
+        } else {
+          checks.push(comparison || check("xml", "unknown", "ZUGFeRD-Profilpr\xFCfung", "Der ZUGFeRD-Bericht fehlt."));
+          checks.push(check("en16931", "info", title, detail + " F\xFCr das Hybridformat gilt die ZUGFeRD-Pr\xFCfung."));
+        }
+        result.checks = result.checks.filter((c) => !["ferd-comparison", "en16931"].includes(c.id)).flatMap((c) => c.id === "xml" ? checks : [c]);
+      }
+      function updateXmlCheck(result) {
+        const { xmlValidation: report, xmlReleases: outcomes } = result;
+        const assessment = assessOutcomes(report, outcomes, result.historicalXml || {});
+        result.xmlAssessment = assessment;
+        const lines = [];
+        if (assessment.reason === "historical-match") {
+          lines.push("XML bestanden nach ZUGFeRD " + assessment.historicalPasses.join(", ") + ". 2.5.2 und 2.6.0 melden Fehler. Die urspr\xFCngliche Version ist nicht belegt.");
+        } else if (assessment.reason === "current-different") {
+          lines.push("Das XML besteht nur einen der beiden aktuellen Regelst\xE4nde.");
+        } else if (assessment.reason === "incomplete") {
+          lines.push("Mindestens eine aktuelle Pr\xFCfung ist unvollst\xE4ndig.");
+        }
+        lines.push("Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.");
+        for (const { release, status } of outcomes) {
+          const part = report.versions[release];
+          const checks = part.xsd.status === "invalid" ? "XSD-Fehler, Schematron entf\xE4llt" : status === "unknown" ? "Pr\xFCfung offen" : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgef\xFChrt`;
+          const verdict = status === "fail" ? "Fehler \xB7 " : status === "pass" ? "Bestanden \xB7 " : "";
+          lines.push(`ZUGFeRD ${release} \xB7 ${verdict}${checks}`);
+        }
+        const comparison = check("xml", assessment.status, "ZUGFeRD \xB7 XSD und Schematron", lines.join("\n"));
+        if (result.en16931Assessment) showEuropeanCheck(result, comparison);
+        else result.checks = result.checks.map((c) => c.id === "xml" ? comparison : c);
+      }
+      function applyXmlReport(result, report, { includeEn16931 = false } = {}) {
+        if (historicalReleases.includes(report.release)) {
+          throw new Error("Historische XML-Berichte geh\xF6ren ausschlie\xDFlich in den separaten Vergleich.");
+        }
+        if (report.sourceSha256 !== result.xmlSha256) throw new Error("XML-Pr\xFCfsumme stimmt nicht mit dem JS-Bericht \xFCberein.");
+        const outcomes = report.versions ? currentOutcomes(result, report) : null;
+        delete result.historicalXml;
+        result.checks = result.checks.filter((c) => !["historical-xml", "ferd-comparison", "en16931"].includes(c.id));
+        result.xmlValidation = report;
+        delete result.en16931Assessment;
+        if (result.profileId === enId && (includeEn16931 || result.syntax || report.cenVersion || "en16931" in report) && !(Array.isArray(report.issues) && report.issues.some((i) => i?.stage === "profile" && i.severity === "error"))) {
+          const eu = outcomes || report.release ? report.en16931 : report;
+          result.en16931Assessment = { status: europeanStatus(result, eu), primary: !result.isPdf };
+        }
+        delete result.xmlReleases;
+        delete result.xmlAssessment;
+        if (outcomes) {
+          result.xmlReleases = outcomes;
+          updateXmlCheck(result);
+        } else if (result.en16931Assessment) {
+          let comparison;
+          if (["2.5.2", "2.6.0"].includes(report.release)) {
+            const status = xmlStatus(result, report);
+            const verdict = status === "pass" ? "Bestanden" : status === "fail" ? "Fehler" : "Pr\xFCfung offen";
+            comparison = check("xml", status, "ZUGFeRD \xB7 XSD und Schematron", `ZUGFeRD ${report.release} \xB7 ${verdict}`);
+          }
+          showEuropeanCheck(result, comparison);
+        } else {
+          const xr = xrProfile(result.profileId, result.syntax);
+          const edition = xrEdition(result, report, xr);
+          const status = xmlStatus(result, report, xr, edition);
+          const detail = status === "pass" ? `${result.profile}-Profilregeln bestanden \xB7 XSD und ${report.schematron.fired} ausgef\xFChrte Schematron-Regeln.` + (!edition && report.ruleset ? " " + report.ruleset + "." : "") : report.status === "unsupported" ? "Dieses Profil wird angezeigt, aber von der JS-Pr\xFCfung noch nicht unterst\xFCtzt." : status === "fail" ? "Die XML-Pr\xFCfung meldet Fehler. Regelkennungen und Fundstellen stehen unter \u201EFehler und Warnungen\u201C." : "Die XML-Pr\xFCfung wurde nicht vollst\xE4ndig abgeschlossen. Siehe Detailmeldungen.";
+          const title = xr?.historical ? "Historische XML-Pr\xFCfung mit XSD und Schematron" : "XSD und Schematron (JavaScript)";
+          const heading = edition ? `XRechnung ${edition.release}${xr.suffix} \xB7 KoSIT ${edition.date}
+` : "";
+          result.checks = result.checks.map((c) => c.id === "xml" ? check("xml", status, title, heading + detail) : c);
+        }
+        result.issues = [...result.pdfValidation?.issues || [], ...xmlIssues(result)];
+        result.engine = report.engine;
+        result.checkedAt = report.checkedAt;
+        return result;
+      }
+      const historicalReleases = Object.freeze([
+        "2.0.1",
+        "2.1",
+        "2.1.1",
+        "2.2",
+        "2.3",
+        "2.3.2",
+        "2.3.3",
+        "2.4",
+        "2.5",
+        "2.5.1"
+      ]);
+      const separateCenReleases = ["2.1", "2.1.1", "2.2"];
+      function installedHistoricalReleases(health) {
+        if (health?.historicalXml !== true) return [];
+        const installed = health.historicalReleases === void 0 ? ["2.1", "2.1.1"] : health.historicalReleases;
+        return Array.isArray(installed) ? historicalReleases.filter((release) => installed.includes(release)) : [];
+      }
+      const restrictedIds = [
+        "urn:factur-x.eu:1p0:minimum",
+        "urn:factur-x.eu:1p0:basicwl",
+        "urn:zugferd.de:2p0:minimum",
+        "urn:zugferd.de:2p0:basicwl"
+      ];
+      function supportsHistoricalXml(report) {
+        if (report?.syntax || typeof report?.profileId !== "string") return false;
+        return restrictedIds.includes(report.profileId) || !!report.versions && ["BASIC", "EN 16931", "EXTENDED"].includes(profile(report.profileId));
+      }
+      function historicalReport(result, release, report) {
+        const open = (message) => ({
+          release,
+          status: "not-checked",
+          profileId: result.profileId,
+          sourceSha256: result.xmlSha256,
+          xsd: { status: "not-checked" },
+          schematron: { status: "not-checked", fired: 0 },
+          issues: [{ rule: "HISTORICAL-INCOMPLETE", severity: "warning", message }]
+        });
+        if (!report) return open("Historisches Regelpaket oder Pr\xFCfergebnis nicht verf\xFCgbar.");
+        if (report.release !== release || report.profileId !== result.profileId || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256) return open("Ausgabe, Profil oder XML-Pr\xFCfsumme stimmt nicht \xFCberein.");
+        if (!Array.isArray(report.issues) || report.issues.some((i) => !["error", "warning", "info"].includes(i?.severity))) return open("Befunde unvollst\xE4ndig.");
+        if (["not-checked", "unsupported"].includes(report.status)) return report;
+        if (release === "2.0.1" && result.profileId.includes("urn:factur-x.eu:1p0:")) {
+          return open("Die Factur-X-Profilkennung passt nicht zum Regelstand 2.0.1.");
+        }
+        if (["2.2", "2.3"].includes(release) && result.profileId.includes("urn:zugferd.de:2p0:")) {
+          return open("Die ZUGFeRD-2.0-Profilkennung passt nicht zum gew\xE4hlten Regelstand.");
+        }
+        if (report.xsd?.status === "invalid" && report.status === "invalid") return report;
+        const expected = result.profile === "EN 16931" && separateCenReleases.includes(release) ? ["ferd", "cen"] : ["ferd"];
+        const sch = report.schematron;
+        const stages2 = sch?.stages;
+        const incomplete = () => open("XSD oder erforderliche Schematron-Stufen fehlen oder widersprechen dem Ergebnis.");
+        if (report.xsd?.status !== "valid" || !Array.isArray(stages2) || stages2.length !== expected.length || !expected.every((key) => stages2.some((s) => s?.key === key && ["valid", "invalid"].includes(s.status) && Number.isSafeInteger(s.fired) && s.fired > 0)) || sch.fired !== stages2.reduce((total, stage) => total + stage.fired, 0)) return incomplete();
+        const failed = stages2.some((s) => s.status === "invalid");
+        if (sch.status !== (failed ? "invalid" : "valid") || report.status !== sch.status || failed !== report.issues.some((i) => i.severity === "error")) return incomplete();
+        return report;
+      }
+      function checkedHistory(result, reports, releases) {
+        return Object.fromEntries(historicalReleases.filter((key) => releases.includes(key)).map((key) => [key, historicalReport(result, key, reports?.[key])]));
+      }
+      function assessXmlReleases(report, reports = {}) {
+        const result = { profileId: report.profileId, profile: profile(report.profileId || ""), xmlSha256: report.sourceSha256 };
+        const outcomes = currentOutcomes(result, report);
+        return assessOutcomes(report, outcomes, checkedHistory(result, reports, Object.keys(reports)));
+      }
+      function applyHistoricalXmlReports(result, reports, releases = historicalReleases) {
+        result.checks = result.checks.filter((c) => c.id !== "historical-xml");
+        delete result.historicalXml;
+        if (!supportsHistoricalXml(result.xmlValidation)) return result;
+        const history = checkedHistory(result, reports, releases);
+        if (Object.keys(history).length) result.historicalXml = history;
+        if (result.xmlReleases) updateXmlCheck(result);
+        if (!result.historicalXml) return result;
+        const labels = { valid: "bestanden", invalid: "Fehler", "not-checked": "offen", unsupported: "nicht unterst\xFCtzt" };
+        const lines = ["Ein bestandener Vergleich belegt weder die urspr\xFCngliche Version noch die damalige PDF-Einbettung."];
+        if (restrictedIds.includes(result.profileId)) {
+          lines.push("Nur technische Profilpr\xFCfung. MINIMUM und BASIC-WL sind als deutsche B2B-E-Rechnung ausgeschlossen.");
+        }
+        for (const [release, part] of Object.entries(history)) {
+          const verdict = part.status === "valid" && part.issues.some((i) => i.severity === "warning") ? "bestanden mit Warnung" : labels[part.status];
+          const details = [`ZUGFeRD ${release} \xB7 ${verdict}`];
+          if (part.status !== "unsupported") details.push("XSD " + (labels[part.xsd?.status] || "offen"));
+          if (part.status === "unsupported") details.push("Keine Pr\xFCfung f\xFCr diese Profilkennung");
+          else if (part.xsd?.status === "invalid") details.push("Schematron entf\xE4llt");
+          else if (["valid", "invalid"].includes(part.status)) {
+            for (const stage of part.schematron.stages) {
+              details.push(`${stage.key === "ferd" ? "FeRD" : "CEN"} ${labels[stage.status]} (${stage.fired} Regeln)`);
+            }
+          } else details.push("Schematron offen");
+          if (result.profile === "EN 16931" && !separateCenReleases.includes(release)) {
+            if (release === "2.0.1") details.push("Originalpaket ohne zus\xE4tzliche CEN-Pr\xFCfung");
+            else if (["2.5", "2.5.1"].includes(release)) details.push("FeRD-Schematron ohne separate CEN-Stufe");
+            else details.push("FeRD-XSLT ohne separate CEN-Stufe");
+          }
+          lines.push(details.join(" \xB7 "));
+          if (release === "2.5.1") {
+            lines.push("ZUGFeRD 2.5.1 (Factur-X 1.09.1) ist die Korrektur vom 11.06.2026 zu ZUGFeRD 2.5.");
+          }
+          const issues = [...part.issues].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"));
+          for (const issue of issues.slice(0, 5)) {
+            const severity = issue.severity === "error" ? "Fehler" : issue.severity === "warning" ? "Warnung" : "Hinweis";
+            lines.push(`${severity} \xB7 ${issue.rule || "Regel"} \xB7 ${issue.message || ""}`);
+            if (issue.note) lines.push(issue.note);
+          }
+          if (part.issues.length > 5) lines.push(`${part.issues.length - 5} weitere Befunde im JSON-Bericht.`);
+        }
+        result.checks.push(check("historical-xml", "info", "Historischer XML-Vergleich", lines.join("\n")));
+        return result;
+      }
+      function applyReferenceComparison(result, response) {
+        const { summary: localSummary, assessment, referenceValidation, ...input } = result;
+        const reference = applyReport({ ...input, checks: result.checks.filter((c) => c.id !== "reference-engine"), issues: [] }, response, result.xmlSha256);
+        const jsStatus = result.en16931Assessment?.primary ? result.en16931Assessment.status : result.xmlAssessment?.currentStatus ?? result.checks.find((c) => c.id === "xml")?.status;
+        const referenceStatus = reference.checks.find((c) => c.id === "xml")?.status;
+        result.referenceValidation = reference;
+        result.checks.push(check(
+          "reference-engine",
+          jsStatus === referenceStatus ? "info" : "unknown",
+          "Mustang-Entwicklungsreferenz",
+          jsStatus === referenceStatus ? "XML-Ergebnis stimmt \xFCberein. Zus\xE4tzliche Mustang-Pr\xFCfungen stehen separat im JSON-Bericht." : "XML-Ergebnisse weichen ab oder sind nicht vergleichbar. Separate Berichte im JSON-Download pr\xFCfen."
+        ));
+        return finishReference(result);
+      }
+      function finishReference(result) {
+        if (result.assessment) {
+          result.summary = summary(result);
+          if (result.summary.status !== result.assessment.status) {
+            result.assessment = { ...result.assessment, status: result.summary.status, reason: "reference-incomplete" };
+          }
+        }
+        return result;
+      }
+      function applyReport(result, response, xmlHash) {
+        const doc = parse2(response.report);
+        const root = doc.documentElement;
+        if (root.localName !== "validation") throw new Error("Ung\xFCltiger Validatorbericht.");
+        const xml = child(root, "xml"), pdf = child(root, "pdf");
+        const statusOf = (node) => child(node, "summary")?.getAttribute("status");
+        const validXml = statusOf(xml) === "valid";
+        const engineProfile = text(at(xml, "info", "profile"));
+        const fired = Number(text(at(xml, "info", "rules", "fired")));
+        const confirmed = validXml && fired > 0 && engineProfile === result.profileId;
+        const replace = (item) => {
+          result.checks = result.checks.map((c) => c.id === item.id ? item : c);
+        };
+        replace(check(
+          "xml",
+          confirmed ? "pass" : statusOf(xml) === "invalid" ? "fail" : "unknown",
+          "XSD und Schematron",
+          confirmed ? `${response.engine}: Profilregeln bestanden (${fired} ausgef\xFChrte Schematron-Regeln).` : statusOf(xml) === "invalid" ? "Die XML-Pr\xFCfung meldet Fehler. Details stehen im Pr\xFCfbericht." : "Kein eindeutiger vollst\xE4ndiger Nachweis f\xFCr das angezeigte XML-Profil."
+        ));
+        if (result.isPdf) {
+          const pdfText = pdf?.textContent || "";
+          const passed = statusOf(pdf) === "valid" && /isCompliant=true/.test(pdfText) && /flavour=3[abu]/.test(pdfText);
+          replace(check(
+            "pdf",
+            passed ? "pass" : pdf ? "fail" : "unknown",
+            "PDF/A-3 (veraPDF) und XMP",
+            passed ? "PDF/A-3-Pr\xFCfung und Mustang-XMP-Pr\xFCfung bestanden." : "PDF/A-3-Konformit\xE4t nicht best\xE4tigt. Siehe Originalbericht."
+          ));
+          replace(check("metadata", passed ? "pass" : pdf ? "fail" : "unknown", "Metadaten (Mustang-Referenz)", passed ? "Mustang-XMP-Ergebnis best\xE4tigt." : "Kein best\xE4tigtes Mustang-XMP-Ergebnis."));
+          const attachment = response.attachments?.find((a) => a.sha256 === xmlHash);
+          let state = "unknown", detail = "Der gepr\xFCfte PDF-Anhang konnte nicht eindeutig an das angezeigte XML gebunden werden.";
+          if (attachment) {
+            const mimeOk = ["text/xml", "application/xml"].includes(attachment.mime);
+            const relationOk = attachment.relationship === "Alternative";
+            const sourceCase = attachment.relationship === "Source" && result.buyerCountry && result.buyerCountry !== "DE";
+            state = !mimeOk || !attachment.associated || !relationOk && !sourceCase ? "fail" : sourceCase ? "unknown" : "pass";
+            detail = `MIME: ${attachment.mime || "fehlt"}; AFRelationship: ${attachment.relationship || "fehlt"}; im Dokument-AF: ${attachment.associated ? "ja" : "nein"}.` + (sourceCase ? " Source kann bei ausl\xE4ndischem Empf\xE4nger und aus XML erzeugtem PDF zul\xE4ssig sein; Erzeugungsweg manuell pr\xFCfen." : " F\xFCr deutsche Empf\xE4nger wird Alternative erwartet.");
+          }
+          replace(check("embedding", state, "XML-Einbettung (Mustang-Referenz)", detail));
+        }
+        result.issues = [...root.querySelectorAll("error, fatal, exception, warning, notice")].map((n) => ({
+          severity: n.localName,
+          rule: n.getAttribute("id") || text(n).match(/\[ID ([^\]]+)\]/)?.[1] || n.getAttribute("type") || "",
+          location: n.getAttribute("location") || n.getAttribute("part") || n.parentElement?.localName || "",
+          message: text(n)
+        }));
+        if (statusOf(root) === "invalid" && !result.checks.some((c) => c.status === "fail")) {
+          result.checks.push(check("engine", "fail", "Validator-Gesamtergebnis", "Mustang meldet die Datei als ung\xFCltig."));
+        }
+        result.engine = response.engine;
+        result.checkedAt = response.checkedAt;
+        result.sourceSha256 = response.sourceSha256;
+        result.rawReport = response.report;
+        result.jarSha256 = response.jarSha256;
+        return result;
+      }
+      function summary(result) {
+        const verdict = baseSummary(result);
+        if (result.pdfValidation?.hybrid?.compatibilityMode) verdict.label = "Kompatibilit\xE4tsmodus \xB7 " + verdict.label;
+        return verdict;
+      }
+      function baseSummary(result) {
+        const xml = result.checks.find((c) => c.id === "xml")?.status;
+        const historicalXr = xrProfile(result.profileId, result.syntax)?.historical;
+        const european = result.en16931Assessment?.primary;
+        const enLabel = european && `EN 16931 (${enSyntax[result.syntax || "cii"]})`;
+        if (xml === "fail") {
+          if (european) return { label: "XML-Pr\xFCfung fehlgeschlagen \xB7 " + enLabel, status: "fail" };
+          if (historicalXr) return { label: "Historische XML-Pr\xFCfung fehlgeschlagen \xB7 " + result.profile, status: "fail" };
+          const editions3 = result.xmlReleases ? " 2.5.2 und 2.6.0" : "";
+          return { label: `XML-Pr\xFCfung${editions3}: Regelfehler \xB7 Profil ${result.profile}`, status: "fail" };
+        }
+        const pdfA = result.pdfValidation?.pdfA;
+        if (pdfA?.status === "invalid") return { label: "PDF/A-3-Regelversto\xDF", status: "fail" };
+        const versions = result.pdfValidation?.hybrid?.versions || {};
+        const hybrid = Object.values(versions);
+        if (hybrid.length && hybrid.every((v) => v.rules.some((r) => r.id === "BR-HYBRID-02" && r.status === "fail"))) {
+          return { label: "PDF/A-Kennung f\xFCr ZUGFeRD unzul\xE4ssig", status: "fail" };
+        }
+        const national = result.checks.find((c) => c.id === "national");
+        if (national?.status === "fail") return { label: "Nationale Profilregel verletzt", status: "fail" };
+        if (result.checks.some((c) => c.status === "fail")) return { label: "Pr\xFCfung: Anforderungen nicht erf\xFCllt", status: "fail" };
+        const historicalMatch = result.xmlAssessment?.reason === "historical-match";
+        if (hybrid.length && hybrid.every((v) => v.status === "fail" || !historicalMatch && result.xmlReleases?.some((xml2) => xml2.release === v.release && xml2.status === "fail"))) {
+          return { label: "Kein Regelstand besteht XML- und Hybridpr\xFCfung gemeinsam", status: "fail" };
+        }
+        if (result.pdfValidation?.status === "invalid") return { label: "PDF-Pr\xFCfung fehlgeschlagen", status: "fail" };
+        if (historicalXr) {
+          const verdict = xml === "pass" ? "bestanden" : "offen";
+          return { label: `Historische XML-Pr\xFCfung ${verdict} \xB7 ${result.profile}`, status: "unknown" };
+        }
+        if (historicalMatch && (!european || result.en16931Assessment.status === "fail")) {
+          return { label: "XML nur nach \xE4lteren Regeln bestanden \xB7 urspr\xFCngliche Version offen", status: "unknown" };
+        }
+        if (european) {
+          if (xml !== "pass") return { label: "XML-Pr\xFCfung offen \xB7 " + enLabel, status: "unknown" };
+          if (result.checks.some((c) => c.status === "unknown")) return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
+          return { label: "XML-Pr\xFCfung bestanden \xB7 " + enLabel, status: "pass" };
+        }
+        if (hybrid.some((v) => v.status === "fail")) return { label: "Hybridpr\xFCfung h\xE4ngt vom Regelstand ab", status: "unknown" };
+        if (national?.status === "unknown") return { label: "Nationale Profilpr\xFCfung offen", status: "unknown" };
+        if (result.xmlValidation?.status === "unsupported") return { label: `XML-Profil ${result.profile}: noch nicht unterst\xFCtzt`, status: "unknown" };
+        if (result.xmlAssessment?.reason === "current-different") return { label: "XML-Ergebnis h\xE4ngt vom Regelstand ab", status: "unknown" };
+        if (result.xmlAssessment?.reason === "incomplete") return { label: "XML-Versionsvergleich unvollst\xE4ndig", status: "unknown" };
+        if (pdfA?.status === "unsupported") {
+          return { label: `${xml === "pass" ? "XML bestanden \xB7 " : ""}PDF/A-${pdfA.profile} wird noch nicht unterst\xFCtzt`, status: "unknown" };
+        }
+        const presentation = versions["2.6.0"]?.rules.find((r) => r.id === "BR-HYBRID-21");
+        if (presentation && presentation.status !== "pass" && xml === "pass") {
+          return { label: presentation.status === "unknown" ? "XML bestanden \xB7 Textdarstellung und PDF/A offen" : "XML bestanden \xB7 Warnung zur Textdarstellung \xB7 PDF/A offen", status: "unknown" };
+        }
+        if (result.isPdf && !result.rawReport) {
+          if (xml !== "pass") return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
+          if (pdfA?.status !== "valid") return { label: "XML bestanden \xB7 PDF/A-Pr\xFCfung offen", status: "unknown" };
+          if (result.pdfValidation.status !== "valid" || ["2.5.2", "2.6.0"].some((release) => !["pass", "warning"].includes(versions[release]?.status))) {
+            return { label: "XML bestanden \xB7 Hybridpr\xFCfung offen", status: "unknown" };
+          }
+        }
+        if (result.checks.some((c) => c.status === "unknown")) return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
+        return { label: `XML-Pr\xFCfung bestanden \xB7 Profil ${result.profile}`, status: "pass" };
+      }
+      async function hash(bytes) {
+        const value2 = await crypto.subtle.digest("SHA-256", bytes);
+        return [...new Uint8Array(value2)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return {
+        decode,
+        parse: parse2,
+        profile,
+        preflight,
+        invoiceChecks,
+        applyPdfReport,
+        applyXmlReport,
+        applyReferenceComparison,
+        finishReference,
+        applyReport,
+        summary,
+        hash,
+        historicalReleases,
+        installedHistoricalReleases,
+        supportsHistoricalXml,
+        applyHistoricalXmlReports,
+        assessXmlReleases
+      };
+    })();
+    if (typeof module !== "undefined") {
+      module.exports = InvoiceValidation;
+      module.exports.assessXmlReleases = InvoiceValidation.assessXmlReleases;
+    } else if (typeof window !== "undefined") window.InvoiceValidation = InvoiceValidation;
+  }
+});
+
 // node_modules/libxml2-wasm/lib/diag.mjs
 var noopTracker = {
   trackAllocate() {
@@ -796,9 +1529,9 @@ async function Module(moduleArg = {}) {
         c instanceof ua || "unwind" == c || l(1, c);
       }
     }
-  }, V = [], mb = (a) => {
-    var c = V[a];
-    c || (V[a] = c = W.get(a));
+  }, V2 = [], mb = (a) => {
+    var c = V2[a];
+    c || (V2[a] = c = W.get(a));
     return c;
   }, X, nb = [], ob = (a) => {
     const c = a.length;
@@ -862,14 +1595,14 @@ async function Module(moduleArg = {}) {
     if (b = X.get(a) || 0) return b;
     b = nb.length ? nb.pop() : W.grow(1);
     try {
-      W.set(b, a), V[b] = W.get(b);
+      W.set(b, a), V2[b] = W.get(b);
     } catch (g) {
       if (!(g instanceof TypeError)) throw g;
       c = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, ...ob([1, 96, ...qb(c.slice(1)), ...qb("v" === c[0] ? "" : c[0])]), 2, 7, 1, 1, 101, 1, 102, 0, 0, 7, 5, 1, 1, 102, 0, 0);
       c = new WebAssembly.Module(c);
       c = new WebAssembly.Instance(c, { e: { f: a } }).exports.f;
       W.set(b, c);
-      V[b] = W.get(b);
+      V2[b] = W.get(b);
     }
     X.set(a, b);
     return b;
@@ -877,7 +1610,7 @@ async function Module(moduleArg = {}) {
   f.removeFunction = (a) => {
     X.delete(mb(a));
     W.set(a, null);
-    V[a] = W.get(a);
+    V2[a] = W.get(a);
     nb.push(a);
   };
   f.getValue = function(a, c = "i8") {
@@ -7114,6 +7847,9 @@ var XsdValidator = (() => {
   return XsdValidator2 = _classThis;
 })();
 
+// src/xml-validator/invoice.mjs
+var import_validation = __toESM(require_validation(), 1);
+
 // src/xml-validator/historical-profiles.mjs
 var cen21 = {
   file: "historical/EN16931-CII.sef.json",
@@ -7278,6 +8014,14 @@ function profileFiles(release, label) {
 function planAsset(release, label) {
   const shared = ["2.1", "2.1.1"].includes(release) && ["BASIC", "BASIC-WL", "MINIMUM"].includes(label);
   return "historical/" + profileFiles(release, label).group + (shared ? "" : "-" + release) + ".json";
+}
+function historicalAssets(release) {
+  const plans = Object.keys(historicalArchives[release].profiles).map((label) => planAsset(release, label));
+  if (cenAsset(release)) plans.push(cenAsset(release));
+  return [...new Set(plans)];
+}
+function completeReleases(names) {
+  return Object.keys(historicalArchives).filter((release) => historicalAssets(release).every((name) => names.has(name)));
 }
 function executable(sef) {
   const { buildDateTime, "\u03A3": checksum, ...compiled } = sef;
@@ -7577,6 +8321,20 @@ function readVatEvidence(doc, selected) {
   const credit = one(doc, "/cn:CreditNote");
   if (credit) return readUbl(credit, true, selected);
   return { problem: "Unterst\xFCtzt werden CII-Rechnungen sowie UBL Invoice und CreditNote." };
+}
+function buyerFields(doc, syntax) {
+  if (syntax) {
+    const root = one(doc, syntax === "ubl-invoice" ? "/inv:Invoice" : "/cn:CreditNote");
+    return {
+      reference: value(root, "cbc:BuyerReference"),
+      buyerCountry: value(root, "cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode")
+    };
+  }
+  const agreement = one(doc, "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement");
+  return {
+    reference: value(agreement, "ram:BuyerReference"),
+    buyerCountry: value(agreement, "ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID")
+  };
 }
 
 // src/xml-validator/german-vat.mjs
@@ -7881,6 +8639,200 @@ function assessVatDocument(doc, selected) {
     status: checks.some((c) => c.status === "missing") ? "missing" : "review",
     checks
   };
+}
+
+// src/xml-validator/invoice.mjs
+var editions = Object.keys(historicalArchives);
+function releaseList(values) {
+  if (!Array.isArray(values) || !values.every((key) => typeof key === "string" && editions.includes(key))) {
+    throw new Error("Unbekannter historischer Regelstand.");
+  }
+  return editions.filter((key) => values.includes(key));
+}
+function invoiceOptions({
+  history = "auto",
+  availableReleases,
+  germanApplication = false,
+  b2g = false,
+  pdfReport,
+  sourceSha256,
+  isPdf = !!pdfReport,
+  signal,
+  onSourceText
+} = {}) {
+  if (!["auto", "off", "all"].includes(history)) {
+    history = releaseList(history);
+    if (!history.length) throw new Error("Keine historische Ausgabe ausgew\xE4hlt.");
+  }
+  if (availableReleases !== void 0) availableReleases = releaseList(availableReleases);
+  if (pdfReport && !isPdf || isPdf && !/^[a-f0-9]{64}$/.test(sourceSha256)) {
+    throw new Error("F\xFCr PDF-Befunde wird die SHA-256-Pr\xFCfsumme der Originaldatei ben\xF6tigt.");
+  }
+  signal?.throwIfAborted();
+  return {
+    history,
+    availableReleases,
+    germanApplication: germanApplication === true,
+    b2g: b2g === true,
+    pdfReport: pdfReport && structuredClone(pdfReport),
+    isPdf,
+    sourceSha256,
+    signal,
+    onSourceText
+  };
+}
+async function compareHistory(report, options, run, discover) {
+  const { history, availableReleases, signal } = options;
+  const mode = ["auto", "off"].includes(history) ? history : "manual";
+  const state = { mode, reason: "not-applicable", checked: [], unavailable: [], matches: [] };
+  if (!import_validation.default.supportsHistoricalXml(report)) return { state };
+  if (mode === "off") return { state: { ...state, reason: "disabled" } };
+  if (mode === "auto" && !(report.status === "invalid" && report.versions && Object.values(report.versions).every((part) => part.status === "invalid"))) {
+    return { state: { ...state, reason: "not-needed" } };
+  }
+  let releases;
+  if (Array.isArray(history)) releases = history;
+  else {
+    try {
+      releases = availableReleases ?? releaseList(await discover());
+    } catch {
+      releases = [];
+    }
+  }
+  signal?.throwIfAborted();
+  const eligible = editions.filter((key) => Object.values(historicalArchives[key].profiles).some((ids) => ids.includes(report.profileId)));
+  if (mode === "auto") releases = releases.filter((key) => eligible.includes(key));
+  if (!Array.isArray(history)) state.unavailable = eligible.filter((key) => !releases.includes(key));
+  const reports = {};
+  for (const release of releases) {
+    signal?.throwIfAborted();
+    reports[release] = await run(release);
+  }
+  signal?.throwIfAborted();
+  return { state, reports };
+}
+function finalizeHistory(result, { state, reports }) {
+  if (!reports) return state;
+  import_validation.default.applyHistoricalXmlReports(result, reports, Object.keys(reports));
+  for (const [key, part] of Object.entries(result.historicalXml || {})) {
+    if (part.status === "not-checked") state.unavailable.push(key);
+    if (["valid", "invalid"].includes(part.status)) state.checked.push(key);
+    if (part.status === "valid") state.matches.push(key);
+  }
+  state.reason = state.unavailable.length ? state.checked.length ? "partial" : "rules-unavailable" : state.checked.length ? "checked" : "not-applicable";
+  return state;
+}
+function reasonFor(result, status) {
+  if (status === "pass") return "passed";
+  if (status === "fail") return "technical-error";
+  const xml = result.xmlValidation;
+  if (xml.status === "unsupported") return "unsupported-profile";
+  if (xml.historical === true && xml.status === "valid") return "historical-profile";
+  const primary = result.en16931Assessment?.primary ? [xml.en16931 ?? xml] : Object.values(xml.versions ?? { xml });
+  if (primary.some((r) => r.failure === "rules-unavailable")) return "rules-unavailable";
+  if (primary.some((r) => r.status === "not-checked")) return "engine-error";
+  if (["historical-match", "current-different"].includes(result.xmlAssessment?.reason)) return "version-uncertain";
+  return "incomplete";
+}
+function historyDetail(state) {
+  if (state.reason === "disabled") return "Der historische Vergleich ist ausgeschaltet.";
+  if (state.reason === "rules-unavailable") return "Keine passenden \xE4lteren Regeln verf\xFCgbar. Die historischen Ausgaben bleiben offen.";
+  if (!state.checked.length) return "Keine der gew\xE4hlten Ausgaben unterst\xFCtzt diese Kennung.";
+  const matches = state.matches.length ? "Bestanden nach " + state.matches.join(", ") + ". Die urspr\xFCngliche Version bleibt offen." : "Keine der " + state.checked.length + " gepr\xFCften Ausgaben bestanden.";
+  return matches + (state.unavailable.length ? " Fehlende Pr\xFCfungen f\xFCr " + state.unavailable.join(", ") + "." : "");
+}
+function technicalDetail(report, status) {
+  if (report.failure === "rules-unavailable") return "Regelpaket fehlt, ist besch\xE4digt oder konnte nicht geladen werden.";
+  if (status === "unknown") return "Pr\xFCfung unvollst\xE4ndig.";
+  if (report.xsd.status === "invalid") return "Schemafehler. Schematron wurde nicht ausgef\xFChrt.";
+  if (status === "fail") return "Versto\xDF gegen die Gesch\xE4ftsregeln.";
+  const warnings = report.issues.filter((i) => i.severity === "warning").length;
+  return "XML-Schema und Gesch\xE4ftsregeln bestanden." + (warnings ? " Warnungen \xB7 " + warnings : "");
+}
+function layersFor(result, history) {
+  const xml = result.xmlValidation;
+  const layers = [];
+  const add = (id, label, status, detail) => layers.push({ id, label, status, detail });
+  const check = (id) => result.checks.find((c) => c.id === id);
+  add("syntax", "XML-Syntax", check("syntax").status, check("syntax").detail);
+  if (result.en16931Assessment) {
+    const eu = xml.en16931 ?? xml;
+    const { status, primary } = result.en16931Assessment;
+    add("en16931", "EN 16931 \xB7 " + eu.cenVersion, status, technicalDetail(eu, status) + (primary ? "" : " Erg\xE4nzender Vergleich f\xFCr die eingebettete XML-Datei."));
+  }
+  if (xml.profile.startsWith("XRechnung ")) {
+    const { status } = check("xml");
+    add("xrechnung", xml.profile, status, technicalDetail(xml, status) + (xml.historical ? " Historischer Regelstand " + xml.xrechnungRelease + "." : ""));
+  }
+  for (const { release, status } of result.xmlReleases || []) {
+    add("zugferd-" + release, "ZUGFeRD " + release, status, technicalDetail(xml.versions[release], status));
+  }
+  if (check("profile").status !== "info" || xml.status === "unsupported") {
+    const issue = xml.issues.find((i) => i.stage === "profile");
+    const failed = check("profile").status === "fail" || issue?.severity === "error";
+    add("profile", "Rechnungsprofil", failed ? "fail" : "unknown", issue?.message ?? check("profile").detail);
+  }
+  if (history.reason !== "not-applicable" && history.reason !== "not-needed") {
+    add("history", "\xC4ltere ZUGFeRD-Regeln", history.matches.length || history.unavailable.length ? "unknown" : history.checked.length ? "fail" : "not-applicable", historyDetail(history));
+  }
+  if (result.b2g) add(
+    "reference",
+    "K\xE4uferreferenz",
+    check("reference").status === "fail" ? "fail" : "pass",
+    check("reference").detail
+  );
+  const vat = result.germanVat;
+  const count = (status) => vat.checks.filter((c) => c.status === status).length;
+  add(
+    "german-vat",
+    "Umsatzsteuer \xB7 Deutschland",
+    vat.status === "not-assessed" ? "unknown" : "warning",
+    !vat.checks.length ? vat.scopeDetail : "Fehlende Angaben \xB7 " + count("missing") + " \xB7 Fachlich zu pr\xFCfen \xB7 " + count("review") + ". Kein steuerliches Gesamturteil."
+  );
+  const pdf = result.pdfValidation;
+  add("pdfa", "PDF/A", !result.isPdf ? "not-applicable" : pdf?.pdfA?.status === "invalid" ? "fail" : pdf?.pdfA?.status === "valid" ? "pass" : "unknown", check("pdf").detail);
+  for (const part of Object.values(pdf?.hybrid?.versions || {})) {
+    add(
+      "hybrid-" + part.release,
+      "Hybrid " + part.release,
+      part.status,
+      pdf.hybrid.compatibilityMode ? "Kompatibilit\xE4tsmodus aktiv." : "Einbettung und Hybridregeln."
+    );
+  }
+  return layers;
+}
+async function assessInvoice(doc, report, options, run, discover) {
+  options.signal?.throwIfAborted();
+  const { pdfReport, isPdf, b2g, germanApplication } = options;
+  if (isPdf && report.syntax?.startsWith("ubl-")) throw new Error("F\xFCr ZUGFeRD wird die eingebettete CII-Rechnung ben\xF6tigt.");
+  const xmlSha256 = report.sourceSha256;
+  const sourceSha256 = isPdf ? options.sourceSha256 : xmlSha256;
+  if (pdfReport && (pdfReport.xmlSha256 !== xmlSha256 || pdfReport.sourceSha256 !== sourceSha256)) {
+    throw new Error("PDF- oder XML-Pr\xFCfsumme stimmt nicht mit dem Einbettungsbericht \xFCberein.");
+  }
+  let vat;
+  try {
+    if (doc) vat = assessVatDocument(doc, germanApplication);
+  } catch {
+  }
+  const germanVat = { sourceSha256: xmlSha256, ...vat ?? unassessedVat("Umsatzsteuerangaben konnten nicht ausgewertet werden.") };
+  const comparison = await compareHistory(report, options, run, discover);
+  const fields = { id: report.profileId, syntax: report.syntax, ...buyerFields(doc, report.syntax) };
+  const result = import_validation.default.invoiceChecks(fields, { isPdf, b2g, compareHistory: !!Object.keys(comparison.reports ?? {}).length });
+  Object.assign(result, { sourceSha256, xmlSha256, germanVat });
+  const syntaxIssue = report.issues.find((i) => ["XML-PARSE", "SYNTAX-UNSUPPORTED"].includes(i.rule));
+  if (syntaxIssue) {
+    const syntax = result.checks.find((c) => c.id === "syntax");
+    syntax.status = doc ? "unknown" : "fail";
+    syntax.detail = syntaxIssue.message;
+  }
+  if (pdfReport) import_validation.default.applyPdfReport(result, pdfReport);
+  import_validation.default.applyXmlReport(result, report, { includeEn16931: true });
+  const history = finalizeHistory(result, comparison);
+  result.summary = import_validation.default.summary(result);
+  const { status } = result.summary;
+  result.assessment = { status, reason: reasonFor(result, status), history, layers: layersFor(result, history) };
+  return result;
 }
 
 // src/xml-validator/historical.mjs
@@ -8309,7 +9261,7 @@ var XR_VARIANTS = Object.freeze([
 ].map((v) => Object.freeze({ ...v, customLevels: Object.freeze(v.customLevels) })));
 
 // src/xml-validator/xrechnung-archives.mjs
-var editions = [
+var editions2 = [
   ["1.1", "2018-08-31", "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08"],
   ["1.2.2", "2019-12-30", "b9624c9f1c936e09ba99642b182b364aade921c95ffb6405e1ae49a4655b1740"],
   ["2.0.1", "2020-12-31", "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415"],
@@ -8317,7 +9269,7 @@ var editions = [
   ["2.2.0", "2022-11-15", "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b"],
   ["2.3.1", "2023-05-12", "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a"]
 ];
-var XR_ARCHIVES = Object.freeze(Object.fromEntries(editions.map(([release, date, sha2562]) => {
+var XR_ARCHIVES = Object.freeze(Object.fromEntries(editions2.map(([release, date, sha2562]) => {
   const version = release.split(".").slice(0, 2).join(".");
   const id = "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_" + version;
   const ids = Object.freeze(version === "1.1" ? [
@@ -8663,7 +9615,7 @@ async function loadRules(pack, SaxonJS, loadAsset, cached) {
   }
   return { schema, stages: stages2, base, manifest, ...pack.syntax ? { schemas } : {} };
 }
-async function createValidator({ SaxonJS, loadAsset }) {
+async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () => [] }) {
   if (!SaxonJS?.transform || !loadAsset) throw new Error("XML-Laufzeit oder Regeldateien fehlen.");
   const loaded = /* @__PURE__ */ new Map();
   let disposed = false;
@@ -8714,7 +9666,12 @@ async function createValidator({ SaxonJS, loadAsset }) {
           }
         }
         const shared = cacheKeys(pack).map((key) => loaded.get(key)).find(Boolean);
-        rules = await loadRules(pack, SaxonJS, loadAsset, shared);
+        try {
+          rules = await loadRules(pack, SaxonJS, loadAsset, shared);
+        } catch (error2) {
+          result.failure = "rules-unavailable";
+          throw error2;
+        }
         loaded.set(pack.key, rules);
       }
       const { schema, stages: stages2, base, manifest } = rules;
@@ -8824,8 +9781,25 @@ async function createValidator({ SaxonJS, loadAsset }) {
     }
   }
   return {
+    validateInvoice: async (input, options) => {
+      const settings = invoiceOptions(options);
+      return validate(
+        input,
+        { release: "both", includeEn16931: true, onSourceText: settings.onSourceText },
+        void 0,
+        settings
+      );
+    },
     validateXml: (input, options) => validate(input, options),
     validateEn16931: (input, { cenVersion = DEFAULT_CEN, onSourceText } = {}) => validate(input, { onSourceText }, cenVersion),
+    clearHistoricalCache() {
+      if (busy) throw new Error("Pr\xFCfung l\xE4uft.");
+      for (const [key, rules] of loaded) {
+        if (!key.startsWith("historical/")) continue;
+        rules.schema.dispose();
+        loaded.delete(key);
+      }
+    },
     dispose() {
       if (busy) throw new Error("Pr\xFCfung l\xE4uft.");
       if (!disposed) {
@@ -8835,7 +9809,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
     }
   };
-  async function validate(input, { onSourceText, release = "2.5.2", includeEn16931 = false } = {}, cenVersion) {
+  async function validate(input, { onSourceText, release = "2.5.2", includeEn16931 = false } = {}, cenVersion, invoice) {
     if (cenVersion !== void 0 && cenVersion !== DEFAULT_CEN && cenVersion !== "1.3.16") {
       throw new Error("Unbekannter EN-16931-Regelstand.");
     }
@@ -8849,6 +9823,43 @@ async function createValidator({ SaxonJS, loadAsset }) {
     const bytes = xmlSnapshot(input);
     busy = true;
     let doc;
+    try {
+      const sourceSha256 = await sha256(bytes);
+      let parseError;
+      try {
+        doc = XmlDocument.fromBuffer(bytes, OPTIONS);
+        if (doc.dtd) throw new Error("DTD und Entit\xE4ten sind nicht erlaubt.");
+      } catch (error2) {
+        parseError = error2;
+      }
+      let sourceText;
+      const getSourceText = () => {
+        if (sourceText === void 0) {
+          const text = doc.toString({ encoding: "utf-8" });
+          onSourceText?.(text);
+          sourceText = text;
+        }
+        return sourceText;
+      };
+      const run = (edition) => validateDocument(
+        doc,
+        parseError,
+        sourceSha256,
+        getSourceText,
+        edition,
+        cenVersion,
+        includeEn16931
+      );
+      const report = await run(release);
+      if (!invoice) return report;
+      return await assessInvoice(parseError ? null : doc, report, invoice, run, discoverHistory);
+    } finally {
+      doc?.dispose();
+      busy = false;
+    }
+  }
+  async function validateDocument(doc, parseError, sourceSha256, getSourceText, release, cenVersion, includeEn16931) {
+    const historical = Object.hasOwn(historicalArchives, release);
     const result = {
       ...historical ? { release } : {},
       status: "not-checked",
@@ -8858,20 +9869,16 @@ async function createValidator({ SaxonJS, loadAsset }) {
       engine: "libxml2-wasm 0.7.2 + SaxonJS 2.7.0",
       ruleset: "",
       rulesetSha256: "",
-      sourceSha256: "",
+      sourceSha256,
       checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
       xsd: { status: "not-checked" },
       schematron: { status: "not-checked", fired: 0 },
       issues: []
     };
     try {
-      result.sourceSha256 = await sha256(bytes);
-      try {
-        doc = XmlDocument.fromBuffer(bytes, OPTIONS);
-        if (doc.dtd) throw new Error("DTD und Entit\xE4ten sind nicht erlaubt.");
-      } catch (error2) {
+      if (parseError) {
         result.status = "invalid";
-        result.issues.push({ severity: "error", stage: "parse", rule: "XML-PARSE", message: error2.message });
+        result.issues.push({ severity: "error", stage: "parse", rule: "XML-PARSE", message: parseError.message });
         return result;
       }
       const ubl = UBL_PACKS.find((p) => doc.get("/u:" + p.root, { u: p.namespace }));
@@ -8935,15 +9942,6 @@ async function createValidator({ SaxonJS, loadAsset }) {
         result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: cenVersion ? "Die eigenst\xE4ndige EN-16931-Pr\xFCfung ben\xF6tigt die genaue Profilkennung " + PROFILE_ID + "." : historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : ubl ? "F\xFCr UBL wird die genaue CustomizationID f\xFCr EN 16931 oder ein unterst\xFCtztes XRechnung-Szenario ben\xF6tigt." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung (CII) mit den festgelegten Profilkennungen." });
         return result;
       }
-      let sourceText;
-      const getSourceText = () => {
-        if (sourceText === void 0) {
-          const text = doc.toString({ encoding: "utf-8" });
-          onSourceText?.(text);
-          sourceText = text;
-        }
-        return sourceText;
-      };
       const run = (selected) => validatePack(selected, doc, getSourceText, result, variant);
       if (historical || !pack.release) return await run(pack);
       const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
@@ -8970,9 +9968,6 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.status = "not-checked";
       result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
       return result;
-    } finally {
-      doc?.dispose();
-      busy = false;
     }
   }
 }
@@ -8997,6 +9992,23 @@ async function boundedText(response, limit) {
     });
   }
 }
+async function discoverHistoricalReleases(baseUrl) {
+  try {
+    const response = await fetch(new URL("historical/manifest.json", baseUrl), {
+      mode: "same-origin",
+      redirect: "error",
+      cache: "no-cache",
+      signal: AbortSignal.timeout(5e3)
+    });
+    if (response.status === 404) return [];
+    const manifest = JSON.parse(await boundedText(response, 16 * 1024));
+    if (manifest?.version === 1 && Array.isArray(manifest.assets) && manifest.assets.every((name) => typeof name === "string")) {
+      return completeReleases(new Set(manifest.assets));
+    }
+  } catch {
+  }
+  throw new Error("Verzeichnis der historischen Regeldateien nicht lesbar.");
+}
 async function readHistoricalAsset(name, files, baseUrl) {
   if (!Object.hasOwn(assetHashes, name)) throw new Error("Unbekannte historische Regeldatei.");
   if (files) {
@@ -9012,14 +10024,23 @@ async function readHistoricalAsset(name, files, baseUrl) {
 }
 
 // src/xml-validator/browser.mjs
-function createValidator2({ assetBaseUrl = new URL("../rules/", import.meta.url), historicalFiles, SaxonJS = globalThis.SaxonJS } = {}) {
-  const files = historicalFiles && new Map(historicalFiles);
-  return createValidator({ SaxonJS, loadAsset: async (name) => {
-    if (name.startsWith("historical/")) return readHistoricalAsset(name, files, assetBaseUrl);
-    const response = await fetch(new URL(name, assetBaseUrl), { signal: AbortSignal.timeout(15e3) });
-    if (!response.ok) throw new Error("Regeldateien konnten nicht geladen werden.");
-    return name.endsWith(".sef.gz") ? new Uint8Array(await response.arrayBuffer()) : response.text();
-  } });
+async function createValidator2({ assetBaseUrl = new URL("../rules/", import.meta.url), historicalFiles, SaxonJS = globalThis.SaxonJS } = {}) {
+  let files = historicalFiles && new Map(historicalFiles);
+  const validator = await createValidator({
+    SaxonJS,
+    discoverHistory: () => files ? completeReleases(files) : discoverHistoricalReleases(assetBaseUrl),
+    loadAsset: async (name) => {
+      if (name.startsWith("historical/")) return readHistoricalAsset(name, files, assetBaseUrl);
+      const response = await fetch(new URL(name, assetBaseUrl), { signal: AbortSignal.timeout(15e3) });
+      if (!response.ok) throw new Error("Regeldateien konnten nicht geladen werden.");
+      return name.endsWith(".sef.gz") ? new Uint8Array(await response.arrayBuffer()) : response.text();
+    }
+  });
+  validator.setHistoricalFiles = (selection) => {
+    validator.clearHistoricalCache();
+    files = selection && new Map(selection);
+  };
+  return validator;
 }
 export {
   MAX_XML_BYTES,

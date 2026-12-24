@@ -142,6 +142,42 @@ async function compareOriginal(harness, invoice, report, release, passesOriginal
     assert.deepEqual(assessXmlReleases(report, history), JSON.parse(JSON.stringify(result.xmlAssessment)));
 }
 
+// Fifteen files pass their original edition. Two more from 2.2 pass only
+// older editions. The other five have no successful FeRD comparison.
+async function compareAutomatic(harness, bytes, report, release, sample, passesOriginal) {
+    const invoice = await harness.validateInvoice(bytes);
+    assert.equal(invoice.xmlSha256, report.sourceSha256);
+    assert.equal(invoice.xmlValidation.status, 'invalid');
+    assert.equal(invoice.assessment.history.mode, 'auto');
+    const eligible = Object.keys(historicalArchives).filter(key =>
+        historicalArchives[key].profiles[report.profile]?.includes(report.profileId));
+    assert.deepEqual(Object.keys(invoice.historicalXml), eligible);
+    for (const key of eligible) {
+        const part = invoice.historicalXml[key];
+        assert.equal(part.sourceSha256, report.sourceSha256);
+        assert.equal(part.sourceArchiveSha256, historicalArchives[key].hash);
+        assert.ok(['valid', 'invalid'].includes(part.status), key);
+    }
+    const match = passesOriginal || release === '2.2';
+    const assessment = invoice.xmlAssessment;
+    assert.equal(assessment.currentStatus, 'fail');
+    assert.equal(assessment.reason, match ? 'historical-match' : 'current-fail');
+    assert.equal(assessment.status, match ? 'unknown' : 'fail');
+    if (passesOriginal) assert.ok(assessment.historicalPasses.includes(release));
+    else assert.deepEqual(assessment.historicalPasses, match ? ['2.0.1', '2.1', '2.1.1'] : []);
+
+    // A standalone European success survives even a rejection by all FeRD
+    // editions. These four documents contain warnings under CEN 1.3.17.
+    const europeanPass = sample === 'EN16931_Elektron_embedded'
+        || ['EN16931_1_Teilrechnung', 'EN16931_Rabatte', 'EN16931_Rechnungskorrektur'].includes(sample);
+    if (report.profile === 'EN16931') {
+        assert.equal(invoice.xmlValidation.en16931.status, europeanPass ? 'valid' : 'invalid');
+    }
+    const expected = europeanPass ? 'pass' : assessment.status;
+    assert.equal(invoice.summary.status, expected);
+    assert.equal(invoice.assessment.status, expected);
+}
+
 test('Historical embedded CII: original XSD and cross-release assessment of current rejections', async t => {
     const harness = await createHarness(t);
     // The later packages supply PDF and detached XML pairs, compared in their own suite.
@@ -172,6 +208,7 @@ test('Historical embedded CII: original XSD and cross-release assessment of curr
                     if (passesOriginal) matched.push(sample);
                     if (passesOriginal || report.status === 'invalid') {
                         await compareOriginal(harness, invoice, report, release, passesOriginal);
+                        await compareAutomatic(harness, invoice.bytes, report, release, sample, passesOriginal);
                     }
                 });
             } finally { schema.dispose(); }

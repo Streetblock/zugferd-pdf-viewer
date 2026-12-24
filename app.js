@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
         bindEvents() {
             document.getElementById('new-file').addEventListener('click', () => this.fileInput.click());
             for (const id of ['b2g-context', 'german-application', 'hybrid-compatibility', 'historical-xml']) document.getElementById(id).addEventListener('change', () => {
+                if (id === 'historical-xml') this.historyOptOut = !document.getElementById(id).checked;
                 if (!this.currentFile || (id === 'hybrid-compatibility' && !isPdfFile(this.currentFile))) return;
                 this.handleFiles([this.currentFile]);
             });
@@ -140,7 +141,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
-            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-hybrid, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
+            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-hybrid, #validation-layers, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
                 field.replaceChildren();
             }
             document.getElementById('download-report').disabled = true;
@@ -312,29 +313,28 @@ document.addEventListener("DOMContentLoaded", () => {
             let hosted = [], catalogError = '';
             const setSource = (releases, files) => {
                 const wasEnabled = checkbox.checked;
-                const previous = select.value;
+                const previous = select.value || (select.options.length ? '' : 'auto');
                 if (files !== this.historicalFiles) {
                     // Retire only the historical cache, after any active WASM job.
                     // Current rules stay usable even if connectivity has since changed.
                     this.xmlJob = (this.xmlJob || Promise.resolve()).then(() => {
-                        this.historicalValidator?.dispose();
-                        this.historicalValidator = null;
+                        this.xmlValidator?.setHistoricalFiles(files);
                     });
                     this.historicalFiles = files;
                 }
                 this.historicalReleases = releases;
                 select.replaceChildren(...releases.map(release => new Option('ZUGFeRD ' + release, release)));
                 if (releases.length > 1) select.prepend(new Option('Alle verfügbaren Ausgaben (' + releases.length + ')', ''));
-                select.value = releases.includes(previous) ? previous : '';
-                if (releases.length === 1) select.value = releases[0];
+                select.prepend(new Option('Automatisch bei zwei XML-Ablehnungen', 'auto'));
+                select.value = Array.from(select.options).some(option => option.value === previous) ? previous : 'auto';
                 checkbox.disabled = checkbox.parentElement.hidden = select.parentElement.hidden = !releases.length;
-                if (checkbox.disabled) checkbox.checked = false;
+                checkbox.checked = !checkbox.disabled && !this.historyOptOut;
                 clear.hidden = !files;
                 origin.textContent = files ? 'Lokal ausgewählt · ZUGFeRD' : releases.length
                     ? 'Mit dem Viewer bereitgestellt · ZUGFeRD' : 'Keine historischen Regeln bereitgestellt.';
                 document.getElementById('historical-releases').textContent = new Intl.ListFormat('de').format(releases);
                 error.textContent = files ? '' : catalogError;
-                if (wasEnabled && this.currentFile) this.handleFiles([this.currentFile]);
+                if ((wasEnabled || checkbox.checked) && this.currentFile) this.handleFiles([this.currentFile]);
             };
 
             let rules;
@@ -433,6 +433,25 @@ document.addEventListener("DOMContentLoaded", () => {
             const checks = document.getElementById('validation-checks');
             checks.replaceChildren();
             const labels = { pass: 'Bestanden', fail: 'Fehler', unknown: 'Offen', info: 'Hinweis', warning: 'Warnung' };
+            const layers = document.getElementById('validation-layers');
+            layers.replaceChildren();
+            const verdicts = { ...labels, warning: 'Hinweis', 'not-applicable': 'Nicht anwendbar' };
+            for (const layer of result.assessment?.layers || []) {
+                const row = document.createElement('div');
+                row.dataset.layerId = layer.id;
+                row.dataset.status = layer.status;
+                const label = document.createElement('dt');
+                label.textContent = layer.label;
+                const verdict = document.createElement('dd');
+                verdict.textContent = verdicts[layer.status] || verdicts.unknown;
+                row.append(label, verdict);
+                if (layer.detail) {
+                    const detail = document.createElement('dd');
+                    detail.textContent = layer.detail;
+                    row.append(detail);
+                }
+                layers.append(row);
+            }
             const releases = document.getElementById('validation-releases');
             releases.replaceChildren();
             for (const { release, status, warnings } of result.xmlReleases || []) {
@@ -525,67 +544,46 @@ document.addEventListener("DOMContentLoaded", () => {
                 this.updateStatus("XML-Prüfung läuft …", "unknown");
                 const historical = document.getElementById('historical-xml');
                 const edition = document.getElementById('historical-release').value;
-                const releases = !historical.disabled && historical.checked
-                    ? this.historicalReleases.filter(release => !edition || release === edition) : [];
-                let sourceText, xmlReport, historicalXml, engineError;
-                let germanVat = {
-                    sourceSha256: xmlSha256, status: 'not-assessed', scope: 'undetermined', checks: [],
-                    scopeDetail: 'Die Umsatzsteuerangaben konnten nicht ausgewertet werden. Bitte prüfen Sie das Original-XML.',
-                };
+                const history = historical.disabled ? 'auto' : !historical.checked ? 'off'
+                    : edition === 'auto' ? 'auto' : edition ? [edition] : 'all';
+                let sourceText, result;
+                const controller = new AbortController();
+                this.validationAbort = controller;
                 try {
-                    // Serialize use of the shared WASM instance. An older file must never
-                    // paint its result over a newer selection.
+                    // Serialise jobs on one WASM instance. A new selection can
+                    // stop the older comparison between historical editions.
                     const previous = this.xmlJob || Promise.resolve();
-                    const job = previous.catch(() => {}).then(async () => {
+                    const job = previous.then(async () => {
                         if (selection !== this.selectionId) return;
-                        const { createValidator, assessGermanVat } = await import('./dist/xml-validator.mjs');
+                        const { createValidator } = await import('./dist/xml-validator.mjs');
                         if (selection !== this.selectionId) return;
-                        // Assess the original XML once, independently of profile support
-                        // and of the number of technical editions being compared.
-                        try {
-                            const vat = await assessGermanVat(xmlData.bytes, { germanApplication });
-                            if (vat?.sourceSha256 === xmlSha256 && ['review', 'missing', 'not-assessed'].includes(vat.status)
-                                && Array.isArray(vat.checks) && vat.checks.every(check =>
-                                    ['missing', 'review', 'present'].includes(check?.status))) {
-                                germanVat = vat;
-                            }
-                        } catch {
-                            // Leave VAT open and continue technical validation.
-                        }
+                        this.xmlValidator ||= await createValidator({ historicalFiles: this.historicalFiles });
                         if (selection !== this.selectionId) return;
-                        this.xmlValidator ||= await createValidator();
-                        if (selection !== this.selectionId) return;
-                        const report = await this.xmlValidator.validateXml(xmlData.bytes, { release: 'both', includeEn16931: true, onSourceText: text => { sourceText = text; } });
-                        if (releases.length && V.supportsHistoricalXml(report)) {
-                            historicalXml = {};
-                            for (const release of releases) {
-                                if (selection !== this.selectionId) return;
-                                try {
-                                    this.historicalValidator ||= await createValidator({ historicalFiles: this.historicalFiles });
-                                    historicalXml[release] = await this.historicalValidator.validateXml(xmlData.bytes, { release });
-                                } catch {
-                                    // An unavailable archive must not discard the current verdict or the other edition.
-                                    historicalXml[release] = null;
-                                }
-                            }
-                        }
-                        return report;
+                        return this.xmlValidator.validateInvoice(xmlData.bytes, {
+                            ...context, sourceSha256, pdfReport: xmlData.pdfReport, germanApplication,
+                            history, availableReleases: this.historicalReleases, signal: controller.signal,
+                            onSourceText: text => { sourceText = text; },
+                        });
                     });
-                    // Keep the queue barrier, never the previous invoice's report.
                     this.xmlJob = job.then(() => undefined, () => undefined);
-                    xmlReport = await job;
+                    result = await job;
                 } catch (error) {
-                    engineError = error;
+                    if (selection !== this.selectionId) return;
+                    // Keep the readable invoice available on a runtime failure.
+                    // Even then, do not accept a mismatched PDF or XML hash.
+                    result = Object.assign(preliminary, { sourceSha256, xmlSha256, germanVat: {
+                        sourceSha256: xmlSha256, status: 'not-assessed', scope: 'undetermined', checks: [],
+                        scopeDetail: 'Die Umsatzsteuerangaben konnten nicht ausgewertet werden. Bitte prüfen Sie das Original-XML.',
+                    } });
+                    if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
+                    result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: error.message });
+                    result.assessment = { status: V.summary(result).status, reason: 'engine-error', layers: [] };
                 }
                 if (selection !== this.selectionId) return;
-                // If both current schemas reject the XML, onSourceText never runs.
-                const result = sourceText || historicalXml
-                    ? V.preflight(sourceText ?? xmlData.content, { ...context, compareHistory: !!historicalXml }) : preliminary;
-                Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256, germanVat });
-                if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
-                if (xmlReport) V.applyXmlReport(result, xmlReport, { includeEn16931: true });
-                if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml, releases);
-                if (engineError) result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: engineError.message });
+                if (result.xmlSha256 !== xmlSha256 || result.sourceSha256 !== sourceSha256) {
+                    throw new Error('Die Prüfsummen passen nicht zur ausgewählten Rechnung.');
+                }
+                Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename });
                 const invoice = new InvoiceXMLParser(sourceText ?? xmlData.content);
                 const invoiceData = invoice.parse();
                 // Attachments use the same validated XML as the display. They are never
@@ -633,6 +631,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     } catch (error) {
                         if (selection !== this.selectionId) return;
                         result.checks.push({ id: 'service', status: 'unknown', title: 'Vollprüfung nicht abgeschlossen', detail: error.message });
+                        V.finishReference(result);
                     } finally {
                         clearTimeout(timer);
                         if (this.validationAbort === controller) this.validationAbort = null;
