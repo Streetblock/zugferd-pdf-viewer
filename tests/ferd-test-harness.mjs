@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
+import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { createValidator } from '../src/xml-validator/node.mjs';
 
@@ -15,13 +16,24 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     const validator = await createValidator();
     t.after(() => validator.dispose());
 
+    // Count sources and distinct downloads per hybrid invoice. The XML-only
+    // checks below cover both the separate XMLs and the embedded originals.
+    const downloads = { pdf: 0, xml: 0, files: 0 };
+    async function extract(bytes) {
+        const invoice = await extractInvoice(bytes, adapter);
+        if (checkDisplay) await assertDownloads(V.parse(invoice.content), invoice, downloads);
+        return invoice;
+    }
+
     async function validateXml(bytes, options = {}) {
         let sourceText;
         const report = await validator.validateXml(bytes, { ...options, onSourceText: text => { sourceText = text; } });
         if (checkDisplay) {
             const original = V.decode(bytes);
             const data = new dom.window.InvoiceXMLParser(sourceText ?? original).parse();
-            assertInvoiceDisplay(V.parse(original), data);
+            const doc = V.parse(original);
+            assertInvoiceDisplay(doc, data);
+            await assertDownloads(doc);
         }
         return report;
     }
@@ -29,10 +41,11 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     return {
         decodeXml: V.decode,
         validateXml,
-        extract: bytes => extractInvoice(bytes, adapter),
+        downloads,
+        extract,
         async inspectPdf(bytes, options) {
             const sourceSha256 = await sha256(bytes);
-            const { bytes: xmlBytes, content, pdfReport } = await extractInvoice(bytes, adapter);
+            const { bytes: xmlBytes, content, pdfReport } = await extract(bytes);
             const xmlSha256 = await sha256(xmlBytes);
             const xmlReport = await validateXml(xmlBytes, options);
             assert.equal(pdfReport.sourceSha256, sourceSha256);
@@ -45,6 +58,58 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
             return { content, pdfReport, xmlReport, summary: V.summary(result) };
         },
     };
+}
+
+// Decode the original BG-24 values independently of the browser code. Match
+// each PDF source against the worker's Filespec evidence, excluding the invoice.
+async function assertDownloads(doc, { pdfAttachments, pdfReport } = {}, totals) {
+    const expected = [];
+    for (const field of doc.getElementsByTagNameNS('*', 'AttachmentBinaryObject')) {
+        const bytes = Buffer.from(field.textContent, 'base64');
+        const reference = field.parentNode.getElementsByTagNameNS('*', 'IssuerAssignedID')[0].textContent.trim();
+        expected.push(['xml', field.getAttribute('filename'), field.getAttribute('mimeCode'), reference, bytes.length, await sha256(bytes)]);
+    }
+    if (pdfReport) {
+        for (const file of pdfReport.files) {
+            if (file.id === pdfReport.hybrid.attachments.primaryId) continue;
+            const [stream] = file.embeddedFiles;
+            expected.push(['pdf', file.filename.value, stream.subtype.value, file.ref, stream.byteLength, stream.sha256]);
+        }
+        assert.ok(!Object.hasOwn(pdfReport, 'pdfAttachments'));
+    }
+    const { files, issues } = await collectInvoiceAttachments(doc, pdfAttachments);
+    assert.deepEqual(issues, []);
+    assert.equal(new Set(files.map(file => file.sha256)).size, files.length);
+    const actual = [];
+    for (const file of files) {
+        assert.ok(file.bytes instanceof Uint8Array);
+        assert.equal(await sha256(file.bytes), file.sha256);
+        assert.ok(file.sources.length);
+        for (const source of file.sources) {
+            actual.push([source.kind, source.filename, source.mime, source.reference, file.bytes.length, file.sha256]);
+        }
+    }
+    assert.deepEqual(actual.sort(), expected.sort());
+    if (!pdfReport) return;
+    totals.files += files.length;
+    for (const [kind] of actual) totals[kind]++;
+
+    // Both Elektron samples contain two names for the same PNG in the PDF
+    // and a third occurrence in BG-24. The rapport is also present in both.
+    if (expected.some(([, name]) => name === 'Aufmass.png')) {
+        assert.equal(files.length, 2);
+        const image = files.find(f => f.sha256 === '318d3068477500098625635197fd24faf306fa0c2633ac94742154c11f37e670');
+        assert.equal(image.bytes.length, 123625);
+        assert.equal(image.sources.length, 3);
+        assert.equal(files.find(f => f !== image).sources.length, 2);
+        const report = JSON.stringify(pdfReport, (key, value) => {
+            assert.ok(!ArrayBuffer.isView(value) && !(value instanceof ArrayBuffer), key);
+            return value;
+        });
+        for (const { bytes } of files) {
+            assert.ok(!report.includes(Buffer.from(bytes.subarray(0, 75)).toString('base64')));
+        }
+    }
 }
 
 // Read the actual header fields independently for every standalone and embedded XML.

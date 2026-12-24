@@ -27,6 +27,30 @@ Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
 Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
 Links im Fußbereich öffnen sich erst nach einem Klick.
 
+## Anlagen ansehen und herunterladen
+
+Unter **Rechnungsbegleitende Unterlagen** öffnet ein Klick auf den Dateinamen
+die Vorschau. **Herunterladen** speichert die Originalbytes der einzelnen
+Anlage. Der Viewer ergänzt bei unbekannten oder potenziell ausführbaren
+Dateiendungen `.bin` und entfernt Pfadbestandteile. Die Rechnungs-XML bleibt
+über ihren eigenen Download erreichbar.
+
+Die Liste enthält zusätzliche Dateien aus der PDF und eingebettete Belege aus
+der CII-XML (BG-24, BT-125, Typ 916). Bei gleichem SHA-256 erscheint die Datei
+einmal. **Herkunft** zeigt die einzelnen Verweise, alternative Downloadnamen
+und die Prüfsumme. Gleichnamige Dateien mit anderen Inhalten bleiben getrennt.
+Der Viewer ruft keine extern verlinkten Belege ab. Die Anlagenbytes bleiben
+außerhalb des JSON-Prüfberichts.
+
+Die lokale Vorschau unterstützt PNG, JPEG, GIF (erstes Bild), Text und
+PDFs mit bis zu 100 Seiten. PDF.js zeichnet die gewählte Seite ohne
+interaktive Formular-, Skript- oder Linkebene. Bilddecoder und Farbprofile
+liegen in `vendor/pdfjs/wasm/` und `vendor/pdfjs/iccs/`. Die Vorschau ist
+auf 20 MiB pro Datei, 1 MiB für Text und 16 Millionen Pixel pro Eingabebild
+begrenzt. Office-Dateien und Archive lassen sich einzeln speichern.
+Eine erfolgreiche Vorschau sagt nichts über die Zulässigkeit des Formats
+oder die Sicherheit der Datei aus. Die Prüfregeln gelten für jeden Verweis.
+
 ## Prüfumfang und Grenzen
 
 - CII `CrossIndustryInvoice:100`, Profile BASIC, EN16931 und EXTENDED.
@@ -330,9 +354,12 @@ XML-Regelpakete des Viewers. Die drei XRechnung-3.0-Beispiele pro Dateityp
 müssen nach der festgelegten KoSIT-Konfiguration vom 31.08.2026
 `CII-SR-465` als Fehler melden.
 
-Beide Archivtests vergleichen außerdem die Anzeigedaten mit dem XML der
+Alle drei Archivtests vergleichen außerdem die Anzeigedaten mit dem XML der
 jeweiligen Originaldatei. Das umfasst Rechnungsart, Währung, BT-112 bis
 BT-115 sowie die Termine, Texte und Teilbeträge aller Zahlungsbedingungen.
+Sie prüfen auch die Herkunft und Prüfsummen der Anlagen. In den 183 PDFs
+und ihren eingebetteten Rechnungs-XMLs ergeben 42 PDF- und 32 XML-Einbettungen
+zusammen 50 Downloads, jeweils pro Rechnung zusammengefasst.
 
 Der [Stand der Vollprüfung und die Prioritäten](docs/zugferd-vollpruefung.md)
 dokumentieren den Abgleich mit den offiziellen Regeln und die noch offenen
@@ -341,8 +368,11 @@ Prüfschritte.
 Die Baseline des PDF-Zweigs läuft zusätzlich mit `npm test`. Der Browser-Test
 prüft die synthetischen PDF-Fixtures in Chromium sowie Dateiwechsel, Abbruch,
 Fehler bei deaktiviertem CSS, verzögerte Dateizugriffe und die XML-Anzeige.
-Er liest die JSON- und XML-Downloads im Speicher und schlägt bei externen
-Anfragen fehl. Chromium blockiert in diesem Test und im veraPDF-Abgleich
+Er liest die JSON-, XML- und Anlagendownloads im Speicher und schlägt bei
+externen Anfragen fehl. Mit dem deutschen Komplettpaket 2.6.0 prüft er
+zusätzlich, dass das Aufmaß und der gescannte Rapport des Elektron-Musters
+sichtbar sind und sich bytegenau speichern lassen.
+Chromium blockiert in diesem Test und im veraPDF-Abgleich
 zusätzlich native Downloads. Diese Einstellung gilt nur für den Testbrowser.
 
 Die erzeugten Testdateien und JSON-Berichte liegen im Git-ignorierten

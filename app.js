@@ -105,6 +105,9 @@ document.addEventListener("DOMContentLoaded", () => {
             this.selectionId++;
             this.validationAbort?.abort();
             this.validationAbort = null;
+            this.attachmentView?.clear();
+            document.getElementById('attachments').hidden = true;
+            document.getElementById('attachment-issues').textContent = '';
             this.currentFile = null;
             this.fileInput.value = '';
             this.validationResult = null;
@@ -418,7 +421,25 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                 if (xmlReport) V.applyXmlReport(result, xmlReport);
                 if (engineError) result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: engineError.message });
-                const invoiceData = new InvoiceXMLParser(sourceText ?? xmlData.content).parse();
+                const invoice = new InvoiceXMLParser(sourceText ?? xmlData.content);
+                const invoiceData = invoice.parse();
+                // Attachments use the same validated XML as the display. They are never
+                // part of the JSON report and a preview failure cannot reject an invoice.
+                try {
+                    const { AttachmentView, collectInvoiceAttachments } = await import('./src/attachment-view.mjs');
+                    if (selection !== this.selectionId) return;
+                    const attachments = await collectInvoiceAttachments(invoice.xmlDoc, xmlData.pdfAttachments);
+                    if (selection !== this.selectionId) return;
+                    this.attachmentView ||= new AttachmentView((blob, name) => this.download(blob, name));
+                    this.attachmentView.render(attachments);
+                } catch {
+                    if (selection !== this.selectionId) return;
+                    this.attachmentView?.clear();
+                    const warning = document.getElementById('attachment-issues');
+                    warning.textContent = 'Die Anlagen konnten nicht vollständig geladen werden. Bitte prüfen Sie die Originaldatei.';
+                    warning.hidden = false;
+                    document.getElementById('attachments').hidden = false;
+                }
                 this.xmlData = { bytes: xmlData.bytes, filename: xmlData.filename };
                 this.validationResult = result;
                 this.renderInvoice(invoiceData, xmlData.filename);

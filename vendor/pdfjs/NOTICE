@@ -6,3 +6,5 @@ Source: https://github.com/Streetblock/pdf.js/tree/d5765ed14658a314ecd4302916578
 Build: git submodule update --init -- packages/pdfa-validator && npm ci && npx gulp generic-legacy
 Source map comments removed; no runtime edits.
 Adobe packed CMaps: see cmaps/LICENSE.
+OpenJPEG, JBIG2 and qcms: see wasm/LICENSE_* for upstream and PDF.js wrapper licenses.
+Compact ICC Profiles (CGATS001Compat-v2-micro.icc): CC0-1.0, see iccs/LICENSE.

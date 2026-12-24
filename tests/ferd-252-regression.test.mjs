@@ -94,4 +94,5 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
             }
         });
     }
+    assert.deepEqual(harness.downloads, { pdf: 6, xml: 11, files: 11 });
 });

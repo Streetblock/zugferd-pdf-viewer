@@ -16,6 +16,9 @@ const assets = new Map([
     ['/src/hybrid-validation.mjs', ['src/hybrid-validation.mjs', 'text/javascript']],
     ['/src/hybrid-text.mjs', ['src/hybrid-text.mjs', 'text/javascript']],
     ['/src/hybrid-attachments.mjs', ['src/hybrid-attachments.mjs', 'text/javascript']],
+    ['/src/invoice-attachments.mjs', ['src/invoice-attachments.mjs', 'text/javascript']],
+    ['/src/attachment-view.mjs', ['src/attachment-view.mjs', 'text/javascript']],
+    ['/src/attachment-preview.mjs', ['src/attachment-preview.mjs', 'text/javascript']],
     ['/src/hybrid-formats.mjs', ['src/hybrid-formats.mjs', 'text/javascript']],
     ['/src/hybrid-spreadsheets.mjs', ['src/hybrid-spreadsheets.mjs', 'text/javascript']],
     ['/src/hybrid-supplements.mjs', ['src/hybrid-supplements.mjs', 'text/javascript']],
@@ -32,6 +35,13 @@ const assets = new Map([
     ['/vendor/pdfjs/LICENSE', ['vendor/pdfjs/LICENSE', 'text/plain']],
     ['/vendor/pdfjs/NOTICE', ['vendor/pdfjs/NOTICE', 'text/plain']],
     ['/vendor/pdfjs/cmaps/LICENSE', ['vendor/pdfjs/cmaps/LICENSE', 'text/plain']],
+    ...['openjpeg', 'jbig2', 'qcms_bg'].map(name => [
+        '/vendor/pdfjs/wasm/' + name + '.wasm', ['vendor/pdfjs/wasm/' + name + '.wasm', 'application/wasm']]),
+    ...['openjpeg', 'jbig2'].map(name => ['/vendor/pdfjs/wasm/' + name + '_nowasm_fallback.js',
+        ['vendor/pdfjs/wasm/' + name + '_nowasm_fallback.js', 'text/javascript']]),
+    ['/vendor/pdfjs/iccs/CGATS001Compat-v2-micro.icc', ['vendor/pdfjs/iccs/CGATS001Compat-v2-micro.icc', 'application/vnd.iccprofile']],
+    ...Object.keys(pdfJsManifest.files).filter(name => /^(?:wasm|iccs)\/LICENSE(?:_[A-Z0-9_]+)?$/.test(name))
+        .map(name => ['/vendor/pdfjs/' + name, ['vendor/pdfjs/' + name, 'text/plain']]),
     ...Object.keys(pdfJsManifest.files).filter(name => /^cmaps\/[A-Za-z0-9-]+\.bcmap$/.test(name))
         .map(name => ['/vendor/pdfjs/' + name, ['vendor/pdfjs/' + name, 'application/octet-stream']]),
     ['/vendor/SaxonJS2.rt.js', ['vendor/SaxonJS2.rt.js', 'text/javascript']],
@@ -86,7 +96,7 @@ export function createServer({ ready = false, runner = null, engine = 'Browsermo
         if (!asset) { reply(404, { error: 'Nicht gefunden.' }); return; }
         try {
             const bytes = await readFile(path.join(root, asset[0]));
-            const contentType = asset[1] === 'application/octet-stream' ? asset[1] : `${asset[1]}; charset=utf-8`;
+            const contentType = asset[1].startsWith('text/') || asset[1] === 'application/json' ? `${asset[1]}; charset=utf-8` : asset[1];
             res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store',
                 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
             res.end(bytes);

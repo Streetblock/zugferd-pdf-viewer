@@ -13,6 +13,7 @@ test('Normal viewer serves files with reference validation disabled', async t =>
     assert.equal((await fetch(url + '/')).status, 200);
     for (const asset of ['/src/pdf-validation.mjs', '/src/hybrid-validation.mjs', '/src/pdfa-validation.mjs', '/src/pdfa-xml.mjs', '/src/pdfa-xmp.mjs',
         '/src/hybrid-xmp.mjs', '/src/hybrid-attachments.mjs', '/src/xmp-values.mjs',
+        '/src/invoice-attachments.mjs', '/src/attachment-view.mjs', '/src/attachment-preview.mjs',
         '/src/hybrid-formats.mjs', '/src/hybrid-spreadsheets.mjs', '/src/hybrid-supplements.mjs', '/src/hybrid-text.mjs',
         '/src/pdfa-xmp-packet.mjs', '/src/pdfa-xmp-rdf.mjs', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/vendor/pdfjs/manifest.json',
         '/vendor/pdfjs/cmaps/LICENSE', '/dist/xml-validator.mjs', '/vendor/SaxonJS2.rt.js', '/rules/en16931-260/Apache-2.0.txt', ...PROFILE_PACKS.flatMap(p =>
@@ -28,6 +29,19 @@ test('Normal viewer serves files with reference validation disabled', async t =>
         assert.ok((await response.arrayBuffer()).byteLength > 100, name);
     }
     assert.equal((await fetch(url + '/vendor/pdfjs/cmaps/unknown.bcmap')).status, 404);
+    for (const [file, type] of [
+        ['wasm/openjpeg.wasm', 'application/wasm'], ['wasm/jbig2.wasm', 'application/wasm'],
+        ['wasm/qcms_bg.wasm', 'application/wasm'], ['iccs/CGATS001Compat-v2-micro.icc', 'application/vnd.iccprofile'],
+        ['wasm/openjpeg_nowasm_fallback.js', 'text/javascript; charset=utf-8'],
+        ['wasm/jbig2_nowasm_fallback.js', 'text/javascript; charset=utf-8'],
+        ['wasm/LICENSE_OPENJPEG', 'text/plain; charset=utf-8'], ['iccs/LICENSE', 'text/plain; charset=utf-8'],
+    ]) {
+        const response = await fetch(url + '/vendor/pdfjs/' + file);
+        assert.equal(response.status, 200, file);
+        assert.equal(response.headers.get('Content-Type'), type, file);
+        assert.ok((await response.arrayBuffer()).byteLength > 100, file);
+    }
+    assert.equal((await fetch(url + '/vendor/pdfjs/wasm/quickjs-eval.wasm')).status, 404);
     assert.equal((await fetch(url + '/api/validate', { method: 'POST', headers: {
         'Content-Type': 'application/xml', 'X-Viewer-Request': 'validate'
     }, body: '<x/>' })).status, 503);

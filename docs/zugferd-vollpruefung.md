@@ -1140,6 +1140,15 @@ auf jeweils dasselbe Objekt. In 24 Rechnungen liegen 42 Begleitdateien
 getrennt. In der XML enthaltene Binärdaten aus BG-24 zählen unabhängig
 von den Dateianhängen der PDF.
 
+Die [Anlagenliste](../src/invoice-attachments.mjs) fasst für die Anzeige
+gleiche Inhalte pro Rechnung anhand ihres SHA-256-Werts zusammen.
+Die Zuordnung und die Formatprüfung laufen vorher je Dateiverweis.
+Beim Elektron-Muster führen fünf Einbettungen zu zwei Downloads. Das
+Aufmaß liegt zweimal im PDF und einmal in der XML vor, der Rapport je
+einmal in beiden Quellen. Über die Herkunft bleiben auch abweichende
+Dateinamen verfügbar. Die [Browserprüfung](../tests/attachment-browser-cases.mjs)
+kontrolliert beim deutschen 2.6.0-Komplettpaket beide Originaldateien.
+
 #### Dateiformate und Funktion der Zusatzanlagen
 
 Maßgeblich sind [2.6.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch),
@@ -1198,6 +1207,9 @@ eingebetteten Dateien. Eine Kopie in BG-24 wird gesondert geprüft.
 Auch die [französische und die englische Ausgabe von Factur-X 1.10.0](https://fnfe-mpe.org/factur-x/)
 lassen PNG in § 6.4 aus (FR S. 29, EN S. 28). Ob die Auslassung beabsichtigt
 ist, lässt sich aus den Beispielen nicht ableiten.
+Historisch enthielt die deutsche ZUGFeRD-Spezifikation 2.0 vom 28.03.2019
+in § 5.4.2.2 auf S. 29 ausdrücklich den MIME-Typ `image/png`. Diese Liste
+begründet keine Ausnahme für 2.6.0.
 
 [Gegenproben für die Anhänge](../tests/hybrid-supplements.test.mjs) und
 [Tests der Tabellenformate](../tests/hybrid-spreadsheets.test.mjs)

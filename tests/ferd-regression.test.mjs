@@ -89,6 +89,7 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
         });
     }
     assert.ok([...unmatchedXml.values()].every(count => count === 0), 'Some standalone XML files were not matched');
+    assert.deepEqual(harness.downloads, { pdf: 15, xml: 8, files: 17 });
 });
 
 test('Targeted XML, PDF/A and hybrid failures', async t => {

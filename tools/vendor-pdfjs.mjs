@@ -51,6 +51,25 @@ const cmapDestination = new URL('cmaps/', destination);
 const isCmap = name => /^[A-Za-z0-9-]+\.bcmap$/.test(name);
 const cmapNames = (await readdir(cmapBuild)).filter(isCmap).sort();
 if (!cmapNames.length) throw new Error('No packed Adobe CMaps in PDF.js build');
+// The generic build also contains QuickJS. Only ship the image decoders,
+// colour-management resources and their licenses for the local PDF preview.
+const renderAssets = new Map();
+for (const [component, names] of Object.entries({
+    openjpeg: ['openjpeg.wasm', 'openjpeg_nowasm_fallback.js', 'LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG'],
+    jbig2: ['jbig2.wasm', 'jbig2_nowasm_fallback.js', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2'],
+    qcms: ['qcms_bg.wasm', 'LICENSE_QCMS', 'LICENSE_PDFJS_QCMS'],
+    iccs: ['CGATS001Compat-v2-micro.icc', 'LICENSE'],
+})) {
+    for (const asset of names) {
+        const relative = (component === 'iccs' ? 'iccs/' : 'wasm/') + asset;
+        const bytes = await readFile(path.join(source, 'build/generic-legacy/web', relative));
+        if (!bytes.equals(await readFile(path.join(source, 'external', component, asset)))) {
+            throw new Error('PDF.js build does not match the pinned renderer asset: ' + relative);
+        }
+        renderAssets.set(relative, asset.startsWith('LICENSE')
+            ? Buffer.from(bytes.toString('utf8').replace(/[ \t]+$/gm, '')) : bytes);
+    }
+}
 await mkdir(destination, { recursive: true });
 const files = {};
 for (const name of ['pdf.mjs', 'pdf.worker.mjs']) {
@@ -72,9 +91,14 @@ const shippedCmaps = new Set(cmapNames);
 for (const name of await readdir(cmapDestination)) {
     if (isCmap(name) && !shippedCmaps.has(name)) await unlink(new URL(name, cmapDestination));
 }
+for (const directory of ['wasm/', 'iccs/']) await mkdir(new URL(directory, destination), { recursive: true });
+for (const [relative, bytes] of renderAssets) {
+    await writeFile(new URL(relative, destination), bytes);
+    files[relative] = createHash('sha256').update(bytes).digest('hex');
+}
 // The vendored license is tracked as binary with CRLF on every platform.
 const license = await readFile(path.join(source, 'LICENSE'), 'utf8');
 await writeFile(new URL('LICENSE', destination), license.replace(/\r?\n/g, '\r\n'));
-await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nBundled in worker: ${name} ${version}, Apache-2.0.\nValidator source: ${repository}/tree/${validatorCommit}\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: git submodule update --init -- ${packageRoot} && npm ci && npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\n`);
+await writeFile(new URL('NOTICE', destination), `PDF.js: Mozilla Foundation and contributors, Apache-2.0.\nStreetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.\nBundled in worker: ${name} ${version}, Apache-2.0.\nValidator source: ${repository}/tree/${validatorCommit}\nSource: https://github.com/Streetblock/pdf.js/tree/${commit}\nBuild: git submodule update --init -- ${packageRoot} && npm ci && npx gulp generic-legacy\nSource map comments removed; no runtime edits.\nAdobe packed CMaps: see cmaps/LICENSE.\nOpenJPEG, JBIG2 and qcms: see wasm/LICENSE_* for upstream and PDF.js wrapper licenses.\nCompact ICC Profiles (CGATS001Compat-v2-micro.icc): CC0-1.0, see iccs/LICENSE.\n`);
 await writeFile(new URL('manifest.json', destination), JSON.stringify({ repository: 'https://github.com/Streetblock/pdf.js', commit, build: 'generic-legacy', pdfaValidator, files }, null, 2) + '\n');
 console.log('Vendored PDF.js commit ' + commit);

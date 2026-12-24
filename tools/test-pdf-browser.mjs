@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
 import { assertCleared, readViewerDownload, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
+import { testAttachments } from '../tests/attachment-browser-cases.mjs';
 import { makeHybridPdf as makePdf, xmpFor } from '../tests/pdf-fixtures.mjs';
 import { makeTextPdf } from '../tests/hybrid-text-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
@@ -287,17 +288,31 @@ try {
     const page = await browser.newPage();
     const urls = [], errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setRequestInterception(true);
+    // Pausing each fetch in Puppeteer stalls synchronous PDF.js worker
+    // requests for colour profiles. Filter network origins in Chromium and
+    // still record all attempted requests (including worker requests).
+    const cdp = await page.createCDPSession();
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setBlockedURLs', { urlPatterns: [
+        { urlPattern: base + '/*', block: false },
+        { urlPattern: '*://*:*/*', block: true },
+    ] });
+    // Prove the filter is active using another origin on the same machine.
+    await page.goto(base + '/api/health');
+    let blockedReason;
+    cdp.once('Network.loadingFailed', event => { blockedReason = event.blockedReason; });
+    await assert.rejects(page.evaluate(url => fetch(url, { mode: 'no-cors' }),
+        base.replace('127.0.0.1', 'localhost') + '/api/health'), /Failed to fetch/);
+    assert.equal(blockedReason, 'inspector');
     page.on('request', request => {
         urls.push({ url: request.url(), method: request.method() });
-        if (request.url().startsWith(base + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:')) request.continue();
-        else request.abort();
     });
     await page.evaluateOnNewDocument(() => {
         // Inspect the actual Blob in memory, including after a navigation.
         const click = HTMLAnchorElement.prototype.click;
         HTMLAnchorElement.prototype.click = function () {
             if (this.hasAttribute('download')) {
+                window.testDownloadName = this.download;
                 window.testDownload = fetch(this.href).then(response => response.blob());
                 return;
             }
@@ -308,6 +323,7 @@ try {
     await testSelectionChanges(page, xml);
     await testReleaseComparison(page, xml, await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8'));
     await testInvoiceDisplay(page, xml);
+    await testAttachments(page, xml);
     const foreign = new URL('cross-border.pdf', artifactDir);
     await writeFile(foreign, makePdf(xml.replace('<ram:CountryID>DE', '<ram:CountryID>AT'), { relationship: 'Data' }));
     await testHybridApplication(page, fileURLToPath(foreign), await sha256(await readFile(foreign)));

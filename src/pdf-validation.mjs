@@ -1,4 +1,5 @@
 import { selectInvoice, inspectAttachments } from './hybrid-attachments.mjs';
+import { pdfAttachmentPayloads } from './invoice-attachments.mjs';
 import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
@@ -180,5 +181,6 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             pdfA.profile ? `PDF/A-${pdfA.profile}-Konformität` : 'PDF/A-3-Konformität', pdfADetail)
     ];
     if (report.checks.some(c => c.status === 'fail') || editions.every(v => v.status === 'fail')) report.status = 'invalid';
-    return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report };
+    return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report,
+        pdfAttachments: pdfAttachmentPayloads(evidence, attachments, hashes) };
 }

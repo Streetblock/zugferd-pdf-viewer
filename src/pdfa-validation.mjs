@@ -168,12 +168,20 @@ export function loadPdfRuntime() {
     }).catch(error => { runtimePromise = null; throw error; });
 }
 
-export function openPdfDocument(pdfjs, data, { stopAtErrors = false, maxImageSize = -1 } = {}) {
+export function openPdfDocument(pdfjs, data, { stopAtErrors = false, maxImageSize = -1, preview = false } = {}) {
     const cmaps = new URL('../vendor/pdfjs/cmaps/', import.meta.url);
     // The Node factory reads from the filesystem. Browsers fetch from the viewer's origin.
     const nodeUrl = cmaps.protocol === 'file:' && globalThis.process?.getBuiltinModule?.('node:url');
     const cMapUrl = nodeUrl ? nodeUrl.fileURLToPath(cmaps).replace(/\\$/, '/') : cmaps.href;
-    return pdfjs.getDocument({ data, isEvalSupported: false, cMapUrl, stopAtErrors, maxImageSize });
+    const options = { data, isEvalSupported: false, cMapUrl, stopAtErrors, maxImageSize };
+    if (preview && !nodeUrl) {
+        // The attachment renderer needs local scan decoders and colour profiles.
+        // The PDF/A and hybrid inspectors retain their original loading options.
+        options.wasmUrl = new URL('../vendor/pdfjs/wasm/', import.meta.url).href;
+        options.iccUrl = new URL('../vendor/pdfjs/iccs/', import.meta.url).href;
+        options.useWorkerFetch = true;
+    }
+    return pdfjs.getDocument(options);
 }
 
 export async function sha256(bytes) {

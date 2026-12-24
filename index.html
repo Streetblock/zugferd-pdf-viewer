@@ -95,6 +95,15 @@
                     </div>
                 </div>
 
+                <section id="attachments" hidden aria-labelledby="attachments-title">
+                    <h2 id="attachments-title">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m20 11-9 9a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
+                        Rechnungsbegleitende Unterlagen <span id="attachment-count"></span>
+                    </h2>
+                    <ul id="attachment-list"></ul>
+                    <p id="attachment-issues" role="status" hidden></p>
+                </section>
+
                 <div class="grid settlement">
                     <section class="panel">
                         <h4>Rechnungsbeträge</h4>
@@ -190,5 +199,23 @@
                 Im Zweifel gelten die offiziellen Normtexte des DIN.</p>
         </div>
     </div>
+    <dialog id="attachment-dialog" aria-labelledby="preview-title">
+        <header>
+            <h2 id="preview-title"></h2>
+            <button type="button" class="viewer-button" id="preview-download">Herunterladen</button>
+            <button type="button" class="viewer-button" aria-label="Vorschau schließen" id="preview-close" autofocus>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+            </button>
+        </header>
+        <div id="preview-scroll" tabindex="0" role="region" aria-label="Dateivorschau"></div>
+        <footer>
+            <p id="preview-status" role="status"></p>
+            <div id="preview-pages" hidden>
+                <button class="viewer-button" type="button" id="preview-prev">Zurück</button>
+                <button class="viewer-button" type="button" id="preview-next">Weiter</button>
+            </div>
+            <button class="viewer-button" type="button" id="preview-zoom" hidden>Vergrößern</button>
+        </footer>
+    </dialog>
 </body>
 </html>

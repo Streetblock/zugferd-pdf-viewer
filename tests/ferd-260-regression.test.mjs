@@ -85,4 +85,5 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
         });
     }
     assert.equal(standalone.size, 0, 'Every standalone XML must have a matching hybrid invoice');
+    assert.deepEqual(harness.downloads, { pdf: 21, xml: 13, files: 22 });
 });
