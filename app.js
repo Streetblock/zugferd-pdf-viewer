@@ -379,7 +379,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selection !== this.selectionId) return false;
                 document.getElementById('validator-status').textContent = health.available
                     ? `XML-Prüfung im Browser. Zusätzlich ${health.engine} als Entwicklungsreferenz aktiv: Originaldateien werden zur Vergleichsprüfung an diesen lokalen Server gesendet.`
-                    : 'Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.';
+                    : 'Der Browser prüft das XML je nach Profil nach EN 16931, ZUGFeRD 2.5.2 und 2.6.0 oder XRechnung. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.';
                 return Boolean(health.available);
             } catch {
                 if (selection !== this.selectionId) return false;
@@ -473,7 +473,8 @@ document.addEventListener("DOMContentLoaded", () => {
             issues.replaceChildren();
             for (const issue of result.issues) {
                 const line = document.createElement('p'); line.className = 'validation-issue';
-                const version = issue.release ? `ZUGFeRD ${issue.release} · ` : '';
+                const version = issue.cenVersion ? `EN 16931 · CEN ${issue.cenVersion} · `
+                    : issue.release ? `ZUGFeRD ${issue.release} · ` : '';
                 const exception = issue.exception ? ` · Fatal → Warnung gemäß ${issue.exception} (DE/DE)` : '';
                 const compatibility = issue.compatibility
                     ? ` · Kompatibilitätsausnahme · ${issue.compatibility === 'Data' ? '/Data' : issue.compatibility}` : '';
@@ -554,7 +555,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (selection !== this.selectionId) return;
                         this.xmlValidator ||= await createValidator();
                         if (selection !== this.selectionId) return;
-                        const report = await this.xmlValidator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
+                        const report = await this.xmlValidator.validateXml(xmlData.bytes, { release: 'both', includeEn16931: true, onSourceText: text => { sourceText = text; } });
                         if (releases.length && V.supportsHistoricalXml(report)) {
                             historicalXml = {};
                             for (const release of releases) {
@@ -582,7 +583,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     ? V.preflight(sourceText ?? xmlData.content, { ...context, compareHistory: !!historicalXml }) : preliminary;
                 Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256, germanVat });
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
-                if (xmlReport) V.applyXmlReport(result, xmlReport);
+                if (xmlReport) V.applyXmlReport(result, xmlReport, { includeEn16931: true });
                 if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml, releases);
                 if (engineError) result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: engineError.message });
                 const invoice = new InvoiceXMLParser(sourceText ?? xmlData.content);

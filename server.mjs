@@ -4,6 +4,7 @@ import { historicalManifest } from './tools/historical-manifest.mjs';
 import { assetHashes, historicalArchives, historicalAssets } from './src/xml-validator/historical-profiles.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EN_ASSET_PATHS } from './src/xml-validator/en16931.mjs';
 import { XR_ASSET_PATHS } from './src/xml-validator/xrechnung-archives.mjs';
 import { UBL_ASSETS, UBL_PACKS } from './src/xml-validator/ubl-profiles.mjs';
 import { PROFILE_PACKS, ruleAssets } from './src/xml-validator/profiles.mjs';
@@ -54,9 +55,10 @@ const assets = new Map([
         .map(name => ['/vendor/pdfjs/' + name, ['vendor/pdfjs/' + name, 'application/octet-stream']]),
     ['/vendor/SaxonJS2.rt.js', ['vendor/SaxonJS2.rt.js', 'text/javascript']],
     ['/dist/xml-validator.mjs', ['dist/xml-validator.mjs', 'text/javascript']],
+    ['/rules/xrechnung/CEN-LICENSE.txt', ['rules/xrechnung/CEN-LICENSE.txt', 'text/plain']],
     ['/rules/en16931-260/Apache-2.0.txt', ['rules/en16931-260/Apache-2.0.txt', 'text/plain']],
     ...Object.keys(assetHashes).map(name => ['/rules/' + name, ['rules/' + name, 'application/json']]),
-    ...XR_ASSET_PATHS.map(name => ['/rules/' + name,
+    ...[...XR_ASSET_PATHS, ...EN_ASSET_PATHS].map(name => ['/rules/' + name,
         ['rules/' + name, name.endsWith('.gz') ? 'application/gzip' : 'application/json']]),
     ...ruleAssets(UBL_PACKS[0]).map(name =>
         ['/rules/' + UBL_ASSETS + '/' + name, ['rules/' + UBL_ASSETS + '/' + name, 'application/json']]),

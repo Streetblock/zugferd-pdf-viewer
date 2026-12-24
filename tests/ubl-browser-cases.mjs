@@ -9,7 +9,7 @@ import { readViewerReport } from './viewer-browser-cases.mjs';
 const hash = data => createHash('sha256').update(data).digest('hex');
 const fixture = kind => readFile(new URL('fixtures/' + kind + '-xrechnung-ubl.xml', import.meta.url), 'utf8');
 
-export async function uploadXRechnung(page, bytes) {
+export async function uploadInvoiceXml(page, bytes) {
     await page.$eval('#file-input', (input, content) => {
         window.lastInvoiceHash = document.querySelector('#validation-hash').firstChild;
         const transfer = new DataTransfer();
@@ -27,6 +27,11 @@ export async function uploadXRechnung(page, bytes) {
     assert.equal(report.germanVat.sourceSha256, report.sourceSha256);
     assert.equal(report.xmlValidation.sourceSha256, report.sourceSha256);
     assert.equal(report.historicalXml, undefined);
+    return report;
+}
+
+export async function uploadXRechnung(page, bytes) {
+    const report = await uploadInvoiceXml(page, bytes);
     assert.equal(report.xmlReleases, undefined);
     return report;
 }

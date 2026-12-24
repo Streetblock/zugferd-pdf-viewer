@@ -149,14 +149,38 @@ export async function testReleaseComparison(page, xml, xrechnung) {
         } else assert.equal(report.xmlValidation.versions, undefined);
         return report;
     };
-    const strict = await show(xml.replace('unitCode="C62"', 'unitCode=""'), 'empty-unit.xml', 'unknown', ['pass', 'fail']);
+    const strict = await show(xml.replace('unitCode="C62"', 'unitCode=""'), 'empty-unit.xml', 'fail', ['pass', 'fail']);
     assert.equal(strict.xmlValidation.status, 'different');
+    assert.ok(strict.xmlValidation.en16931.issues.some(i => i.rule === 'BR-CL-23' && i.severity === 'error'));
     assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*XSD/);
-    await show(xml.replace(/<ram:ApplicableHeaderTradeDelivery>.*?<\/ram:ApplicableHeaderTradeDelivery>/s, ''),
-        'no-delivery.xml', 'unknown', ['fail', 'pass']);
+    const delivery = await show(xml.replace(/<ram:ApplicableHeaderTradeDelivery>.*?<\/ram:ApplicableHeaderTradeDelivery>/s, ''),
+        'no-delivery.xml', 'fail', ['fail', 'pass']);
+    assert.equal(delivery.xmlValidation.en16931.xsd.status, 'invalid');
     await show(xml.replace(/<ram:SpecifiedTradePaymentTerms>.*?<\/ram:SpecifiedTradePaymentTerms>/s, ''),
         'terms.xml', 'pass', ['pass', 'pass']);
     assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-CO-25/);
+    // The D16B reference is allowed by EN 16931 but rejected by both FeRD
+    // versions. The same bytes must receive different *primary* verdicts.
+    const line = xml.replace('</ram:SpecifiedLineTradeSettlement>',
+        '<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>TEST</ram:IssuerAssignedID></ram:AdditionalReferencedDocument>$&');
+    const standalone = await show(line, 'line-reference.xml', 'pass', ['fail', 'fail']);
+    assert.equal(standalone.xmlValidation.en16931.status, 'valid');
+    assert.equal(standalone.xmlValidation.status, 'invalid');
+    assert.equal(standalone.xmlAssessment.status, 'fail');
+    assert.equal(standalone.en16931Assessment.primary, true);
+    assert.equal(standalone.checks.find(c => c.id === 'ferd-comparison').status, 'info');
+    const pdf = makeHybridPdf(line);
+    await uploadPdf(page, pdf, 'line-reference.pdf');
+    await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
+        && !document.querySelector('#download-report').disabled, {}, createHash('sha256').update(pdf).digest('hex'));
+    const embedded = await readViewerReport(page);
+    assert.equal(embedded.xmlSha256, standalone.xmlSha256);
+    assert.deepEqual(embedded.xmlAssessment, standalone.xmlAssessment);
+    assert.equal(embedded.en16931Assessment.primary, false);
+    assert.equal(embedded.en16931Assessment.status, 'pass');
+    assert.equal(embedded.checks.find(c => c.id === 'en16931').status, 'info');
+    assert.equal(embedded.checks.find(c => c.id === 'xml').status, 'fail');
+    assert.equal(embedded.summary.status, 'fail');
     await show(xrechnung, 'xrechnung.xml', 'pass', []);
     console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');
 }
@@ -404,6 +428,9 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
         const match = historicalPasses.length > 0;
         const status = match ? 'unknown' : 'fail';
         assert.equal(report.xmlValidation.status, 'invalid');
+        assert.equal(report.xmlValidation.en16931.status, 'invalid');
+        assert.equal(report.en16931Assessment.status, 'fail');
+        assert.equal(report.en16931Assessment.primary, true);
         assert.deepEqual(report.xmlReleases.map(o => o.status), ['fail', 'fail']);
         assert.equal(report.xmlAssessment.currentStatus, 'fail');
         assert.deepEqual(report.xmlAssessment.historicalPasses, historicalPasses);
@@ -440,6 +467,8 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const embedded = await reportFor(kunaPdf);
     assert.deepEqual(embedded.xmlAssessment, standalone.xmlAssessment);
     assert.equal(embedded.xmlSha256, hash(kuna));
+    assert.equal(embedded.en16931Assessment.primary, false);
+    assert.equal(embedded.en16931Assessment.status, 'fail');
     assert.deepEqual(embedded.summary, standalone.summary);
 
     // Both XSD gates fail before the validator can publish a normalized XML.

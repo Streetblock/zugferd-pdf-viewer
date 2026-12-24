@@ -2,7 +2,10 @@
 
 Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 **ZUGFeRD 2.5.2 und 2.6.0 parallel im Browser**. Für BASIC, EN16931 und
-EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung CIUS** prüft er
+EXTENDED zeigt er beide XML-Ergebnisse an. Für eigenständige Rechnungen in
+CII und UBL sowie UBL-Gutschriften gibt es die
+[europäische Prüfung nach EN 16931](#eigenständige-en-16931-prüfung).
+**XRechnung CIUS** prüft er
 in den Versionen **1.1, 1.2, 2.0, 2.1, 2.2, 2.3 und 3.0** als CII sowie als
 eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln.
 Für [XRechnung Extension](#xrechnung-extension) und [XRechnung CVD 0.9](#xrechnung-cvd-09)
@@ -55,6 +58,69 @@ Leistungszeitpunkt haben.
 Der JSON-Bericht enthält die Befunde separat unter `germanVat`. Die
 Auswertung bestätigt keinen Vorsteuerabzug. In Node steht dafür
 `assessGermanVat(xmlBytes)` aus `src/xml-validator/node.mjs` bereit.
+
+## Eigenständige EN-16931-Prüfung
+
+Bei der exakten Spezifikationskennung `urn:cen.eu:en16931:2017` (BT-24)
+prüft der Viewer das XML-Schema und anschließend die
+[europäischen Geschäftsregeln und Codelisten 1.3.17](rules/en16931-eu/PROVENANCE.md).
+Die Kennung steht bei CII im Kontextparameter der Richtlinie und bei UBL in
+`CustomizationID`. Ein nationaler oder profilspezifischer Zusatz ändert die
+Regelauswahl. Eine unbekannte Kennung bleibt ungeprüft.
+
+| Eingabe | Maßgebliche Prüfung im Viewer | Zusätzlicher Vergleich |
+| --- | --- | --- |
+| Eigenständige CII-XML | EN 16931 mit CII D16B | ZUGFeRD 2.5.2 und 2.6.0 |
+| Eigenständige UBL Invoice oder CreditNote | EN 16931 mit dem jeweiligen UBL-2.1-Schema | keiner |
+| Dieselbe CII als Hauptrechnung in einer ZUGFeRD-PDF | FeRD-Profil, Hybridregeln und PDF-Befunde | EN 16931 separat |
+
+Bei einem Treffer ausschließlich mit historischen FeRD-Regeln bleibt die
+Versionsfrage offen. Der aktuelle europäische Fehler bleibt im Bericht sichtbar.
+Die technische Prüfung lässt die umsatzsteuerliche Bewertung offen.
+
+Der [JavaScript-Prüfkern](#javascript-api) bietet für Browser und Node
+dieselben Aufrufe. `validator` ist eine Instanz von `createValidator()`,
+`bytes` enthält die unveränderte XML-Datei.
+
+```js
+const eu = await validator.validateEn16931(bytes);
+const previous = await validator.validateEn16931(bytes, { cenVersion: '1.3.16' });
+const combined = await validator.validateXml(bytes, { release: 'both', includeEn16931: true });
+```
+
+`validateEn16931` prüft ausschließlich die allgemeine Kennung. Der Bericht
+enthält unter anderem `syntax`, `cenVersion`, `schemaEntry`, `stylesheetSha256`
+und die Befunde der einzigen Schematron-Stufe `cen`. Bei einem XSD-Fehler
+entfällt diese Stufe. Fehlende oder beschädigte Prüfdaten ergeben `not-checked`.
+
+Bei allgemeiner CII-Kennung behält `validateXml` die bisherige FeRD-Bewertung
+in `status` und `versions` bei. Mit `includeEn16931: true` steht das
+unabhängige Ergebnis unter `combined.en16931`. Beide Prüfungen verwenden
+denselben Eingabestand. Bei allgemeiner UBL-Kennung liefert `validateXml`
+den europäischen Einzelbericht direkt. Der JSON-Download des Viewers nennt
+in `en16931Assessment` das europäische Urteil und dessen Rolle für die Anzeige.
+
+### Offline-Build und Referenztest
+
+Die kompilierten Regeln liegen im Repository. Für den Neubau und den
+[Referenztest](tests/en16931-reference.test.mjs) die beiden
+[Originalarchive](rules/en16931-eu/PROVENANCE.md) unter `../Referenzen/EU/`
+ablegen oder `CEN_CII_ZIP` und `CEN_UBL_ZIP` setzen. Der Referenztest
+benötigt zusätzlich das [KoSIT-Bundle](#kosit-als-zusätzliche-xrechnung-entwicklungsreferenz)
+und Java ab Version 17. Nach `npm ci` genügen diese Befehle.
+
+```sh
+npm run setup:kosit
+npm run test:en16931
+```
+
+Der Test baut die Regeln zum Vergleich im temporären Arbeitsverzeichnis
+und prüft 32 EU-Originale sowie 63 Gegenproben mit KoSIT und SaxonJ.
+Die [Ergebnisse](docs/zugferd-vollpruefung.md#eigenständige-en-szenarien)
+trennen Unterschiede der Codelisten von Abweichungen der Implementierung.
+Für eine gezielte Aktualisierung der mitgelieferten Dateien dienen
+`npm run build:en16931` und danach `npm run build`.
+Die 63 Gegenproben laufen auch bei `npm test` ohne Java und Originalarchive.
 
 ## Historische XML-Prüfung
 
@@ -315,6 +381,8 @@ oder die Sicherheit der Datei aus. Die Prüfregeln gelten für jeden Verweis.
 
 ## Prüfumfang und Grenzen
 
+- Eigenständige EN 16931 mit CII D16B, UBL 2.1 Invoice oder CreditNote
+  und CEN 1.3.17. Der Vergleichsstand 1.3.16 ist über die API wählbar.
 - CII `CrossIndustryInvoice:100`, Profile BASIC, EN16931 und EXTENDED.
 - XRechnung 3.0 CIUS in CII (UN/CEFACT D16B) und UBL 2.1 (`Invoice`
   und `CreditNote`) mit eigenem Einstiegsschema und beiden vollständigen
@@ -612,7 +680,7 @@ async function compareSelected(bytes, fileList) {
 }
 ```
 
-Der Viewer setzt für die aktuellen Versionen `release: 'both'`. Für einen einzelnen aktuellen Regelstand akzeptiert
+Der Viewer setzt für die aktuellen ZUGFeRD-Versionen `release: 'both'` und `includeEn16931: true`. Für einen einzelnen aktuellen Regelstand akzeptiert
 die API `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
 Einzelbericht für 2.5.2 erhalten. Unbekannte Werte werden abgewiesen.
 Im Vergleich stehen die beiden vollständigen Einzelberichte unter
@@ -633,7 +701,9 @@ Sie ist kein Bestandteil des zurückgegebenen Berichts.
 der Regeln. Die URL bezeichnet den gemeinsamen Ordner `rules/` mit den
 Unterordnern `basic/`, `en16931/`, `extended/` für 2.5.2, ihren Gegenstücken
 mit der Endung `-260` für 2.6.0 sowie `xrechnung/`, `xrechnung-ubl/`
-und `xrechnung-historical/` für KoSIT. Statische Server müssen auch die
+und `xrechnung-historical/` für KoSIT. Die eigenständige EN-Prüfung lädt
+die Schemata aus `xrechnung/` oder `xrechnung-ubl/` und die europäischen
+Regeln aus `en16931-eu/`. Statische Server müssen auch die
 komprimierten Dateien mit der Endung `.sef.gz` bereitstellen.
 `SUPPORTED_PROFILES` exportiert die automatisch erkannten Kennungen.
 Der Viewer lädt Pakete bei Bedarf. Bei historischen XRechnungen hält er
@@ -1344,7 +1414,8 @@ Der vollständige Vergleich enthält 270 KoSIT-Geschäftsbeispiele, 132
 eigene Fälle und 23 FeRD-Dateien mit historischen XRechnungen. Im
 Referenzlauf nahmen beide Validatoren 370 Rechnungen an und lehnten 55 ab.
 Im 1.1-Quellarchiv tragen sieben Beispiele nur die allgemeine EN-Kennung.
-Sie dienen separat als Gegenproben für die Profilerkennung.
+Sie dienen separat als Gegenproben für die Profilerkennung. Zwei bestehen
+die EN-Prüfung 1.3.17, vier scheitern an Geschäftsregeln und eine am XSD.
 Eindeutige 1.1-Kennungen und UBL-Gutschriften prüfen wir mit eigenen
 Dateien gegen den Java-Validator. Bei den Konfigurationen 1.1 und 1.2
 kann der Prozess auch Warnungen als Ablehnungen zählen. Der Test gleicht
@@ -1378,7 +1449,7 @@ und Herkunftsnachweis je Profil vor.
 | [ZUGFeRD 2.6.0 / Factur-X 1.10.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch) | [BASIC](rules/basic-260/PROVENANCE.md) | [EN16931](rules/en16931-260/PROVENANCE.md) | [EXTENDED](rules/extended-260/PROVENANCE.md) |
 
 Siehe auch die [Nutzungsbedingungen von FeRD](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte),
-die Regelherkunft für [XRechnung CII](rules/xrechnung/PROVENANCE.md),
+die Regelherkunft für [EN 16931](rules/en16931-eu/PROVENANCE.md), [XRechnung CII](rules/xrechnung/PROVENANCE.md),
 [XRechnung UBL](rules/xrechnung-ubl/PROVENANCE.md) und
 [historische XRechnungen](rules/xrechnung-historical/PROVENANCE.md) sowie die
 [Drittanbieter-Hinweise](vendor/NOTICE.txt). SaxonJS ist kostenlos nutzbar,

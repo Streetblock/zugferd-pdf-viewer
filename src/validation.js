@@ -73,7 +73,10 @@ const InvoiceValidation = (() => {
         return doc;
     }
 
-    const xrechnungId = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+    const enId = 'urn:cen.eu:en16931:2017';
+    const enVersion = '1.3.17';
+    const enSyntax = { cii: 'CII', 'ubl-invoice': 'UBL Invoice', 'ubl-creditnote': 'UBL CreditNote' };
+    const xrechnungId = enId + '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
     const xrechnungCvdId = xrechnungId + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9';
     // BT-24 names the CIUS family, not the patch or KoSIT release date.
     // Version 1.1 also used two legacy identifiers without #compliant#urn.
@@ -110,7 +113,7 @@ const InvoiceValidation = (() => {
         return { version, label, variant, scenario, suffix, historical: version !== '3.0' };
     }
     function profile(id) {
-        if (id === 'urn:cen.eu:en16931:2017') return 'EN 16931';
+        if (id === enId) return 'EN 16931';
         if (/^urn:(factur-x\.eu:1p0|zugferd\.de:2p0):(minimum|basicwl|basic)$/.test(id)) {
             return id.endsWith(':basicwl') ? 'BASIC-WL' : id.split(':').pop().toUpperCase();
         }
@@ -139,7 +142,7 @@ const InvoiceValidation = (() => {
         const country = ['AccountingCustomerParty', 'Party', 'PostalAddress', 'Country']
             .reduce((parent, name) => one(parent, name, CAC), root);
         return {
-            id, name: xrProfile(id, syntax)?.label || 'Unbekannt',
+            id, name: id === enId ? `EN 16931 (${enSyntax[syntax]})` : xrProfile(id, syntax)?.label || 'Unbekannt',
             syntax, reference: scalar(root, 'BuyerReference').trim(),
             buyerCountry: scalar(country, 'IdentificationCode').trim()
         };
@@ -149,7 +152,7 @@ const InvoiceValidation = (() => {
         const context = one(root, 'ExchangedDocumentContext', CII);
         const guideline = one(context, 'GuidelineSpecifiedDocumentContextParameter', RAM);
         const rawId = scalar(guideline, 'ID', RAM);
-        const id = rawId.includes('xrechnung_') ? rawId : rawId.trim();
+        const id = rawId.includes('xrechnung_') || rawId.trim() === enId ? rawId : rawId.trim();
         const transaction = child(root, 'SupplyChainTradeTransaction', CII);
         const agreement = child(transaction, 'ApplicableHeaderTradeAgreement', RAM);
         return { id, name: profile(id), reference: text(child(agreement, 'BuyerReference', RAM)),
@@ -172,8 +175,10 @@ const InvoiceValidation = (() => {
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
                 `BT-24 · ${id || 'Profilkennung fehlt.'}\n` + (excluded
                     ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
+                    : id === enId && ubl ? 'Für diese XML-Datei gelten das UBL-Schema und die europäischen Geschäftsregeln.'
                     : xr?.historical ? 'Historisches Profil. BT-24 nennt keine genaue Korrekturfassung. Die Prüfung belegt keine Eignung für eine heutige Einreichung.'
-                    : 'Die Profilkennung allein ist kein Konformitätsnachweis. ' + (['BASIC', 'EN 16931', 'EXTENDED'].includes(name)
+                    : (id === enId && !isPdf ? 'Für das XML gilt EN 16931. ZUGFeRD wird zusätzlich verglichen. '
+                        : 'Die Profilkennung allein ist kein Konformitätsnachweis. ') + (['BASIC', 'EN 16931', 'EXTENDED'].includes(name)
                         ? 'Geprüft werden die Regelstände 2.5.2 und 2.6.0. BT-24 belegt keine genaue Unterversion. '
                             + (compareHistory ? 'Der Vergleich berücksichtigt auch die gewählten älteren Regelstände. Die steuerliche Zulässigkeit bleibt offen.'
                                 : 'Ältere Regelstände und die steuerliche Zulässigkeit bleiben offen.')
@@ -266,7 +271,7 @@ const InvoiceValidation = (() => {
             result.checks.push(check('hybrid', 'info', 'Hybridregeln nach ZUGFeRD-Version',
                 [countries, origin, exception, ...guidance, ...open, ...lines].join('\n')));
         }
-        result.issues = [...report.issues, ...(result.xmlValidation?.issues || [])];
+        result.issues = [...report.issues, ...xmlIssues(result)];
         return result;
     }
 
@@ -348,6 +353,60 @@ const InvoiceValidation = (() => {
         return { status: reason === 'historical-match' ? 'unknown' : currentStatus, currentStatus, historicalPasses, reason };
     }
 
+    // The same CII BT-24 can mean a standalone European invoice or the
+    // structured part of a hybrid document. Never substitute one result for
+    // the other or accept an XRechnung CEN stage with national overrides.
+    function europeanStatus(result, report) {
+        const syntax = result.syntax || 'cii';
+        const root = enSyntax[syntax];
+        if (!report || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256
+            || report.profileId !== enId || report.syntax !== syntax || report.profile !== `EN 16931 (${root})`
+            || report.scope !== `EN 16931 (${root}) XML` || report.scenario !== `EN16931 (${root})` || report.cenVersion !== enVersion
+            || report.release || report.historical || report.xrechnungVariant || Object.keys(report.customLevels || {}).length
+            || !Array.isArray(report.issues)) return 'unknown';
+        const failed = report.status === 'invalid';
+        if (report.xsd?.status === 'invalid') {
+            return failed && report.issues.some(i => i?.stage === 'xsd' && i.severity === 'error') ? 'fail' : 'unknown';
+        }
+        const { stages, fired, status } = report.schematron || {};
+        if (report.xsd?.status !== 'valid' || (!failed && report.status !== 'valid')
+            || status !== report.status || !Number.isSafeInteger(fired) || fired < 1
+            || !Array.isArray(stages) || stages.length !== 1 || stages[0]?.key !== 'cen'
+            || stages[0].status !== status || stages[0].fired !== fired) return 'unknown';
+        if (failed) return report.issues.some(i => i?.severity === 'error' && i.stage === 'schematron' && i.layer === 'cen') ? 'fail' : 'unknown';
+        return onlyAdvisories(report.issues) ? 'pass' : 'unknown';
+    }
+
+    function xmlIssues(result) {
+        const report = result.xmlValidation;
+        if (!result.en16931Assessment) return report?.issues || [];
+        const eu = report.versions || report.release ? report.en16931 : report;
+        const issues = Array.isArray(eu?.issues) && eu.sourceSha256 === result.xmlSha256
+            ? eu.issues.filter(i => typeof i?.severity === 'string').map(i => ({ ...i, cenVersion: eu.cenVersion })) : [];
+        if (report.versions) return [...issues, ...report.issues];
+        if (report.release) return [...issues, ...report.issues.map(i => ({ ...i, release: report.release }))];
+        return issues;
+    }
+
+    function showEuropeanCheck(result, comparison) {
+        const { status, primary } = result.en16931Assessment;
+        const title = `EN 16931 (${enSyntax[result.syntax || 'cii']}) · CEN ${enVersion}`;
+        const detail = status === 'pass' ? 'XML-Schema und europäische Geschäftsregeln bestanden.'
+            : status === 'fail' ? 'Die aktuelle europäische Prüfung meldet Fehler. Die Einzelbefunde stehen unter „Fehler und Warnungen“.'
+            : 'Die europäische Prüfung ist unvollständig oder der Bericht passt nicht zur Rechnung.';
+        const checks = [];
+        if (primary) {
+            const historicalMatch = status === 'fail' && result.xmlAssessment?.reason === 'historical-match';
+            checks.push(check('xml', historicalMatch ? 'unknown' : status, title, detail));
+            if (comparison) checks.push(check('ferd-comparison', 'info', 'Zusätzlicher ZUGFeRD-Vergleich', comparison.detail));
+        } else {
+            checks.push(comparison || check('xml', 'unknown', 'ZUGFeRD-Profilprüfung', 'Der ZUGFeRD-Bericht fehlt.'));
+            checks.push(check('en16931', 'info', title, detail + ' Für das Hybridformat gilt die ZUGFeRD-Prüfung.'));
+        }
+        result.checks = result.checks.filter(c => !['ferd-comparison', 'en16931'].includes(c.id))
+            .flatMap(c => c.id === 'xml' ? checks : [c]);
+    }
+
     function updateXmlCheck(result) {
         const { xmlValidation: report, xmlReleases: outcomes } = result;
         const assessment = assessOutcomes(report, outcomes, result.historicalXml || {});
@@ -370,25 +429,40 @@ const InvoiceValidation = (() => {
             const verdict = status === 'fail' ? 'Fehler · ' : status === 'pass' ? 'Bestanden · ' : '';
             lines.push(`ZUGFeRD ${release} · ${verdict}${checks}`);
         }
-        result.checks = result.checks.map(c => c.id === 'xml'
-            ? check('xml', assessment.status, 'XSD und Schematron (JavaScript)', lines.join('\n')) : c);
+        const comparison = check('xml', assessment.status, 'ZUGFeRD · XSD und Schematron', lines.join('\n'));
+        if (result.en16931Assessment) showEuropeanCheck(result, comparison);
+        else result.checks = result.checks.map(c => c.id === 'xml' ? comparison : c);
     }
 
-    function applyXmlReport(result, report) {
+    function applyXmlReport(result, report, { includeEn16931 = false } = {}) {
         if (historicalReleases.includes(report.release)) {
             throw new Error('Historische XML-Berichte gehören ausschließlich in den separaten Vergleich.');
         }
         if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
         const outcomes = report.versions ? currentOutcomes(result, report) : null;
         delete result.historicalXml;
-        result.checks = result.checks.filter(c => c.id !== 'historical-xml');
+        result.checks = result.checks.filter(c => !['historical-xml', 'ferd-comparison', 'en16931'].includes(c.id));
         result.xmlValidation = report;
+        delete result.en16931Assessment;
+        if (result.profileId === enId && (includeEn16931 || result.syntax || report.cenVersion || 'en16931' in report)
+            && !(Array.isArray(report.issues) && report.issues.some(i => i?.stage === 'profile' && i.severity === 'error'))) {
+            const eu = outcomes || report.release ? report.en16931 : report;
+            result.en16931Assessment = { status: europeanStatus(result, eu), primary: !result.isPdf };
+        }
+        delete result.xmlReleases;
+        delete result.xmlAssessment;
         if (outcomes) {
             result.xmlReleases = outcomes;
             updateXmlCheck(result);
+        } else if (result.en16931Assessment) {
+            let comparison;
+            if (['2.5.2', '2.6.0'].includes(report.release)) {
+                const status = xmlStatus(result, report);
+                const verdict = status === 'pass' ? 'Bestanden' : status === 'fail' ? 'Fehler' : 'Prüfung offen';
+                comparison = check('xml', status, 'ZUGFeRD · XSD und Schematron', `ZUGFeRD ${report.release} · ${verdict}`);
+            }
+            showEuropeanCheck(result, comparison);
         } else {
-            delete result.xmlReleases;
-            delete result.xmlAssessment;
             const xr = xrProfile(result.profileId, result.syntax);
             const edition = xrEdition(result, report, xr);
             const status = xmlStatus(result, report, xr, edition);
@@ -401,7 +475,7 @@ const InvoiceValidation = (() => {
             const heading = edition ? `XRechnung ${edition.release}${xr.suffix} · KoSIT ${edition.date}\n` : '';
             result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, title, heading + detail) : c);
         }
-        result.issues = [...(result.pdfValidation?.issues || []), ...(report.issues || [])];
+        result.issues = [...(result.pdfValidation?.issues || []), ...xmlIssues(result)];
         result.engine = report.engine;
         result.checkedAt = report.checkedAt;
         return result;
@@ -524,7 +598,8 @@ const InvoiceValidation = (() => {
     // extras are retained in the download, including PDF/A; they cannot turn a JS failure green.
     function applyReferenceComparison(result, response) {
         const reference = applyReport({ ...result, checks: result.checks.filter(c => c.id !== 'reference-engine'), issues: [] }, response, result.xmlSha256);
-        const jsStatus = result.xmlAssessment?.currentStatus ?? result.checks.find(c => c.id === 'xml')?.status;
+        const jsStatus = result.en16931Assessment?.primary ? result.en16931Assessment.status
+            : result.xmlAssessment?.currentStatus ?? result.checks.find(c => c.id === 'xml')?.status;
         const referenceStatus = reference.checks.find(c => c.id === 'xml')?.status;
         result.referenceValidation = reference;
         result.checks.push(check('reference-engine', jsStatus === referenceStatus ? 'info' : 'unknown', 'Mustang-Entwicklungsreferenz',
@@ -593,7 +668,10 @@ const InvoiceValidation = (() => {
     function baseSummary(result) {
         const xml = result.checks.find(c => c.id === 'xml')?.status;
         const historicalXr = xrProfile(result.profileId, result.syntax)?.historical;
+        const european = result.en16931Assessment?.primary;
+        const enLabel = european && `EN 16931 (${enSyntax[result.syntax || 'cii']})`;
         if (xml === 'fail') {
+            if (european) return { label: 'XML-Prüfung fehlgeschlagen · ' + enLabel, status: 'fail' };
             if (historicalXr) return { label: 'Historische XML-Prüfung fehlgeschlagen · ' + result.profile, status: 'fail' };
             const editions = result.xmlReleases ? ' 2.5.2 und 2.6.0' : '';
             return { label: `XML-Prüfung${editions}: Regelfehler · Profil ${result.profile}`, status: 'fail' };
@@ -620,7 +698,14 @@ const InvoiceValidation = (() => {
             const verdict = xml === 'pass' ? 'bestanden' : 'offen';
             return { label: `Historische XML-Prüfung ${verdict} · ${result.profile}`, status: 'unknown' };
         }
-        if (historicalMatch) return { label: 'XML nur nach älteren Regeln bestanden · ursprüngliche Version offen', status: 'unknown' };
+        if (historicalMatch && (!european || result.en16931Assessment.status === 'fail')) {
+            return { label: 'XML nur nach älteren Regeln bestanden · ursprüngliche Version offen', status: 'unknown' };
+        }
+        if (european) {
+            if (xml !== 'pass') return { label: 'XML-Prüfung offen · ' + enLabel, status: 'unknown' };
+            if (result.checks.some(c => c.status === 'unknown')) return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
+            return { label: 'XML-Prüfung bestanden · ' + enLabel, status: 'pass' };
+        }
         if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
         if (national?.status === 'unknown') return { label: 'Nationale Profilprüfung offen', status: 'unknown' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };

@@ -1,18 +1,7 @@
+import { compressedStylesheet } from './compressed-stylesheet.mjs';
 import { XR_MANIFEST_HASHES } from './xrechnung-manifests.mjs';
 
 const encode = text => new TextEncoder().encode(text);
-
-// Verify before expanding. A static host may already have removed the gzip
-// layer via Content-Encoding. In both paths pin the executable itself too.
-async function stylesheet(bytes, meta, hash) {
-    if (!(bytes instanceof Uint8Array)) throw new Error('Binäre XRechnung-Regeldatei fehlt.');
-    if (await hash(bytes) === meta.gzipSha256) {
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-    }
-    if (await hash(bytes) !== meta.sha256) throw new Error('Beschädigte historische XRechnung-Regeldatei.');
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-}
 
 export async function loadArchivedXr(pack, loadAsset, hash) {
     const { archive, assetKey, syntax } = pack;
@@ -33,7 +22,7 @@ export async function loadArchivedXr(pack, loadAsset, hash) {
     const stages = [];
     for (const stage of pack.stages) {
         const meta = manifest.stages[stage.sef];
-        const sef = await stylesheet(await asset(stage.sef), meta, hash);
+        const sef = await compressedStylesheet(await asset(stage.sef), meta, hash);
         stages.push({ key: stage.key, sefName: stage.sef, sef, sha256: meta.sha256, documentPool: {} });
     }
     const adaptations = pack.stages.flatMap(stage => manifest.stages[stage.sef].adaptations);

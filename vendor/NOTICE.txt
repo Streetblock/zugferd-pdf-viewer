@@ -23,6 +23,10 @@ dokumentiert. Die Apache-Lizenz liegt unter ../rules/en16931-260/Apache-2.0.txt.
 EXTENDED enthält eine numerische Anpassung in der Compilerkopie.
 Alle Originale bleiben unverändert. UN/CEFACT-Bedingungen stehen in den XSDs.
 Die KoSIT-/CEN-Lizenztexte für XRechnung liegen unter ../rules/xrechnung/.
+Die eigenständigen EN-16931-Regeln stammen aus ConnectingEurope 1.3.17.
+Quellen und Änderungen an den Compilerkopien sind in
+../rules/en16931-eu/PROVENANCE.md dokumentiert. Die EUPL 1.2 liegt unter
+../rules/xrechnung/CEN-LICENSE.txt.
 Die UBL-Schemata in ../rules/xrechnung-ubl/schemas.json enthalten die
 ursprünglichen OASIS-Hinweise. Details stehen in ../rules/xrechnung-ubl/PROVENANCE.md.
 Für die historischen KoSIT-Szenarien sind Herkunft, Lizenzen und Änderungen

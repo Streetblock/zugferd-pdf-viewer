@@ -8359,6 +8359,17 @@ var XR_PACKS = Object.freeze(Object.values(XR_ARCHIVES).flatMap((archive) => ["c
 })));
 var XR_ASSET_PATHS = Object.freeze([...new Set(XR_PACKS.flatMap((p) => ["manifest.json", ...p.stages.map((s) => s.sef)].map((file) => p.assetKey + "/" + file)))]);
 
+// src/xml-validator/compressed-stylesheet.mjs
+async function compressedStylesheet(bytes, meta, hash) {
+  if (!(bytes instanceof Uint8Array)) throw new Error("Bin\xE4re Schematron-Regeldatei fehlt.");
+  if (await hash(bytes) === meta.gzipSha256) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  if (await hash(bytes) !== meta.sha256) throw new Error("Besch\xE4digte Schematron-Regeldatei.");
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
 // src/xml-validator/xrechnung-manifests.mjs
 var XR_MANIFEST_HASHES = Object.freeze({
   "1.1": "3e4b5294f2ea1274082605633bc46551d8c5f14b5759e68c6ba7d9f557bd57be",
@@ -8371,15 +8382,6 @@ var XR_MANIFEST_HASHES = Object.freeze({
 
 // src/xml-validator/xrechnung-historical.mjs
 var encode = (text) => new TextEncoder().encode(text);
-async function stylesheet(bytes, meta, hash) {
-  if (!(bytes instanceof Uint8Array)) throw new Error("Bin\xE4re XRechnung-Regeldatei fehlt.");
-  if (await hash(bytes) === meta.gzipSha256) {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  }
-  if (await hash(bytes) !== meta.sha256) throw new Error("Besch\xE4digte historische XRechnung-Regeldatei.");
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-}
 async function loadArchivedXr(pack, loadAsset, hash) {
   const { archive, assetKey, syntax } = pack;
   const asset = (name) => loadAsset(assetKey + "/" + name);
@@ -8397,7 +8399,7 @@ async function loadArchivedXr(pack, loadAsset, hash) {
   const stages2 = [];
   for (const stage of pack.stages) {
     const meta = manifest.stages[stage.sef];
-    const sef = await stylesheet(await asset(stage.sef), meta, hash);
+    const sef = await compressedStylesheet(await asset(stage.sef), meta, hash);
     stages2.push({ key: stage.key, sefName: stage.sef, sef, sha256: meta.sha256, documentPool: {} });
   }
   const adaptations = pack.stages.flatMap((stage) => manifest.stages[stage.sef].adaptations);
@@ -8406,6 +8408,101 @@ async function loadArchivedXr(pack, loadAsset, hash) {
     stages: stages2,
     customLevels: scenario.customLevels,
     manifest: { ...manifest, files: { "schemas.json": scenario.schemaHash }, compilerInputAdaptations: [...new Set(adaptations)] }
+  };
+}
+
+// src/xml-validator/en16931-data.mjs
+var EN_SOURCES = {
+  "cii": {
+    "archive": "en16931-cii-1.3.17.zip",
+    "source": "xslt/EN16931-CII-validation.xslt",
+    "sourceArchiveSha256": "e5f3235824b6b38454b1d54cf3f14e01efb5b33971fbefc4e64997d0ef619e89",
+    "sourceSha256": "0757f07909938b1b297b8356ab7b66406c89f1b342325385d6a2def998c817f0",
+    "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7",
+    "compilerInputSha256": "2fea51077da8f5504f518cb10e4fd010f2d73ea4bbee35f5e79eb73611b733d5",
+    "adaptations": [
+      "Virtual xml:base for local resource resolution."
+    ],
+    "sha256": "548eb5af62a3ab5c13b45a09d3771c5bfab19a929ef20d1ad507162f92cecfa7",
+    "gzipSha256": "671c8153cb7831380a9939437a607737194b26ae4c32bf2c691cb1ed99f891e4"
+  },
+  "ubl": {
+    "archive": "en16931-ubl-1.3.17.zip",
+    "source": "xslt/EN16931-UBL-validation.xslt",
+    "sourceArchiveSha256": "bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92",
+    "sourceSha256": "fc4e6cfa8596bba0c2abd19038a98960c6ee9fc1f44566787c115efd4f4aca7c",
+    "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+    "compilerInputSha256": "059a5497b92985549555e1036a3fb4864e9b1a3e19403202c5114bdefd07b934",
+    "adaptations": [
+      "Virtual xml:base for local resource resolution."
+    ],
+    "sha256": "67b5a582b6e7205030272cb81b6e55506955811d2441a06c46e5579b2dafc620",
+    "gzipSha256": "a58d52990ad24e33fa16ba56d096a1cd815506dbffb96877d1b1d7e4617b8e4c"
+  }
+};
+
+// src/xml-validator/en16931.mjs
+var EN_ASSET_PATHS = Object.freeze(["en16931-eu/cii.sef.gz", "en16931-eu/ubl.sef.gz"]);
+var DEFAULT_CEN = "1.3.17";
+var encode2 = (text) => new TextEncoder().encode(text);
+var kosit = {
+  cii: {
+    source: "0911e927f13f9ae2cdc7f973643f27bf0ad3c5da02483c04a5b8a47eb4822199",
+    executable: "43fcc70a9b4ffda9ac97e248f78e08e4ad602f81c3aacca13aec4d5d99e81207"
+  },
+  ubl: {
+    source: "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698",
+    executable: "50d8bf39e71ce15fb75897a69cc4c32b15ea3692b56ff6dffa3a095366fb722a"
+  }
+};
+function enPack(ubl, cenVersion = DEFAULT_CEN) {
+  if (cenVersion !== DEFAULT_CEN && cenVersion !== "1.3.16") throw new Error("Unbekannter EN-16931-Regelstand.");
+  const syntax = ubl?.syntax || "cii";
+  const root = ubl ? "UBL " + ubl.root : "CII";
+  const label = "EN 16931 (" + root + ")";
+  const prefix = "en16931-eu/" + cenVersion + "/";
+  return {
+    key: prefix + syntax,
+    syntax,
+    cenVersion,
+    kind: ubl ? "ubl" : "cii",
+    label,
+    scope: label + " XML",
+    scenario: "EN16931 (" + root + ")",
+    schema: ubl?.schema || "CrossIndustryInvoice_100pD16B.xsd",
+    schemaKey: ubl ? "xrechnung-ubl" : "xrechnung",
+    sharedKeys: ubl ? UBL_PACKS.map((p) => prefix + p.syntax) : [prefix + syntax]
+  };
+}
+async function loadEn16931(pack, loadAsset, hash) {
+  const { kind, schemaKey, cenVersion } = pack;
+  const source = EN_SOURCES[kind];
+  const raw = await loadAsset(schemaKey + "/schemas.json");
+  if (await hash(encode2(raw)) !== source.schemaSha256) throw new Error("EN-16931-Schemab\xFCndel besch\xE4digt.");
+  const eu = cenVersion === DEFAULT_CEN;
+  let sef, sha2562;
+  if (eu) {
+    sef = await compressedStylesheet(await loadAsset("en16931-eu/" + kind + ".sef.gz"), source, hash);
+    sha2562 = source.sha256;
+  } else {
+    const text = await loadAsset(schemaKey + "/cen.sef.json");
+    sef = JSON.parse(text);
+    if (await hash(encode2(cenContent(sef))) !== kosit[kind].executable) {
+      throw new Error("Die CEN-Stufe passt nicht zur KoSIT-Konfiguration.");
+    }
+    sha2562 = await hash(encode2(text));
+  }
+  const manifest = {
+    ruleset: "EN 16931 \xB7 " + (kind === "cii" ? "CII D16B" : "UBL 2.1") + " \xB7 CEN " + cenVersion,
+    sourceArchiveSha256: eu ? source.sourceArchiveSha256 : UBL_CONFIG_HASH,
+    stylesheetSha256: eu ? source.sourceSha256 : kosit[kind].source,
+    compilerInputAdaptations: [...source.adaptations],
+    files: { "schemas.json": source.schemaSha256 }
+  };
+  return {
+    schemas: JSON.parse(raw),
+    manifest,
+    stages: [{ key: "cen", sef, sefName: "cen.sef.json", sha256: sha2562, documentPool: {} }]
   };
 }
 
@@ -8501,6 +8598,9 @@ async function assessGermanVat(input, { germanApplication = false } = {}) {
     doc?.dispose();
   }
 }
+function invalidIdentifier(node) {
+  return node && (node.get("*") || node.content === PROFILE_ID && node.find("text()").length !== 1);
+}
 function compileSchema(pack, schemas, manifest) {
   const base = `https://zugferd-rules.invalid/${manifest.files["schemas.json"]}/`;
   for (const [name, source] of Object.entries(schemas)) provider.addBuffer(base + name, encoder.encode(source));
@@ -8513,6 +8613,10 @@ function compileSchema(pack, schemas, manifest) {
   }
 }
 async function loadRules(pack, SaxonJS, loadAsset, cached) {
+  if (pack.cenVersion) {
+    const rules = cached || await loadEn16931(pack, loadAsset, sha256);
+    return { ...rules, ...compileSchema(pack, rules.schemas, rules.manifest) };
+  }
   if (pack.archive) {
     const { schemas: schemas2, stages: stages3, manifest: manifest2, customLevels } = await loadArchivedXr(pack, loadAsset, sha256);
     return { ...compileSchema(pack, schemas2, manifest2), stages: stages3, manifest: manifest2, customLevels };
@@ -8564,6 +8668,10 @@ async function createValidator({ SaxonJS, loadAsset }) {
   const loaded = /* @__PURE__ */ new Map();
   let disposed = false;
   let busy = false;
+  function cacheKeys(pack) {
+    if (pack.sharedKeys) return pack.sharedKeys;
+    return !pack.archive && pack.syntax ? UBL_PACKS.map((p) => p.key) : [pack.key];
+  }
   async function validatePack(pack, doc, getSourceText, common, variant) {
     const result = {
       ...common,
@@ -8574,6 +8682,11 @@ async function createValidator({ SaxonJS, loadAsset }) {
     let svrl;
     try {
       result.profile = pack.label;
+      if (pack.cenVersion) {
+        result.syntax = pack.syntax;
+        result.cenVersion = pack.cenVersion;
+        result.scenario = pack.scenario;
+      }
       if (pack.archive) {
         result.historical = true;
         result.xrechnungVersion = pack.archive.version;
@@ -8600,12 +8713,13 @@ async function createValidator({ SaxonJS, loadAsset }) {
             loaded.delete(old.key);
           }
         }
-        const shared = !pack.archive && pack.syntax && UBL_PACKS.map((p) => loaded.get(p.key)).find(Boolean);
+        const shared = cacheKeys(pack).map((key) => loaded.get(key)).find(Boolean);
         rules = await loadRules(pack, SaxonJS, loadAsset, shared);
         loaded.set(pack.key, rules);
       }
       const { schema, stages: stages2, base, manifest } = rules;
       result.ruleset = manifest.ruleset;
+      if (pack.cenVersion) result.stylesheetSha256 = manifest.stylesheetSha256;
       if (variant) {
         const source = pack.archive ? manifest.scenariosSha256 : pack.syntax ? manifest.sourceFiles?.["scenarios.xml"] : manifest.files["source/scenarios.xml"];
         if (source !== variant.scenariosSha256 || (pack.archive || pack.syntax) && manifest.sourceArchiveSha256 !== variant.sourceArchiveSha256) {
@@ -8626,7 +8740,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       const digests = stages2.map((s) => s.sha256 || manifest.files[s.sefName]);
       result.rulesetSha256 = stages2.length === 1 ? digests[0] : await sha256(encoder.encode(digests.join("\n")));
       result.schemaSha256 = manifest.files["schemas.json"];
-      result.compilerInputAdaptations = manifest.compilerInputAdaptations || [manifest.compilerInputAdaptation].filter(Boolean);
+      result.compilerInputAdaptations = manifest.compilerInputAdaptations?.slice() || [manifest.compilerInputAdaptation].filter(Boolean);
       try {
         schema.validate(doc);
         result.xsd.status = "valid";
@@ -8697,8 +8811,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       return result;
     } catch (error2) {
       if (["SXJS0006", "XR-SCENARIO"].includes(error2.code) && loaded.has(pack.key)) {
-        const keys = !pack.archive && pack.syntax ? UBL_PACKS.map((p) => p.key) : [pack.key];
-        for (const key of keys) {
+        for (const key of cacheKeys(pack)) {
           loaded.get(key)?.schema.dispose();
           loaded.delete(key);
         }
@@ -8711,6 +8824,8 @@ async function createValidator({ SaxonJS, loadAsset }) {
     }
   }
   return {
+    validateXml: (input, options) => validate(input, options),
+    validateEn16931: (input, { cenVersion = DEFAULT_CEN, onSourceText } = {}) => validate(input, { onSourceText }, cenVersion),
     dispose() {
       if (busy) throw new Error("Pr\xFCfung l\xE4uft.");
       if (!disposed) {
@@ -8718,141 +8833,148 @@ async function createValidator({ SaxonJS, loadAsset }) {
         loaded.clear();
         disposed = true;
       }
-    },
-    async validateXml(input, { onSourceText, release = "2.5.2" } = {}) {
-      if (release === "2.6") release = "2.6.0";
-      const historical = typeof release === "string" && Object.hasOwn(historicalArchives, release);
-      if (!historical && release !== "both" && !RELEASES.includes(release)) {
-        throw new Error("Unbekannter ZUGFeRD-Regelstand.");
-      }
-      if (disposed) throw new Error("Validator wurde geschlossen.");
-      if (busy) throw new Error("Diese Validator-Instanz pr\xFCft bereits eine Datei.");
-      const bytes = xmlSnapshot(input);
-      busy = true;
-      let doc;
-      const result = {
-        ...historical ? { release } : {},
-        status: "not-checked",
-        profileId: "",
-        profile: "",
-        scope: "ZUGFeRD/Factur-X XML",
-        engine: "libxml2-wasm 0.7.2 + SaxonJS 2.7.0",
-        ruleset: "",
-        rulesetSha256: "",
-        sourceSha256: "",
-        checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
-        xsd: { status: "not-checked" },
-        schematron: { status: "not-checked", fired: 0 },
-        issues: []
-      };
+    }
+  };
+  async function validate(input, { onSourceText, release = "2.5.2", includeEn16931 = false } = {}, cenVersion) {
+    if (cenVersion !== void 0 && cenVersion !== DEFAULT_CEN && cenVersion !== "1.3.16") {
+      throw new Error("Unbekannter EN-16931-Regelstand.");
+    }
+    if (release === "2.6") release = "2.6.0";
+    const historical = typeof release === "string" && Object.hasOwn(historicalArchives, release);
+    if (!historical && release !== "both" && !RELEASES.includes(release)) {
+      throw new Error("Unbekannter ZUGFeRD-Regelstand.");
+    }
+    if (disposed) throw new Error("Validator wurde geschlossen.");
+    if (busy) throw new Error("Diese Validator-Instanz pr\xFCft bereits eine Datei.");
+    const bytes = xmlSnapshot(input);
+    busy = true;
+    let doc;
+    const result = {
+      ...historical ? { release } : {},
+      status: "not-checked",
+      profileId: "",
+      profile: "",
+      scope: cenVersion ? "EN 16931 XML" : "ZUGFeRD/Factur-X XML",
+      engine: "libxml2-wasm 0.7.2 + SaxonJS 2.7.0",
+      ruleset: "",
+      rulesetSha256: "",
+      sourceSha256: "",
+      checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      xsd: { status: "not-checked" },
+      schematron: { status: "not-checked", fired: 0 },
+      issues: []
+    };
+    try {
+      result.sourceSha256 = await sha256(bytes);
       try {
-        result.sourceSha256 = await sha256(bytes);
-        try {
-          doc = XmlDocument.fromBuffer(bytes, OPTIONS);
-          if (doc.dtd) throw new Error("DTD und Entit\xE4ten sind nicht erlaubt.");
-        } catch (error2) {
+        doc = XmlDocument.fromBuffer(bytes, OPTIONS);
+        if (doc.dtd) throw new Error("DTD und Entit\xE4ten sind nicht erlaubt.");
+      } catch (error2) {
+        result.status = "invalid";
+        result.issues.push({ severity: "error", stage: "parse", rule: "XML-PARSE", message: error2.message });
+        return result;
+      }
+      const ubl = UBL_PACKS.find((p) => doc.get("/u:" + p.root, { u: p.namespace }));
+      let pack, variant;
+      if (ubl) {
+        result.syntax = ubl.syntax;
+        result.scope = "UBL " + ubl.root + " XML";
+        const ids = doc.find("/*/cbc:CustomizationID", { cbc: UBL_BASIC });
+        if (ids.length > 1 || invalidIdentifier(ids[0])) {
           result.status = "invalid";
-          result.issues.push({ severity: "error", stage: "parse", rule: "XML-PARSE", message: error2.message });
-          return result;
-        }
-        const ubl = UBL_PACKS.find((p) => doc.get("/u:" + p.root, { u: p.namespace }));
-        let pack, variant;
-        if (ubl) {
-          result.syntax = ubl.syntax;
-          result.scope = "UBL " + ubl.root + " XML";
-          const ids = doc.find("/*/cbc:CustomizationID", { cbc: UBL_BASIC });
-          if (ids.length > 1 || ids[0]?.get("*")) {
-            result.status = "invalid";
-            result.issues.push({
-              severity: "error",
-              stage: "profile",
-              rule: "PROFILE-AMBIGUOUS",
-              message: "UBL ben\xF6tigt eine eindeutige CustomizationID (BT-24) ohne Unterelemente."
-            });
-            return result;
-          }
-          result.profileId = ids[0]?.content || "";
-          if (!historical && result.profileId === UBL_PROFILE) pack = ubl;
-        } else if (doc.get("/rsm:CrossIndustryInvoice", NS)) {
-          const contexts = doc.find("/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext", NS);
-          const guidelines = contexts[0]?.find("ram:GuidelineSpecifiedDocumentContextParameter", NS) || [];
-          const ids = guidelines[0]?.find("ram:ID", NS) || [];
-          if (contexts.length > 1 || guidelines.length > 1 || ids.length > 1 || ids[0]?.get("*")) {
-            result.status = "invalid";
-            result.issues.push({
-              severity: "error",
-              stage: "profile",
-              rule: "PROFILE-AMBIGUOUS",
-              message: "CII ben\xF6tigt eine eindeutige Spezifikationskennung (BT-24) ohne Unterelemente."
-            });
-            return result;
-          }
-          const raw = ids[0]?.content || "";
-          result.profileId = raw.includes("xrechnung_") ? raw : raw.trim();
-          pack = historical ? historicalPack(release, result.profileId) : PROFILE_PACKS.find((p) => p.ids.includes(result.profileId));
-        } else {
-          result.status = "unsupported";
           result.issues.push({
-            severity: "warning",
+            severity: "error",
             stage: "profile",
-            rule: "SYNTAX-UNSUPPORTED",
-            message: "Unterst\xFCtzt werden CII CrossIndustryInvoice:100 und UBL Invoice oder CreditNote f\xFCr XRechnung."
+            rule: "PROFILE-AMBIGUOUS",
+            message: "UBL ben\xF6tigt genau eine CustomizationID (BT-24) mit zusammenh\xE4ngendem Text."
           });
           return result;
         }
-        if (!pack && !historical) {
-          const syntax = result.syntax || "cii";
-          variant = XR_VARIANTS.find((v) => v.syntax === syntax && v.profileId === result.profileId);
-          if (variant?.version === "3.0") {
-            pack = ubl || PROFILE_PACKS.find((p) => p.key === "xrechnung");
-          } else {
-            pack = XR_PACKS.find((p) => p.syntax === syntax && (variant ? p.archive.version === variant.version : p.archive.ids.includes(result.profileId)));
-          }
-        }
-        if (!pack) {
-          result.status = result.profileId ? "unsupported" : "invalid";
-          result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : ubl ? "F\xFCr UBL wird die genaue CustomizationID eines unterst\xFCtzten XRechnung-Szenarios ben\xF6tigt." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung (CII) mit den festgelegten Profilkennungen." });
+        result.profileId = ids[0]?.content || "";
+        if (!historical && result.profileId === UBL_PROFILE) pack = ubl;
+      } else if (doc.get("/rsm:CrossIndustryInvoice", NS)) {
+        const contexts = doc.find("/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext", NS);
+        const guidelines = contexts[0]?.find("ram:GuidelineSpecifiedDocumentContextParameter", NS) || [];
+        const ids = guidelines[0]?.find("ram:ID", NS) || [];
+        if (contexts.length > 1 || guidelines.length > 1 || ids.length > 1 || invalidIdentifier(ids[0])) {
+          result.status = "invalid";
+          result.issues.push({
+            severity: "error",
+            stage: "profile",
+            rule: "PROFILE-AMBIGUOUS",
+            message: "CII ben\xF6tigt genau eine Spezifikationskennung (BT-24) mit zusammenh\xE4ngendem Text."
+          });
           return result;
         }
-        let sourceText;
-        const getSourceText = () => {
-          if (sourceText === void 0) {
-            const text = doc.toString({ encoding: "utf-8" });
-            onSourceText?.(text);
-            sourceText = text;
-          }
-          return sourceText;
-        };
-        const run = (selected) => validatePack(selected, doc, getSourceText, result, variant);
-        if (historical || !pack.release) return await run(pack);
-        const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
-        if (release !== "both") return await run(byRelease(release));
-        const versions = {};
-        for (const version of RELEASES) versions[version] = await run(byRelease(version));
-        const reports = Object.values(versions);
-        const statuses = new Set(reports.map((r) => r.status));
-        const status = statuses.has("not-checked") ? "not-checked" : statuses.size === 1 ? reports[0].status : "different";
-        return {
-          status,
-          versions,
-          profileId: result.profileId,
-          profile: pack.label,
-          scope: reports[0].scope,
-          engine: result.engine,
-          checkedAt: result.checkedAt,
-          sourceSha256: result.sourceSha256,
-          issues: reports.flatMap((r) => r.issues.map((issue) => ({ ...issue, release: r.release })))
-        };
-      } catch (error2) {
-        result.status = "not-checked";
-        result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
+        const raw = ids[0]?.content || "";
+        result.profileId = raw.includes("xrechnung_") || raw.trim() === PROFILE_ID ? raw : raw.trim();
+        pack = historical ? historicalPack(release, result.profileId) : PROFILE_PACKS.find((p) => p.ids.includes(result.profileId));
+      } else {
+        result.status = "unsupported";
+        result.issues.push({
+          severity: "warning",
+          stage: "profile",
+          rule: "SYNTAX-UNSUPPORTED",
+          message: "Unterst\xFCtzt werden CII CrossIndustryInvoice:100 und UBL Invoice oder CreditNote."
+        });
         return result;
-      } finally {
-        doc?.dispose();
-        busy = false;
       }
+      if (cenVersion || ubl && !historical && result.profileId === PROFILE_ID) {
+        pack = result.profileId === PROFILE_ID ? enPack(ubl, cenVersion) : void 0;
+      } else if (!pack && !historical) {
+        const syntax = result.syntax || "cii";
+        variant = XR_VARIANTS.find((v) => v.syntax === syntax && v.profileId === result.profileId);
+        if (variant?.version === "3.0") {
+          pack = ubl || PROFILE_PACKS.find((p) => p.key === "xrechnung");
+        } else {
+          pack = XR_PACKS.find((p) => p.syntax === syntax && (variant ? p.archive.version === variant.version : p.archive.ids.includes(result.profileId)));
+        }
+      }
+      if (!pack) {
+        result.status = result.profileId ? "unsupported" : "invalid";
+        result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: cenVersion ? "Die eigenst\xE4ndige EN-16931-Pr\xFCfung ben\xF6tigt die genaue Profilkennung " + PROFILE_ID + "." : historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : ubl ? "F\xFCr UBL wird die genaue CustomizationID f\xFCr EN 16931 oder ein unterst\xFCtztes XRechnung-Szenario ben\xF6tigt." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung (CII) mit den festgelegten Profilkennungen." });
+        return result;
+      }
+      let sourceText;
+      const getSourceText = () => {
+        if (sourceText === void 0) {
+          const text = doc.toString({ encoding: "utf-8" });
+          onSourceText?.(text);
+          sourceText = text;
+        }
+        return sourceText;
+      };
+      const run = (selected) => validatePack(selected, doc, getSourceText, result, variant);
+      if (historical || !pack.release) return await run(pack);
+      const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
+      const en2 = includeEn16931 && result.profileId === PROFILE_ID ? { en16931: await run(enPack()) } : {};
+      if (release !== "both") return { ...await run(byRelease(release)), ...en2 };
+      const versions = {};
+      for (const version of RELEASES) versions[version] = await run(byRelease(version));
+      const reports = Object.values(versions);
+      const statuses = new Set(reports.map((r) => r.status));
+      const status = statuses.has("not-checked") ? "not-checked" : statuses.size === 1 ? reports[0].status : "different";
+      return {
+        status,
+        versions,
+        ...en2,
+        profileId: result.profileId,
+        profile: pack.label,
+        scope: reports[0].scope,
+        engine: result.engine,
+        checkedAt: result.checkedAt,
+        sourceSha256: result.sourceSha256,
+        issues: reports.flatMap((r) => r.issues.map((issue) => ({ ...issue, release: r.release })))
+      };
+    } catch (error2) {
+      result.status = "not-checked";
+      result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
+      return result;
+    } finally {
+      doc?.dispose();
+      busy = false;
     }
-  };
+  }
 }
 
 // src/xml-validator/historical-browser.mjs

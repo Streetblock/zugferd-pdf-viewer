@@ -44,6 +44,12 @@ export function inspectReport(doc, sample, archive) {
     assert.equal(hash.get('r:hashAlgorithm', ns).content, 'SHA-256');
     assert.equal(hash.get('r:hashValue', ns).content, Buffer.from(sha256(sample.bytes), 'hex').toString('base64'));
     const matches = doc.find('/r:report/r:scenarioMatched/s:scenario', ns);
+    if (sample.scenario === null) {
+        assert.equal(matches.length, 0);
+        assert.equal(doc.find('/r:report/r:assessment/r:reject', ns).length, 1);
+        assert.equal(doc.find('/r:report/r:assessment/r:accept', ns).length, 0);
+        return { accepted: false, matched: false };
+    }
     assert.equal(matches.length, 1);
     const scenario = matches[0];
     const legacy = archive.version.startsWith('1.');
@@ -64,7 +70,8 @@ export function inspectReport(doc, sample, archive) {
     const xsd = steps.find(s => s.get('@id').content === 'val-xsd').get('@valid').content;
     assert.ok(['true', 'false'].includes(xsd));
     const stages = steps.filter(s => s.get('@id').content.startsWith('val-sch.'));
-    assert.deepEqual(stages.map(s => s.get('@id').content), xsd === 'true' ? ['val-sch.1', 'val-sch.2'] : []);
+    const stageIds = scenarioName.startsWith('EN16931 (') ? ['val-sch.1'] : ['val-sch.1', 'val-sch.2'];
+    assert.deepEqual(stages.map(s => s.get('@id').content), xsd === 'true' ? stageIds : []);
     const findings = stages.flatMap((stage, i) => stage.find('r:message', ns).map(m => {
         const rule = m.get('@code').content;
         const level = severity(m.get('@level').content);

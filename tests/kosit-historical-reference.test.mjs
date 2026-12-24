@@ -111,12 +111,21 @@ test('The seven generic EN samples in the KoSIT 1.1 sources do not identify XRec
     if (!samples) return t.skip('Optional 2018 KoSIT configuration source ZIP unavailable');
     const validator = await createValidator();
     t.after(() => validator.dispose());
+    // These are generic EN inputs from 2018, not XRechnung 1.1 scenarios.
+    // Two pass today's EN rules, the others fail in XSD or Schematron.
+    const expected = { cii001: 'BR-S-08', ubl001: null, ubl002: 'BR-06', ubl003: 'BR-09',
+        ubl004: null, ubl005: 'XSD', ubl008: 'BR-S-01' };
     for (const sample of samples) {
-        const report = await validator.validateXml(sample.bytes, { release: 'both' });
+        const report = await validator.validateXml(sample.bytes, { release: 'both', includeEn16931: true });
         assert.equal(report.profileId, 'urn:cen.eu:en16931:2017');
         assert.equal(report.xrechnungVersion, undefined);
         assert.equal(report.historical, undefined);
         if (sample.syntax === 'cii') assert.equal(report.profile, 'EN16931');
-        else assert.equal(report.status, 'unsupported');
+        const en = sample.syntax === 'cii' ? report.en16931 : report;
+        const rule = expected[sample.name.split('/').pop().replace(/\.xml$/, '')];
+        assert.equal(en.cenVersion, '1.3.17');
+        assert.equal(en.syntax, sample.syntax);
+        assert.equal(en.status, rule === null ? 'valid' : 'invalid', sample.name);
+        if (rule !== null) assert.ok(en.issues.some(i => i.rule === rule && i.severity === 'error'), sample.name);
     }
 });

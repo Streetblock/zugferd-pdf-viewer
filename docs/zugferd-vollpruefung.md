@@ -1517,6 +1517,49 @@ ZUGFeRD ab 2.0.1 mit Ausnahme von MINIMUM und BASIC-WL. Das beschreibt die
 grundsätzliche Formateignung. Die Richtigkeit der konkreten Rechnung und die
 Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 
+### Eigenständige EN-Szenarien
+
+Für BT-24 `urn:cen.eu:en16931:2017` verwendet der Viewer das jeweilige
+Einstiegsschema für CII D16B, UBL 2.1 Invoice oder UBL 2.1 CreditNote.
+Danach folgt die [europäische Schematron-Prüfung](../rules/en16931-eu/PROVENANCE.md)
+mit den unveränderten Fehlerstufen. Für XRechnung gelten weiterhin die
+Regeln und Fehlerstufen des erkannten Szenarios. So führt beispielsweise
+eine unbekannte Maßeinheit bei der allgemeinen EN-Prüfung zu einem Fehler
+in `BR-CL-23`, bei XRechnung 3.0 CIUS zu einer Warnung.
+
+Der [Referenztest](../tests/en16931-reference.test.mjs) verwendet 32 unveränderte
+EU-Muster und 63 eigene Gegenproben. Von den Mustern tragen 12 CII-Rechnungen,
+14 UBL-Rechnungen und eine UBL-Gutschrift die allgemeine Kennung. Alle 27
+bestehen beide Regelstände. Drei weitere CII-Dateien enthalten die alte
+ZUGFeRD-1-Kennung COMFORT und zwei UBL-Dateien eine Peppol-BIS-Kennung.
+Für diese fünf wählt KoSIT kein Szenario. Die eigenständige Prüfung meldet
+`unsupported`, auch wenn das isoliert ausgeführte EU-Stylesheet keine Fehler
+findet. Die Tabelle umfasst die übrigen 90 Dateien einschließlich Gegenproben.
+
+| Syntax | Dateien | CEN 1.3.16 bestanden / abgelehnt | CEN 1.3.17 bestanden / abgelehnt |
+| --- | ---: | ---: | ---: |
+| CII | 57 | 30 / 27 | 32 / 25 |
+| UBL Invoice | 23 | 17 / 6 | 19 / 4 |
+| UBL CreditNote | 10 | 4 / 6 | 6 / 4 |
+| Gesamt | 90 | 51 / 39 | 57 / 33 |
+
+Alle sechs Änderungen betreffen Codelisten. In jeder Syntax akzeptiert
+1.3.17 nun `0251` für die Artikelkennung (`BR-CL-21`) und `9960` für die
+elektronische Adresse (`BR-CL-25`). Die
+[KoSIT-Konfiguration vom 31.08.2026](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)
+verwendet 1.3.16. Der Test vergleicht hierfür alle 95 KoSIT-Berichte
+einschließlich Szenarioauswahl, XML-Prüfsumme, Schemaergebnis und Befunden.
+Für 1.3.17 führt SaxonJ die Original-XSLTs auf 92 Dateien aus. Bei drei
+ungültigen Dezimalzahlen endet die Prüfung bereits am XSD. Diese Fälle
+erhalten keinen Schematron-Erfolgsbefund.
+
+Ein separates [Beispiel für die Gesamtbewertung](../tests/en16931-display.test.mjs)
+ergänzt auf Positionsebene einen Dokumentverweis. Dieselben XML-Bytes bestehen
+die allgemeine EN-Prüfung und verletzen `FX-SCH-A-000616` beider aktueller
+FeRD-Ausgaben. Als eigenständige XML besteht die Datei mit ausgewiesenem
+FeRD-Befund. Als ZUGFeRD-Hauptrechnung im PDF scheitert sie. Die
+[Browser-Gegenprobe](../tests/viewer-browser-cases.mjs) prüft beide Darstellungen.
+
 ### Europäische Geschäftsregeln im Vergleich
 
 Der [Referenzlauf](../README.md#unabhängiger-abgleich-mit-den-europäischen-geschäftsregeln)

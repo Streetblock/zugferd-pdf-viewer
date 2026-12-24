@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createValidator } from '../src/xml-validator/node.mjs';
+import { createValidator, PROFILE_ID } from '../src/xml-validator/node.mjs';
+import { EN_ASSET_PATHS } from '../src/xml-validator/en16931.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
 import { XR_ARCHIVES, XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
 import { UBL_ASSETS, UBL_PACKS, UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
 import { sublineControls } from '../tests/kosit-variant-samples.mjs';
 import { CVD_ID, cvdFixture } from '../tests/xrechnung-cvd-cases.mjs';
-import { uploadXRechnung } from '../tests/ubl-browser-cases.mjs';
+import { uploadInvoiceXml, uploadXRechnung } from '../tests/ubl-browser-cases.mjs';
 import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
 import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
 import { cenCodeCases } from '../tests/cen-code-cases.mjs';
@@ -24,6 +25,7 @@ const base = 'https://viewer.invalid/invoices/viewer/';
 const catalog = 'rules/historical/manifest.json';
 const releases = Object.keys(historicalArchives);
 const rules = new Set([
+    ...EN_ASSET_PATHS.map(name => 'rules/' + name),
     ...XR_ASSET_PATHS.map(name => 'rules/' + name),
     ...ruleAssets(UBL_PACKS[0]).map(name => 'rules/' + UBL_ASSETS + '/' + name),
     ...Object.keys(assetHashes).map(name => 'rules/' + name),
@@ -44,6 +46,57 @@ try {
 // and processor-specific serialized SVRL are not part of this comparison.
 function comparable(report) {
     return JSON.parse(JSON.stringify(report, (key, value) => ['checkedAt', 'svrl'].includes(key) ? undefined : value));
+}
+
+async function compareEn16931(page, fixtures) {
+    const node = await createValidator();
+    const browser = await page.evaluateHandle(async () => {
+        const module = await import(new URL('dist/xml-validator.mjs', document.baseURI).href);
+        return module.createValidator();
+    });
+    try {
+        for (const [syntax, source] of Object.entries(fixtures)) {
+            // Remove the national profile and its mandatory buyer reference.
+            // A plain EN document must not run XRechnung or its overrides.
+            const xml = source.replace(UBL_PROFILE, PROFILE_ID).replace(/<(ram|cbc):BuyerReference>[^<]+<\/\1:BuyerReference>/, '');
+            for (const [input, status, rule] of [
+                [xml, 'valid'],
+                [xml.replace('unitCode="C62"', 'unitCode="ZZ9"'), 'invalid', 'BR-CL-23'],
+                [xml.replace('>119.00<', '>abc<'), 'invalid', 'XSD']
+            ]) {
+                const report = await uploadInvoiceXml(page, input);
+                const reference = await node.validateXml(input, { release: 'both', includeEn16931: true });
+                assert.deepEqual(comparable(report.xmlValidation), comparable(reference), syntax);
+                const eu = syntax === 'cii' ? report.xmlValidation.en16931 : report.xmlValidation;
+                assert.equal(eu.cenVersion, '1.3.17');
+                assert.equal(eu.syntax, syntax);
+                assert.equal(eu.status, status);
+                assert.equal(eu.sourceSha256, report.xmlSha256);
+                assert.equal(report.summary.status, status === 'valid' ? 'pass' : 'fail');
+                assert.equal(report.checks.find(c => c.id === 'xml').status, report.summary.status);
+                if (rule) assert.ok(eu.issues.some(i => i.rule === rule && i.severity === 'error'), syntax + ' ' + rule);
+                if (rule === 'XSD') assert.equal(eu.schematron.fired, 0);
+                else assert.deepEqual(eu.schematron.stages.map(s => s.key), ['cen']);
+                if (syntax === 'cii') assert.ok(report.checks.some(c => c.id === 'ferd-comparison'));
+                else assert.equal(report.xmlReleases, undefined);
+            }
+            // Also use the independent public API, switching policies on one
+            // validator to catch cache collisions between the two editions.
+            for (const cenVersion of ['1.3.17', '1.3.16', '1.3.17']) {
+                const reference = await node.validateEn16931(xml, { cenVersion });
+                const actual = await browser.evaluate((v, data, version) =>
+                    v.validateEn16931(data, { cenVersion: version }), xml, cenVersion);
+                assert.equal(actual.status, 'valid');
+                assert.equal(actual.cenVersion, cenVersion);
+                assert.deepEqual(comparable(actual), comparable(reference), syntax + ' ' + cenVersion);
+            }
+        }
+        console.log('PASS EN 16931 in CII, UBL Invoice and CreditNote, both CEN editions, XSD and severity isolation.');
+    } finally {
+        node.dispose();
+        await browser.evaluate(validator => validator.dispose());
+        await browser.dispose();
+    }
 }
 
 async function compareXr(page, validator, xml, status, historical = false) {
@@ -253,6 +306,27 @@ try {
         'ubl-invoice': await readFile(new URL('tests/fixtures/invoice-xrechnung-ubl.xml', root), 'utf8'),
         'ubl-creditnote': credit.toString('utf8')
     };
+    // A successful FeRD comparison cannot replace an unavailable European
+    // assessment. Retry each syntax without a page reload or fallback rules.
+    for (const [kind, input] of [['cii', fixture], ['ubl', fixtures['ubl-invoice'].replace(UBL_PROFILE, PROFILE_ID)]]) {
+        const stage = 'rules/en16931-eu/' + kind + '.sef.gz';
+        missing = stage;
+        const unavailable = await uploadInvoiceXml(page, input);
+        assert.equal(unavailable.summary.status, 'unknown');
+        const eu = report => kind === 'cii' ? report.xmlValidation.en16931 : report.xmlValidation;
+        assert.equal(eu(unavailable).status, 'not-checked');
+        if (kind === 'cii') assert.equal(unavailable.xmlValidation.status, 'valid');
+        missing = undefined;
+        const restored = await uploadInvoiceXml(page, input);
+        assert.equal(eu(restored).status, 'valid');
+        assert.equal(restored.summary.status, 'pass');
+        assert.equal(requests.filter(path => path === stage).length, 2);
+    }
+    await compareEn16931(page, fixtures);
+    assert.deepEqual(errors, []);
+    assert.equal(plans().size, 0);
+    assert.ok(!requests.some(path => path.endsWith('/xrechnung.sef.json')), 'No national stage for EN documents');
+    await load();
     const xr = await createValidator();
     try {
         for (const pack of XR_PACKS) {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZUGFeRD und XRechnung · EN 16931 prüfen</title>
-    <meta name="description" content="ZUGFeRD-PDFs und aktuelle oder historische XRechnungen in CII oder UBL lokal im Browser anzeigen und prüfen.">
+    <meta name="description" content="EN 16931, ZUGFeRD-PDFs und aktuelle oder historische XRechnungen lokal im Browser anzeigen und prüfen.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Cpath d='M18 14h18l10 10v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23ffffff'/%3E%3Cpath d='M36 14v10h10' fill='none' stroke='%231e293b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 31h16M24 39h16M24 47h12' stroke='%231e293b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
     <script src="src/validation.js" defer></script>
@@ -20,14 +20,14 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/></svg>
                     ZUGFeRD Viewer
                 </h1>
-                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung (CII und UBL) prüfen</p>
+                <p>EN 16931 und XRechnung in CII oder UBL · ZUGFeRD-PDFs prüfen</p>
             </div>
             <div id="status-badge" hidden></div>
         </div>
 
         <div class="content">
             <div class="validation-intro">
-                <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
+                <p id="validator-status" role="status">Der Browser prüft das XML je nach Profil nach EN 16931, ZUGFeRD 2.5.2 und 2.6.0 oder XRechnung. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
                 <label><input type="checkbox" id="german-application"> Deutsche Umsatzsteuerangaben, Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
                 <div class="historical-controls">
@@ -225,7 +225,8 @@
         <div class="footer">
             <a href="https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html" target="_blank" rel="noopener noreferrer">BMF: E-Rechnung</a> ·
             <a href="https://github.com/ZUGFeRD/mustangproject" target="_blank" rel="noopener noreferrer">Mustangproject</a> · PDF.js ·
-            <a href="rules/en16931-260/Apache-2.0.txt" target="_blank" rel="noopener noreferrer">Lizenz der ZUGFeRD-Prüfregeln</a>
+            <a href="rules/en16931-260/Apache-2.0.txt" target="_blank" rel="noopener noreferrer">Lizenz der ZUGFeRD-Prüfregeln</a> ·
+            <a href="rules/xrechnung/CEN-LICENSE.txt" target="_blank" rel="noopener noreferrer">Lizenz der EN-16931-Prüfregeln</a>
             <p>Dieser Viewer verwendet EN 16931-1 und CEN/TS 16931-2 mit Erlaubnis der Urheberrechtsinhaber CEN und DIN.
                 CEN und DIN übernehmen für die Wiedergabe und Umsetzung keine Haftung oder Gewähr.
                 Im Zweifel gelten die offiziellen Normtexte des DIN.</p>
