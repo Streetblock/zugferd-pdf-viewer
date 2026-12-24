@@ -117,7 +117,12 @@ export function xmpProfile(profile) {
 
 // A historical BT-24 can establish the XRechnung family and version even
 // when no matching XML validator is installed.
+const xr30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
 export function xRechnungVersion(profileId) {
+    // Additional CII scenarios in the KoSIT configuration. Recognising these
+    // names for the envelope must not select the CIUS XML rules for them.
+    if (profileId === xr30 + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0'
+        || profileId === xr30 + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9') return '3.0';
     return /^urn:cen\.eu:en16931:2017#compliant#urn:(?:xeinkauf\.de:kosit|xoev-de:kosit:standard):xrechnung_([0-9]+\.[0-9]+)$/.exec(profileId)?.[1];
 }
 
@@ -150,7 +155,7 @@ export function checkHybridXmp(record, context, metadata) {
                 : 'Keine gelistete Factur-X-Version für den Vergleich erkennbar.');
         }
     }
-    const expected = xmpProfile(context.profile);
+    const expected = xr ? 'XRECHNUNG' : xmpProfile(context.profile);
     if (available && expected && levels.includes(ConformanceLevel)) {
         field('15', ConformanceLevel === expected, `Das XMP-Profil sollte zum XML passen. Dafür wird „${expected}“ erwartet.`);
     } else {

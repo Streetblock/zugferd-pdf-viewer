@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { makeHybridPdf } from './pdf-fixtures.mjs';
 
 async function readViewerDownload(page, selector) {
     // A missed click must never reuse the previous report or XML.
@@ -18,9 +19,11 @@ export async function readViewerReport(page) {
         return {
             summary: { status: summary.dataset.status, label: summary.textContent },
             hybrid: [...document.querySelectorAll('#validation-hybrid span')].map(badge => badge.dataset.status),
+            details: document.getElementById('validation-checks').textContent,
         };
     });
     assert.deepEqual(report.summary, visible.summary, 'The downloaded verdict must match the displayed summary');
+    if (report.profileId) assert.ok(visible.details.includes(report.profileId), 'The details must display the original BT-24');
     assert.deepEqual(Object.values(report.pdfValidation?.hybrid.versions || {}).map(v => v.status), visible.hybrid,
         'The downloaded hybrid verdicts must match the displayed badges');
     return report;
@@ -191,6 +194,86 @@ export async function testHybridApplication(page, pdf, hash) {
     assert.deepEqual(national(reset), [[], []]);
     assert.doesNotMatch(await page.$eval('#validation-checks', el => el.textContent), /Nationale Profilregeln/);
     console.log('PASS cross-border relationship, explicit German application and reset.');
+}
+
+export async function testHybridCompatibility(page, xml, pngPdf) {
+    const selector = '#hybrid-compatibility';
+    const checked = () => page.$eval(selector, el => el.checked);
+    const hash = data => createHash('sha256').update(data).digest('hex');
+    const profileId = 'urn:cen.eu:en16931:2017';
+    const waitForReport = digest => page.waitForFunction(expected =>
+        document.querySelector('#validation-hash').textContent.includes(expected)
+        && !document.querySelector('#download-report').disabled, {}, digest);
+    assert.equal(await checked(), false, 'Compatibility requires explicit opt-in');
+    for (const [kind, id, bytes] of [
+        ['PNG', 'BR-HYBRID-19', pngPdf],
+        ['Data', 'BR-HYBRID-11', makeHybridPdf(xml, { relationship: 'Data' })],
+    ]) {
+        await page.evaluate(([data, kind]) => {
+            const input = document.getElementById('file-input'), transfer = new DataTransfer();
+            const body = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            transfer.items.add(new File([body], kind + '.pdf', { type: 'application/pdf' }));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, [Buffer.from(bytes).toString('base64'), kind]);
+        const check = async enabled => {
+            await waitForReport(hash(bytes));
+            assert.equal(await checked(), enabled);
+            const report = await readViewerReport(page);
+            const { hybrid } = report.pdfValidation;
+            assert.equal(report.sourceSha256, hash(bytes));
+            assert.equal(report.xmlSha256, hash(xml));
+            assert.equal(report.xmlValidation.status, 'valid');
+            assert.equal(report.profileId, profileId);
+            assert.equal(hybrid.compatibilityMode, enabled);
+            assert.equal(report.summary.label.startsWith('Kompatibilitätsmodus · '), enabled);
+            const modern = hybrid.versions['2.6.0'];
+            const rule = modern.rules.find(r => r.id === id);
+            assert.equal(modern.status, enabled ? 'unknown' : 'fail');
+            assert.equal(rule.status, enabled ? 'warning' : 'fail');
+            const issue = report.issues.find(i => i.release === '2.6.0' && i.rule === id);
+            assert.equal(issue.severity, enabled ? 'warning' : 'error');
+            const badges = await page.$$eval('#validation-hybrid span', items =>
+                items.map(b => ({ text: b.textContent, visible: b.checkVisibility() })));
+            assert.equal(badges.length, 2);
+            assert.ok(badges.every(b => b.visible && b.text.includes('Kompatibilitätsmodus') === enabled));
+            const issues = await page.$eval('#validation-issues', el => el.textContent);
+            if (enabled) {
+                assert.equal(modern.strictStatus, 'fail');
+                assert.equal(rule.strictStatus, 'fail');
+                assert.equal(rule.compatibility, kind);
+                assert.equal(issue.compatibility, kind);
+                assert.match(badges[1].text, /2\.6\.0 .*Kompatibilitätsmodus Offen .*Streng Fehler/);
+                assert.ok(issues.includes('Kompatibilitätsausnahme · ' + (kind === 'Data' ? '/Data' : 'PNG')));
+            } else {
+                assert.equal(rule.compatibility, undefined);
+                assert.equal(issue.compatibility, undefined);
+                assert.doesNotMatch(issues, /Kompatibilitätsausnahme/);
+            }
+        };
+        await check(false);
+        await page.click(selector);
+        await check(true);
+        await page.click(selector);
+        await check(false);
+    }
+
+    // XML-only input must be unaffected both on upload and when toggling.
+    await uploadXml(page, xml, 'strict.xml');
+    await waitForReport(hash(xml));
+    const original = await readViewerReport(page);
+    await page.click(selector);
+    assert.deepEqual(await readViewerReport(page), original);
+    await uploadXml(page, xml, 'compatible.xml');
+    await waitForReport(hash(xml));
+    const again = await readViewerReport(page);
+    assert.equal(again.sourceFilename, 'compatible.xml');
+    assert.equal(again.pdfValidation, undefined);
+    assert.equal(again.summary.status, 'pass');
+    assert.deepEqual(again.summary, original.summary);
+    await page.click(selector);
+    assert.deepEqual(await readViewerReport(page), again);
+    console.log('PASS strict and compatible PNG and /Data verdicts, export, reset and XML isolation.');
 }
 
 export async function testFrenchXRechnung(page, pdf, hash) {

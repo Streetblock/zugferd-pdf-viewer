@@ -88,6 +88,10 @@ p.field-label { margin-bottom: 4px; color: #64748b; }
 }
 
 .validation-intro { display: grid; gap: 10px; margin-bottom: 16px; font-size: 13px; color: #475569; }
+.validation-intro label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.validation-intro input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.compatibility-option label { font-weight: 600; color: #1e293b; }
+#compatibility-help { margin: 3px 0 0 24px; max-width: 86ch; }
 .validation-intro .viewer-button { justify-self: start; }
 .viewer-button { border: 1px solid #94a3b8; border-radius: 6px; padding: 7px 12px; background: white; color: #1e293b; font-size: 13px; cursor: pointer; }
 .viewer-button:hover { background: #f1f5f9; }

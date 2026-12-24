@@ -51,6 +51,7 @@ async function inspect(input, statuses = ['pass', 'pass', 'pass'], source = xml)
 
 test('BR-HYBRID-12 follows the MIME change in §6.2 in both country contexts', async t => {
     for (const [mime, expected] of [['text#2fxml', ['pass', 'pass']], ['application#2Fxml', ['fail', 'pass']],
+        ['Text#2fXML', ['pass', 'pass']], ['APPLICATION#2fXml', ['fail', 'pass']],
         ['text#2fplain', ['fail', 'fail']], [null, ['fail', 'fail']]]) {
         await t.test(String(mime), async () => {
             for (const invoice of [xml, foreign]) {
@@ -152,7 +153,7 @@ test('DE/DE warnings for XMP mismatches do not relax an actual conflicting attac
 
 test('Supplementary UBL representations need an unambiguous role and consistent invoice ID', async () => {
     for (const kind of ['Invoice', 'CreditNote']) {
-        const report = await inspect(supplement('factur-xubl.xml', ubl('TEST-2026-001', kind)));
+        const report = await inspect(supplement('factur-xubl.xml', ubl('TEST-2026-001', kind)), ['pass', 'pass', 'unknown']);
         assert.equal(report.hybrid.attachments.files[0].kind, 'ubl');
     }
     await inspect(supplement('factur-xubl.xml', ubl('OTHER')), ['pass', 'pass', 'fail']);
@@ -163,4 +164,41 @@ test('Supplementary UBL representations need an unambiguous role and consistent 
     const edi = await inspect(supplement('factur-xedifact.edi', "UNH+1+INVOIC:D:96A:UN'", { mime: 'text#2fplain' }),
         ['pass', 'pass', 'unknown']);
     assert.equal(edi.hybrid.attachments.files[0].kind, 'edifact');
+});
+
+test('BR-HYBRID-12 rejects a broken catalogue path even if a tolerant reader finds the invoice', async t => {
+    for (const [name, input, issue] of [
+        ['same key and Filespec twice', revision([7, '<< /Names [(A) 4 0 R (A) 4 0 R] >>']), 'PDF-DUPLICATE-NAME'],
+        ['odd leaf', revision([7, '<< /Names [(A) 4 0 R (B)] >>']), 'PDF-odd-name-tree-entries'],
+        ['non-string key', revision([7, '<< /Names [(A) 4 0 R /B 4 0 R] >>']), 'PDF-invalid-name-tree-key'],
+        ['mixed node', revision([7, '<< /Names [(A) 4 0 R] /Kids [8 0 R] >>'],
+            [8, '<< /Names [(B) 4 0 R] >>']), 'PDF-mixed-name-tree-node'],
+        ['cyclic tree', revision([7, '<< /Kids [8 0 R 7 0 R] >>'],
+            [8, '<< /Names [(A) 4 0 R] >>']), 'PDF-repeated-name-tree-node'],
+        ['null AF entry', revision([1, catalog('4 0 R null')]), 'PDF-invalid-file-specification'],
+    ]) await t.test(name, async () => {
+        const report = await inspect(input, ['fail', 'fail', 'unknown']);
+        assert.ok(report.issues.some(i => i.rule === issue));
+        assert.equal(report.status, 'invalid');
+    });
+});
+
+test('BR-HYBRID-12 compares original generation numbers even when PDF.js returns the same cached Filespec', async () => {
+    for (const input of [
+        revision([1, catalog('4 1 R')]),
+        revision([1, catalog('4 0 R 4 1 R')]),
+        revision([7, '<< /Names [(A) 4 0 R (B) 4 1 R] >>']),
+    ]) {
+        const report = await inspect(input, ['fail', 'fail', 'unknown']);
+        const refs = [...report.associatedFiles, ...report.nameTreeEntries];
+        assert.ok(refs.every(entry => entry.fileId === report.hybrid.attachments.primaryId));
+        assert.deepEqual(new Set(refs.map(entry => entry.ref)), new Set(['4R', '4R1']));
+        assert.ok(report.hybrid.attachments.problems.some(message => message.includes('Generation')));
+    }
+});
+
+test('Repeated AF references up to the inspection budget do not prove a malformed binding', async () => {
+    const report = await inspect(revision([1, catalog('4 0 R '.repeat(512))]), ['unknown', 'unknown', 'unknown']);
+    assert.ok(report.issues.some(i => i.rule === 'PDF-entry-limit' && i.severity === 'warning'));
+    assert.deepEqual(report.hybrid.attachments.problems, []);
 });

@@ -1,10 +1,10 @@
+import { inspectBinding } from './hybrid-binding.mjs';
+import { invoiceIdentity, ublIdentity, edifactIdentity, compareRepresentation } from './hybrid-representations.mjs';
 import { sha256 } from './pdfa-validation.mjs';
 import { formatEvidence, inspectFormat } from './hybrid-formats.mjs';
 import { checkSupplements } from './hybrid-supplements.mjs';
 
 const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
-const RAM = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
-const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
 const string = field => field?.type === 'string' ? field.value : '';
 const invoiceName = name => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(name);
 
@@ -16,16 +16,6 @@ function selectionError(message, status = 'fail', cause) {
 
 function wrongPrimary(format) {
     return selectionError('BR-HYBRID-20 · Eine ' + format + '-Darstellung darf nicht als primäre Rechnungs-XML bezeichnet werden.');
-}
-
-function one(parent, namespace, name) {
-    if (!parent) return null;
-    const matches = [...parent.children].filter(n => n.namespaceURI === namespace && n.localName === name);
-    return matches.length === 1 ? matches[0] : null;
-}
-
-function identifier(node) {
-    return node && !node.children.length ? node.textContent.trim() || null : null;
 }
 
 // Detection only, never parse a document rejected by the safe XML reader.
@@ -96,7 +86,10 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
                     throw selectionError('Ein weiterer XML-Anhang ist nicht sicher lesbar. Die Rechnungsquelle ist nicht eindeutig prüfbar.', 'unknown', error);
                 }
                 role.formats.push(...refs.map(entry => formatEvidence(format, entry)));
-                if (format === 'invoic') role.representations.add('edifact');
+                if (format === 'invoic') {
+                    role.representations.add('edifact');
+                    role.identity = content == null ? null : edifactIdentity(content.trim());
+                }
                 continue;
             }
             const root = doc.documentElement;
@@ -106,7 +99,7 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
                     && root.namespaceURI === `urn:oasis:names:specification:ubl:schema:xsd:${root.localName}-2`) {
                     if (recognized) throw wrongPrimary('UBL');
                     role.representations.add('ubl');
-                    role.invoiceId = identifier(one(root, CBC, 'ID'));
+                    role.identity = ublIdentity(doc);
                 } else if (role.kind === 'supporting') role.kind = 'supporting-xml';
                 if (recognized) throw selectionError('Der als primär bezeichnete Anhang enthält keine CII-Rechnung.');
                 continue;
@@ -114,7 +107,7 @@ export async function selectInvoice(evidence, parseXml, decodeXml) {
             requireUniqueStream(file, streams.size);
             if (selected) throw selectionError('Mehrere mögliche Rechnungs-XML-Anhänge gefunden. Keine eindeutige Datenquelle. Prüfung abgebrochen.');
             role.kind = 'primary';
-            role.invoiceId = identifier(one(one(root, CII, 'ExchangedDocument'), RAM, 'ID'));
+            role.identity = invoiceIdentity(doc);
             selected = { filename, bytes, content, file, doc, xmlSha256 };
         }
         if (role.representations.size) role.kind = role.representations.has('ubl') ? 'ubl' : 'edifact';
@@ -148,7 +141,8 @@ export function inspectAttachments(evidence, primary, roles, inspection, xmpFile
         };
     });
     const invoice = files.find(item => item.id === primary.id);
-    const problems = [];
+    const binding = inspectBinding(evidence, primary);
+    const problems = binding.problems;
     function defect(rule, message) {
         problems.push(message);
         add('embedding', rule, message);
@@ -170,7 +164,7 @@ export function inspectAttachments(evidence, primary, roles, inspection, xmpFile
         if (stream.type?.type !== 'missing' && !(stream.type?.type === 'name' && stream.type.value === 'EmbeddedFile')) {
             defect('PDF-STREAM-TYPE', `EF/${key} hat einen ungültigen Streamtyp.`);
         }
-        mimeTypes.add(stream.subtype?.type === 'name' ? stream.subtype.value : null);
+        mimeTypes.add(stream.subtype?.type === 'name' ? stream.subtype.value.toLowerCase() : null);
     }
     if ([...mimeTypes].some(mime => !['text/xml', 'application/xml'].includes(mime))) {
         defect('PDF-MIME', 'Der MIME-Typ der Rechnungs-XML fehlt oder ist falsch.');
@@ -182,22 +176,25 @@ export function inspectAttachments(evidence, primary, roles, inspection, xmpFile
     const conflicts = [], open = [];
     if (otherTargets.length) conflicts.push('fx:DocumentFileName verweist auf einen weiteren Anhang.');
     if (collision) open.push('Der Namensbaum ordnet die Rechnung nicht eindeutig zu.');
-    const inventoryIncomplete = incomplete || evidence.issues.some(i => !i.path.startsWith('/Metadata')) || !counts
+    const inventoryIncomplete = binding.ambiguous || incomplete || evidence.issues.some(i => !i.path.startsWith('/Metadata')) || !counts
         || counts.fileSpecifications !== files.length || inspection.checks.some(c => c.status === 'unknown');
     if (inventoryIncomplete) {
         open.push('Die erfassten Dateiverweise oder Anhangsdaten sind unvollständig.');
     }
-    const primaryNumber = roles.get(primary.id).invoiceId;
+    const primaryIdentity = roles.get(primary.id).identity;
     for (const item of extra) {
         const role = roles.get(item.id);
         if (!item.readable) open.push('Ein weiterer Anhang ist nicht vollständig lesbar.');
-        if (item.kind === 'ubl') {
-            if (item.conflictingNames || item.filename !== 'factur-xubl.xml' || role.distinctStreams !== 1 || !primaryNumber || !role.invoiceId) {
-                open.push('Die zusätzliche UBL-Darstellung lässt sich nicht eindeutig derselben Rechnung zuordnen.');
-            } else if (role.invoiceId !== primaryNumber) {
-                conflicts.push('Die als ergänzende UBL-Darstellung bezeichnete Datei trägt eine andere Rechnungsnummer.');
+        if (item.kind === 'ubl' || item.kind === 'edifact') {
+            const expected = item.kind === 'ubl' ? 'factur-xubl.xml' : 'factur-xedifact.edi';
+            if (!item.readable || item.conflictingNames || item.filename !== expected || role.distinctStreams !== 1 || !role.identity) {
+                open.push('Die zusätzliche Rechnungsdarstellung lässt sich nicht eindeutig zuordnen.');
+                continue;
             }
-        } else if (item.kind === 'edifact' || ['factur-xubl.xml', 'factur-xedifact.edi'].includes(item.filename)) {
+            const comparison = compareRepresentation(primaryIdentity, role.identity);
+            if (comparison.status === 'fail') conflicts.push(comparison.message);
+            if (comparison.status === 'unknown') open.push(comparison.message);
+        } else if (['factur-xubl.xml', 'factur-xedifact.edi'].includes(item.filename)) {
             open.push('Die Zuordnung einer möglichen weiteren Rechnungsdarstellung muss geprüft werden.');
         }
     }

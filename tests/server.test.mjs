@@ -13,6 +13,7 @@ test('Normal viewer serves files with reference validation disabled', async t =>
     assert.equal((await fetch(url + '/')).status, 200);
     for (const asset of ['/src/pdf-validation.mjs', '/src/hybrid-validation.mjs', '/src/pdfa-validation.mjs', '/src/pdfa-xml.mjs', '/src/pdfa-xmp.mjs',
         '/src/hybrid-xmp.mjs', '/src/hybrid-attachments.mjs', '/src/xmp-values.mjs',
+        '/src/hybrid-binding.mjs', '/src/hybrid-representations.mjs',
         '/src/invoice-attachments.mjs', '/src/attachment-view.mjs', '/src/attachment-preview.mjs',
         '/src/hybrid-formats.mjs', '/src/hybrid-spreadsheets.mjs', '/src/hybrid-supplements.mjs', '/src/hybrid-text.mjs',
         '/src/pdfa-xmp-packet.mjs', '/src/pdfa-xmp-rdf.mjs', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/vendor/pdfjs/manifest.json',

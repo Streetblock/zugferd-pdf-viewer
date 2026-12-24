@@ -118,39 +118,68 @@ function checkNationalProfiles(record, modern, { sellerCountry, buyerCountry, ap
     exclude('FR-01', domestic('FR'), xr, 'Bei FR/FR ist das Referenzprofil XRECHNUNG ausgeschlossen.');
 }
 
-function relationshipCheck({ profile, application }, relationship) {
+function relationshipCheck({ profileId, profile, application }, relationship) {
     if (!relationship) return [false, 'Der primäre XML-Anhang hat keine lesbare /AFRelationship.'];
+    // Both §6.2.2 tables exclude Supplement and Unspecified for the primary
+    // invoice, regardless of whether BT-24 or the national context is known.
+    if (!['Alternative', 'Source', 'Data'].includes(relationship)) {
+        return [false, 'Kein aufgeführtes Profil erlaubt diesen Wert für die primäre Rechnungsdatei.'];
+    }
+    // §7.7 is independent of the installed XML ruleset and BR-HYBRID-FR-01.
+    if (xRechnungVersion(profileId)) return [relationship === 'Alternative',
+        'Für das Referenzprofil XRECHNUNG gilt gemäß § 7.7 immer /Alternative.'];
     if (dataProfiles.includes(profile)) return [relationship === 'Data', `Für ${profile} gilt /Data.`];
-    if (!standardProfiles.includes(profile)) return [null, 'Das XML-Profil ist nicht eindeutig unterstützt.'];
-    if (profile === XR && application === 'FR') return [null, 'Für XRechnung gibt es keine französische Zuordnung.'];
-    if (application === 'DE' || profile === XR) return [relationship === 'Alternative',
+    if (!standardProfiles.includes(profile)) {
+        if (application === 'DE' && relationship === 'Source') {
+            return [false, 'Kein aufgeführtes Profil erlaubt /Source in der deutschen Anwendung.'];
+        }
+        return [null, 'Das XML-Profil ist nicht eindeutig unterstützt.'];
+    }
+    if (application === 'DE') return [relationship === 'Alternative',
         `Für ${profile} ist in der deutschen Anwendung /Alternative vorgeschrieben.`];
-    if (relationship === 'Alternative') return [true, '/Alternative ist in beiden Anwendungstabellen vorgesehen.'];
-    if (['Source', 'Data'].includes(relationship)) return [null, application === 'FR'
-        ? 'Die französische Anwendung lässt diesen Wert abhängig von Erzeugungsweg und Inhalt zu. Bitte prüfen.'
-        : 'Ohne eindeutigen Anwendungskontext bleibt die Beziehung offen. Für die deutsche Anwendung ist /Alternative erforderlich.'];
-    return [false, 'Die Beziehung ist in keiner der beiden Anwendungstabellen vorgesehen.'];
+    if (relationship === 'Alternative') return [true,
+        '/Alternative ist in beiden Anwendungstabellen vorgesehen. Bitte prüfen Sie die inhaltliche Gleichwertigkeit von PDF und XML.'];
+    const scope = application === 'FR' ? '' : 'Die nationale Anwendung ist offen. In Deutschland ist /Alternative erforderlich. ';
+    return [null, scope + (relationship === 'Source'
+        ? 'Für /Source in Frankreich ist zu prüfen, ob das PDF aus der XML erzeugt wurde und dieselben Rechnungsdaten enthält.'
+        : 'Für /Data in Frankreich ist zu prüfen, ob das PDF mehr Rechnungsdaten als die XML enthält und die gemeinsamen Angaben übereinstimmen.')];
 }
 
-export function assessHybrid(context, { attachments, presentation, pdfA, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
+function versionStatus(rules, key) {
+    if (rules.some(r => r[key] === 'fail')) return 'fail';
+    if (rules.some(r => ['unknown', 'manual'].includes(r[key]))) return 'unknown';
+    return rules.some(r => r[key] === 'warning') ? 'warning' : 'pass';
+}
+
+export function assessHybrid(context, { attachments, presentation, pdfA, relationship, filename, xmpFilename,
+    legacyConvention, level, metadata, compatibilityMode = false }) {
     const { profile, domesticDE } = context;
-    const supported = standardProfiles.includes(profile) || dataProfiles.includes(profile);
-    const expected = profile === XR ? 'xrechnung.xml' : 'factur-x.xml';
-    const expectedXmp = level === 'XRECHNUNG' ? 'xrechnung.xml' : 'factur-x.xml';
+    const xr = !!xRechnungVersion(context.profileId);
+    const supported = xr || standardProfiles.includes(profile) || dataProfiles.includes(profile);
+    const legacy = legacyConvention && !xr;
+    const expected = xr ? 'xrechnung.xml' : legacy ? 'zugferd-invoice.xml' : 'factur-x.xml';
+    const expectedXmp = legacy ? 'zugferd-invoice.xml' : level === 'XRECHNUNG' ? 'xrechnung.xml' : 'factur-x.xml';
+    const property = legacyConvention ? 'zf:DocumentFileName' : 'fx:DocumentFileName';
     const [relationMatches, reason] = relationshipCheck(context, relationship);
     const versions = {};
     for (const release of ['2.5.2', '2.6.0']) {
         const modern = release === '2.6.0';
         const rules = [];
-        function record(number, stage, outcome, message) {
+        function record(number, stage, outcome, message, candidate) {
             const warning = ['10', '15', '22'].includes(number) || (!modern && ['11', '14'].includes(number));
             const relaxed = modern && domesticDE && temporaryWarnings.has(number);
             const severity = number === '01' ? 'info' : warning ? 'warning' : 'fatal';
-            const effectiveSeverity = relaxed ? 'warning' : severity;
-            const status = outcome === true ? 'pass' : outcome === false ? (effectiveSeverity === 'warning' ? 'warning' : 'fail')
+            const strictSeverity = relaxed ? 'warning' : severity;
+            const strictStatus = outcome === true ? 'pass' : outcome === false ? (strictSeverity === 'warning' ? 'warning' : 'fail')
                 : ['info', 'manual', 'not-applicable'].includes(outcome) ? outcome : 'unknown';
+            // The national transition is part of the specification. A viewer
+            // preference is separate and never alters the recorded strict result.
+            const compatible = compatibilityMode === true && modern && strictStatus === 'fail' && !!candidate;
+            const status = compatible ? 'warning' : strictStatus;
+            const effectiveSeverity = compatible ? 'warning' : strictSeverity;
             const rule = { id: number.startsWith('§') ? number : 'BR-HYBRID-' + number,
-                stage, status, severity, effectiveSeverity, message };
+                stage, status, strictStatus, severity, effectiveSeverity, message };
+            if (compatible) rule.compatibility = candidate;
             if (relaxed && (status === 'warning' || status === 'manual')) rule.exception = 'BR-FX-DE-03';
             if (!modern && domesticDE && ['02', '03'].includes(number) && status === 'fail') {
                 rule.message += ' Die Ausnahme BR-FX-DE-03 in 2.5.2 setzt die erfolgreiche Prüfung aller deutschen Geschäftsregeln voraus. Dieser Nachweis fehlt.';
@@ -166,26 +195,30 @@ export function assessHybrid(context, { attachments, presentation, pdfA, relatio
             record('18', 'comparison', 'manual', 'Widersprechen Angaben im PDF oder in Anhängen der XML-Rechnung? Stehen Pflichtangaben ausschließlich dort?');
             record('21', 'presentation', presentation.satisfied, presentation.message);
         }
-        record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
+        const dataExample = context.application === 'DE' && relationship === 'Data'
+            && !xr && ['BASIC', 'EN 16931', 'EXTENDED'].includes(profile);
+        record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`, dataExample ? 'Data' : undefined);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).
-        const checkXmp = !!metadata.extension && supported;
-        const checkFile = currentConvention && supported && filename;
+        const checkXmp = (legacy || !!metadata.extension) && supported;
+        // §6.2 and §6.3.1 refer to /F. A conflicting /UF is independently
+        // reported under -12. Missing XMP cannot excuse an impossible name.
+        const listed = ['xrechnung.xml', 'factur-x.xml', 'zugferd-invoice.xml'].includes(filename);
+        const uncertainLegacy = !metadata.namespace && !xr && filename === 'zugferd-invoice.xml';
+        const checkFile = filename && (!listed || (supported && !uncertainLegacy));
         record('08', 'metadata', checkXmp ? xmpFilename === expectedXmp : null, checkXmp
-            ? `fx:DocumentFileName muss für diese Metadaten „${expectedXmp}“ lauten.`
-            : 'Die Namensvorgabe für fx:DocumentFileName lässt sich nicht eindeutig bestimmen.');
+            ? `${property} muss für diese Metadaten „${expectedXmp}“ lauten.`
+            : `Die Namensvorgabe für ${property} lässt sich nicht eindeutig bestimmen.`);
         record('13', 'embedding', checkFile ? filename === expected : null, checkFile
-            ? `Der primäre XML-Anhang muss für dieses Profil „${expected}“ heißen.`
+            ? supported ? `Der primäre XML-Anhang muss für dieses Profil „${expected}“ heißen.`
+                : 'Dieser Name ist für keinen primären XML-Anhang zugelassen.'
             : 'Der tatsächliche oder der vorgeschriebene Name des primären XML-Anhangs ist unklar.');
-        const comparable = facturX && filename && xmpFilename;
+        const comparable = filename && xmpFilename;
         record('14', 'metadata', comparable ? xmpFilename === filename : null, comparable
-            ? `Dateiname „${filename}“ und fx:DocumentFileName „${xmpFilename}“ müssen exakt übereinstimmen.`
-            : 'Dateiname oder fx:DocumentFileName fehlt oder ist nicht eindeutig lesbar.');
+            ? `Dateiname „${filename}“ und ${property} „${xmpFilename}“ müssen exakt übereinstimmen.`
+            : `Dateiname oder ${property} fehlt oder ist nicht eindeutig lesbar.`);
         rules.sort((a, b) => a.id.localeCompare(b.id));
-        const status = rules.some(r => r.status === 'fail') ? 'fail'
-            : rules.some(r => r.status === 'unknown' || r.status === 'manual') ? 'unknown'
-            : rules.some(r => r.status === 'warning') ? 'warning' : 'pass';
-        versions[release] = { release, status, rules };
+        versions[release] = { release, status: versionStatus(rules, 'status'), strictStatus: versionStatus(rules, 'strictStatus'), rules };
     }
-    return { ...context, relationship, filename, xmpFilename, attachments, presentation, versions };
+    return { ...context, compatibilityMode, relationship, filename, xmpFilename, attachments, presentation, versions };
 }

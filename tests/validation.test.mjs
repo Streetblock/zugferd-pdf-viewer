@@ -19,6 +19,21 @@ const report = (pdf = '', status = 'valid', fired = 104) => ({ engine: 'Test', a
 test('Browser checks never certify a well-formed but unvalidated invoice', () => {
     assert.equal(V.summary(V.preflight(xml)).status, 'unknown');
 });
+test('BT-24 is always visible without inferring an exact release from a shared identifier', () => {
+    for (const id of [profile, profile + '#compliant#urn:factur-x.eu:1p0:basic',
+        profile + '#conformant#urn:zugferd.de:2p0:extended', 'urn:factur-x.eu:1p0:minimum',
+        profile + '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0', 'urn:unknown']) {
+        const result = V.preflight(xml.replace(profile, id));
+        assert.equal(result.profileId, id);
+        const detail = result.checks.find(c => c.id === 'profile').detail;
+        assert.ok(detail.startsWith('BT-24 · ' + id + '\n'));
+        if (['BASIC', 'EN 16931', 'EXTENDED'].includes(result.profile)) {
+            assert.match(detail, /2\.5\.2 und 2\.6\.0/);
+            assert.match(detail, /Ältere Regelstände .* offen/);
+        }
+    }
+});
+
 test('JS reports bind exact XML bytes and keep incomplete stages open', () => {
     const make = () => ({ ...V.preflight(xml), xmlSha256: 'xml-hash' });
     const valid = { sourceSha256: 'xml-hash', profileId: profile, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 61 }, issues: [] };

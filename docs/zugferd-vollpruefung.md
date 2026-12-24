@@ -1102,7 +1102,8 @@ bricht der Viewer die Auswahl ab. Reine XML-Dateien erhalten kein Hybridurteil.
   automatisierte Textprüfung kann diesen Vergleich nicht abschließen.
 
 Der JSON-Bericht nennt für jede Regel die ursprüngliche Stufe (`severity`),
-die wirksame Stufe (`effectiveSeverity`) und den Befund (`status`).
+die wirksame Stufe (`effectiveSeverity`), den strengen Befund (`strictStatus`)
+und den Befund im gewählten Modus (`status`).
 Ein Fehler hat Vorrang vor offenen und manuellen Prüfungen. Warnungen
 bleiben auch bei offenem Versionsurteil sichtbar. Hinweise und
 `not-applicable` beeinflussen es nicht. Das Gesamturteil in `summary`
@@ -1120,7 +1121,14 @@ die Hybridprüfung, die XML-Ergebnisse stehen separat.
 | Prüfregeln | Fehler | Offen | Bestanden |
 | --- | ---: | ---: | ---: |
 | 2.5.2 | 57 | 126 | 0 |
-| 2.6.0 | 113 | 70 | 0 |
+| 2.6.0 streng | 113 | 70 | 0 |
+| 2.6.0 mit Kompatibilitätsmodus | 7 | 176 | 0 |
+
+Durch die lokale Option werden 104 Fälle mit `/Data` und zwei mit PNG zu
+Warnungen. Vier Rechnungen scheitern weiter an BASIC-WL und drei an fehlenden
+Factur-X-Metadaten außerhalb der deutschen Ausnahmeregelung. Für 2.5.2
+sind beide Modi identisch. Die Tests vergleichen für jedes PDF außerdem
+den XML-Hash, die vollständigen PDF/A-Befunde und die einzelnen Hybridregeln.
 
 #### Gemeinsame Prüfung für Deutschland und Frankreich
 
@@ -1178,15 +1186,23 @@ Die [Tests](../tests/hybrid-validation.test.mjs) unterscheiden vier Regeln.
 
 - `BR-HYBRID-11` prüft die Beziehung des primären XML-Anhangs je Profil
   und nationaler Anwendung. Für die deutsche Anwendung gilt bei BASIC,
-  EN 16931, EXTENDED und XRechnung 3.0 `/Alternative`. Für MINIMUM und
+  EN 16931 und EXTENDED `/Alternative`. Für MINIMUM und
   BASIC-WL gilt `/Data`. Bei der französischen Anwendung können `/Source`
   und `/Data` je nach Erzeugungsweg und Inhalt zulässig sein. Ohne Nachweis
-  bleibt die Entscheidung dann offen.
-- `BR-HYBRID-14` vergleicht den eindeutigen Namen aus `/F` und `/UF` mit
-  `fx:DocumentFileName` einschließlich Großschreibung und Leerzeichen.
-  Fehlende oder mehrdeutige Vergleichswerte ergeben keinen positiven Befund.
-  Die Regeln `-08` und `-13` prüfen getrennt die Vorgaben für XMP und Anhang
-  nach aktueller Konvention (`factur-x.xml` bzw. `xrechnung.xml`).
+  bleibt die Entscheidung dann offen. Für XRechnung fordert § 7.7 immer
+  `/Alternative`. Das gilt auch bei erkannter älterer Profilkennung und den
+  CII-Kennungen für Extension und CVD. Die Prüfung der Einbettung belegt
+  keine Unterstützung dieser Varianten durch den XML-Validator.
+- `BR-HYBRID-14` vergleicht `/F` mit dem eindeutigen XMP-Wert
+  `DocumentFileName` einschließlich Großschreibung und Leerzeichen (§ 6.3.1).
+  Eine Abweichung von `/UF` verletzt separat `-12`. Fehlende oder
+  mehrdeutige Vergleichswerte bleiben offen.
+- `-08` prüft den vorgeschriebenen XMP-Wert und `-13` den Namen aus `/F`
+  eigenständig. Die aktuelle Konvention verlangt `factur-x.xml` oder
+  `xrechnung.xml`. Für die erkannte ältere ZUGFeRD-Konvention (§ 6.3.2)
+  gilt `zugferd-invoice.xml`. Auch ohne Rechnungs-XMP kann ein eindeutiger
+  moderner Name geprüft werden. Damit bestehen alle 183 Muster `-13`.
+  Der Vergleich nach `-14` bleibt bei den 51 fehlenden XMP-Werten offen.
 - In 2.5.2 sind Verstöße gegen `-11` und `-14` Warnungen. In 2.6.0 sind
   sie Fehler. Von den vier geprüften Regeln stuft `BR-FX-DE-03` in 2.6.0
   ausschließlich `-08` und `-14` vorübergehend zu Warnungen herab.
@@ -1210,7 +1226,10 @@ Keine der beiden Regeln fällt unter die deutsche Ausnahme.
   `/Filespec` der Rechnung erreichen. Ein Verweis ausschließlich auf einer
   Seite kann PDF/A genügen, für die primäre Factur-X-Rechnung reicht er
   nicht aus. Der Viewer folgt auch `/Kids`. Ein Namensbaumschlüssel dient
-  der Suche und kann vom Dateinamen abweichen.
+  der Suche und kann vom Dateinamen abweichen. Mehrere verschiedene Schlüssel
+  dürfen dieselbe Datei erreichen. Ein doppelter Rechnungsschlüssel, eine
+  ungültige Baumstruktur oder ein Widerspruch bei Objekt- und Generationsnummer
+  verhindern eine eindeutige Bindung, selbst wenn PDF.js einen Anhang liefert.
 - Der Standardverweis `/EF/F` muss lesbar sein. Weitere Zuordnungen über
   `/UF`, `/DOS`, `/Mac` oder `/Unix` dürfen keine zweite Rechnungsquelle
   verbergen. Maßgeblich sind die tatsächlichen XML-Bytes und die Wurzel
@@ -1227,8 +1246,13 @@ Keine der beiden Regeln fällt unter die deutsche Ausnahme.
   führen auch bei identischen Bytes zum Abbruch. Zusätzliche XML-Dateien
   wie Lieferscheine sind zulässig. Verweist `fx:DocumentFileName` tatsächlich
   auf eine Begleitanlage, meldet der Viewer einen Zuordnungskonflikt.
-  Bei `factur-xubl.xml` vergleicht er die Rechnungsnummer einer UBL-Rechnung
-  oder Gutschrift mit der CII. Die Zuordnung von EDIFACT bleibt offen.
+  Bei `factur-xubl.xml` vergleicht er Rechnungsnummer, Datum und Art
+  (BT-1, BT-2 und BT-3) der UBL-Rechnung oder Gutschrift mit der CII. Eine
+  andere Nummer ist ein Konflikt. Fehlende oder widersprüchliche weitere
+  Kopfdaten lassen die Zuordnung offen. Bei klar lesbarem EDIFACT INVOIC
+  (D.96A oder D.01B) erkennt er abweichende Nummern aus BGM und mehrere
+  verschiedene Rechnungen. Eine übereinstimmende Nummer reicht für eine
+  Bestätigung nicht aus. [Gegenproben](../tests/hybrid-representations.test.mjs)
 - Der Viewer gleicht den Bestand mit der objektübergreifenden PDF/A-Prüfung
   ab. Weitere dort erkannte, aber nicht auslesbare Dateiverweise, begrenzte
   Prüfungen und reparierte Querverweise lassen die Eindeutigkeit offen.
@@ -1323,14 +1347,19 @@ fehlt PNG in der Liste in § 6.4 (S. 28). Die Muster allein erklären
 den Wechsel nicht. [FeRD-Versionsarchiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv) ·
 [Unabhängiger Vergleich mit Kaltblut](https://github.com/phax/kaltblut/blob/6a5a6f0be571e1d48e54e686ac5b99dedfb7668c/docs/2.6.md#L391-L414)
 
-**Für später vorgemerkt – optionale PNG-Ausnahme.** Der Standard bleibt
-streng. Ein zusätzlicher PNG-Anhang im PDF führt unter 2.6.0 auch mit
-korrektem MIME-Typ zu einem Fehler (`BR-HYBRID-19`, Fatal). Vorschau und
-Download ändern diesen Befund nicht. Ein möglicher Schalter für die lokale
-Annahme wäre standardmäßig aus. Bei Aktivierung müsste der Bericht die
-Abweichung getrennt vom unveränderten Normurteil ausweisen. Ein falscher
-MIME-Typ bliebe ein Fehler. Die Option beträfe weder XML-Anlagen noch
-Grafiken im Seiteninhalt. Derzeit gibt es keinen solchen Schalter.
+**Optionaler Kompatibilitätsmodus für die deutsche Anwendung.** Standard
+bleibt das strenge Urteil. Der lokale Schalter betrifft nur 2.6.0 und ist
+von `BR-FX-DE-03` unabhängig. Bei BASIC, EN 16931 und EXTENDED wird
+`/Data` als Warnung gewertet (`-11`). Bei den Zusatzdateien (`-19`) darf
+ausschließlich die Auslassung von PNG in § 6.4 beanstandet sein. Die
+Prüfung verlangt `image/png` und untersucht u. a. PNG-Kopf, Blockfolge,
+Prüfsummen und Dateiende, ohne die Pixel zu entpacken. Eine defekte
+Blockstruktur, falsche MIME-Typen und weitere unzulässige Formate behalten
+ihr Fehlerurteil. Offene Formatfragen verhindern die Ausnahme. Die Regel
+gilt ausschließlich für zusätzliche PDF-Anhänge. Im Bericht markiert
+`compatibility` die lokale Abstufung mit `Data` oder `PNG`. Die
+ursprüngliche Schwere, das strenge Urteil und der Inhalt der Datei bleiben
+erhalten. Vorschau und Download verändern das Urteil nicht.
 
 [Gegenproben für die Anhänge](../tests/hybrid-supplements.test.mjs) und
 [Tests der Tabellenformate](../tests/hybrid-spreadsheets.test.mjs)
@@ -1472,6 +1501,21 @@ auch bei abweichenden Ergebnissen einsehbar.
   separat abnehmen. Den Umfang je offizieller Ausgabe und Profil ausweisen.
 - Die bestehende XRechnung-Prüfung in CII in den Regressionstests
   abdecken. UBL als eigenen Ausbau nach den ZUGFeRD-Profilen bearbeiten.
+
+**Ältere XML-Regelstände.** [Das BMF nennt in Frage 7](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
+ZUGFeRD ab 2.0.1 mit Ausnahme von MINIMUM und BASIC-WL. Das beschreibt die
+grundsätzliche Formateignung. Die Richtigkeit der konkreten Rechnung und die
+Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
+
+Für die Entwicklung liegen die ursprünglichen XML-Regeln zu 2.1, 2.1.1 und
+2.2 außerhalb des Repositorys vor. Geplant sind zuerst unabhängige Läufe
+für 2.1 und 2.1.1 mit den jeweiligen Schemata, Schematron-Regeln, Codelisten
+und Originalbelegen, anschließend 2.2. Für 2.0.1, 2.3.3 und 2.4 sind die
+[Originalpakete im FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
+noch zu ergänzen. Das März-Paket von 2019 ist kein Ersatz für 2.0.1.
+Mehrere Ausgaben verwenden dieselbe Kennung in BT-24. Für jede Ausgabe
+muss der Bericht den tatsächlich ausgeführten Regelstand ausweisen.
+Ein nicht geprüfter Regelstand bleibt offen.
 
 Der technische Anhang von März 2019 verwendet auf PDF-Seite 22 bei BASIC in
 BT-24 den Abschnitt `urn:cen.eu:EN16931:2017`. Die Musterrechnung

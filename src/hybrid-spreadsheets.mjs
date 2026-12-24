@@ -31,12 +31,15 @@ async function inflate(bytes, size) {
     } finally { await input.cancel(); }
 }
 
-function crc32(bytes) {
+// ZIP members and PNG chunks use the same CRC-32 polynomial.
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+    return value;
+});
+
+export function crc32(bytes) {
     let crc = -1;
-    for (const byte of bytes) {
-        crc ^= byte;
-        for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
+    for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
     return ~crc >>> 0;
 }
 

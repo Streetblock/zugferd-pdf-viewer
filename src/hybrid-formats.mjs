@@ -1,4 +1,4 @@
-import { inspectSpreadsheet } from './hybrid-spreadsheets.mjs';
+import { crc32, inspectSpreadsheet } from './hybrid-spreadsheets.mjs';
 
 // §6.4 covers Filespec payloads, independently of BG-24 in the CII.
 // Establish the format from bytes before considering any MIME declaration.
@@ -53,6 +53,46 @@ function tiff(bytes, little) {
     const tags = new Set();
     for (let i = 0; i < count; i++) tags.add(view.getUint16(start + 2 + i * 12, little));
     return tags.has(256) && tags.has(257) && (tags.has(273) || tags.has(324));
+}
+
+// PNG §§5, 10 and 11.2. Check the critical chunks and all CRCs without
+// inflating the image. Even a valid stream header does not prove pixel data.
+const pngDepths = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+function png(bytes) {
+    if (bytes.length < 33) return false;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const depth = bytes[24], color = bytes[25];
+    if (view.getInt32(16) <= 0 || view.getInt32(20) <= 0 || !pngDepths[color]?.includes(depth)
+        || bytes[26] !== 0 || bytes[27] !== 0 || bytes[28] > 1) return false;
+    let palette = false, previous, dataLength = null, zlib = 0;
+    for (let i = 8; i + 12 <= bytes.length;) {
+        const length = view.getUint32(i), end = i + 8 + length;
+        if (length > 0x7fffffff || end + 4 > bytes.length) return false;
+        const type = ascii(bytes, i + 4, i + 8);
+        if (!/^[a-zA-Z]{2}[A-Z][a-zA-Z]$/.test(type)
+            || crc32(bytes.subarray(i + 4, end)) !== view.getUint32(end)) return false;
+        if (i === 8) {
+            if (type !== 'IHDR' || length !== 13) return false;
+        } else if (type === 'PLTE') {
+            if (palette || dataLength !== null || color === 0 || color === 4
+                || !length || length % 3 || length > 768 || color === 3 && length > 3 * (1 << depth)) return false;
+            palette = true;
+        } else if (type === 'IDAT') {
+            if (color === 3 && !palette || dataLength !== null && previous !== 'IDAT') return false;
+            dataLength ??= 0;
+            // Even the two-byte zlib header may span multiple IDAT chunks.
+            for (let j = 0; j < length && dataLength + j < 2; j++) zlib = (zlib << 8) | bytes[i + 8 + j];
+            dataLength += length;
+        } else if (type === 'IEND') {
+            // RFC 1950: DEFLATE, window at most 32 KiB, no preset dictionary.
+            const method = zlib >>> 8;
+            return length === 0 && end + 4 === bytes.length && dataLength >= 8
+                && (method & 15) === 8 && (method >>> 4) <= 7 && !(zlib & 32) && zlib % 31 === 0;
+        } else if (type[0] <= 'Z') return false; // Duplicate IHDR or unrecognized critical chunk.
+        previous = type;
+        i = end + 4;
+    }
+    return false;
 }
 
 function gif(bytes) {
@@ -140,7 +180,7 @@ export async function inspectFormat(bytes, content, parseXml) {
     if (/^GIF8[79]a/.test(head)) return gif(bytes) ? 'gif' : 'unknown';
     if (bytes[0] === 0xff && bytes[1] === 0xd8) return jpeg(bytes) ? 'jpg' : 'unknown';
     if (/^(II\*\0|MM\0\*)/.test(head)) return tiff(bytes, head[0] === 'I') ? 'tiff' : 'unknown';
-    if (bytes[0] === 0x89 && head.startsWith('PNG\r\n\x1a\n', 1) && head.slice(12, 16) === 'IHDR') return 'png';
+    if (bytes[0] === 0x89 && head.startsWith('PNG\r\n\x1a\n', 1)) return png(bytes) ? 'png' : 'unsupported';
     if (/^AC10\d{2}\0/.test(head)) return 'dwg';
     if (/^(?:RIFF....WEBP|Rar!|7z\xbc|%![ \w-]*PS|\{\\rtf\d|MZ[\x90\0]|\x7fELF)/.test(head)) return 'unsupported';
     const sheet = await inspectSpreadsheet(bytes, parseXml);

@@ -15,6 +15,8 @@ const assets = new Map([
     ['/src/pdf-validation.mjs', ['src/pdf-validation.mjs', 'text/javascript']],
     ['/src/hybrid-validation.mjs', ['src/hybrid-validation.mjs', 'text/javascript']],
     ['/src/hybrid-text.mjs', ['src/hybrid-text.mjs', 'text/javascript']],
+    ['/src/hybrid-binding.mjs', ['src/hybrid-binding.mjs', 'text/javascript']],
+    ['/src/hybrid-representations.mjs', ['src/hybrid-representations.mjs', 'text/javascript']],
     ['/src/hybrid-attachments.mjs', ['src/hybrid-attachments.mjs', 'text/javascript']],
     ['/src/invoice-attachments.mjs', ['src/invoice-attachments.mjs', 'text/javascript']],
     ['/src/attachment-view.mjs', ['src/attachment-view.mjs', 'text/javascript']],

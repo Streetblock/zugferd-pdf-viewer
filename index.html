@@ -30,6 +30,10 @@
                 <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
                 <label><input type="checkbox" id="german-application"> Deutsche Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
+                <div class="compatibility-option">
+                    <label><input type="checkbox" id="hybrid-compatibility" autocomplete="off" aria-describedby="compatibility-help"> Kompatibilitätsmodus für PDF-Rechnungen</label>
+                    <p id="compatibility-help">Bei deutscher Anwendung unter ZUGFeRD 2.6.0 werden korrekt deklarierte PNG-Anhänge als Warnung gewertet. Das gilt auch für <code>/Data</code> in den Profilen BASIC, EN 16931 und EXTENDED. Das strenge Prüfergebnis bleibt sichtbar.</p>
+                </div>
                 <button id="new-file" type="button" class="viewer-button">Datei auswählen</button>
             </div>
             <div id="drop-zone">

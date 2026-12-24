@@ -42,6 +42,49 @@ async function check(input, expected, options = {}) {
 }
 const passed = ['pass', 'pass', 'pass'];
 
+test('Compatibility is opt-in and keeps the strict case and national exceptions separate', async () => {
+    const input = make('Aufmass.png', 'image/png', png, { relationship: 'Data' });
+    for (const compatibilityMode of [undefined, 'true', false, true]) {
+        const active = compatibilityMode === true;
+        const { pdfReport } = await check(input, [active ? 'warning' : 'fail', 'pass', 'pass'], { compatibilityMode });
+        const { hybrid } = pdfReport;
+        const edition = hybrid.versions['2.6.0'];
+        assert.equal(hybrid.compatibilityMode, active);
+        assert.equal(edition.strictStatus, 'fail');
+        assert.equal(edition.status, active ? 'unknown' : 'fail');
+        // The same PDF remains undecided under 2.5.2 in both modes.
+        assert.equal(pdfReport.status, 'partial');
+        for (const [number, kind] of [['11', 'Data'], ['19', 'PNG']]) {
+            const rule = edition.rules.find(r => r.id === 'BR-HYBRID-' + number);
+            assert.equal(rule.strictStatus, 'fail');
+            assert.equal(rule.status, active ? 'warning' : 'fail');
+            assert.equal(rule.compatibility, active ? kind : undefined);
+            assert.equal(rule.exception, undefined);
+            assert.equal(rule.severity, 'fatal');
+            assert.equal(rule.effectiveSeverity, active ? 'warning' : 'fatal');
+        }
+        assert.equal(hybrid.versions['2.5.2'].rules.find(r => r.id === '§ 6.4').status, 'unknown');
+    }
+});
+
+test('Compatibility never waives a second invalid format, a false PNG declaration or unrelated failures', async () => {
+    const damaged = Buffer.from(png);
+    damaged[45] ^= 1;
+    for (const [mime, bytes] of [['image/jpeg', png], ['image/png', png.subarray(0, 20)], ['image/png', damaged],
+        ['image/png', Buffer.concat([png, Buffer.from('extra')])], ['image/png', makeHybridPdf(xml)]]) {
+        await check(make('Aufmass.png', mime, bytes), ['fail', 'pass', 'pass'], { compatibilityMode: true });
+    }
+    const mixed = appendPdfRevision(make('Aufmass.png', 'image/png', png), new Map([
+        [8, '<< /Type /Filespec /F (Aufmass.png) /UF (Aufmass.png) /AFRelationship /Supplement /EF << /F 9 0 R /UF 10 0 R >> >>'],
+        [10, '<< /Type /EmbeddedFile /Subtype /image#2fpng /Length 4 >>\nstream\ntext\nendstream'],
+    ]));
+    await check(mixed, ['fail', 'pass', 'pass'], { compatibilityMode: true });
+    for (const options of [{ relationship: 'Source' }, { missingAF: true }, { mime: 'text#2fplain' }]) {
+        const data = await extractInvoice(make('Aufmass.png', 'image/png', png, options), { ...adapter, compatibilityMode: true });
+        assert.equal(data.pdfReport.hybrid.versions['2.6.0'].status, 'fail');
+    }
+});
+
 test('BR-HYBRID-19 identifies actual files even under misleading extensions', async t => {
     const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
     const jpg = Buffer.from('ffd8ffc0000b080001000101011100ffda0008010100003f0001ffd9', 'hex');
@@ -102,6 +145,13 @@ test('BR-FX-DE-03 follows both party countries and never relaxes the PNG restric
             assert.equal(rule('19').exception, undefined);
             assert.equal(current.status, 'fail');
             assert.ok(hybrid.versions['2.5.2'].rules.every(r => !r.exception));
+            const { pdfReport } = await extractInvoice(pdf, { ...adapter, germanApplication, compatibilityMode: true });
+            const adjusted = pdfReport.hybrid.versions['2.6.0'].rules;
+            const pngRule = adjusted.find(r => r.id === 'BR-HYBRID-19');
+            assert.equal(pngRule.status, hybrid.application === 'DE' ? 'warning' : 'fail');
+            assert.equal(pngRule.strictStatus, 'fail');
+            assert.equal(pngRule.exception, undefined);
+            for (const id of ['08', '14']) assert.deepEqual(adjusted.find(r => r.id === rule(id).id), rule(id));
         }
     });
 });

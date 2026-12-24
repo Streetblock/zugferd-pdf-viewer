@@ -105,9 +105,11 @@ window.InvoiceValidation = (() => {
         const checks = [
             check('syntax', 'pass', 'XML lesbar', 'CII-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
-                excluded ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
-                : `${id || 'Profilkennung fehlt.'} — Die Profilkennung allein ist kein Konformitätsnachweis.`
-                    + (name === 'BASIC' ? ' BASIC ist grundsätzlich zulässig; bei ZUGFeRD gilt dies ab Version 2.0.1. Die genaue Unterversion ist nicht immer aus der XML-Kennung bestimmbar.' : ' Das XML-Ergebnis steht separat unter XSD und Schematron.')),
+                `BT-24 · ${id || 'Profilkennung fehlt.'}\n` + (excluded
+                    ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
+                    : 'Die Profilkennung allein ist kein Konformitätsnachweis. ' + (['BASIC', 'EN 16931', 'EXTENDED'].includes(name)
+                        ? 'Geprüft werden die Regelstände 2.5.2 und 2.6.0. BT-24 belegt keine genaue Unterversion. Ältere Regelstände und die steuerliche Zulässigkeit bleiben offen.'
+                        : 'Das XML-Ergebnis steht separat unter XSD und Schematron.'))),
             check('reference', b2g && !reference ? 'fail' : 'info', 'Käuferreferenz / Leitweg-ID',
                 name === 'XRechnung 3.0 (CII)' ? `${reference ? 'Vorhanden: ' + reference + '.' : 'BuyerReference fehlt.'} Die XRechnung-Regeln prüfen BT-10 unabhängig vom B2G-Schalter. Empfängerzuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.`
                 : b2g ? (reference ? `Vorhanden: ${reference}. Der Schalter prüft nur das Vorhandensein; Zuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.` : 'Für den gewählten B2G-Kontext fehlt BuyerReference (BT-10).')
@@ -139,9 +141,9 @@ window.InvoiceValidation = (() => {
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen',
                 info: 'Hinweis', manual: 'manuell prüfen', 'not-applicable': 'nicht anwendbar' };
             const editions = Object.values(versions);
-            const lines = editions.map(({ release, status, rules }) =>
-                `${release} · ${labels[status]}\n` + rules.filter(r => r.stage !== 'national' || r.status === 'not-applicable')
-                    .map(r => `${r.id} ${labels[r.status]}`).join(', '));
+            const lines = editions.map(({ release, status, strictStatus, rules }) =>
+                `${release} · ${labels[status]}${report.hybrid.compatibilityMode ? ` · streng ${labels[strictStatus]}` : ''}\n` + rules.filter(r => r.stage !== 'national' || r.status === 'not-applicable')
+                    .map(r => `${r.id} ${labels[r.status]}${r.compatibility ? ` (streng ${labels[r.strictStatus]})` : ''}`).join(', '));
             const guidance = new Set(editions.flatMap(v => v.rules
                 .filter(r => ['info', 'manual'].includes(r.status)).map(r => {
                     const severity = r.exception ? ` · Fatal → Warnung (${r.exception})` : r.severity === 'fatal' ? ' · Fatal' : '';
@@ -179,10 +181,12 @@ window.InvoiceValidation = (() => {
                     'supporting-xml': 'Begleit-XML', ubl: 'UBL-Darstellung', edifact: 'Mögliche EDIFACT-Darstellung' };
                 const primary = attachments.files.find(f => f.id === attachments.primaryId);
                 const additional = attachments.files.filter(f => f !== primary);
+                const pngWaiver = versions['2.6.0']?.rules.some(r => r.compatibility === 'PNG');
                 const list = [primary, ...additional].map(f => {
                     const formats = new Set((f.formats || []).map(s => {
                         const name = s.format === 'unknown' ? 'Format offen' : s.format === 'unsupported' ? 'Nicht zugelassen' : s.format.toUpperCase();
-                        return name + ' · ' + (s.mime || 'MIME-Typ fehlt') + ' · 2.6.0 ' + labels[s.status];
+                        const verdict = pngWaiver && s.format === 'png' ? 'Warnung im Kompatibilitätsmodus · streng Fehler' : labels[s.status];
+                        return name + ' · ' + (s.mime || 'MIME-Typ fehlt') + ' · 2.6.0 ' + verdict;
                     }));
                     return [roles[f.kind], f.filename || 'Name fehlt', f.description, ...formats].filter(Boolean).join(' · ');
                 });
@@ -322,6 +326,12 @@ window.InvoiceValidation = (() => {
     }
 
     function summary(result) {
+        const verdict = baseSummary(result);
+        if (result.pdfValidation?.hybrid?.compatibilityMode) verdict.label = 'Kompatibilitätsmodus · ' + verdict.label;
+        return verdict;
+    }
+
+    function baseSummary(result) {
         const xml = result.checks.find(c => c.id === 'xml')?.status;
         if (xml === 'fail') return { label: `XML-Prüfung: Regelfehler · Profil ${result.profile}`, status: 'fail' };
         const pdfA = result.pdfValidation?.pdfA;

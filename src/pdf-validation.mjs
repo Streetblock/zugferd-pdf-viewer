@@ -4,7 +4,7 @@ import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
 import { assessHybrid, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
-import { FX, invoiceFields, readDocumentXmp, xmpProfile } from './hybrid-xmp.mjs';
+import { FX, invoiceFields, readDocumentXmp, xmpProfile, xRechnungVersion } from './hybrid-xmp.mjs';
 
 export { loadPdfRuntime, sha256 };
 
@@ -15,10 +15,9 @@ const PDFA = 'http://www.aiim.org/pdfa/ns/id/';
 // Factur-X 1.09.2 § 6.3.2 and the namespace previously accepted by the viewer.
 const ZF = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:1p0#';
 const ZF_HISTORICAL = 'urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#';
-const XRECHNUNG_30 = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
 const check = (id, status, title, detail) => ({ id, status, title, detail });
 
-export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs, germanApplication = false } = {}) {
+export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs, germanApplication = false, compatibilityMode = false } = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('PDF muss zwischen 1 Byte und 20 MB groß sein.');
     if (!parseXml || !decodeXml || !profileOf) throw new Error('XML-Parseradapter für die PDF-Prüfung fehlt.');
     // Keep a private snapshot across awaits. PDF.js can transfer its own copy to a worker.
@@ -58,7 +57,6 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         add('embedding', `PDF-${issue.code}`, 'PDF-Struktur konnte nicht vollständig gelesen werden: ' + issue.code, incomplete ? 'warning' : 'error', issue.path);
     }
     if (evidence.parser?.recoveryMode || evidence.parser?.xrefSectionsComplete !== true) add('embedding', 'PDF-RECOVERY', 'PDF.js musste die Querverweise reparieren oder konnte sie nicht vollständig lesen. Prüfung bleibt offen.', 'warning');
-    const consistentName = string(file.filename) && string(file.filename) === string(file.unicodeFilename);
     if (new Set(evidence.nameTreeEntries.map(e => e.key?.value)).size !== evidence.nameTreeEntries.length) add('embedding', 'PDF-DUPLICATE-NAME', 'Der Namensbaum enthält doppelte Dateischlüssel.');
     if (file.relationship?.type !== 'name' || !['Alternative', 'Source', 'Data', 'Supplement', 'Unspecified'].includes(file.relationship.value)) add('embedding', 'PDF-RELATIONSHIP', 'AFRelationship fehlt oder ist kein gültiger PDF-Beziehungstyp.');
     for (const item of evidence.files) {
@@ -74,7 +72,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     let xmpDocument;
     const context = invoiceContext(doc, profileOf, germanApplication === true);
     report.profile = context.profile;
-    const isXRechnung = context.profileId === XRECHNUNG_30;
+    const isXRechnung = !!xRechnungVersion(context.profileId);
     if (!meta?.bytes) add('metadata', 'XMP-MISSING', 'Keine lesbaren XMP-Metadaten vorhanden.', evidence.issues.some(i => i.path.startsWith('/Metadata')) ? 'warning' : 'error');
     else {
         report.metadata.sourceSha256 = await sha256(meta.bytes);
@@ -112,12 +110,11 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
                 const ns = namespaces[0];
                 report.metadata.namespace = ns;
                 for (const key of invoiceFields) report.metadata[key] = one(ns, key);
-                const expected = xmpProfile(report.profile);
+                const expected = isXRechnung ? 'XRECHNUNG' : xmpProfile(report.profile);
                 if (!expected) add('metadata', 'XMP-PROFILE-UNSUPPORTED', 'Der XMP-Profilabgleich wird für dieses XML-Profil noch nicht unterstützt.', 'warning');
                 if (ns !== FX) {
                     if (isXRechnung) add('metadata', 'XMP-FORMAT', 'Das Referenzprofil XRECHNUNG erfordert den Factur-X-XMP-Namensraum.');
                     if (report.metadata.DocumentType !== 'INVOICE') add('metadata', 'XMP-DOCUMENT-TYPE', 'Die XMP-Metadaten bezeichnen keine Rechnung (INVOICE).');
-                    if (report.metadata.DocumentFileName !== filename) add('metadata', 'XMP-FILENAME', 'Der XMP-Dateiname stimmt nicht mit dem ausgewählten XML-Anhang überein.');
                     if (expected && report.metadata.ConformanceLevel !== expected) add('metadata', 'XMP-PROFILE', 'Der ZUGFeRD-Profilwert passt nicht zum XML.');
                     if (!['2p0', '2.0'].includes(report.metadata.Version)) add('metadata', 'XMP-VERSION', 'Diese ZUGFeRD-Metadatenversion ist noch nicht durch die Basisprüfung abgedeckt.', 'warning');
                 }
@@ -142,17 +139,17 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     report.hybrid = assessHybrid(context, {
         attachments, presentation, pdfA,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
-        filename: consistentName ? filename : null,
-        xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,
-        facturX: namespace === FX, level: ConformanceLevel, metadata: report.metadata,
-        currentConvention: isXRechnung || namespace === FX
+        filename: string(file.filename) || null,
+        xmpFilename: DocumentFileName || null,
+        legacyConvention: namespace === ZF || namespace === ZF_HISTORICAL,
+        level: ConformanceLevel, metadata: report.metadata, compatibilityMode: compatibilityMode === true
     });
     const editions = Object.values(report.hybrid.versions);
     for (const { release, rules } of editions) {
-        for (const { id, stage, status, message, exception } of rules) {
+        for (const { id, stage, status, message, exception, compatibility } of rules) {
             if (!['warning', 'fail'].includes(status)) continue;
             report.issues.push({ stage, release, rule: id, severity: status === 'fail' ? 'error' : 'warning',
-                message, ...(exception ? { exception } : {}) });
+                message, ...(exception ? { exception } : {}), ...(compatibility ? { compatibility } : {}) });
         }
     }
     for (const rule of pdfA.rules) {

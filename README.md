@@ -5,7 +5,15 @@ Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 EXTENDED zeigt er beide XML-Ergebnisse an. XRechnung 3.0 CIUS (CII)
 folgt der eigenen KoSIT-Prüfung. Derselbe
 Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
-Validierungsserver**. Mustangproject bleibt eine optionale Entwicklungsreferenz.
+Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
+Vergleichswerkzeuge in der Entwicklung.
+
+Im Mittelpunkt stehen die lokale Prüfung nach EN 16931 und den jeweiligen
+Profilregeln und ein nachvollziehbarer Prüfbericht. Als Erweiterung ist eine
+druckbare Sichtkopie aus der Rechnungs-XML vorgesehen. Sie soll als erzeugte
+Ansicht erkennbar bleiben und sich vom Original-PDF unterscheiden.
+Ein Rechnungspostfach und die Archivierung sind derzeit außerhalb des
+Projektumfangs.
 
 ## Starten
 
@@ -122,14 +130,18 @@ dieselbe eingebettete Rechnungsdatei verweisen. Für die Rechnungs-XML
 verlangt 2.5.2 `text/xml`. Seit 2.6.0 ist auch `application/xml` zulässig.
 Der Viewer zeigt die primäre CII-Rechnung und die weiteren Anhänge getrennt.
 Zwei mögliche CII-Rechnungen führen auch bei identischem Inhalt zum Abbruch.
-Wiederholte Verweise auf dasselbe Dateiobjekt zählen einmal. Die Einzelheiten
+Wiederholte Verweise auf dasselbe Dateiobjekt zählen einmal. Abweichende
+Generationen, doppelte Schlüssel und fehlerhafte Baumstrukturen werden
+gesondert gemeldet. Die Einzelheiten
 stehen im JSON-Bericht unter `pdfValidation.hybrid.attachments` und in der
 [Dokumentation zur Zuordnung](docs/zugferd-vollpruefung.md#zuordnung-der-rechnung-und-weiterer-anhänge).
 
 Bei weiteren PDF-Anhängen zeigt der Viewer den erkannten Dateityp, den
 deklarierten MIME-Typ und das Ergebnis für 2.6.0 an. Nicht eindeutig
 bestimmbare Formate bleiben offen. Ergänzende Rechnungsdarstellungen
-müssen `factur-xubl.xml` oder `factur-xedifact.edi` heißen. Für andere
+müssen `factur-xubl.xml` oder `factur-xedifact.edi` heißen. Bei UBL vergleicht der Viewer Rechnungsnummer, Datum und Rechnungsart
+mit der CII. Bei EDIFACT kann er bestimmte Nummernkonflikte erkennen.
+Ein vollständiger fachlicher Vergleich bleibt offen. Für andere
 XML- und Textanlagen gibt es diese Namensvorgabe nicht. Ein unklarer
 Verwendungszweck führt in 2.6.0 zu einer Warnung.
 
@@ -138,6 +150,20 @@ Vorgaben zu Formaten und Dateinamen unter `§ 6.4` aus. Bei PNG ist 2.5.2
 widersprüchlich. In 2.6.0 gehören PNG-Dateien nicht zu den zulässigen
 PDF-Anhängen. Das betrifft auch zwei der 183 Musterrechnungen im
 [Archivtest](docs/zugferd-vollpruefung.md#dateiformate-und-funktion-der-zusatzanlagen).
+
+**Strenge Prüfung und Kompatibilitätsmodus**
+
+Die strenge Prüfung ist voreingestellt. Der optionale Kompatibilitätsmodus
+wertet bei deutscher Anwendung unter 2.6.0 genau zwei Abweichungen als Warnung.
+
+- `BR-HYBRID-11` bei `/Data` für BASIC, EN 16931 und EXTENDED.
+- `BR-HYBRID-19` bei strukturell erkannten PNG-Anlagen mit `image/png`,
+  sofern keine weiteren Formatfehler oder offenen Formatbefunde vorliegen.
+
+Beide Urteile sind im Viewer und im JSON-Bericht sichtbar. `strictStatus`
+enthält den Befund nach der Spezifikation einschließlich nationaler Ausnahmen.
+`compatibility` nennt eine angewandte lokale Ausnahme. XML, PDF/A und die
+Bewertung nach 2.5.2 bleiben unverändert. Ein offener Befund bleibt offen.
 
 Für `BR-HYBRID-21` untersucht der Viewer die PDF-Seiten lokal. Er sucht
 Rechnungsnummer und Gesamt- oder Zahlbetrag in gezeichnetem Text.
@@ -154,7 +180,7 @@ EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.
 Der Viewer liest Verkäuferland (BT-40) und Käuferland (BT-55) aus der XML.
 Bei `DE/DE` wählt er die deutsche Anwendung. Nur dann greift in 2.6.0 die
 vorübergehende Ausnahme `BR-FX-DE-03` für die ausdrücklich genannten Regeln.
-Ein zusätzlicher PNG-Anhang bleibt auch im deutschen Inland ein Fehler.
+In der strengen Prüfung bleibt ein zusätzlicher PNG-Anhang auch im deutschen Inland ein Fehler.
 Bei `FR/FR` wählt der Viewer die französische Anwendung. Für `/Source` und
 `/Data` können weitere Angaben zur Erzeugung der Rechnung erforderlich sein.
 Bei gemischten oder unklaren Ländern bleibt die automatische Auswahl offen.
@@ -166,10 +192,17 @@ manuell gewählter deutscher Anwendung. FR/FR schließt in beiden
 Ausgaben das Referenzprofil XRECHNUNG aus, unabhängig vom Schalter.
 [Länderauswahl und Grenzen](docs/zugferd-vollpruefung.md#gemeinsame-prüfung-für-deutschland-und-frankreich)
 
+Der Prüfbereich zeigt die genaue Profilkennung aus BT-24. Sie identifiziert
+häufig mehrere ZUGFeRD-Ausgaben. Ein Ergebnis für 2.5.2 und 2.6.0 entscheidet
+deshalb nicht über ältere Regelstände oder den Vorsteuerabzug.
+[Umfang und Ausbau der XML-Prüfung](docs/zugferd-vollpruefung.md#6-den-prüfumfang-ausbauen)
+
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
 Ältere XRechnung-Versionen, XRechnung Extension, CVD sowie UBL Invoice/CreditNote
-sind noch nicht unterstützt. Ein Ergebnis gilt ausschließlich für den angegebenen
+haben noch keine eigene XML-Prüfung. Bei der PDF-Einbettung kann der Viewer auch
+ältere XRechnung-Kennungen erkennen und etwa `xrechnung.xml` verlangen.
+Ein Ergebnis gilt ausschließlich für den angegebenen
 Regelstand und die erkannte Syntax.
 MINIMUM und BASIC-WL werden als für vollständige
 deutsche B2B-E-Rechnungen ungeeignet ausgewiesen. Der B2G-Schalter prüft nur das

@@ -27,15 +27,16 @@ function result() {
     return { errors: [], open: [] };
 }
 
-function report(record, id, finding, success) {
+function report(record, id, finding, success, compatibility) {
     const { errors, open } = finding;
     const satisfied = errors.length ? false : open.length ? null : true;
-    record(id, 'embedding', satisfied, [...errors, ...open].join(' ') || success);
+    record(id, 'embedding', satisfied, [...errors, ...open].join(' ') || success, compatibility);
 }
 
 export function checkSupplements(record, modern, attachments, application) {
     const extra = attachments.files.filter(item => item.id !== attachments.primaryId);
     const format = result(), naming = result(), purpose = result();
+    let pngErrors = 0;
     if (attachments.inventoryIncomplete) {
         for (const finding of [format, naming, purpose]) finding.open.push('Der Bestand der Anhänge ist nicht vollständig prüfbar.');
     }
@@ -58,6 +59,8 @@ export function checkSupplements(record, modern, attachments, application) {
             if (!modern && (kind === 'png' && mime?.toLowerCase() === 'image/png' || kind === 'dwg' && mime)) {
                 format.open.push(source + kind.toUpperCase() + ' wird in 2.5.2 als Beispiel genannt, fehlt aber in der abschließenden Liste.');
             } else if (['png', 'dwg', 'unsupported'].includes(kind)) {
+                if (kind === 'png' && mime?.toLowerCase() === 'image/png' && !item.conflictingNames
+                    && item.formats.every(entry => entry.format === 'png' && entry.mime?.toLowerCase() === 'image/png')) pngErrors++;
                 format.errors.push(source + (kind === 'unsupported' ? 'Dieses Format' : kind.toUpperCase()) + ' ist nach § 6.4 nicht zulässig.');
             } else {
                 format.errors.push(source + kind.toUpperCase() + ' erkannt. ' + (mime ? 'Unpassender MIME-Typ ' + mime + '.' : 'MIME-Typ fehlt.'));
@@ -87,7 +90,10 @@ export function checkSupplements(record, modern, attachments, application) {
         format.open.push('Weitere nationale Formatbeschränkungen außerhalb der deutschen Anwendung sind nicht geprüft.');
     }
     const empty = !extra.length && 'Keine weiteren Anhänge vorhanden.';
-    report(record, '19', format, empty || 'Die erkannten Formate und MIME-Typen entsprechen § 6.4.');
+    // A waiver applies to the whole rule only if all of its findings are
+    // unambiguous PNG cases. Never mask additional failures or missing evidence.
+    const pngOnly = pngErrors > 0 && pngErrors === format.errors.length && !format.open.length;
+    report(record, '19', format, empty || 'Die erkannten Formate und MIME-Typen entsprechen § 6.4.', pngOnly ? 'PNG' : undefined);
     report(record, '20', naming, empty || 'Keine falsche Benennung oder Primärzuordnung einer erkannten UBL- oder EDIFACT-Darstellung.');
     report(record, '22', purpose, empty || 'Die Begleitdateien sind anhand von Namen oder Beschreibung unterscheidbar. Bitte den Zweck inhaltlich prüfen.');
 }

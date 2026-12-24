@@ -5,6 +5,33 @@ import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { createValidator } from '../src/xml-validator/node.mjs';
 
+// Run every original FeRD PDF in both modes. Keep both rule lists identical
+// apart from the two explicitly allowed changes to the 2.6.0 assessment.
+function assertCompatibility(strict, compatible) {
+    assert.equal(strict.hybrid.compatibilityMode, false);
+    assert.equal(compatible.hybrid.compatibilityMode, true);
+    assert.equal(compatible.xmlSha256, strict.xmlSha256);
+    assert.deepEqual(compatible.pdfA, strict.pdfA);
+    assert.deepEqual(compatible.hybrid.versions['2.5.2'], strict.hybrid.versions['2.5.2']);
+    const { versions, application, profile, relationship } = strict.hybrid;
+    const original = versions['2.6.0'];
+    const current = compatible.hybrid.versions['2.6.0'];
+    assert.equal(current.strictStatus, original.status);
+    const png = strict.files.some(f => f.filename.value.endsWith('.png'));
+    const data = application === 'DE' && relationship === 'Data' && ['BASIC', 'EN 16931', 'EXTENDED'].includes(profile);
+    const expected = original.rules.map(rule => {
+        assert.equal(rule.strictStatus, rule.status);
+        const compatibility = rule.id === 'BR-HYBRID-11' && data ? 'Data'
+            : rule.id === 'BR-HYBRID-19' && png ? 'PNG' : null;
+        if (!compatibility) return rule;
+        assert.equal(rule.status, 'fail');
+        return { ...rule, compatibility, effectiveSeverity: 'warning', status: 'warning' };
+    });
+    assert.deepEqual(current.rules, expected);
+    // All samples have unresolved PDF/A evidence even after applying the exceptions.
+    assert.equal(current.status, expected.some(r => r.status === 'fail') ? 'fail' : 'unknown');
+}
+
 export async function createHarness(t, { checkDisplay = false } = {}) {
     const dom = new JSDOM('', { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -21,7 +48,11 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     const downloads = { pdf: 0, xml: 0, files: 0 };
     async function extract(bytes) {
         const invoice = await extractInvoice(bytes, adapter);
-        if (checkDisplay) await assertDownloads(V.parse(invoice.content), invoice, downloads);
+        if (checkDisplay) {
+            await assertDownloads(V.parse(invoice.content), invoice, downloads);
+            const compatible = await extractInvoice(bytes, { ...adapter, compatibilityMode: true });
+            assertCompatibility(invoice.pdfReport, compatible.pdfReport);
+        }
         return invoice;
     }
 
@@ -292,6 +323,7 @@ export function assertAttachmentRules(report, { name, profile }, { fnfe252 = fal
         const { rules } = versions[release];
         const statuses = id => rules.filter(r => r.id === id).map(r => r.status);
         assert.deepEqual(statuses('BR-HYBRID-12'), [release === '2.5.2' && applicationXml ? 'fail' : 'pass'], release);
+        assert.deepEqual(statuses('BR-HYBRID-13'), ['pass'], release + ' · ' + basename);
         assert.deepEqual(statuses('BR-HYBRID-16'), release === '2.6.0' ? ['pass'] : [], release);
         const current = release === '2.6.0';
         assert.deepEqual(statuses('BR-HYBRID-19'), current ? [images.length ? 'fail' : 'pass'] : [], basename);

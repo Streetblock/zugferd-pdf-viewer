@@ -262,9 +262,68 @@ test('BR-HYBRID-14 needs one XMP property and an unambiguous name in the current
         expectRule(await inspect(makePdf(xml, options)), 'BR-HYBRID-14', 'unknown', 'unknown');
     }
     const conflict = await inspect(renamedAttachment('other.xml', 'factur-x.xml'));
-    expectRule(conflict, 'BR-HYBRID-14', 'unknown', 'unknown');
+    expectRule(conflict, 'BR-HYBRID-13', 'fail', 'fail');
+    expectRule(conflict, 'BR-HYBRID-14', 'warning', 'warning');
     assert.ok(conflict.issues.some(i => i.rule === 'PDF-FILENAME' && i.severity === 'error'));
     assert.equal(conflict.status, 'invalid');
+});
+
+test('BR-HYBRID-13 checks the Filespec independently of missing XMP and incomplete profiles', async () => {
+    const absent = makePdf(xml, { missingXMP: true });
+    expectRule(await inspect(absent), 'BR-HYBRID-13', 'pass', 'pass');
+    const bad = appendPdfRevision(absent, new Map([
+        [4, '<< /Type /Filespec /F (wrong.xml) /UF (wrong.xml) /AFRelationship /Alternative /EF << /F 5 0 R >> >>'],
+    ]));
+    expectRule(await inspect(bad), 'BR-HYBRID-13', 'fail', 'fail');
+    const unknown = xml.replace(guideline, 'urn:other');
+    const wrong = appendPdfRevision(makePdf(unknown), new Map([
+        [4, '<< /Type /Filespec /F (not-allowed.xml) /UF (not-allowed.xml) /AFRelationship /Alternative /EF << /F 5 0 R >> >>'],
+    ]));
+    expectRule(await inspect(wrong), 'BR-HYBRID-13', 'fail', 'fail');
+    expectRule(await inspect(makePdf(unknown)), 'BR-HYBRID-13', 'unknown', 'unknown');
+    const missingUF = await inspect(makePdf(xml, { missingUF: true }));
+    expectRule(missingUF, 'BR-HYBRID-12', 'fail', 'fail');
+    expectRule(missingUF, 'BR-HYBRID-14', 'pass', 'pass');
+    const noF = await inspect(revisionWithoutF());
+    expectRule(noF, 'BR-HYBRID-12', 'fail', 'fail');
+    expectRule(noF, 'BR-HYBRID-14', 'unknown', 'unknown');
+    function revisionWithoutF() {
+        return appendPdfRevision(makePdf(xml), [[4, '<< /Type /Filespec /UF (factur-x.xml) /AFRelationship /Alternative /EF << /F 5 0 R >> >>']]);
+    }
+});
+
+test('The legacy ZUGFeRD filename is checked independently of its declared counterpart', async () => {
+    for (const version of ['1p0', '2p0']) {
+        const xmp = xmpFor().replaceAll('urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#',
+            'urn:zugferd:pdfa:CrossIndustryDocument:invoice:' + version + '#').replace('fx:Version="1.0"', 'fx:Version="2p0"')
+            .replace('factur-x.xml', 'zugferd-invoice.xml');
+        const legacy = name => renamedAttachment(name, name, xmp);
+        const correct = await inspect(legacy('zugferd-invoice.xml'));
+        expectRule(correct, 'BR-HYBRID-13', 'pass', 'pass');
+        expectRule(correct, 'BR-HYBRID-14', 'pass', 'pass');
+        const wrong = await inspect(legacy('factur-x.xml'));
+        expectRule(wrong, 'BR-HYBRID-13', 'fail', 'fail');
+        expectRule(wrong, 'BR-HYBRID-14', 'warning', 'warning');
+        const matching = await inspect(renamedAttachment('wrong.xml', 'wrong.xml', xmp.replace('zugferd-invoice.xml', 'wrong.xml')));
+        expectRule(matching, 'BR-HYBRID-13', 'fail', 'fail');
+        expectRule(matching, 'BR-HYBRID-14', 'pass', 'pass');
+    }
+});
+
+test('§7.7 uses the exact XRechnung family in BT-24 without claiming XML support for other scenarios', async () => {
+    for (const id of ['xoev-de:kosit:standard:xrechnung_2.1', 'xeinkauf.de:kosit:xrechnung_2.3',
+        'xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0',
+        'xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9']) {
+        const source = frenchXR.replace('xeinkauf.de:kosit:xrechnung_3.0', id);
+        const report = await inspect(makeXRechnungPdf(source));
+        expectRule(report, 'BR-HYBRID-13', 'pass', 'pass');
+        expectRule(report, 'BR-HYBRID-14', 'pass', 'pass');
+        expectRule(report, 'BR-HYBRID-FR-01', 'fail', 'fail');
+        expectRule(await inspect(makePdf(source)), 'BR-HYBRID-13', 'fail', 'fail');
+        assert.notEqual(report.profile, 'XRechnung 3.0 (CII)');
+    }
+    const fake = frenchXR.replace('xrechnung_3.0', 'xrechnung_3.0#conformant#urn:example');
+    expectRule(await inspect(makeXRechnungPdf(fake)), 'BR-HYBRID-13', 'unknown', 'unknown');
 });
 
 test('German application and the domestic exemption are distinct decisions', async t => {
@@ -349,5 +408,55 @@ test('XML and embedding cannot be combined across different successful releases'
         assert.ok(edition.rules.some(r => r.status === 'warning'));
         assert.equal(summary.status, 'fail');
         assert.match(summary.label, /Kein Regelstand/);
+    }
+});
+
+test('BR-HYBRID-11 applies §7.7 independently of the XRechnung XML version and French profile exclusion', async () => {
+    for (const id of ['xeinkauf.de:kosit:xrechnung_3.0', 'xeinkauf.de:kosit:xrechnung_2.3', 'xoev-de:kosit:standard:xrechnung_2.1']) {
+        const source = frenchXR.replace('xeinkauf.de:kosit:xrechnung_3.0', id);
+        const base = makeXRechnungPdf(source);
+        const correct = await inspect(base);
+        expectRule(correct, 'BR-HYBRID-11', 'pass', 'pass');
+        expectRule(correct, 'BR-HYBRID-FR-01', 'fail', 'fail');
+        for (const relationship of ['Source', 'Data']) {
+            const input = appendPdfRevision(base, new Map([
+                [4, `<< /Type /Filespec /F (xrechnung.xml) /UF (xrechnung.xml) /AFRelationship /${relationship} /EF << /F 5 0 R /UF 5 0 R >> >>`],
+            ]));
+            const wrong = await inspect(input);
+            expectRule(wrong, 'BR-HYBRID-11', 'warning', 'fail');
+            expectRule(wrong, 'BR-HYBRID-FR-01', 'fail', 'fail');
+            const compatible = await inspect(input, { germanApplication: true, compatibilityMode: true });
+            expectRule(compatible, 'BR-HYBRID-11', 'warning', 'fail');
+            expectRule(compatible, 'BR-HYBRID-FR-01', 'fail', 'fail');
+        }
+    }
+});
+
+test('BR-HYBRID-11 rejects values prohibited by every profile even when BT-24 is ambiguous', async () => {
+    const source = xml.replace(guideline, guideline + '</ram:ID><ram:ID>' + guideline);
+    for (const relationship of ['Supplement', 'Unspecified', 'alternative', 'Data', 'Source', 'Alternative']) {
+        const report = await inspect(makePdf(source, { relationship }));
+        assert.equal(report.hybrid.profileId, '');
+        if (['Data', 'Alternative'].includes(relationship)) {
+            expectRule(report, 'BR-HYBRID-11', 'unknown', 'unknown');
+        } else {
+            expectRule(report, 'BR-HYBRID-11', 'warning', 'fail');
+        }
+    }
+    const french = source.replaceAll(country, frenchCountry);
+    const input = makePdf(french, { relationship: 'Source' });
+    expectRule(await inspect(input), 'BR-HYBRID-11', 'unknown', 'unknown');
+    expectRule(await inspect(input, { germanApplication: true }), 'BR-HYBRID-11', 'warning', 'fail');
+});
+
+test('BR-HYBRID-11 identifies the missing source or content evidence in the French application', async () => {
+    const source = xml.replaceAll(country, frenchCountry);
+    for (const [relationship, evidence] of [['Source', /aus der XML/], ['Data', /mehr Rechnungsdaten/], ['Alternative', /inhaltlich/]]) {
+        const report = await inspect(makePdf(source, { relationship }));
+        const expected = relationship === 'Alternative' ? 'pass' : 'unknown';
+        expectRule(report, 'BR-HYBRID-11', expected, expected);
+        for (const { rules } of Object.values(report.hybrid.versions)) {
+            assert.match(rules.find(r => r.id === 'BR-HYBRID-11').message, evidence);
+        }
     }
 });

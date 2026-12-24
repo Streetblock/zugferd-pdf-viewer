@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, readViewerReport, testFrenchXRechnung, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerReport, testFrenchXRechnung, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { testAttachments } from '../tests/attachment-browser-cases.mjs';
 import { makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from '../tests/pdf-fixtures.mjs';
@@ -332,6 +332,7 @@ try {
     const foreign = new URL('cross-border.pdf', artifactDir);
     await writeFile(foreign, makePdf(xml.replace('<ram:CountryID>DE', '<ram:CountryID>AT'), { relationship: 'Data' }));
     await testHybridApplication(page, fileURLToPath(foreign), await sha256(await readFile(foreign)));
+    await testHybridCompatibility(page, xml, cases.find(([name]) => name === 'png-supplement.pdf')[1]);
     const french = new URL('fr-fr-xrechnung.pdf', artifactDir);
     const frenchBytes = makeXRechnungPdf(xr.replaceAll('<ram:CountryID>DE<', '<ram:CountryID>FR<'));
     await writeFile(french, frenchBytes);
