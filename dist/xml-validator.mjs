@@ -7339,12 +7339,15 @@ var assetHashes = Object.freeze({
   "historical/BASIC-WL-2.2.json": "429fe63ac8493082a2aef54cab74656307a0e4c4c8931f5ae7f57207ad77755d"
 });
 
-// src/xml-validator/german-vat.mjs
-var rulesAsOf = "2026-12-24";
+// src/xml-validator/vat-evidence.mjs
 var ns = {
   rsm: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
   ram: "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
-  udt: "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"
+  udt: "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+  inv: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
+  cn: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
+  cac: "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+  cbc: "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 };
 var all = (node, path) => node?.find(path, ns) ?? [];
 function one(node, path) {
@@ -7354,24 +7357,43 @@ function one(node, path) {
 var leaf = (node) => node && !node.get("*") ? node.content.trim() : "";
 var value = (node, path) => leaf(one(node, path));
 var attr = (node, name) => node?.get("@" + name)?.content.trim() || "";
-var decimal = (s) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
-var nonzero = (s) => decimal(s) && /[1-9]/.test(s);
-var fieldStatus = (found) => found ? "present" : "missing";
-var para = (n) => "\xA7 14 Abs. 4 Nr. " + n + " UStG";
-function calendarDate(node) {
-  const date = leaf(node);
-  if (attr(node, "format") !== "102" || !/^\d{8}$/.test(date) || date.startsWith("0000")) return "";
-  const iso = date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6);
+function calendarDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith("0000")) return "";
   const parsed = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? date : "";
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? iso : "";
 }
-function period(parent) {
-  const range = one(parent, "ram:BillingSpecifiedPeriod");
-  const start = calendarDate(one(range, "ram:StartDateTime/udt:DateTimeString"));
-  const end = calendarDate(one(range, "ram:EndDateTime/udt:DateTimeString"));
-  if (start && end && start <= end) return "present";
-  if (start && !range.get("ram:EndDateTime", ns) || end && !range.get("ram:StartDateTime", ns)) return "review";
+function ciiDate(node) {
+  const date = leaf(node);
+  if (attr(node, "format") !== "102" || !/^\d{8}$/.test(date)) return "";
+  return calendarDate(date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6));
+}
+function period(range, startName, endName, readDate) {
+  const start = all(range, startName);
+  const end = all(range, endName);
+  const from = start.length === 1 && readDate(start[0]);
+  const to = end.length === 1 && readDate(end[0]);
+  if (from && to && from <= to) return "present";
+  if (from && !end.length || to && !start.length) return "review";
   return "missing";
+}
+var ciiPeriod = (parent) => period(
+  one(parent, "ram:BillingSpecifiedPeriod"),
+  "ram:StartDateTime",
+  "ram:EndDateTime",
+  (node) => ciiDate(one(node, "udt:DateTimeString"))
+);
+var ublPeriod = (parent) => period(one(parent, "cac:InvoicePeriod"), "cbc:StartDate", "cbc:EndDate", (node) => calendarDate(leaf(node)));
+function addressStatus(name, alias, line, city, postcode, country) {
+  if (name && line && city && postcode && /^[A-Z]{2}$/.test(country)) return "present";
+  return (name || alias) && (line || city || postcode) ? "review" : "missing";
+}
+function checkScope(seller, buyer, selected, lines, groups) {
+  if (!selected && (seller.country !== "DE" || buyer.country !== "DE")) {
+    return "BT-40 und BT-55 ergeben kein eindeutiges L\xE4nderpaar DE/DE. Bei deutscher Anwendung die Pr\xFCfung oben einschalten.";
+  }
+  if (lines.length > 5e3 || groups.length > 256) {
+    return "Das Pr\xFCflimit von 5.000 Positionen oder 256 Steuergruppen ist \xFCberschritten.";
+  }
 }
 function billedLines(lines) {
   const groups = /* @__PURE__ */ new Map();
@@ -7398,12 +7420,7 @@ function billedLines(lines) {
   }
   return rows.filter((row) => !headings.has(row));
 }
-function withinLimit(gross) {
-  if (!decimal(gross) || gross.startsWith("-")) return false;
-  const [integer, fraction = ""] = gross.replace(/^\+?0*/, "").split(".");
-  return integer.length < 3 || integer.length === 3 && (integer < "250" || integer === "250" && !/[1-9]/.test(fraction));
-}
-function partyInfo(party) {
+function ciiParty(party) {
   const address = one(party, "ram:PostalTradeAddress");
   const country = value(address, "ram:CountryID");
   const line = ["LineOne", "LineTwo", "LineThree"].some((k) => value(address, "ram:" + k));
@@ -7411,54 +7428,197 @@ function partyInfo(party) {
   const postcode = value(address, "ram:PostcodeCode");
   const name = value(party, "ram:Name");
   const alias = value(party, "ram:SpecifiedLegalOrganization/ram:TradingBusinessName");
-  const full = name && line && city && postcode && /^[A-Z]{2}$/.test(country);
   return {
     country,
-    addressStatus: full ? "present" : (name || alias) && (line || city || postcode) ? "review" : "missing",
+    addressStatus: addressStatus(name, alias, line, city, postcode, country),
     vatId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
     taxId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="FC"]')
   };
 }
-function unassessedVat(scopeDetail) {
-  return { rulesAsOf, status: "not-assessed", scope: "undetermined", scopeDetail, checks: [] };
-}
-function assessVatDocument(doc, selected) {
-  const root = one(doc, "/rsm:CrossIndustryInvoice");
+function readCii(root, selected) {
   const header = one(root, "rsm:ExchangedDocument");
   const transaction = one(root, "rsm:SupplyChainTradeTransaction");
   const agreement = one(transaction, "ram:ApplicableHeaderTradeAgreement");
   const settlement = one(transaction, "ram:ApplicableHeaderTradeSettlement");
   if (!header || !agreement || !settlement || ["Seller", "Buyer"].some((role) => all(agreement, "ram:" + role + "TradeParty").length > 1)) {
-    return unassessedVat("F\xFCr die Pr\xFCfung wird eine eindeutige CII-Rechnung mit Kopf, Vereinbarung und Abrechnung ben\xF6tigt.");
+    return { problem: "F\xFCr die Pr\xFCfung wird eine eindeutige CII-Rechnung mit Kopf, Vereinbarung und Abrechnung ben\xF6tigt." };
   }
-  const seller = partyInfo(one(agreement, "ram:SellerTradeParty"));
-  const buyer = partyInfo(one(agreement, "ram:BuyerTradeParty"));
-  if (!selected && (seller.country !== "DE" || buyer.country !== "DE")) {
-    return unassessedVat("BT-40 und BT-55 ergeben kein eindeutiges L\xE4nderpaar DE/DE. Bei deutscher Anwendung die Pr\xFCfung oben einschalten.");
-  }
+  const seller = ciiParty(one(agreement, "ram:SellerTradeParty"));
+  const buyer = ciiParty(one(agreement, "ram:BuyerTradeParty"));
   const lines = all(transaction, "ram:IncludedSupplyChainTradeLineItem");
   const groups = all(settlement, "ram:ApplicableTradeTax");
-  if (lines.length > 5e3 || groups.length > 256) {
-    return unassessedVat("Das Pr\xFCflimit von 5.000 Positionen oder 256 Steuergruppen ist \xFCberschritten.");
-  }
+  const problem = checkScope(seller, buyer, selected, lines, groups);
+  if (problem) return { problem };
   const totals = one(settlement, "ram:SpecifiedTradeSettlementHeaderMonetarySummation");
   const currency = value(settlement, "ram:InvoiceCurrencyCode");
-  const gross = value(totals, "ram:GrandTotalAmount");
-  const type = value(header, "ram:TypeCode");
-  const notes = all(header, "ram:IncludedNote/ram:Content").map(leaf).filter(Boolean);
-  const taxes = groups.map((group) => ({
-    category: value(group, "ram:TypeCode") === "VAT" ? value(group, "ram:CategoryCode") : "",
-    basis: value(group, "ram:BasisAmount"),
-    rate: value(group, "ram:RateApplicablePercent"),
-    amount: value(group, "ram:CalculatedAmount"),
-    reason: value(group, "ram:ExemptionReason"),
-    code: value(group, "ram:ExemptionReasonCode")
+  const delivery = one(transaction, "ram:ApplicableHeaderTradeDelivery");
+  return {
+    seller,
+    buyer,
+    currency,
+    profile: value(root, "rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID"),
+    number: value(header, "ram:ID"),
+    type: value(header, "ram:TypeCode"),
+    issueDate: ciiDate(one(header, "ram:IssueDateTime/udt:DateTimeString")),
+    notes: all(header, "ram:IncludedNote/ram:Content").map(leaf).filter(Boolean),
+    gross: value(totals, "ram:GrandTotalAmount"),
+    net: value(totals, "ram:TaxBasisTotalAmount"),
+    prepaid: value(totals, "ram:TotalPrepaidAmount"),
+    sums: all(totals, "ram:TaxTotalAmount").filter((n) => currency && attr(n, "currencyID") === currency).map(leaf),
+    taxes: groups.map((group) => ({
+      category: value(group, "ram:TypeCode") === "VAT" ? value(group, "ram:CategoryCode") : "",
+      basis: value(group, "ram:BasisAmount"),
+      rate: value(group, "ram:RateApplicablePercent"),
+      amount: value(group, "ram:CalculatedAmount"),
+      reason: value(group, "ram:ExemptionReason"),
+      code: value(group, "ram:ExemptionReasonCode")
+    })),
+    date: ciiDate(one(delivery, "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString")),
+    range: ciiPeriod(settlement),
+    point: groups.some((g) => ciiDate(one(g, "ram:TaxPointDate/udt:DateString"))),
+    billed: billedLines(lines).map(({ node, index, kind }) => {
+      const product = one(node, "ram:SpecifiedTradeProduct");
+      const quantity = one(node, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
+      return {
+        index,
+        description: kind !== "GROUP" && (value(product, "ram:Name") || value(product, "ram:Description")),
+        quantity: leaf(quantity),
+        unit: attr(quantity, "unitCode"),
+        period: ciiPeriod(one(node, "ram:SpecifiedLineTradeSettlement"))
+      };
+    })
+  };
+}
+function ublParty(party) {
+  const address = one(party, "cac:PostalAddress");
+  const country = value(one(address, "cac:Country"), "cbc:IdentificationCode");
+  const line = value(address, "cbc:StreetName") || value(address, "cbc:AdditionalStreetName") || value(address, "cac:AddressLine/cbc:Line");
+  const name = value(one(party, "cac:PartyLegalEntity"), "cbc:RegistrationName");
+  const alias = value(party, "cac:PartyName/cbc:Name");
+  const registrations = all(party, "cac:PartyTaxScheme").map((node) => ({
+    scheme: value(one(node, "cac:TaxScheme"), "cbc:ID").toUpperCase(),
+    id: value(node, "cbc:CompanyID")
   }));
+  const vat = registrations.filter((r) => r.scheme === "VAT");
+  const local = registrations.filter((r) => r.scheme && r.scheme !== "VAT");
+  return {
+    country,
+    addressStatus: addressStatus(name, alias, line, value(address, "cbc:CityName"), value(address, "cbc:PostalZone"), country),
+    vatId: vat.length === 1 && !!vat[0].id,
+    taxId: local.length === 1 && !!local[0].id
+  };
+}
+function readUbl(root, credit, selected) {
+  const supplier = all(root, "cac:AccountingSupplierParty");
+  const customer = all(root, "cac:AccountingCustomerParty");
+  const totals = one(root, "cac:LegalMonetaryTotal");
+  const breakdown = all(root, "cac:TaxTotal[cac:TaxSubtotal]");
+  if (!totals || supplier.length > 1 || customer.length > 1 || breakdown.length > 1 || [supplier[0], customer[0]].some((p) => all(p, "cac:Party").length > 1)) {
+    return { problem: "F\xFCr die UBL-Pr\xFCfung werden eindeutige Parteien, Rechnungssummen und Steuergruppen ben\xF6tigt." };
+  }
+  const seller = ublParty(one(supplier[0], "cac:Party"));
+  const buyer = ublParty(one(customer[0], "cac:Party"));
+  const lines = all(root, credit ? "cac:CreditNoteLine" : "cac:InvoiceLine");
+  const groups = all(breakdown[0], "cac:TaxSubtotal");
+  const problem = checkScope(seller, buyer, selected, lines, groups);
+  if (problem) return { problem };
+  const currency = value(root, "cbc:DocumentCurrencyCode");
+  const inCurrency = (node) => currency && attr(node, "currencyID") === currency;
+  const amount = (parent, path) => {
+    const node = one(parent, path);
+    return inCurrency(node) ? leaf(node) : "";
+  };
+  const sums = amount(breakdown[0], "cbc:TaxAmount") ? all(root, "cac:TaxTotal/cbc:TaxAmount").filter(inCurrency).map(leaf) : [];
+  return {
+    seller,
+    buyer,
+    currency,
+    number: value(root, "cbc:ID"),
+    type: value(root, credit ? "cbc:CreditNoteTypeCode" : "cbc:InvoiceTypeCode"),
+    issueDate: calendarDate(value(root, "cbc:IssueDate")),
+    notes: all(root, "cbc:Note").map(leaf).filter(Boolean),
+    gross: amount(totals, "cbc:TaxInclusiveAmount"),
+    net: amount(totals, "cbc:TaxExclusiveAmount"),
+    prepaid: amount(totals, "cbc:PrepaidAmount"),
+    sums,
+    taxes: groups.map((group) => {
+      const category = one(group, "cac:TaxCategory");
+      const scheme = value(one(category, "cac:TaxScheme"), "cbc:ID").toUpperCase();
+      return {
+        category: scheme === "VAT" ? value(category, "cbc:ID") : "",
+        basis: amount(group, "cbc:TaxableAmount"),
+        rate: value(category, "cbc:Percent"),
+        amount: amount(group, "cbc:TaxAmount"),
+        reason: value(category, "cbc:TaxExemptionReason"),
+        code: value(category, "cbc:TaxExemptionReasonCode")
+      };
+    }),
+    date: calendarDate(value(one(root, "cac:Delivery"), "cbc:ActualDeliveryDate")),
+    range: ublPeriod(root),
+    point: !!calendarDate(value(root, "cbc:TaxPointDate")),
+    billed: lines.map((node, i) => {
+      const item = one(node, "cac:Item");
+      const quantity = one(node, credit ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity");
+      return {
+        index: i + 1,
+        description: value(item, "cbc:Name") || value(item, "cbc:Description"),
+        quantity: leaf(quantity),
+        unit: attr(quantity, "unitCode"),
+        period: ublPeriod(node)
+      };
+    })
+  };
+}
+function readVatEvidence(doc, selected) {
+  const cii = one(doc, "/rsm:CrossIndustryInvoice");
+  if (cii) return readCii(cii, selected);
+  const invoice = one(doc, "/inv:Invoice");
+  if (invoice) return readUbl(invoice, false, selected);
+  const credit = one(doc, "/cn:CreditNote");
+  if (credit) return readUbl(credit, true, selected);
+  return { problem: "Unterst\xFCtzt werden CII-Rechnungen sowie UBL Invoice und CreditNote." };
+}
+
+// src/xml-validator/german-vat.mjs
+var rulesAsOf = "2026-12-24";
+var decimal = (s) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
+var nonzero = (s) => decimal(s) && /[1-9]/.test(s);
+var fieldStatus = (found) => found ? "present" : "missing";
+var para = (n) => "\xA7 14 Abs. 4 Nr. " + n + " UStG";
+function withinLimit(gross) {
+  if (!decimal(gross) || gross.startsWith("-")) return false;
+  const [integer, fraction = ""] = gross.replace(/^\+?0*/, "").split(".");
+  return integer.length < 3 || integer.length === 3 && (integer < "250" || integer === "250" && !/[1-9]/.test(fraction));
+}
+function unassessedVat(scopeDetail) {
+  return { rulesAsOf, status: "not-assessed", scope: "undetermined", scopeDetail, checks: [] };
+}
+function assessVatDocument(doc, selected) {
+  const evidence = readVatEvidence(doc, selected);
+  if (evidence.problem) return unassessedVat(evidence.problem);
+  const {
+    seller,
+    buyer,
+    profile,
+    currency,
+    gross,
+    net,
+    prepaid,
+    type,
+    issueDate,
+    number,
+    notes,
+    taxes,
+    sums,
+    billed,
+    date,
+    range,
+    point
+  } = evidence;
   const has = (category) => taxes.some((t) => t.category === category);
   const small = currency === "EUR" && withinLimit(gross) && !has("AE") && !has("K");
-  const sums = all(totals, "ram:TaxTotalAmount").filter((n) => currency && attr(n, "currencyID") === currency);
   const zeroTax = (t) => !nonzero(t.rate) && !nonzero(t.amount);
-  const taxShown = sums.some((n) => nonzero(leaf(n)));
+  const taxShown = sums.some(nonzero);
   const entrepreneur = [...notes, ...taxes.map((t) => t.reason)].some((s) => /Kleinunternehmer|§\s*19\b.{0,30}\bUStG\b/i.test(s) && !/\b(?:kein\w*\s+Kleinunternehmer|Verzicht|verzichtet|nicht\s+anwendbar)\b/i.test(s));
   const possibleExemption = entrepreneur && !taxShown && taxes.length > 0 && taxes.every((t) => t.category === "E" && zeroTax(t));
   const checks = [];
@@ -7487,7 +7647,6 @@ function assessVatDocument(doc, selected) {
     "\xA7 19 UStG, \xA7 34a UStDV",
     "Steuerbefreiung, erforderlichen Hinweis und zul\xE4ssige Identifikationsnummer pr\xFCfen. Ein gesonderter Steuerausweis kann problematisch sein."
   );
-  const profile = value(root, "rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID");
   if (historicalProfiles.MINIMUM.includes(profile) || historicalProfiles["BASIC-WL"].includes(profile)) {
     add(
       "restricted-profile",
@@ -7513,7 +7672,7 @@ function assessVatDocument(doc, selected) {
   add(
     "issue-date",
     "Ausstellungsdatum",
-    fieldStatus(calendarDate(one(header, "ram:IssueDateTime/udt:DateTimeString"))),
+    fieldStatus(issueDate),
     "BT-2",
     para(3),
     "Erwartet wird ein eindeutiges Kalenderdatum."
@@ -7521,19 +7680,13 @@ function assessVatDocument(doc, selected) {
   add(
     "invoice-number",
     "Rechnungsnummer",
-    fieldStatus(value(header, "ram:ID")),
+    fieldStatus(number),
     "BT-1",
     para(4),
     "Die einmalige Vergabe im Nummernkreis l\xE4sst sich nur anhand weiterer Unterlagen pr\xFCfen.",
     simplified
   );
-  const incomplete = [];
-  const billed = billedLines(lines);
-  billed.forEach(({ node: line, index, kind }) => {
-    const product = one(line, "ram:SpecifiedTradeProduct");
-    const quantity = one(line, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
-    if (kind === "GROUP" || !(value(product, "ram:Name") || value(product, "ram:Description")) || !decimal(leaf(quantity)) || !attr(quantity, "unitCode")) incomplete.push(index);
-  });
+  const incomplete = billed.filter((line) => !line.description || !decimal(line.quantity) || !line.unit).map((line) => line.index);
   const details = !billed.length ? "Keine Rechnungsposition gefunden." : incomplete.length ? "L\xFCcken bei Position " + incomplete.slice(0, 8).join(", ") + (incomplete.length > 8 ? " \u2026" : ".") : "Bezeichnung oder Beschreibung sowie Menge und Einheit je Position gefunden.";
   add(
     "supply",
@@ -7543,11 +7696,8 @@ function assessVatDocument(doc, selected) {
     para(5),
     details + " Aussagekraft und zul\xE4ssige Verweise auf Anlagen im Einzelfall pr\xFCfen."
   );
-  const delivery = one(transaction, "ram:ApplicableHeaderTradeDelivery");
-  const date = calendarDate(one(delivery, "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString"));
   const advance = ["386", "500", "875"].includes(type);
   if (advance) {
-    const point = groups.some((g) => calendarDate(one(g, "ram:TaxPointDate/udt:DateString")));
     add(
       "supply-date",
       "Vereinnahmung bei Vorauszahlung",
@@ -7557,21 +7707,20 @@ function assessVatDocument(doc, selected) {
       (point ? "Steuerdatum vorhanden." : "Kein eindeutiges Steuerdatum gefunden.") + " Einen feststehenden, vom Ausstellungsdatum abweichenden Zahlungseingang pr\xFCfen."
     );
   } else {
-    const range = period(settlement);
-    const periods = date || range === "present" ? [] : billed.map((l) => period(one(l.node, "ram:SpecifiedLineTradeSettlement")));
-    const evidence = date ? "Liefer- oder Leistungsdatum" : range === "present" ? "Abrechnungszeitraum" : periods.length && periods.every((status) => status === "present") ? "Zeitraum je Position" : "";
+    const periods = date || range === "present" ? [] : billed.map((line) => line.period);
+    const timeEvidence = date ? "Liefer- oder Leistungsdatum" : range === "present" ? "Abrechnungszeitraum" : periods.length && periods.every((status) => status === "present") ? "Zeitraum je Position" : "";
     const open = range === "review" || periods.length && periods.every((status) => status !== "missing");
     add(
       "supply-date",
       "Liefer- oder Leistungszeitpunkt",
-      evidence ? "present" : open ? "review" : "missing",
+      timeEvidence ? "present" : open ? "review" : "missing",
       "BT-72, BT-73/74, BT-134/135",
       "\xA7 14 Abs. 4 Nr. 6 UStG, \xA7 31 Abs. 4 UStDV",
-      evidence ? evidence + " im XML gefunden." : open ? "Der Zeitraum hat eine offene Grenze. Aussagekraft f\xFCr die abgerechnete Leistung kl\xE4ren." : "Datum oder vollst\xE4ndigen Zeitraum pr\xFCfen. Ausstellungsdatum und Freitext allein belegen den Leistungszeitpunkt im XML nicht.",
+      timeEvidence ? timeEvidence + " im XML gefunden." : open ? "Der Zeitraum hat eine offene Grenze. Aussagekraft f\xFCr die abgerechnete Leistung kl\xE4ren." : "Datum oder vollst\xE4ndigen Zeitraum pr\xFCfen. Ausstellungsdatum und Freitext allein belegen den Leistungszeitpunkt im XML nicht.",
       simplified
     );
   }
-  if (["876", "877"].includes(type) || nonzero(value(totals, "ram:TotalPrepaidAmount"))) {
+  if (["876", "877"].includes(type) || nonzero(prepaid)) {
     add(
       "prepayments",
       "Bereits vereinnahmte Betr\xE4ge",
@@ -7589,7 +7738,7 @@ function assessVatDocument(doc, selected) {
     "\xA7 14 Abs. 4 Nr. 7 und 8 UStG, \xA7\xA7 33, 34a UStDV",
     "Bei Fremdw\xE4hrungen Umrechnung und m\xF6gliche Betragsgrenzen gesondert pr\xFCfen."
   );
-  const split = decimal(value(totals, "ram:TaxBasisTotalAmount")) && taxes.length && taxes.every((t) => t.category && decimal(t.basis));
+  const split = decimal(net) && taxes.length && taxes.every((t) => t.category && decimal(t.basis));
   add(
     "tax-base",
     "Entgelt je Steuerkategorie",
@@ -7620,7 +7769,7 @@ function assessVatDocument(doc, selected) {
       para(8),
       "Anwendbarkeit des Steuersatzes f\xFCr jede Leistung pr\xFCfen. Ein Nullsteuersatz ist keine Steuerbefreiung."
     );
-    const amounts = sums.length === 1 && decimal(leaf(sums[0])) && charged.every((t) => decimal(t.amount));
+    const amounts = sums.length === 1 && decimal(sums[0]) && charged.every((t) => decimal(t.amount));
     add(
       "tax-amount",
       "Steuerbetrag in Rechnungsw\xE4hrung",

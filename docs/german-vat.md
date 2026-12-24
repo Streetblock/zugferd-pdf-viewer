@@ -1,7 +1,7 @@
 # Umsatzsteuerangaben in deutschen Rechnungen
 
 Stand 24.12.2026. **Umsatzsteuer · Deutschland** zeigt, welche Angaben der
-Viewer im strukturierten CII-Rechnungsdatensatz belegen kann. Auch bei einer
+Viewer im strukturierten CII- oder UBL-Datensatz belegen kann. Auch bei einer
 PDF-Datei ist dafür nur das extrahierte Rechnungs-XML maßgeblich. Eine
 Sichtprüfung kann zusätzliche Informationen liefern. Der Viewer interpretiert
 weder Bildseiten noch angehängte Leistungsverzeichnisse als XML-Felder.
@@ -29,7 +29,7 @@ oder die Pflicht zur Ausstellung einer E-Rechnung.
 | `present` | Im erwarteten XML-Feld steht eine verwertbare Angabe. Ob sie sachlich richtig ist, bleibt zu klären. |
 | `missing` | Die Angabe für eine Regelrechnung fehlt oder lässt sich nicht eindeutig belegen. Dazu zählen z. B. ungültige Kalendertage. |
 | `review` | Der Geschäftsvorgang, eine mögliche Ausnahme, eine unvollständige Angabe oder zusätzliche Unterlagen erfordern eine fachliche Prüfung. |
-| `not-assessed` | Die deutsche Anwendung ist offen, die CII-Struktur ist nicht eindeutig auswertbar oder ein Prüflimit wurde erreicht. |
+| `not-assessed` | Die deutsche Anwendung ist offen, die XML-Struktur ist nicht eindeutig auswertbar oder ein Prüflimit wurde erreicht. |
 
 Der Gesamtbefund lautet bei mindestens einer Lücke `missing`, sonst
 `review`. Bei `not-assessed` enthält der Bericht den Grund und keine
@@ -43,7 +43,7 @@ Die Zuordnung folgt [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__
 [§ 14a UStG](https://www.gesetze-im-internet.de/ustg_1980/__14a.html) und der
 [KoSIT-/FeRD-Tabelle zu den Pflichtangaben](https://xeinkauf.de/xrechnung/ustg/).
 BT bezeichnet ein einzelnes Datenfeld, BG eine Gruppe von Feldern. Es gilt
-ein gemeinsamer fachlicher Prüfstand für alle unterstützten CII-Ausgaben.
+ein gemeinsamer fachlicher Prüfstand für alle unterstützten CII- und UBL-Dokumente.
 Die Wahl eines historischen Schematrons simuliert keine frühere Rechtslage.
 
 | Gegenstand | Auswertung | Fachlich offen |
@@ -83,6 +83,21 @@ und [§ 31 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__31.html).
   Anlage einbeziehen. Der Viewer entscheidet nicht über deren Inhalt oder
   die Anwendbarkeit der Erleichterung. Bei Berichtigungen sind die frühere
   Rechnung und ihre Änderungen gemeinsam zu lesen. Siehe [BMF vom 15.10.2026, Rn. 3–4, 10–14 und 19–21](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2026-10-15-obligatorische-elektronische-rechnung.html).
+
+## CII und UBL
+
+Die XML-Pfade sind je Syntax getrennt. Die Bewertung verwendet dieselben
+fachlichen Regeln. Bei UBL unterscheidet der Viewer Rechnungspositionen
+(`InvoiceLine`, `InvoicedQuantity`) und Gutschriftspositionen
+(`CreditNoteLine`, `CreditedQuantity`). Für BT-31 und BT-48 zählt nur eine
+eindeutige USt-IdNr. in der Steuerregistrierung der jeweiligen Partei.
+Der UBL-Steuerbetrag in Rechnungswährung muss zur Aufschlüsselung gehören.
+Eine zweite Steuerwährung liefert keinen Ersatzwert.
+
+Äquivalente Dokumente aus dem KoSIT-Testpaket werden paarweise verglichen.
+Die Prüfung der Pflichtangaben ist unabhängig von der technischen Freigabe
+des Profils. Auch bei einer unbekannten Profilkennung können Angaben aus
+den erkannten XML-Feldern sichtbar sein.
 
 ## Schnittstelle und Nachvollziehbarkeit
 

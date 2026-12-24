@@ -34,7 +34,7 @@ function xmlSnapshot(input) {
     return typeof input === 'string' ? source : new Uint8Array(source);
 }
 
-/** Independent evidence from the original CII bytes. No technical rule pack or invoice URLs needed. */
+/** Independent evidence from the original CII or UBL bytes. No technical rule pack or invoice URLs needed. */
 export async function assessGermanVat(input, { germanApplication = false } = {}) {
     const bytes = xmlSnapshot(input);
     const sourceSha256 = await sha256(bytes);
