@@ -37,8 +37,8 @@ Links im Fußbereich öffnen sich erst nach einem Klick.
 
 ## Historische XML-Prüfung
 
-Die deutschen Originalarchive `ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip`
-und `ZF22_DE.zip` aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
+Die deutschen Originalarchive [`ZUGFeRD201.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-201),
+`ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip` und `ZF22_DE.zip` aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 gehören in `../Referenzen/FeRD/` oder in das Verzeichnis aus
 `FERD_HISTORICAL_DIR`. Nach `npm ci` folgen diese beiden Befehle.
 
@@ -48,28 +48,30 @@ npm start
 ```
 
 Für eine einzelne Ausgabe genügt das entsprechende Archiv. Mit
-`npm run setup:ferd:historical -- 2.2` kann man zum Beispiel nur 2.2 installieren.
+`npm run setup:ferd:historical -- 2.0.1` lässt sich etwa nur 2.0.1 installieren.
 Bereits installierte Ausgaben bleiben erhalten.
 
 Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
-**XML zusätzlich mit ZUGFeRD 2.1, 2.1.1 und 2.2 vergleichen**. Er nennt
+**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1 und 2.2 vergleichen**. Er nennt
 nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
 einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
 im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
 Die Hauptbewertung nach 2.5.2 und 2.6.0 und die PDF-Prüfung bleiben unverändert.
 
 Der Vergleich umfasst die damaligen XSD, Schematron-Regeln und Codelisten
-für BASIC, EN16931, EXTENDED, MINIMUM und BASIC-WL. Für EN16931 läuft zusätzlich
-die CEN-Prüfung des Originalpakets. Ein technisch bestandenes MINIMUM- oder
+für BASIC, EN16931, EXTENDED, MINIMUM und BASIC-WL. In 2.0.1 teilen sich
+BASIC und EN16931 sowie MINIMUM und BASIC-WL jeweils einen Regelsatz.
+Eine zusätzliche CEN-Prüfung für EN16931 ist erst in den Paketen ab 2.1
+enthalten. Ein technisch bestandenes MINIMUM- oder
 BASIC-WL-Profil genügt nicht für die deutsche B2B-E-Rechnung.
 Historische XRechnungen benötigen eigene KoSIT-Regeln.
 
-In Node wählt `validator.validateXml(bytes, { release: '2.2' })` die
-Ausgabe aus. Weitere historische Werte sind `'2.1'` und `'2.1.1'`.
+In Node wählt `validator.validateXml(bytes, { release: '2.0.1' })` die
+Ausgabe aus. Weitere historische Werte sind `'2.1'`, `'2.1.1'` und `'2.2'`.
 Ohne lokale Regeldaten bleibt die angeforderte Prüfung offen. Die Archive
 und die lokal erzeugten Dateien in `rules/historical/` sind vom Git-Repository
 ausgenommen. Der vollständige Test `npm run test:ferd:historical` benötigt alle
-drei Archive. [Testumfang und Konflikte bei Preisabschlägen und Adresskennungen](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
+vier Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
 ## Anlagen ansehen und herunterladen
 

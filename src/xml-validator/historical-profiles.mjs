@@ -4,11 +4,6 @@ const cen21 = { file: 'historical/EN16931-CII.sef.json',
     hash: '365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc' };
 const cen22 = { file: 'historical/EN16931-CII-2.2.sef.json',
     hash: '49b206d830e8dd78c62442999d13dbf994cf60c651717e6771a8a4ca3865d44b' };
-export const historicalArchives = {
-    '2.1': { cen: cen21, file: 'ZUGFeRD21_DE.zip', base: 'DE/', ext: 'scmt', hash: 'e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5' },
-    '2.1.1': { cen: cen21, file: 'ZUGFeRD211_DE.zip', base: 'ZUGFeRD211_DE/', ext: 'sch', hash: 'f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be' },
-    '2.2': { cen: cen22, file: 'ZF22_DE.zip', base: '', ext: 'sch', hash: 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f' },
-};
 const en = 'urn:cen.eu:en16931:2017';
 const fx = 'urn:factur-x.eu:1p0:';
 // The 2.1 and 2.1.1 version tables (§5.3) retain the earlier ZUGFeRD URNs.
@@ -21,16 +16,47 @@ export const historicalProfiles = {
     'BASIC-WL': [fx + 'basicwl', zf + 'basicwl'],
 };
 
-export const cenAsset = release => historicalArchives[release].cen.file;
+// ZUGFeRD 2.0.1, §4.3.4 and technical annex BT-24. Five profile
+// identifiers select three shared rule sets. No separate CEN stylesheet.
+const profiles201 = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids.at(-1)]]));
+const groups201 = { BASIC: 'EN16931', EN16931: 'EN16931', EXTENDED: 'EXTENDED',
+    MINIMUM: 'BASICWL_MINIMUM', 'BASIC-WL': 'BASICWL_MINIMUM' };
+
+// Only the canonical identifiers appear in the 2.2 technical annex (p. 29).
+const profiles22 = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids[0]]]));
+export const historicalArchives = {
+    '2.0.1': { profiles: profiles201, file: 'ZUGFeRD201.zip', base: 'ZUGFeRD201/', ext: 'sch',
+        hash: '0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42' },
+    '2.1': { cen: cen21, profiles: historicalProfiles, file: 'ZUGFeRD21_DE.zip', base: 'DE/', ext: 'scmt',
+        hash: 'e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5' },
+    '2.1.1': { cen: cen21, profiles: historicalProfiles, file: 'ZUGFeRD211_DE.zip', base: 'ZUGFeRD211_DE/', ext: 'sch',
+        hash: 'f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be' },
+    '2.2': { cen: cen22, profiles: profiles22, file: 'ZF22_DE.zip', base: '', ext: 'sch',
+        hash: 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f' },
+};
+
+export const cenAsset = release => historicalArchives[release].cen?.file;
+
+export function profileFiles(release, label) {
+    const { base, ext } = historicalArchives[release];
+    const legacy = release === '2.0.1';
+    const group = legacy ? groups201[label] : label;
+    const prefix = base + 'Schema/' + (group === 'BASICWL_MINIMUM' ? 'BASICWL und MINIMUM' : group) + '/';
+    const stem = legacy ? 'zugferd2p0_' + group.toLowerCase() : 'FACTUR-X_' + group;
+    return { group, prefix, schema: stem + '.xsd', folder: legacy ? prefix : prefix + 'Schematron/',
+        ruleFile: stem + '.' + ext, codeFile: stem + '_codedb.xml' };
+}
 
 export function planAsset(release, label) {
     // Only three profile packages are byte-identical across 2.1 and 2.1.1.
     const shared = ['2.1', '2.1.1'].includes(release) && ['BASIC', 'BASIC-WL', 'MINIMUM'].includes(label);
-    return 'historical/' + label + (shared ? '' : '-' + release) + '.json';
+    return 'historical/' + profileFiles(release, label).group + (shared ? '' : '-' + release) + '.json';
 }
 
 export function historicalAssets(release) {
-    return [...Object.keys(historicalProfiles).map(label => planAsset(release, label)), cenAsset(release)];
+    const plans = Object.keys(historicalArchives[release].profiles).map(label => planAsset(release, label));
+    if (cenAsset(release)) plans.push(cenAsset(release));
+    return [...new Set(plans)];
 }
 
 // xslt3 records the compilation time and a related export checksum.
@@ -40,6 +66,9 @@ export function cenContent(sef) {
     return JSON.stringify(compiled);
 }
 export const assetHashes = Object.freeze({
+    'historical/EN16931-2.0.1.json': '0039d83d9359becd587ddf3d099cb27cb88aaba89709bcb0eedd5cc3309db867',
+    'historical/EXTENDED-2.0.1.json': '5185c2242cc460a6e5b14d00451ffde81bf51c1b8a88ee49d86bb3cadb4c3230',
+    'historical/BASICWL_MINIMUM-2.0.1.json': 'd1afb08167954960583bbd89051520186ec197a7d091d26f4198c17761941136',
     'historical/BASIC.json': '05e403ab67bb99b4927b725179d8c8862e43e0e3d7874addd1394e9c83e8565d',
     'historical/EN16931-2.1.json': 'd005f2789d85c79348c903a50a0dedaedb4c77097e50fa7a944534c387654876',
     'historical/EN16931-CII.sef.json': '8b669e66a09ab1f0c39c4617d25b16fdc38fa786e9300d27539d6bd49b6c20e5',

@@ -1,13 +1,12 @@
 import { assetHashes, cenAsset, cenContent, historicalArchives,
-    historicalProfiles, planAsset } from './historical-profiles.mjs';
+    planAsset, profileFiles } from './historical-profiles.mjs';
 
 export function historicalPack(release, id) {
-    // The 2.2 technical annex lists only the canonical identifiers for BT-24.
-    const label = Object.keys(historicalProfiles).find(label => release === '2.2'
-        ? historicalProfiles[label][0] === id : historicalProfiles[label].includes(id));
+    const { profiles } = historicalArchives[release];
+    const label = Object.keys(profiles).find(label => profiles[label].includes(id));
     if (!label) return null;
     return { key: 'historical/' + release + '/' + label, label, release, historical: true,
-        schema: 'FACTUR-X_' + label + '.xsd', scope: 'ZUGFeRD ' + release + ' · ' + label + ' XML' };
+        schema: profileFiles(release, label).schema, scope: 'ZUGFeRD ' + release + ' · ' + label + ' XML' };
 }
 
 export async function loadHistorical(pack, loadAsset, hash) {
@@ -18,8 +17,8 @@ export async function loadHistorical(pack, loadAsset, hash) {
     const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
     const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
     const stages = [{ key: 'ferd', release, label, patterns, namespaces, codes, sha256: schematronSha256 }];
-    if (label === 'EN16931') {
-        const asset = cenAsset(release);
+    const asset = label === 'EN16931' && cenAsset(release);
+    if (asset) {
         const sef = JSON.parse(await loadAsset(asset));
         if (await hash(cenContent(sef)) !== assetHashes[asset]) throw new Error('Historische CEN-Prüfung beschädigt.');
         stages.push({ key: 'cen', sef, sefName: asset.split('/').pop(), documentPool: {}, sha256: historicalArchives[release].cen.hash });
@@ -30,8 +29,23 @@ export async function loadHistorical(pack, loadAsset, hash) {
     if (release === '2.2' && label === 'EXTENDED') {
         manifest.compilerInputAdaptations.push('FeRD P2-6 and P36-6 use XPath 2.0. SaxonJS evaluates the original expressions with the standard xs namespace.');
     }
-    if (label === 'EN16931') manifest.compilerInputAdaptations.push('Virtual xml:base for the additional CEN stylesheet.');
+    if (asset) manifest.compilerInputAdaptations.push('Virtual xml:base for the additional CEN stylesheet.');
     return { schemas, stages, manifest };
+}
+
+// P36-7 in all three 2.0.1 rule sets compares XPath 1.0 numbers directly.
+// Explain an exact decimal match without changing the historical verdict.
+function exactHeaderTotal(node, namespaces) {
+    function amount(name, optional = false) {
+        const values = node.find('ram:' + name, namespaces);
+        if (!values.length && optional) return 0n;
+        if (values.length !== 1) return null;
+        const match = /^(-?\d{1,20})(?:\.(\d{1,2})0*)?$/.exec(values[0].content.trim());
+        return match ? BigInt(match[1] + (match[2] || '').padEnd(2, '0')) : null;
+    }
+    const lines = amount('LineTotalAmount'), net = amount('TaxBasisTotalAmount');
+    const discounts = amount('AllowanceTotalAmount', true), charges = amount('ChargeTotalAmount', true);
+    return ![lines, net, discounts, charges].includes(null) && lines - discounts + charges === net;
 }
 
 // All contexts in these editions are absolute; each pattern has a single
@@ -87,10 +101,13 @@ export async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourc
                     && patternIndex === 1180 && index === 0 && kind === 'report'
                     && node.eval("normalize-space(udt:Indicator) = 'false' or normalize-space(udt:Indicator) = '0'", namespaces);
                 if (discount) warnings++;
+                const rounding = stage.release === '2.0.1' && patternIndex === 35 && index === 6
+                    && kind === 'assert' && exactHeaderTotal(node, namespaces);
                 issues.push({ stage: 'schematron', layer: stage.key, kind, severity: discount ? 'warning' : 'error', originalFlag: '',
                     rule: 'FeRD-P' + (patternIndex + 1) + '-' + (index + 1),
                     location: context + ' · Zeile ' + node.line, test, message,
                     ...(discount ? { note: 'Das Schematron beanstandet das Kennzeichen für einen Preisabschlag. Der technische Anhang erlaubt es auf S. 35. Der Viewer wertet den Befund als Warnung.' } : {}),
+                    ...(rounding ? { note: 'Die Nettosumme stimmt bei exakter Dezimalrechnung. Die Originalregel vergleicht Gleitkommazahlen in XPath 1.0 und meldet eine Abweichung.' } : {}),
                     ...(list ? { codeList: list, selector: value } : {}) });
             }
         }

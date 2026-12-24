@@ -8,20 +8,20 @@ import { fileURLToPath } from 'node:url';
 import { ParseOption, XmlBufferInputProvider, XmlDocument, XsdValidator, xmlRegisterInputProvider } from 'libxml2-wasm';
 import { readPinnedZip, sha256 } from '../tools/pinned-zip.mjs';
 import { createHarness } from './ferd-test-harness.mjs';
-import { historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
+import { historicalArchives, profileFiles } from '../src/xml-validator/historical-profiles.mjs';
 
 const directory = process.env.FERD_HISTORICAL_DIR ?? fileURLToPath(new URL('../../Referenzen/FeRD/', import.meta.url));
 const provider = new XmlBufferInputProvider({});
 xmlRegisterInputProvider(provider);
 const options = { option: ParseOption.XML_PARSE_NONET | ParseOption.XML_PARSE_NO_XXE };
 
-function schemaFor(files, prefix, digest, profile) {
+function schemaFor(files, release, digest, profile) {
+    const { prefix, schema: name } = profileFiles(release, profile);
     // All editions reuse filenames. Keep imports bound to the exact archive.
     const base = 'https://historical.invalid/' + digest + '/' + profile + '/';
     const schemas = [...files].filter(([name]) => name.startsWith(prefix) && name.endsWith('.xsd'));
     assert.equal(schemas.length, 4);
     for (const [name, bytes] of schemas) provider.addBuffer(base + name.slice(prefix.length), bytes);
-    const name = 'FACTUR-X_' + profile + '.xsd';
     const doc = XmlDocument.fromBuffer(files.get(prefix + name), { ...options, url: base + name });
     try { return XsdValidator.fromDoc(doc); }
     finally { doc.dispose(); }
@@ -37,7 +37,28 @@ function compareCurrent(report, name) {
         assert.equal(report.versions, undefined);
         return;
     }
-    const expected = name.endsWith('_Elektron_embedded.pdf') ? 'CII-SR-465'
+    if (/2p0_EN16931_(1_Teilrechnung|Rabatte|Rechnungskorrektur)\.pdf$/.test(name)) {
+        for (const release of ['2.5.2', '2.6.0']) {
+            const part = report.versions[release];
+            assert.equal(part.status, 'invalid');
+            assert.equal(part.xsd.status, 'invalid');
+            // Modern XSD already requires ChargeIndicator before ActualAmount.
+            assert.match(part.issues[0].message, /ActualAmount.*ChargeIndicator/);
+        }
+        return;
+    }
+    if (name.endsWith('2p0_EN16931_Betriebskostenabrechnung.pdf')) {
+        assert.equal(report.status, 'different');
+        for (const [release, status, severity] of [['2.5.2', 'invalid', 'error'], ['2.6.0', 'valid', 'warning']]) {
+            const part = report.versions[release];
+            assert.equal(part.xsd.status, 'valid');
+            assert.equal(part.status, status);
+            assert.ok(part.issues.some(i => i.severity === severity && i.message.includes('ReferenceTypeCode')));
+        }
+        return;
+    }
+    const expected = /2p0_EXTENDED_(Rechnungskorrektur|Warenrechnung)\.pdf$/.test(name) ? 'FX-SCH-A-001084'
+        : name.endsWith('_Elektron_embedded.pdf') ? 'CII-SR-465'
         : /_(ElektronischeAdresse|RechnungsUebertragung)\.pdf$/.test(name) ? 'FX-SCH-A-000571'
         : name.endsWith('_Fremdwaehrung.pdf') ? 'FX-SCH-A-001137'
         : name.endsWith('_InnergemeinschLieferungMehrereBestellungen.pdf') ? 'FX-SCH-A-000704' : null;
@@ -55,8 +76,9 @@ test('Historical embedded CII: original profile XSD and separate results for bot
     for (const [release, { file, base, hash }] of Object.entries(historicalArchives)) {
         const files = await readPinnedZip(await readFile(join(directory, file)), hash,
             name => name.startsWith(base) && /^(Schema|Beispiele)\/(BASIC|EN16931|EXTENDED)\/[^/]+\.(xsd|pdf)$/.test(name.slice(base.length)));
-        for (const [profile, count] of [['BASIC', 3], ['EN16931', release === '2.1' ? 26 : 22], ['EXTENDED', 5]]) {
-            const schema = schemaFor(files, base + 'Schema/' + profile + '/', hash, profile);
+        const enCount = { '2.0.1': 20, '2.1': 26, '2.1.1': 22, '2.2': 22 };
+        for (const [profile, count] of [['BASIC', 3], ['EN16931', enCount[release]], ['EXTENDED', 5]]) {
+            const schema = schemaFor(files, release, hash, profile);
             try {
                 const malformed = XmlDocument.fromString('<DifferentDocument/>', options);
                 try { assert.throws(() => schema.validate(malformed)); }

@@ -266,7 +266,7 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.1', '2.1.1', '2.2']);
+    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2']);
 
     function installedHistoricalReleases(health) {
         if (health?.historicalXml !== true) return [];
@@ -295,9 +295,12 @@ window.InvoiceValidation = (() => {
             || report.sourceSha256 !== result.xmlSha256) return open('Ausgabe, Profil oder XML-Prüfsumme stimmt nicht überein.');
         if (!Array.isArray(report.issues) || report.issues.some(i => !i?.severity)) return open('Befunde unvollständig.');
         if (['not-checked', 'unsupported'].includes(report.status)) return report;
+        if (release === '2.0.1' && result.profileId.includes('urn:factur-x.eu:1p0:')) {
+            return open('Die Factur-X-Profilkennung passt nicht zum Regelstand 2.0.1.');
+        }
         if (report.xsd?.status === 'invalid' && report.status === 'invalid') return report;
 
-        const expected = result.profile === 'EN 16931' ? ['ferd', 'cen'] : ['ferd'];
+        const expected = result.profile === 'EN 16931' && release !== '2.0.1' ? ['ferd', 'cen'] : ['ferd'];
         const sch = report.schematron;
         const stages = sch?.stages;
         const incomplete = () => open('XSD oder erforderliche Schematron-Stufen fehlen oder widersprechen dem Ergebnis.');
@@ -327,13 +330,18 @@ window.InvoiceValidation = (() => {
             result.historicalXml[release] = part;
             const verdict = part.status === 'valid' && part.issues.some(i => i.severity === 'warning')
                 ? 'bestanden mit Warnung' : labels[part.status];
-            const details = [`ZUGFeRD ${release} · ${verdict}`, 'XSD ' + (labels[part.xsd?.status] || 'offen')];
-            if (part.xsd?.status === 'invalid') details.push('Schematron entfällt');
+            const details = [`ZUGFeRD ${release} · ${verdict}`];
+            if (part.status !== 'unsupported') details.push('XSD ' + (labels[part.xsd?.status] || 'offen'));
+            if (part.status === 'unsupported') details.push('Keine Prüfung für diese Profilkennung');
+            else if (part.xsd?.status === 'invalid') details.push('Schematron entfällt');
             else if (['valid', 'invalid'].includes(part.status)) {
                 for (const stage of part.schematron.stages) {
                     details.push(`${stage.key === 'ferd' ? 'FeRD' : 'CEN'} ${labels[stage.status]} (${stage.fired} Regeln)`);
                 }
             } else details.push('Schematron offen');
+            if (release === '2.0.1' && result.profile === 'EN 16931') {
+                details.push('Originalpaket ohne zusätzliche CEN-Prüfung');
+            }
             lines.push(details.join(' · '));
             const issues = [...part.issues].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
             for (const issue of issues.slice(0, 5)) {

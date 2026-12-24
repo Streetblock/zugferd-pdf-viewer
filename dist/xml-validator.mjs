@@ -7123,11 +7123,6 @@ var cen22 = {
   file: "historical/EN16931-CII-2.2.sef.json",
   hash: "49b206d830e8dd78c62442999d13dbf994cf60c651717e6771a8a4ca3865d44b"
 };
-var historicalArchives = {
-  "2.1": { cen: cen21, file: "ZUGFeRD21_DE.zip", base: "DE/", ext: "scmt", hash: "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5" },
-  "2.1.1": { cen: cen21, file: "ZUGFeRD211_DE.zip", base: "ZUGFeRD211_DE/", ext: "sch", hash: "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be" },
-  "2.2": { cen: cen22, file: "ZF22_DE.zip", base: "", ext: "sch", hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f" }
-};
 var en = "urn:cen.eu:en16931:2017";
 var fx = "urn:factur-x.eu:1p0:";
 var zf = "urn:zugferd.de:2p0:";
@@ -7138,16 +7133,76 @@ var historicalProfiles = {
   MINIMUM: [fx + "minimum", zf + "minimum"],
   "BASIC-WL": [fx + "basicwl", zf + "basicwl"]
 };
-var cenAsset = (release) => historicalArchives[release].cen.file;
+var profiles201 = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids.at(-1)]]));
+var groups201 = {
+  BASIC: "EN16931",
+  EN16931: "EN16931",
+  EXTENDED: "EXTENDED",
+  MINIMUM: "BASICWL_MINIMUM",
+  "BASIC-WL": "BASICWL_MINIMUM"
+};
+var profiles22 = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids[0]]]));
+var historicalArchives = {
+  "2.0.1": {
+    profiles: profiles201,
+    file: "ZUGFeRD201.zip",
+    base: "ZUGFeRD201/",
+    ext: "sch",
+    hash: "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42"
+  },
+  "2.1": {
+    cen: cen21,
+    profiles: historicalProfiles,
+    file: "ZUGFeRD21_DE.zip",
+    base: "DE/",
+    ext: "scmt",
+    hash: "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5"
+  },
+  "2.1.1": {
+    cen: cen21,
+    profiles: historicalProfiles,
+    file: "ZUGFeRD211_DE.zip",
+    base: "ZUGFeRD211_DE/",
+    ext: "sch",
+    hash: "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be"
+  },
+  "2.2": {
+    cen: cen22,
+    profiles: profiles22,
+    file: "ZF22_DE.zip",
+    base: "",
+    ext: "sch",
+    hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f"
+  }
+};
+var cenAsset = (release) => historicalArchives[release].cen?.file;
+function profileFiles(release, label) {
+  const { base, ext } = historicalArchives[release];
+  const legacy = release === "2.0.1";
+  const group = legacy ? groups201[label] : label;
+  const prefix = base + "Schema/" + (group === "BASICWL_MINIMUM" ? "BASICWL und MINIMUM" : group) + "/";
+  const stem = legacy ? "zugferd2p0_" + group.toLowerCase() : "FACTUR-X_" + group;
+  return {
+    group,
+    prefix,
+    schema: stem + ".xsd",
+    folder: legacy ? prefix : prefix + "Schematron/",
+    ruleFile: stem + "." + ext,
+    codeFile: stem + "_codedb.xml"
+  };
+}
 function planAsset(release, label) {
   const shared = ["2.1", "2.1.1"].includes(release) && ["BASIC", "BASIC-WL", "MINIMUM"].includes(label);
-  return "historical/" + label + (shared ? "" : "-" + release) + ".json";
+  return "historical/" + profileFiles(release, label).group + (shared ? "" : "-" + release) + ".json";
 }
 function cenContent(sef) {
   const { buildDateTime, "\u03A3": checksum, ...compiled } = sef;
   return JSON.stringify(compiled);
 }
 var assetHashes = Object.freeze({
+  "historical/EN16931-2.0.1.json": "0039d83d9359becd587ddf3d099cb27cb88aaba89709bcb0eedd5cc3309db867",
+  "historical/EXTENDED-2.0.1.json": "5185c2242cc460a6e5b14d00451ffde81bf51c1b8a88ee49d86bb3cadb4c3230",
+  "historical/BASICWL_MINIMUM-2.0.1.json": "d1afb08167954960583bbd89051520186ec197a7d091d26f4198c17761941136",
   "historical/BASIC.json": "05e403ab67bb99b4927b725179d8c8862e43e0e3d7874addd1394e9c83e8565d",
   "historical/EN16931-2.1.json": "d005f2789d85c79348c903a50a0dedaedb4c77097e50fa7a944534c387654876",
   "historical/EN16931-CII.sef.json": "8b669e66a09ab1f0c39c4617d25b16fdc38fa786e9300d27539d6bd49b6c20e5",
@@ -7166,14 +7221,15 @@ var assetHashes = Object.freeze({
 
 // src/xml-validator/historical.mjs
 function historicalPack(release, id) {
-  const label = Object.keys(historicalProfiles).find((label2) => release === "2.2" ? historicalProfiles[label2][0] === id : historicalProfiles[label2].includes(id));
+  const { profiles } = historicalArchives[release];
+  const label = Object.keys(profiles).find((label2) => profiles[label2].includes(id));
   if (!label) return null;
   return {
     key: "historical/" + release + "/" + label,
     label,
     release,
     historical: true,
-    schema: "FACTUR-X_" + label + ".xsd",
+    schema: profileFiles(release, label).schema,
     scope: "ZUGFeRD " + release + " \xB7 " + label + " XML"
   };
 }
@@ -7185,8 +7241,8 @@ async function loadHistorical(pack, loadAsset, hash) {
   const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
   const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
   const stages = [{ key: "ferd", release, label, patterns, namespaces, codes, sha256: schematronSha256 }];
-  if (label === "EN16931") {
-    const asset = cenAsset(release);
+  const asset = label === "EN16931" && cenAsset(release);
+  if (asset) {
     const sef = JSON.parse(await loadAsset(asset));
     if (await hash(cenContent(sef)) !== assetHashes[asset]) throw new Error("Historische CEN-Pr\xFCfung besch\xE4digt.");
     stages.push({ key: "cen", sef, sefName: asset.split("/").pop(), documentPool: {}, sha256: historicalArchives[release].cen.hash });
@@ -7201,8 +7257,20 @@ async function loadHistorical(pack, loadAsset, hash) {
   if (release === "2.2" && label === "EXTENDED") {
     manifest.compilerInputAdaptations.push("FeRD P2-6 and P36-6 use XPath 2.0. SaxonJS evaluates the original expressions with the standard xs namespace.");
   }
-  if (label === "EN16931") manifest.compilerInputAdaptations.push("Virtual xml:base for the additional CEN stylesheet.");
+  if (asset) manifest.compilerInputAdaptations.push("Virtual xml:base for the additional CEN stylesheet.");
   return { schemas, stages, manifest };
+}
+function exactHeaderTotal(node, namespaces) {
+  function amount(name, optional = false) {
+    const values = node.find("ram:" + name, namespaces);
+    if (!values.length && optional) return 0n;
+    if (values.length !== 1) return null;
+    const match = /^(-?\d{1,20})(?:\.(\d{1,2})0*)?$/.exec(values[0].content.trim());
+    return match ? BigInt(match[1] + (match[2] || "").padEnd(2, "0")) : null;
+  }
+  const lines = amount("LineTotalAmount"), net = amount("TaxBasisTotalAmount");
+  const discounts = amount("AllowanceTotalAmount", true), charges = amount("ChargeTotalAmount", true);
+  return ![lines, net, discounts, charges].includes(null) && lines - discounts + charges === net;
 }
 async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) {
   const { patterns, namespaces, codes } = stage;
@@ -7247,6 +7315,7 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
         if (failed + reported > 1e3) throw new Error("Zu viele historische Schematron-Befunde.");
         const discount = ["2.1", "2.1.1"].includes(stage.release) && stage.label === "EN16931" && patternIndex === 1180 && index === 0 && kind === "report" && node.eval("normalize-space(udt:Indicator) = 'false' or normalize-space(udt:Indicator) = '0'", namespaces);
         if (discount) warnings++;
+        const rounding = stage.release === "2.0.1" && patternIndex === 35 && index === 6 && kind === "assert" && exactHeaderTotal(node, namespaces);
         issues.push({
           stage: "schematron",
           layer: stage.key,
@@ -7258,6 +7327,7 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
           test,
           message,
           ...discount ? { note: "Das Schematron beanstandet das Kennzeichen f\xFCr einen Preisabschlag. Der technische Anhang erlaubt es auf S. 35. Der Viewer wertet den Befund als Warnung." } : {},
+          ...rounding ? { note: "Die Nettosumme stimmt bei exakter Dezimalrechnung. Die Originalregel vergleicht Gleitkommazahlen in XPath 1.0 und meldet eine Abweichung." } : {},
           ...list ? { codeList: list, selector: value } : {}
         });
       }

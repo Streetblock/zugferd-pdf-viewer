@@ -241,17 +241,22 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
         assert.equal(report.xmlSha256, hash(classified));
         assert.deepEqual(Object.keys(report.historicalXml), releases);
         for (const release of releases) {
-            const status = vector.expected[release].length ? 'invalid' : 'valid';
+            const expected = vector.expected[release];
+            const status = expected.length ? 'invalid' : 'valid';
             const part = report.historicalXml[release];
             assert.equal(part.sourceSha256, report.xmlSha256);
             assert.equal(part.profileId, report.profileId);
             assert.equal(part.release, release);
             assert.equal(part.status, status);
             assert.equal(part.xsd.status, 'valid');
-            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status], ['cen', 'valid']]);
+            const stages = [['ferd', status]];
+            if (release !== '2.0.1') stages.push(['cen', 'valid']);
+            else assert.match(details, /ZUGFeRD 2\.0\.1 · .*Originalpaket ohne zusätzliche CEN-Prüfung/);
+            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), stages);
             if (status === 'invalid') {
                 const [issue] = part.issues;
-                assert.match(issue.message, vector.expected[release][0].message);
+                assert.match(issue.message, expected[0].message);
+                if (release === '2.0.1') assert.equal(issue.rule, 'FeRD-P1461-1');
                 assert.ok(details.includes(issue.rule));
                 assert.ok(details.includes('ZUGFeRD ' + release + ' · Fehler · XSD bestanden · FeRD Fehler'));
                 assert.ok(!report.issues.some(i => i.rule === issue.rule));
@@ -280,16 +285,40 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const hybrid = await check(pdf, true);
     assert.deepEqual(hybrid.summary, original.summary);
     assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
-    if (releases.includes('2.2')) {
+    if (releases.includes('2.0.1')) {
+        for (const [unit, status] of [['C62', 'valid'], ['43', 'invalid'], ['X43', 'valid']]) {
+            const input = xml.replace('unitCode="C62"', 'unitCode="' + unit + '"');
+            await uploadXml(page, input, 'unit-' + unit + '.xml');
+            const report = await reportFor(input);
+            const part = report.historicalXml['2.0.1'];
+            assert.equal(part.sourceSha256, hash(input));
+            assert.equal(part.status, status);
+            assert.equal(part.xsd.status, 'valid');
+            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status]]);
+            if (unit === '43') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P1251-1'));
+        }
+    }
+    if (releases.includes('2.2') || releases.includes('2.0.1')) {
         // The 2.2 EXTENDED totals rule uses xs:decimal. Exercise it inside
         // the browser with the original fixture and a single changed line.
         const extended = xml.replace('urn:cen.eu:en16931:2017', '$&#conformant#urn:factur-x.eu:1p0:extended');
         const mismatch = extended.replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>103.00');
         assert.notEqual(extended, mismatch);
-        for (const [input, status] of [[extended, 'valid'], [mismatch, 'invalid']]) {
+        const inputs = [[extended, 'valid']];
+        if (releases.includes('2.2')) inputs.push([mismatch, 'invalid']);
+        for (const [input, status] of inputs) {
             await uploadXml(page, input, 'extended-amount.xml');
             const report = await reportFor(input);
             assert.deepEqual(Object.keys(report.historicalXml), releases);
+            if (releases.includes('2.0.1')) {
+                // This Factur-X identifier postdates 2.0.1. Do not fetch its EXTENDED rules.
+                const old = report.historicalXml['2.0.1'];
+                assert.equal(old.profileId, report.profileId);
+                assert.equal(old.status, 'unsupported');
+                assert.equal(old.schematron.fired, 0);
+                assert.equal(old.xsd.status, 'not-checked');
+            }
+            if (!releases.includes('2.2')) continue;
             const part = report.historicalXml['2.2'];
             assert.equal(part.sourceSha256, hash(input));
             assert.equal(part.profile, 'EXTENDED');

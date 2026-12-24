@@ -35,12 +35,13 @@ export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profil
         },
     ];
     if (profile !== 'BASIC') cases.push(
-        // The first ClassCode check uses "." in 2.1 and 2.2 but "@listID"
+        // The first ClassCode check uses "." in 2.0.1, 2.1 and 2.2 but "@listID"
         // in 2.1.1. The second check always tests @listID.
         {
             name: 'listed classification scheme, numeric product code',
             edit: classify('TST', '12345678'),
-            expected: { '2.1': [classCode], '2.1.1': [], '2.2': [classCode] },
+            expected: { '2.0.1': [{ kind: 'assert', message: /Wert von 'ram:ClassCode' ist unzulässig/ }],
+                '2.1': [classCode], '2.1.1': [], '2.2': [classCode] },
         },
         {
             name: 'unlisted classification scheme, product code equal to a listed scheme',

@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { readPinnedZip, sha256 } from './pinned-zip.mjs';
-import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets, historicalProfiles,
-    planAsset } from '../src/xml-validator/historical-profiles.mjs';
+import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets,
+    planAsset, profileFiles } from '../src/xml-validator/historical-profiles.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const directory = process.env.FERD_HISTORICAL_DIR ?? join(root, '..', 'Referenzen', 'FeRD');
@@ -120,29 +120,28 @@ const releases = selected.length ? [...new Set(selected)] : Object.keys(historic
 for (const release of releases) assert.ok(Object.hasOwn(historicalArchives, release), 'Unknown release: ' + release);
 const assets = new Map();
 for (const release of releases) {
-    const { file, base, hash, ext, cen: cenSource } = historicalArchives[release];
+    const { file, base, hash, profiles, cen: cenSource } = historicalArchives[release];
     const files = await readPinnedZip(await readFile(join(directory, file)), hash, n => n.startsWith(base + 'Schema/'));
-    for (const label of Object.keys(historicalProfiles)) {
-        const prefix = base + 'Schema/' + label + '/';
-        const stem = 'FACTUR-X_' + label;
+    for (const label of Object.keys(profiles)) {
+        const { group, prefix, schema, folder, ruleFile, codeFile } = profileFiles(release, label);
+        const name = planAsset(release, label);
+        if (release === '2.0.1' && assets.has(name)) continue;
         const schemas = Object.fromEntries([...files].filter(([name]) => name.startsWith(prefix) && name.endsWith('.xsd'))
             .map(([name, bytes]) => [name.slice(prefix.length), decoder.decode(bytes)]).sort(([a], [b]) => a < b ? -1 : 1));
         assert.equal(Object.keys(schemas).length, 4);
-        assert.ok(schemas[stem + '.xsd']);
-        const folder = prefix + 'Schematron/';
-        const source = files.get(folder + stem + '.' + ext);
-        const codeFile = stem + '_codedb.xml', codes = files.get(folder + codeFile);
+        assert.ok(schemas[schema]);
+        const source = files.get(folder + ruleFile);
+        const codes = files.get(folder + codeFile);
         const lists = readXml(codes, listsFrom);
         const { namespaces, patterns } = readXml(source, xml => readSchematron(xml, codeFile, lists));
         const xpath2 = patterns.flatMap(({ checks }, i) => checks.flatMap((check, j) =>
             check.xpath2 ? [[i + 1, j + 1]] : []));
         assert.deepEqual(xpath2, release === '2.2' && label === 'EXTENDED' ? [[2, 6], [36, 6]] : []);
-        const plan = JSON.stringify({ label, schemas, namespaces, patterns, lists,
+        const plan = JSON.stringify({ label: group, schemas, namespaces, patterns, lists,
             schematronSha256: sha256(source), codeListSha256: sha256(codes) });
-        const name = planAsset(release, label);
         if (assets.has(name)) assert.equal(sha256(plan), sha256(assets.get(name)));
         assets.set(name, plan);
-        if (label === 'EN16931') {
+        if (label === 'EN16931' && cenSource) {
             const cen = files.get(folder + 'EN16931-CII-validation.xslt');
             assert.equal(sha256(cen), cenSource.hash);
             const target = cenAsset(release);

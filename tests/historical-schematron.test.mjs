@@ -22,7 +22,8 @@ const expected = {
     '2.2': { valid: 31, invalid: 2, unsupported: 4, ferd: 2467, cen: 2524, lookups: 590 },
 };
 
-for (const [release, { file, base, hash, ext }] of Object.entries(historicalArchives)) {
+for (const release of Object.keys(expected)) {
+    const { file, base, hash, ext } = historicalArchives[release];
     test(release + ' · original profile rules, code lists and examples', async t => {
         const h = await createHarness(t);
         const files = await readPinnedZip(await readFile(join(directory, file)), hash, name =>
@@ -98,7 +99,7 @@ for (const [release, { file, base, hash, ext }] of Object.entries(historicalArch
         if (release === '2.1') assert.equal(aliases.size, 4);
         for (const [label, original] of aliases) {
             const [current, previous] = historicalProfiles[label];
-            for (const version of Object.keys(historicalArchives)) await t.test(version + ' · ' + previous, async () => {
+            for (const version of Object.keys(expected)) await t.test(version + ' · ' + previous, async () => {
                 const report = await h.validateXml(original.replace(current, previous), { release: version });
                 assert.equal(report.profileId, previous);
                 if (version === '2.2') {
@@ -216,6 +217,11 @@ test('Historical XSD gates subsequent checks, including independent EN arithmeti
         assert.equal(malformed.schematron.fired, 0);
         const wrong = await h.validateXml(fixture.replace('119.00', '99999.12'), { release });
         assert.equal(wrong.xsd.status, 'valid');
+        if (release === '2.0.1') {
+            assert.deepEqual(wrong.schematron.stages.map(s => [s.key, s.status]), [['ferd', 'invalid']]);
+            assert.deepEqual(wrong.issues.map(i => i.rule), ['FeRD-P36-8', 'FeRD-P36-9']);
+            continue;
+        }
         assert.deepEqual(wrong.schematron.stages.map(s => s.status), [release === '2.2' ? 'valid' : 'invalid', 'invalid']);
         assert.deepEqual(wrong.issues.filter(i => i.layer === 'cen').map(i => i.rule), ['BR-CO-15', 'BR-CO-16']);
     }
