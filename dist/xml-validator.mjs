@@ -7174,13 +7174,20 @@ var historicalArchives = {
     ext: "sch",
     hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f"
   },
-  // The 1.07.3 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
+  // The 1.07.3 and 1.08 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
   "2.3.3": {
     profiles: historicalProfiles,
     file: "ZF233_DE.zip",
     base: "",
     facturX: "1.07.3",
     hash: "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446"
+  },
+  "2.4": {
+    profiles: historicalProfiles,
+    file: "ZF24_DE.zip",
+    base: "DE/",
+    facturX: "1.08",
+    hash: "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962"
   }
 };
 var cenAsset = (release) => historicalArchives[release].cen?.file;
@@ -7189,11 +7196,13 @@ function profileFiles(release, label) {
   if (facturX2) {
     const index = ["MINIMUM", "BASIC-WL", "BASIC", "EN16931", "EXTENDED"].indexOf(label);
     const stem2 = "Factur-X_" + facturX2 + "_" + label.replace("-", "");
-    const prefix2 = base + "Schema/" + index + ". " + stem2 + "/";
+    const legacyLayout = release === "2.3.3";
+    const prefix2 = base + "Schema/" + index + (legacyLayout ? ". " : "_") + stem2 + "/";
+    const schema = (legacyLayout ? stem2 : "FACTUR-X_" + label) + ".xsd";
     return {
       group: label,
       prefix: prefix2,
-      schema: stem2 + ".xsd",
+      schema,
       folder: prefix2 + "_XSLT_" + label + "/",
       ruleFile: "FACTUR-X_" + label + ".xslt",
       codeFile: "FACTUR-X_" + label + "_codedb.xml"
@@ -7227,6 +7236,11 @@ function planContent(plan) {
   return JSON.stringify({ ...plan, sef: executable(plan.sef) });
 }
 var assetHashes = Object.freeze({
+  "historical/BASIC-2.4.json": "b5d5d3b019f91b729f1b7b2308964226afe3a3c890757cba8d462d5ba6149752",
+  "historical/EN16931-2.4.json": "f17414f0ce9e3a3812cdee1bc343e4d4d92c30d2251fd668da91350cd8e47e38",
+  "historical/EXTENDED-2.4.json": "2417df5792aa7289f6fdb1fa520c307dd58ee71066842b95cc943b2734cd867f",
+  "historical/MINIMUM-2.4.json": "5626242ee180a1f7720b2b4b01acbf4bcb76d70432a62f93169cb081b3702c60",
+  "historical/BASIC-WL-2.4.json": "ebee2f5a27cd15785730aa8253f48bed88b8053fe8b626616be9f1cc41ab382f",
   "historical/BASIC-2.3.3.json": "73b7dfe51a53722743c02c75994dd9d0e1f58fafccaf116fc47f4deccc36d5c2",
   "historical/EN16931-2.3.3.json": "2babb37344357e7cbf9febae78cd72301fa01357203bc4da30c9eae821feff9d",
   "historical/EXTENDED-2.3.3.json": "25e1f06cce5b5117c4116495d6d7017cc78c1608679333fa3fa1f265690e767a",

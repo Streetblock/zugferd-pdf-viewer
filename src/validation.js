@@ -266,7 +266,7 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3']);
+    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4']);
     const separateCenReleases = ['2.1', '2.1.1', '2.2'];
 
     function installedHistoricalReleases(health) {
@@ -341,7 +341,7 @@ window.InvoiceValidation = (() => {
                 }
             } else details.push('Schematron offen');
             if (result.profile === 'EN 16931' && !separateCenReleases.includes(release)) {
-                details.push(release === '2.3.3' ? 'FeRD-XSLT ohne separate CEN-Stufe' : 'Originalpaket ohne zusätzliche CEN-Prüfung');
+                details.push(release === '2.0.1' ? 'Originalpaket ohne zusätzliche CEN-Prüfung' : 'FeRD-XSLT ohne separate CEN-Stufe');
             }
             lines.push(details.join(' · '));
             const issues = [...part.issues].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));

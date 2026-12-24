@@ -38,11 +38,14 @@ Links im Fußbereich öffnen sich erst nach einem Klick.
 ## Historische XML-Prüfung
 
 Die deutschen Originalarchive [`ZUGFeRD201.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-201),
-`ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip`, `ZF22_DE.zip` und
-[`ZF233_DE.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-233-deutsch)
+`ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip`, `ZF22_DE.zip`,
+[`ZF233_DE.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-233-deutsch) und
+[`ZF24_DE.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-24-deutsch)
 aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 gehören in `../Referenzen/FeRD/` oder in das Verzeichnis aus
-`FERD_HISTORICAL_DIR`. Nach `npm ci` folgen diese beiden Befehle.
+`FERD_HISTORICAL_DIR`. Für 2.4 ist die Prüfsumme der deutschen
+[Archivkopie bei PHIVE](https://github.com/phax/phive-rules/blob/119795c22bccc1e2e764bfd9a2c6b9af394cf065/phive-rules-zugferd/docs/2.4/ZF24_DE.zip) hinterlegt.
+Nach `npm ci` folgen diese beiden Befehle.
 
 ```sh
 npm run setup:ferd:historical
@@ -50,11 +53,11 @@ npm start
 ```
 
 Für eine einzelne Ausgabe genügt das entsprechende Archiv. Mit
-`npm run setup:ferd:historical -- 2.3.3` lässt sich etwa nur 2.3.3 installieren.
+`npm run setup:ferd:historical -- 2.4` lässt sich etwa nur 2.4 installieren.
 Bereits installierte Ausgaben bleiben erhalten.
 
 Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
-**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1, 2.2 und 2.3.3 vergleichen**. Er nennt
+**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1, 2.2, 2.3.3 und 2.4 vergleichen**. Er nennt
 nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
 einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
 im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
@@ -64,18 +67,18 @@ Der Vergleich umfasst die damaligen XSD, Schematron-Regeln und Codelisten
 für BASIC, EN16931, EXTENDED, MINIMUM und BASIC-WL. In 2.0.1 teilen sich
 BASIC und EN16931 sowie MINIMUM und BASIC-WL jeweils einen Regelsatz.
 Bei EN16931 enthalten 2.1, 2.1.1 und 2.2 eine separate CEN-Prüfung.
-2.3.3 verwendet für jedes Profil das zugehörige Schematron in der von FeRD
+2.3.3 und 2.4 verwenden für jedes Profil das zugehörige Schematron in der von FeRD
 ausgelieferten XSLT-Fassung mit seiner eigenen Codeliste. Ein technisch
 bestandenes MINIMUM- oder
 BASIC-WL-Profil genügt nicht für die deutsche B2B-E-Rechnung.
 Historische XRechnungen benötigen eigene KoSIT-Regeln.
 
-In Node wählt `validator.validateXml(bytes, { release: '2.3.3' })` die
-Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'` und `'2.2'`.
+In Node wählt `validator.validateXml(bytes, { release: '2.4' })` die
+Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'`, `'2.2'` und `'2.3.3'`.
 Ohne lokale Regeldaten bleibt die angeforderte Prüfung offen. Die Archive
 und die lokal erzeugten Dateien in `rules/historical/` sind vom Git-Repository
 ausgenommen. Der vollständige Test `npm run test:ferd:historical` benötigt alle
-fünf Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
+sechs Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
 ## Anlagen ansehen und herunterladen
 
