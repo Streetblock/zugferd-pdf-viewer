@@ -8,6 +8,7 @@
     "dev:reference": "node server.mjs --reference",
     "test:reference": "node --test tests/reference.test.mjs",
     "setup:kosit": "node tools/install-kosit.mjs",
+    "test:cen": "node --test tests/cen-reference.test.mjs",
     "test:kosit": "node --test tests/kosit-reference.test.mjs",
     "test:ferd": "node --test tests/ferd-regression.test.mjs",
     "test:ferd:252": "node --test tests/ferd-252-regression.test.mjs",

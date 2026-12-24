@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createValidator } from '../src/xml-validator/node.mjs';
+import { cenAmountCases } from './cen-amount-cases.mjs';
+import { cenCodeCases } from './cen-code-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 const withUnit = code => xml.replace('unitCode="C62"', `unitCode="${code}"`);
@@ -45,6 +47,13 @@ const differences = [
         name: 'extra schemeID on invoice number',
         input: xml.replace('<ram:ID>TEST-2026-001', '<ram:ID schemeID="ZZ">TEST-2026-001'),
         old: error('SCHEMATRON'), current: warning('FX-SCH-R-001520')
+    },
+    {
+        name: 'an XPath predicate in an unnumbered report is not a rule identifier',
+        input: xml.replace('</ram:ApplicableHeaderTradeAgreement>',
+            '<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>REF</ram:IssuerAssignedID>'
+            + '<ram:TypeCode>123</ram:TypeCode></ram:AdditionalReferencedDocument>$&'),
+        old: error('SCHEMATRON'), current: warning('FX-SCH-R-001765')
     },
     {
         name: 'positive amount due without due date or payment terms',
@@ -95,6 +104,30 @@ test('EN 16931 exposes both FeRD outcomes including changes in stage and severit
                 report.issues.map(i => ({ ...i, release: report.release })));
         }
         assert.equal(result.issues.length, previous.issues.length + latest.issues.length);
+    });
+});
+
+// Keep the targeted cases in the ordinary offline suite too. The full
+// reference run checks these expectations with the unchanged EU stylesheet.
+test('Current EN16931 profiles reproduce the European amount and code list controls', async t => {
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const profileIds = {
+        'BR-CL-03': 'FX-SCH-A-000606', 'BR-CL-04': 'FX-SCH-A-000595',
+        'BR-CL-13': 'FX-SCH-A-000297', 'BR-CL-14': 'FX-SCH-A-000580', 'BR-CL-23': 'FX-SCH-A-000613',
+    };
+    for (const { id, xml: input, fatal } of [...cenAmountCases(xml), ...cenCodeCases(xml)]) await t.test(id, async () => {
+        assert.notEqual(input, xml);
+        const result = await validator.validateXml(input, { release: 'both' });
+        const expected = fatal.map(rule => profileIds[rule] ?? rule).sort();
+        for (const release of ['2.5.2', '2.6.0']) {
+            const report = result.versions[release];
+            assert.equal(report.status, expected.length ? 'invalid' : 'valid');
+            assert.equal(report.xsd.status, 'valid');
+            assert.equal(report.schematron.status, report.status);
+            assert.ok(report.schematron.fired > 0);
+            assert.deepEqual(report.issues.filter(i => i.severity === 'error').map(i => i.rule).sort(), expected);
+        }
     });
 });
 

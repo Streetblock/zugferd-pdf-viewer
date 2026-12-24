@@ -122,7 +122,9 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                 const stageIssues = [];
                 for (const assertion of svrl.find('//svrl:failed-assert | //svrl:successful-report', NS)) {
                     const message = content(assertion, 'svrl:text');
-                    const rule = content(assertion, '@id') || message.match(/\[([^\]]+)\]/)?.[1] || 'SCHEMATRON';
+                    // Older stylesheets sometimes prefix the message with [BR-…].
+                    // XPath predicates inside the explanation are not identifiers.
+                    const rule = content(assertion, '@id') || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || 'SCHEMATRON';
                     const flag = (content(assertion, '@flag') || content(assertion, '@role')).toLowerCase();
                     // KoSIT's explicit scenario overrides are versioned and disclosed;
                     // Factur-X keeps upstream severity unchanged.

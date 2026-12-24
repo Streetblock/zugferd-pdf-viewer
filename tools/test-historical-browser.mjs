@@ -1,11 +1,14 @@
 // Exercise a static HTTPS deployment under a subpath. Chromium gets only
 // in-memory responses from this checkout, with no server or external traffic.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
-import { PROFILE_PACKS, ruleAssets } from '../src/xml-validator/profiles.mjs';
+import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
+import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
+import { cenCodeCases } from '../tests/cen-code-cases.mjs';
 import { readViewerReport } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 
@@ -19,7 +22,8 @@ const rules = new Set([
     ...Object.keys(assetHashes).map(name => 'rules/' + name),
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name => 'rules/' + pack.key + '/' + name)),
 ]);
-const xml = (await readFile(new URL('tests/fixtures/invoice.xml', root), 'utf8')).replaceAll('EUR', 'HRK');
+const fixture = await readFile(new URL('tests/fixtures/invoice.xml', root), 'utf8');
+const xml = fixture.replaceAll('EUR', 'HRK');
 const validator = await createValidator();
 const expected = {};
 try {
@@ -33,6 +37,59 @@ try {
 // and processor-specific serialized SVRL are not part of this comparison.
 function comparable(report) {
     return JSON.parse(JSON.stringify(report, (key, value) => ['checkedAt', 'svrl'].includes(key) ? undefined : value));
+}
+
+// This function runs unchanged in both engines. Project each result before
+// returning it across the browser connection so no SVRL documents accumulate.
+async function cenResults(validator, release, cases) {
+    const results = [];
+    for (const { id, xml } of cases) {
+        const report = await validator.validateXml(xml, { release });
+        if (!['valid', 'invalid'].includes(report.status) || report.release !== release ||
+            !(report.xsd.status === 'invalid' && report.status === 'invalid' ||
+              report.xsd.status === 'valid' && report.schematron.status === report.status && report.schematron.fired > 0)) {
+            throw new Error(`Incomplete EN16931 validation for ${release} / ${id}: ${report.status}`);
+        }
+        const { status, sourceSha256, rulesetSha256, schemaSha256, codeListSha256, xsd, schematron, issues } = report;
+        results.push({
+            id, status, sourceSha256, rulesetSha256, schemaSha256, codeListSha256,
+            xsd: xsd.status, schematron: schematron.status, fired: schematron.fired,
+            stages: (schematron.stages || []).map(s => [s.key, s.status, s.fired]),
+            issues: issues.map(i => [i.stage, i.layer ?? null, i.rule, i.severity, i.location, i.originalFlag ?? null]),
+        });
+    }
+    return results;
+}
+
+async function compareCenCases(page) {
+    const cases = [...cenAmountCases(fixture), ...cenCodeCases(fixture)];
+    const editions = [...releases, ...RELEASES];
+    assert.equal(cases.length, 36);
+    assert.equal(new Set(cases.map(c => c.id)).size, cases.length);
+    assert.equal(editions.length, 12);
+    const hashes = cases.map(c => createHash('sha256').update(c.xml).digest('hex'));
+    const browserValidator = await page.evaluateHandle(async () => {
+        const module = await import(new URL('dist/xml-validator.mjs', document.baseURI).href);
+        return module.createValidator();
+    });
+    const nodeValidator = await createValidator();
+    try {
+        for (const release of editions) {
+            const actual = await page.evaluate(cenResults, browserValidator, release, cases);
+            const reference = await cenResults(nodeValidator, release, cases);
+            assert.equal(actual.length, cases.length);
+            for (const [i, result] of actual.entries()) {
+                const label = release + ' / ' + cases[i].id;
+                assert.equal(result.sourceSha256, hashes[i], label);
+                assert.deepEqual(result, reference[i], label);
+            }
+        }
+    } finally {
+        nodeValidator.dispose();
+        await browserValidator.evaluate(validator => validator.dispose());
+        await browserValidator.dispose();
+    }
+    console.log(`PASS Browser and Node agree on ${cases.length} EN16931 cases across ${editions.length} releases.`);
 }
 
 const browser = await launchTestBrowser(fork, executablePath);
@@ -110,6 +167,11 @@ try {
     assert.deepEqual(all.xmlAssessment.historicalPasses, ['2.0.1', '2.1', '2.1.1', '2.2', '2.3']);
     assert.deepEqual(plans(), required(releases));
     console.log('PASS static HTTPS subpath, opt-in and on-demand selection, browser/Node parity for ' + releases.length + ' releases.');
+
+    await load();
+    await compareCenCases(page);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(plans(), required(releases));
 
     // A catalogue can be newer than the files on a static host. Fail only
     // the affected edition and retry the missing CEN stage on the next run.

@@ -1510,6 +1510,81 @@ ZUGFeRD ab 2.0.1 mit Ausnahme von MINIMUM und BASIC-WL. Das beschreibt die
 grundsätzliche Formateignung. Die Richtigkeit der konkreten Rechnung und die
 Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 
+### Europäische Geschäftsregeln im Vergleich
+
+Der [Referenzlauf](../README.md#unabhängiger-abgleich-mit-den-europäischen-geschäftsregeln)
+prüft CII im Profil EN16931. Die europäische Referenz ist das unveränderte
+XSLT aus [ConnectingEurope 1.3.17](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.17).
+SaxonJ-HE führt es außerhalb des Viewers auf denselben XML-Bytes aus.
+Die Regeln beschreiben den europäischen Grundbestand. Die zusätzlichen
+Profilanforderungen, XML-Schemata und historischen Codelisten unterscheiden
+sich je nach ZUGFeRD-Ausgabe. Ein abweichendes Ergebnis allein belegt daher
+keinen Fehler im Viewer.
+
+**36 gezielte Gegenproben.** Die europäische Referenz akzeptiert 15 und
+beanstandet 21. Der [Test](../tests/cen-reference.test.mjs) prüft pro
+Gegenprobe die erwarteten europäischen Fehlerkennungen sowie für jede
+Ausgabe die Entscheidung und die erreichte Prüfstufe.
+
+| ZUGFeRD | Gleiches Urteil wie EU 1.3.17 | Nur ZUGFeRD besteht | Nur EU besteht |
+| --- | ---: | ---: | ---: |
+| 2.0.1 | 24 | 5 | 7 |
+| 2.1 | 27 | 3 | 6 |
+| 2.1.1 | 28 | 3 | 5 |
+| 2.2 | 29 | 3 | 4 |
+| 2.3 | 31 | 4 | 1 |
+| 2.3.2, 2.3.3 und 2.4, jeweils | 33 | 2 | 1 |
+| 2.5, 2.5.1, 2.5.2 und 2.6.0, jeweils | 36 | 0 | 0 |
+| **Summe** | **382** | **24** | **26** |
+
+Von den 50 Unterschieden betreffen 34 die Codelisten und 16 die Beträge.
+
+- **Währung und Kennungen.** HRK besteht bis einschließlich 2.3, BGN bis
+  einschließlich 2.4. Die Referenz verwirft beide in `BR-CL-03` und
+  `BR-CL-04`. Umgekehrt scheitert XCG bis 2.2 schon am Schema und von
+  2.3 bis 2.4 an der Codeliste. Die Fälle umfassen auch Einheiten,
+  Ländercodes und die Klassifikation in BT-158.
+- **Rundung und Summen.** Für 201,48 Euro abzüglich 7,05 Euro ist 194,43 Euro
+  korrekt. 2.0.1 beanstandet die exakte Summe mit `FeRD-P36-7`. Umgekehrt
+  bestehen 119,01 Euro brutto bei 100,00 Euro netto und 19,00 Euro Steuer
+  in 2.3 bis 2.4, während die Referenz `BR-CO-15` meldet. Bei diesem Fall
+  wurde der Zahlbetrag mitgeändert, um die Bruttosumme isoliert zu prüfen.
+- **Steuer.** Bei 100,50 Euro und 19 % ergeben sich gerundet 19,10 Euro.
+  Das europäische Prüfartefakt lässt hier auch 20,09 Euro durch, meldet
+  bei 20,10 Euro `BR-S-09` und bei 20,11 Euro zusätzlich `BR-CO-17`.
+  Diese Toleranz des Prüfprogramms ist keine Aussage zur rechnerischen
+  Richtigkeit oder steuerlichen Anerkennung.
+- **Zu- und Abschläge, Vorauszahlung und Rundungsbetrag.** Die Fälle
+  variieren Einzelwerte und ausgewiesene Summen getrennt. Bei 119,00 Euro
+  brutto, 20,00 Euro Vorauszahlung und −0,01 Euro Rundung besteht ein
+  Zahlbetrag von 98,99 Euro. Bei 99,00 Euro greift `BR-CO-16`.
+
+**15 unveränderte EU-Beispieldateien.** Alle bestehen die europäische
+Geschäftsregelprüfung. Zwei Einträge sind bytegleich. Drei verwenden in
+BT-24 die ältere Kennung `1p0:comfort` und bleiben bei allen zwölf
+Ausgaben ausdrücklich ohne Profilprüfung. Von den übrigen 144 Kombinationen
+bestehen 96, 14 scheitern am XSD und 34 an Profil- oder Geschäftsregeln.
+Die abweichenden Entscheidungen sind je Datei und Ausgabe festgehalten.
+
+Bei `CII_example5.xml` und `huf_example_cii.xml` beanstandet 2.5.2 eine
+Variante von `AdditionalReferencedDocument` ohne eigene Regelnummer.
+Der Viewer zeigt dafür `SCHEMATRON` an. Ein XPath-Ausdruck in eckigen
+Klammern innerhalb der Meldung ist keine Kennung. 2.6.0 bewertet die
+Variante als Warnung `FX-SCH-R-001765`. `XRechnung-O.xml` verwendet
+die allgemeine EN16931-Kennung und scheitert in beiden aktuellen Ausgaben
+an `FX-SCH-A-000616` und `FX-SCH-A-000589`.
+
+**Kontrolle der Ausführung.** Zusätzlich zur EU-Referenz führt SaxonJ die
+eigenständigen CEN-Stufen für 2.1, 2.1.1 und 2.2 sowie die originalen
+FeRD-Profil-XSLTs für 2.3 bis 2.4, 2.5.2 und 2.6.0 aus. Bei den 120
+anwendbaren CEN- und 288 Profilprüfungen stimmen Anzahl der Regelausführungen,
+Befunde, Kennungen, Schweregrade und Fundstellen mit JavaScript überein.
+Für 2.0.1 fehlt eine separate CEN-Stufe. 2.5 und 2.5.1 verwenden die
+Schematron-Quellen mit den jeweiligen Codelisten. Ihre mitgelieferten XSLTs
+bilden die Korrektur nicht ab. Diese drei Ausgaben sind im Ergebnisvergleich
+enthalten. Der Vergleich deckt weder sämtliche Geschäftsregeln noch
+andere Profile, UBL oder den PDF-Teil ab.
+
 ### Historische XML-Prüfung
 
 Die [lokale Einrichtung](../README.md#historische-xml-prüfung) verwendet

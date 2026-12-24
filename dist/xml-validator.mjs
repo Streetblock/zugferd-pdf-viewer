@@ -7677,7 +7677,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
         const stageIssues = [];
         for (const assertion of svrl.find("//svrl:failed-assert | //svrl:successful-report", NS)) {
           const message = content(assertion, "svrl:text");
-          const rule = content(assertion, "@id") || message.match(/\[([^\]]+)\]/)?.[1] || "SCHEMATRON";
+          const rule = content(assertion, "@id") || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || "SCHEMATRON";
           const flag = (content(assertion, "@flag") || content(assertion, "@role")).toLowerCase();
           const severity = pack.customLevels?.[rule] || (flag === "information" ? "info" : ["warning", "info"].includes(flag) ? flag : "error");
           stageIssues.push({

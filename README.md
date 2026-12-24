@@ -152,6 +152,36 @@ und die Übereinstimmung mit Node. Chromium erhält die Dateien im Test aus
 dem Arbeitsverzeichnis. Externe Anfragen und Uploads führen zum Testfehler.
 [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
+### Unabhängiger Abgleich mit den europäischen Geschäftsregeln
+
+Der [Referenztest](tests/cen-reference.test.mjs) führt das unveränderte
+CII-Prüfstylesheet aus [EN 16931 v1.3.17](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.17)
+mit SaxonJ-HE 12.9 aus. Das ist ein lokaler Entwicklungstest.
+Der Viewer verwendet weiterhin die zur gewählten Ausgabe gehörenden Regeln.
+
+Benötigt werden die zehn historischen Archive, das EU-Originalarchiv
+`../Referenzen/EU/en16931-cii-1.3.17.zip` (alternativ `CEN_CII_ZIP`),
+das [KoSIT-Bundle](#kosit-als-zusätzliche-xrechnung-entwicklungsreferenz)
+und Java ab Version 17 im Suchpfad. Nach `npm ci` genügen folgende Befehle.
+
+```sh
+npm run setup:kosit
+npm run setup:ferd:historical
+npm run test:cen
+```
+
+Der Test nutzt aus der KoSIT-JAR nur den XSLT-Prozessor. Er prüft die
+SHA-256-Werte der Eingabepakete und arbeitet ohne Uploads. Temporäre
+XML- und SVRL-Dateien liegen unter `.test-artifacts/` und werden nach dem
+Lauf entfernt. Fehlende Pflichtdateien führen zum Testfehler.
+
+Die 24 [Betragsfälle](tests/cen-amount-cases.mjs) und zwölf
+[Codelistenfälle](tests/cen-code-cases.mjs) gehören für die beiden aktuellen
+Ausgaben auch zum normalen `npm test` ohne Java. Der historische
+Chromium-Test vergleicht dieselben Fälle für alle zwölf Ausgaben mit Node.
+Der [Auswertungsbericht](docs/zugferd-vollpruefung.md#europäische-geschäftsregeln-im-vergleich)
+trennt die gezielten Gegenproben von den 15 mitgelieferten EU-Beispielen.
+
 ## Anlagen ansehen und herunterladen
 
 Unter **Rechnungsbegleitende Unterlagen** öffnet ein Klick auf den Dateinamen
