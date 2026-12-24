@@ -106,7 +106,7 @@ function technicalDetail(report, status) {
     return 'XML-Schema und Geschäftsregeln bestanden.' + (warnings ? ' Warnungen · ' + warnings : '');
 }
 
-function layersFor(result, history) {
+function layersFor(result, history, { technical, visualReview }) {
     const xml = result.xmlValidation;
     const layers = [];
     const add = (id, label, status, detail) => layers.push({ id, label, status, detail });
@@ -149,11 +149,20 @@ function layersFor(result, history) {
         !vat.checks.length ? vat.scopeDetail : 'Fehlende Angaben · ' + count('missing') + ' · Fachlich zu prüfen · '
             + count('review') + '. Kein steuerliches Gesamturteil.');
     const pdf = result.pdfValidation;
-    add('pdfa', 'PDF/A', !result.isPdf ? 'not-applicable' : pdf?.pdfA?.status === 'invalid' ? 'fail'
-        : pdf?.pdfA?.status === 'valid' ? 'pass' : 'unknown', check('pdf').detail);
+    add('pdfa', 'PDF/A', V.pdfAStatus(result), check('pdf').detail);
     for (const part of Object.values(pdf?.hybrid?.versions || {})) {
         add('hybrid-' + part.release, 'Hybrid ' + part.release, part.status,
             pdf.hybrid.compatibilityMode ? 'Kompatibilitätsmodus aktiv.' : 'Einbettung und Hybridregeln.');
+    }
+    if (technical) {
+        const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
+        for (const part of Object.values(technical)) {
+            const detail = `XML ${labels[part.xml]} · PDF/A ${labels[part.pdfA]} · Hybrid ${labels[part.hybrid]}`;
+            add('technical-' + part.release, 'Technisch gesamt ' + part.release, part.status,
+                detail + (pdf?.hybrid?.compatibilityMode ? ` · Streng ${labels[part.strictStatus]}` : ''));
+        }
+        add('visual-review', 'Sichtprüfung', visualReview.status,
+            'Lesbarkeit und Übereinstimmung von Original-PDF, XML und Anlagen selbst prüfen. Die technische Prüfung bewertet diesen Abgleich nicht.');
     }
     return layers;
 }
@@ -191,6 +200,7 @@ export async function assessInvoice(doc, report, options, run, discover) {
     const history = finalizeHistory(result, comparison);
     result.summary = V.summary(result);
     const { status } = result.summary;
-    result.assessment = { status, reason: reasonFor(result, status), history, layers: layersFor(result, history) };
+    const pdf = V.pdfAssessment(result);
+    result.assessment = { status, reason: reasonFor(result, status), history, ...pdf, layers: layersFor(result, history, pdf) };
     return result;
 }

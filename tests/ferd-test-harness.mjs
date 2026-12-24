@@ -79,7 +79,7 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
         extract,
         async inspectPdf(bytes, options) {
             const sourceSha256 = await sha256(bytes);
-            const { bytes: xmlBytes, content, pdfReport } = await extract(bytes);
+            const { bytes: xmlBytes, content, filename, pdfReport } = await extract(bytes);
             const xmlSha256 = await sha256(xmlBytes);
             const xmlReport = await validateXml(xmlBytes, options);
             assert.equal(pdfReport.sourceSha256, sourceSha256);
@@ -89,7 +89,22 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
             const result = { ...V.preflight(content, { isPdf: true }), sourceSha256, xmlSha256 };
             V.applyPdfReport(result, pdfReport);
             V.applyXmlReport(result, xmlReport);
-            return { content, pdfReport, xmlReport, summary: V.summary(result) };
+            const summary = V.summary(result);
+            if (checkDisplay) {
+                // All 183 originals have partial PDF/A evidence. A genuine
+                // XML or envelope error still takes precedence in its edition.
+                const { technical, visualReview } = V.pdfAssessment(result);
+                assert.equal(visualReview.status, 'manual');
+                assert.equal(visualReview.rules.filter(r => r.status === 'manual').length, 2);
+                for (const release of ['2.5.2', '2.6.0']) {
+                    const rejected = xmlReport.status === 'invalid' || pdfReport.hybrid.versions[release].status === 'fail';
+                    assert.equal(technical[release].pdfA, 'unknown');
+                    assert.equal(technical[release].status, rejected ? 'fail' : 'unknown', release);
+                    assert.equal(technical[release].strictStatus, technical[release].status);
+                }
+                assert.equal(summary.status, Object.values(technical).every(v => v.status === 'fail') ? 'fail' : 'unknown');
+            }
+            return { content, filename, xmlBytes, pdfReport, xmlReport, summary };
         },
     };
 }

@@ -2261,7 +2261,7 @@ var require_validation = __commonJS({
             manual: "manuell pr\xFCfen",
             "not-applicable": "nicht anwendbar"
           };
-          const editions3 = Object.values(versions);
+          const editions3 = releases.map((release) => versions?.[release]).filter((v, i) => v?.release === releases[i] && Array.isArray(v.rules));
           const lines = editions3.map(({ release, status, strictStatus, rules }) => `${release} \xB7 ${labels[status]}${report.hybrid.compatibilityMode ? ` \xB7 streng ${labels[strictStatus]}` : ""}
 ` + rules.filter((r) => r.stage !== "national" || r.status === "not-applicable").map((r) => `${r.id} ${labels[r.status]}${r.compatibility ? ` (streng ${labels[r.strictStatus]})` : ""}`).join(", "));
           const guidance = new Set(editions3.flatMap((v) => v.rules.filter((r) => ["info", "manual"].includes(r.status)).map((r) => {
@@ -2272,12 +2272,12 @@ var require_validation = __commonJS({
           result.checks = result.checks.filter((c) => !["hybrid", "national", "attachments", "presentation"].includes(c.id));
           const national = editions3.map((v) => v.rules.filter((r) => r.stage === "national" && r.status !== "not-applicable"));
           if (national.some((rules) => rules.length)) {
-            const failed = national.every((rules) => rules.some((r) => r.status === "fail"));
+            const failed = national.length === releases.length && national.every((rules) => rules.some((r) => r.status === "fail"));
             const status = failed ? "fail" : national.flat().some((r) => r.status !== "pass") ? "unknown" : "pass";
             const details = national.flatMap((rules, i) => rules.map((r) => `${editions3[i].release} \xB7 ${r.id} \xB7 ${labels[r.status]}` + (r.status === "pass" ? "" : " \xB7 " + r.message)));
             result.checks.push(check("national", status, "Nationale Profilregeln", [countries, origin, ...details].join("\n")));
           }
-          const rule = versions["2.6.0"]?.rules.find((r) => r.id === "BR-HYBRID-21");
+          const rule = versions?.["2.6.0"]?.rules?.find((r) => r.id === "BR-HYBRID-21");
           if (presentation && rule) {
             const detail = [`${rule.id} \xB7 ${labels[rule.status]}${rule.exception ? " \xB7 " + rule.exception : ""}`, rule.message];
             if (presentation.pageCount) detail.push(`Untersuchte Seiten \xB7 ${presentation.pages.length} von ${presentation.pageCount}`);
@@ -2302,7 +2302,7 @@ var require_validation = __commonJS({
             };
             const primary = attachments.files.find((f) => f.id === attachments.primaryId);
             const additional = attachments.files.filter((f) => f !== primary);
-            const pngWaiver = versions["2.6.0"]?.rules.some((r) => r.compatibility === "PNG");
+            const pngWaiver = versions?.["2.6.0"]?.rules?.some((r) => r.compatibility === "PNG");
             const list = [primary, ...additional].map((f) => {
               const formats = new Set((f.formats || []).map((s) => {
                 const name = s.format === "unknown" ? "Format offen" : s.format === "unsupported" ? "Nicht zugelassen" : s.format.toUpperCase();
@@ -2443,8 +2443,8 @@ var require_validation = __commonJS({
         if (!pin || pin.fields.xrechnungVersion && pin.fields.profile !== result.profile) return "unknown";
         return checkedStatus(report, pin);
       }
+      const releases = ["2.5.2", "2.6.0"];
       function currentOutcomes(result, report) {
-        const releases = ["2.5.2", "2.6.0"];
         if (!report.versions || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256 || report.profileId !== result.profileId || !result.profileId.startsWith("urn:cen.eu:en16931:2017") || !["BASIC", "EN 16931", "EXTENDED"].includes(result.profile) || Object.keys(report.versions).length !== releases.length) {
           throw new Error("Der Versionsvergleich passt nicht zum XML-Profil.");
         }
@@ -2458,9 +2458,9 @@ var require_validation = __commonJS({
           return { release, status, warnings };
         });
       }
-      function consistentComparison(report, outcomes) {
+      function consistentComparison(report, outcomes, partial = false) {
         const first = report.versions["2.5.2"];
-        if (!Array.isArray(report.issues) || report.profile !== first.profile || report.scope !== first.scope || report.release !== void 0 || report.syntax !== void 0 || report.schematron || report.xsd || outcomes.some((o) => o.status === "unknown")) return false;
+        if (!Array.isArray(report.issues) || report.profile !== first.profile || report.scope !== first.scope || report.release !== void 0 || report.syntax !== void 0 || report.schematron || report.xsd || outcomes.some((o) => o.status === "unknown" && !(partial && report.versions[o.release].status === "not-checked" && Array.isArray(report.versions[o.release].issues)))) return false;
         const expected = outcomes.flatMap(({ release }) => report.versions[release].issues.map((i) => ({ ...i, release })));
         return report.issues.length === expected.length && expected.every((i, index) => sameFields(report.issues[index], i));
       }
@@ -2616,19 +2616,19 @@ var require_validation = __commonJS({
         }
         return report;
       }
-      function checkedHistory(result, reports, releases) {
-        return Object.fromEntries(historicalReleases.filter((key) => releases.includes(key)).map((key) => [key, historicalReport(result, key, reports?.[key])]));
+      function checkedHistory(result, reports, releases2) {
+        return Object.fromEntries(historicalReleases.filter((key) => releases2.includes(key)).map((key) => [key, historicalReport(result, key, reports?.[key])]));
       }
       function assessXmlReleases(report, reports = {}) {
         const result = { profileId: report.profileId, profile: profile(report.profileId || ""), xmlSha256: report.sourceSha256 };
         const outcomes = currentOutcomes(result, report);
         return assessOutcomes(report, outcomes, checkedHistory(result, reports, Object.keys(reports)));
       }
-      function applyHistoricalXmlReports(result, reports, releases = historicalReleases) {
+      function applyHistoricalXmlReports(result, reports, releases2 = historicalReleases) {
         result.checks = result.checks.filter((c) => c.id !== "historical-xml");
         delete result.historicalXml;
         if (!supportsHistoricalXml(result.xmlValidation)) return result;
-        const history = checkedHistory(result, reports, releases);
+        const history = checkedHistory(result, reports, releases2);
         if (Object.keys(history).length) result.historicalXml = history;
         if (result.xmlReleases) {
           const outcomes = currentOutcomes(result, result.xmlValidation);
@@ -2751,12 +2751,110 @@ var require_validation = __commonJS({
         result.jarSha256 = response.jarSha256;
         return result;
       }
+      function editionXml(result, release) {
+        const part = result.xmlReleases?.find((o) => o.release === release);
+        if (part) {
+          if (result.xmlAssessment?.reason === "incomplete" && !(result.xmlValidation.status === "not-checked" && result.xmlReleases.some((o) => o.status === "unknown") && consistentComparison(result.xmlValidation, result.xmlReleases, true))) return "unknown";
+          return part.status === "pass" && part.warnings ? "warning" : part.status;
+        }
+        const report = result.xmlValidation;
+        const status = result.checks.find((c) => c.id === "xml")?.status ?? "unknown";
+        if (report?.release && report.release !== release) return "unknown";
+        if (status === "fail") return "fail";
+        if (report?.release !== release && xrProfile(result.profileId, result.syntax)?.version !== "3.0") return "unknown";
+        return status === "pass" && report?.issues?.some((i) => i.severity === "warning") ? "warning" : status;
+      }
+      function hybridStatus(edition, key, report) {
+        if (!edition || !Array.isArray(edition.rules)) return "unknown";
+        const { rules, release } = edition;
+        if (edition[key] === "fail" || rules.some((r) => r[key] === "fail")) return "fail";
+        if (!["pass", "warning"].includes(edition[key])) return "unknown";
+        const waived = rules.some((r) => r.compatibility);
+        if (edition.strictStatus !== (waived ? "fail" : edition.status)) return "unknown";
+        const issues = report.issues.filter((i) => i.release === release);
+        const findings = rules.filter((r) => ["fail", "warning"].includes(r.status));
+        if (issues.length !== findings.length || findings.some((r) => !issues.some((i) => i.rule === r.id && i.stage === r.stage && i.severity === (r.status === "fail" ? "error" : "warning")))) return "unknown";
+        const count = release === "2.6.0" ? 22 : 15;
+        const required = new Set(Array.from({ length: count }, (_, i) => "BR-HYBRID-" + String(i + 1).padStart(2, "0")));
+        for (const id of ["BR-HYBRID-DE-01", "BR-HYBRID-DE-02", "BR-HYBRID-FR-01"]) required.add(id);
+        if (release === "2.5.2" && report.hybrid.attachments?.files.length > 1) required.add("\xA7 6.4");
+        for (const rule of rules) {
+          if (!required.delete(rule.id)) return "unknown";
+          const state = rule[key];
+          if (key === "status" && state !== rule.strictStatus && !(report.hybrid.compatibilityMode === true && release === "2.6.0" && state === "warning" && rule.strictStatus === "fail" && (rule.id === "BR-HYBRID-11" && rule.compatibility === "Data" || rule.id === "BR-HYBRID-19" && rule.compatibility === "PNG"))) return "unknown";
+          if (rule.id === "BR-HYBRID-01") {
+            if (state !== "info") return "unknown";
+            continue;
+          }
+          if (["BR-HYBRID-17", "BR-HYBRID-18"].includes(rule.id)) {
+            if (state !== "manual") return "unknown";
+            continue;
+          }
+          if (state === "not-applicable" && (rule.id === "BR-HYBRID-10" || /^BR-HYBRID-(DE|FR)-/.test(rule.id))) continue;
+          if (rule.id === "BR-HYBRID-02" && state !== "pass") return "unknown";
+          if (state !== "pass" && !(state === "warning" && rule.effectiveSeverity === "warning")) return "unknown";
+        }
+        const status = rules.some((r) => r[key] === "warning") ? "warning" : "pass";
+        return required.size || status !== edition[key] ? "unknown" : status;
+      }
+      function combinedStatus(...parts) {
+        if (parts.includes("fail")) return "fail";
+        if (parts.some((s) => s !== "pass" && s !== "warning")) return "unknown";
+        return parts.includes("warning") ? "warning" : "pass";
+      }
+      function sharedPdfChecks(report) {
+        return ["embedding", "metadata", "pdf"].every((id) => {
+          const checks = report.checks.filter((c) => c.id === id);
+          if (checks.length !== 1) return false;
+          if (checks[0].status === "pass") return true;
+          if (checks[0].status !== "unknown" || id === "pdf") return false;
+          return releases.some((release) => report.hybrid.versions?.[release]?.rules?.some((r) => r.stage === id && ["fail", "warning", "unknown"].includes(r.status)));
+        });
+      }
+      function pdfAStatus(result) {
+        if (!result.isPdf) return "not-applicable";
+        const report = result.pdfValidation;
+        const pdf = report?.pdfA;
+        const status = result.checks.find((c) => c.id === "pdf")?.status;
+        if (pdf?.status === "invalid" || status === "fail") return "fail";
+        return pdf?.status === "valid" && pdf.coverage === "complete" && status === "pass" && ["3a", "3b", "3u", "4f"].includes(pdf.profile) && pdf.profile === report.metadata?.part + report.metadata?.conformance?.toLowerCase() && Array.isArray(pdf.rules) && pdf.rules.some((r) => r.status === "pass") && pdf.rules.every((r) => ["pass", "not-applicable"].includes(r.status)) ? "pass" : "unknown";
+      }
+      function pdfAssessment(result) {
+        if (!result.isPdf || result.rawReport) return {};
+        const report = result.pdfValidation;
+        const pdfA = pdfAStatus(result);
+        const commonFailure = report?.status === "invalid" || result.checks.some((c) => c.id !== "xml" && c.status === "fail");
+        const identified = report?.status === "valid" && report.hybrid?.profileId === result.profileId && digest(result.sourceSha256) && report.sourceSha256 === result.sourceSha256 && report.xmlSha256 === result.xmlSha256 && sharedPdfChecks(report) && report.issues.every((i) => releases.includes(i.release)) && !result.checks.some((c) => ["syntax", "profile", "reference"].includes(c.id) && c.status === "unknown");
+        const shared = commonFailure ? "fail" : identified ? "pass" : "unknown";
+        const visualReview = { status: "manual", rules: [] };
+        const technical = {};
+        for (const release of releases) {
+          const candidate = report?.hybrid?.versions?.[release];
+          const edition = candidate?.release === release ? candidate : null;
+          for (const rule of edition?.rules || []) {
+            if (rule.id === "BR-HYBRID-01" || rule.status === "manual") visualReview.rules.push({ ...rule, release });
+          }
+          const xml = editionXml(result, release);
+          const hybrid = hybridStatus(edition, "status", report);
+          const strictHybrid = hybridStatus(edition, "strictStatus", report);
+          technical[release] = {
+            release,
+            xml,
+            pdfA,
+            hybrid,
+            strictHybrid,
+            status: combinedStatus(shared, xml, pdfA, hybrid),
+            strictStatus: combinedStatus(shared, xml, pdfA, strictHybrid)
+          };
+        }
+        return { technical, visualReview };
+      }
       function summary(result) {
-        const verdict = baseSummary(result);
+        const verdict = baseSummary(result, pdfAssessment(result).technical);
         if (result.pdfValidation?.hybrid?.compatibilityMode) verdict.label = "Kompatibilit\xE4tsmodus \xB7 " + verdict.label;
         return verdict;
       }
-      function baseSummary(result) {
+      function baseSummary(result, technical) {
         const xml = result.checks.find((c) => c.id === "xml")?.status;
         const historicalXr = xrProfile(result.profileId, result.syntax)?.historical;
         const european = result.en16931Assessment?.primary;
@@ -2770,15 +2868,15 @@ var require_validation = __commonJS({
         const pdfA = result.pdfValidation?.pdfA;
         if (pdfA?.status === "invalid") return { label: "PDF/A-3-Regelversto\xDF", status: "fail" };
         const versions = result.pdfValidation?.hybrid?.versions || {};
-        const hybrid = Object.values(versions);
-        if (hybrid.length && hybrid.every((v) => v.rules.some((r) => r.id === "BR-HYBRID-02" && r.status === "fail"))) {
+        const hybrid = releases.map((release) => versions[release]?.release === release ? versions[release] : void 0);
+        if (hybrid.every((v) => v?.rules?.some((r) => r.id === "BR-HYBRID-02" && r.status === "fail"))) {
           return { label: "PDF/A-Kennung f\xFCr ZUGFeRD unzul\xE4ssig", status: "fail" };
         }
         const national = result.checks.find((c) => c.id === "national");
         if (national?.status === "fail") return { label: "Nationale Profilregel verletzt", status: "fail" };
         if (result.checks.some((c) => c.status === "fail")) return { label: "Pr\xFCfung: Anforderungen nicht erf\xFCllt", status: "fail" };
         const historicalMatch = result.xmlAssessment?.reason === "historical-match";
-        if (hybrid.length && hybrid.every((v) => v.status === "fail" || !historicalMatch && result.xmlReleases?.some((xml2) => xml2.release === v.release && xml2.status === "fail"))) {
+        if (technical && releases.every((release) => technical[release].hybrid === "fail" || !historicalMatch && technical[release].xml === "fail")) {
           return { label: "Kein Regelstand besteht XML- und Hybridpr\xFCfung gemeinsam", status: "fail" };
         }
         if (result.pdfValidation?.status === "invalid") return { label: "PDF-Pr\xFCfung fehlgeschlagen", status: "fail" };
@@ -2794,7 +2892,15 @@ var require_validation = __commonJS({
           if (result.checks.some((c) => c.status === "unknown")) return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
           return { label: "XML-Pr\xFCfung bestanden \xB7 " + enLabel, status: "pass" };
         }
-        if (hybrid.some((v) => v.status === "fail")) return { label: "Hybridpr\xFCfung h\xE4ngt vom Regelstand ab", status: "unknown" };
+        if (technical) {
+          const passed = Object.values(technical).filter((v) => ["pass", "warning"].includes(v.status));
+          if (passed.length && !result.checks.some((c) => c.id === "reference-engine" && c.status === "unknown")) {
+            const editions3 = passed.map((v) => v.release).join(" und ");
+            const warnings = passed.some((v) => v.status === "warning") ? " mit Warnungen" : "";
+            return { label: `Technische Pr\xFCfung bestanden${warnings} \xB7 ZUGFeRD ${editions3} \xB7 Sichtpr\xFCfung ausstehend`, status: "pass" };
+          }
+        }
+        if (hybrid.some((v) => v?.status === "fail")) return { label: "Hybridpr\xFCfung h\xE4ngt vom Regelstand ab", status: "unknown" };
         if (national?.status === "unknown") return { label: "Nationale Profilpr\xFCfung offen", status: "unknown" };
         if (result.xmlValidation?.status === "unsupported") return { label: `XML-Profil ${result.profile}: noch nicht unterst\xFCtzt`, status: "unknown" };
         if (result.xmlAssessment?.reason === "current-different") return { label: "XML-Ergebnis h\xE4ngt vom Regelstand ab", status: "unknown" };
@@ -2802,16 +2908,14 @@ var require_validation = __commonJS({
         if (pdfA?.status === "unsupported") {
           return { label: `${xml === "pass" ? "XML bestanden \xB7 " : ""}PDF/A-${pdfA.profile} wird noch nicht unterst\xFCtzt`, status: "unknown" };
         }
-        const presentation = versions["2.6.0"]?.rules.find((r) => r.id === "BR-HYBRID-21");
+        const presentation = versions["2.6.0"]?.rules?.find((r) => r.id === "BR-HYBRID-21");
         if (presentation && presentation.status !== "pass" && xml === "pass") {
           return { label: presentation.status === "unknown" ? "XML bestanden \xB7 Textdarstellung und PDF/A offen" : "XML bestanden \xB7 Warnung zur Textdarstellung \xB7 PDF/A offen", status: "unknown" };
         }
         if (result.isPdf && !result.rawReport) {
           if (xml !== "pass") return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
           if (pdfA?.status !== "valid") return { label: "XML bestanden \xB7 PDF/A-Pr\xFCfung offen", status: "unknown" };
-          if (result.pdfValidation.status !== "valid" || ["2.5.2", "2.6.0"].some((release) => !["pass", "warning"].includes(versions[release]?.status))) {
-            return { label: "XML bestanden \xB7 Hybridpr\xFCfung offen", status: "unknown" };
-          }
+          return { label: "XML bestanden \xB7 Hybridpr\xFCfung offen", status: "unknown" };
         }
         if (result.checks.some((c) => c.status === "unknown")) return { label: "Konformit\xE4t noch nicht best\xE4tigt", status: "unknown" };
         return { label: `XML-Pr\xFCfung bestanden \xB7 Profil ${result.profile}`, status: "pass" };
@@ -2834,6 +2938,8 @@ var require_validation = __commonJS({
         applyReferenceComparison,
         finishReference,
         applyReport,
+        pdfAStatus,
+        pdfAssessment,
         summary,
         hash,
         historicalReleases,
@@ -11404,7 +11510,7 @@ function technicalDetail(report, status) {
   const warnings = report.issues.filter((i) => i.severity === "warning").length;
   return "XML-Schema und Gesch\xE4ftsregeln bestanden." + (warnings ? " Warnungen \xB7 " + warnings : "");
 }
-function layersFor(result, history) {
+function layersFor(result, history, { technical, visualReview }) {
   const xml = result.xmlValidation;
   const layers = [];
   const add = (id, label, status, detail) => layers.push({ id, label, status, detail });
@@ -11452,13 +11558,31 @@ function layersFor(result, history) {
     !vat.checks.length ? vat.scopeDetail : "Fehlende Angaben \xB7 " + count("missing") + " \xB7 Fachlich zu pr\xFCfen \xB7 " + count("review") + ". Kein steuerliches Gesamturteil."
   );
   const pdf = result.pdfValidation;
-  add("pdfa", "PDF/A", !result.isPdf ? "not-applicable" : pdf?.pdfA?.status === "invalid" ? "fail" : pdf?.pdfA?.status === "valid" ? "pass" : "unknown", check("pdf").detail);
+  add("pdfa", "PDF/A", import_validation.default.pdfAStatus(result), check("pdf").detail);
   for (const part of Object.values(pdf?.hybrid?.versions || {})) {
     add(
       "hybrid-" + part.release,
       "Hybrid " + part.release,
       part.status,
       pdf.hybrid.compatibilityMode ? "Kompatibilit\xE4tsmodus aktiv." : "Einbettung und Hybridregeln."
+    );
+  }
+  if (technical) {
+    const labels = { pass: "bestanden", fail: "Fehler", warning: "Warnung", unknown: "offen" };
+    for (const part of Object.values(technical)) {
+      const detail = `XML ${labels[part.xml]} \xB7 PDF/A ${labels[part.pdfA]} \xB7 Hybrid ${labels[part.hybrid]}`;
+      add(
+        "technical-" + part.release,
+        "Technisch gesamt " + part.release,
+        part.status,
+        detail + (pdf?.hybrid?.compatibilityMode ? ` \xB7 Streng ${labels[part.strictStatus]}` : "")
+      );
+    }
+    add(
+      "visual-review",
+      "Sichtpr\xFCfung",
+      visualReview.status,
+      "Lesbarkeit und \xDCbereinstimmung von Original-PDF, XML und Anlagen selbst pr\xFCfen. Die technische Pr\xFCfung bewertet diesen Abgleich nicht."
     );
   }
   return layers;
@@ -11501,7 +11625,8 @@ async function assessInvoice(doc, report, options, run, discover) {
   const history = finalizeHistory(result, comparison);
   result.summary = import_validation.default.summary(result);
   const { status } = result.summary;
-  result.assessment = { status, reason: reasonFor(result, status), history, layers: layersFor(result, history) };
+  const pdf = import_validation.default.pdfAssessment(result);
+  result.assessment = { status, reason: reasonFor(result, status), history, ...pdf, layers: layersFor(result, history, pdf) };
   return result;
 }
 

@@ -436,13 +436,18 @@ Ein fehlender Lieferblock ist dagegen nach dem XSD von 2.5.2 ein Fehler
 und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
 zugeordnet.
 
-Bei PDFs bewertet der Viewer für jede Ausgabe den PDF-Umschlag, XMP,
-Einbettung, Zusatzanhänge und die Rechnungsdarstellung. Ein nachgewiesener
-PDF/A-Verstoß lässt beide Hybridprüfungen scheitern. Bei einer fehlerfreien
-PDF/A-Teilprüfung bleiben beide offen, sofern keine andere Regel verletzt ist,
-die zur Ablehnung führt. Warnungen bleiben dabei sichtbar. Besteht das XML
-nur in einer Ausgabe und scheitert die Hybridprüfung genau dort, meldet der
-Viewer einen Fehler.
+Bei PDFs zeigt der Viewer ein **technisches Gesamturteil je Ausgabe**.
+XML und Hybridregeln müssen in derselben Ausgabe bestehen. Ein
+nachgewiesener PDF/A-Verstoß betrifft beide Ausgaben. Eine fehlerfreie
+PDF/A-Teilprüfung lässt das technische Urteil offen, sofern kein anderer
+Fehler feststeht. Gegenwärtig kann der lokale Prüfer PDF/A nur teilweise
+prüfen. Eine vollständige technische Bestätigung ist damit noch nicht möglich.
+
+Zur **manuellen Sichtprüfung** öffnet man das Original-PDF und vergleicht
+die angezeigten XML-Daten mit dem Rechnungsbild und den Anlagen. Lesbarkeit,
+inhaltliche Übereinstimmung und Vollständigkeit bleiben beim Anwender.
+Die automatische Textprüfung nach `BR-HYBRID-21` gehört weiterhin zum
+technischen Urteil für 2.6.0.
 
 Im JSON-Bericht enthält `summary` das angezeigte Gesamturteil. Die
 [Einzelbefunde je Ausgabe](docs/zugferd-vollpruefung.md#gesamtbewertung-der-hybridrechnung)
@@ -661,6 +666,21 @@ Jeder Eintrag nennt `id`, `label`, `status` und `detail`. Bei reinem XML entfäl
 PDF/A (`not-applicable`). Kaufmännische und umsatzsteuerliche Hinweise ändern das technische
 Urteil nicht. `summary` enthält die Kurzfassung für die Anzeige. Die vollständigen
 Einzelberichte einschließlich XML-Prüfsummen bleiben separat verfügbar.
+
+Für PDFs liefert `assessment.technical` die Einträge `2.5.2` und `2.6.0`.
+Jeder nennt `xml`, `pdfA`, `hybrid` und das technische Ergebnis `status`.
+Bei einer lokalen Ausnahme zeigen `strictHybrid` und `strictStatus` zusätzlich
+die strenge Bewertung. Ein Fehler hat Vorrang, danach folgen offene Befunde,
+Warnungen und Erfolg. Ein technischer Erfolg in einer Ausgabe genügt für
+eine ausdrücklich auf diese Ausgabe begrenzte Bestätigung. Sie belegt keine
+ursprüngliche Dokumentversion. Ein historischer XML-Treffer begründet
+keinen Erfolg einer aktuellen Ausgabe.
+
+`assessment.visualReview.status` bleibt bei PDFs `manual`.
+`visualReview.rules` enthält den Hinweis zur Lesbarkeit aus beiden Ausgaben
+und die manuellen Vergleiche `BR-HYBRID-17` und `-18` für 2.6.0 mit ihren
+wirksamen Schweregraden. Reine XML-Dateien haben weder `technical` noch
+`visualReview`. Ihr technisches Ergebnis steht wie bisher in `assessment.status`.
 
 | `assessment.status` | `assessment.reason` | Bedeutung |
 | --- | --- | --- |

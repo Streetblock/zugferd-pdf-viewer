@@ -239,7 +239,8 @@ const InvoiceValidation = (() => {
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen',
                 info: 'Hinweis', manual: 'manuell prüfen', 'not-applicable': 'nicht anwendbar' };
-            const editions = Object.values(versions);
+            const editions = releases.map(release => versions?.[release]).filter((v, i) =>
+                v?.release === releases[i] && Array.isArray(v.rules));
             const lines = editions.map(({ release, status, strictStatus, rules }) =>
                 `${release} · ${labels[status]}${report.hybrid.compatibilityMode ? ` · streng ${labels[strictStatus]}` : ''}\n` + rules.filter(r => r.stage !== 'national' || r.status === 'not-applicable')
                     .map(r => `${r.id} ${labels[r.status]}${r.compatibility ? ` (streng ${labels[r.strictStatus]})` : ''}`).join(', '));
@@ -253,13 +254,13 @@ const InvoiceValidation = (() => {
             result.checks = result.checks.filter(c => !['hybrid', 'national', 'attachments', 'presentation'].includes(c.id));
             const national = editions.map(v => v.rules.filter(r => r.stage === 'national' && r.status !== 'not-applicable'));
             if (national.some(rules => rules.length)) {
-                const failed = national.every(rules => rules.some(r => r.status === 'fail'));
+                const failed = national.length === releases.length && national.every(rules => rules.some(r => r.status === 'fail'));
                 const status = failed ? 'fail' : national.flat().some(r => r.status !== 'pass') ? 'unknown' : 'pass';
                 const details = national.flatMap((rules, i) => rules.map(r =>
                     `${editions[i].release} · ${r.id} · ${labels[r.status]}` + (r.status === 'pass' ? '' : ' · ' + r.message)));
                 result.checks.push(check('national', status, 'Nationale Profilregeln', [countries, origin, ...details].join('\n')));
             }
-            const rule = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
+            const rule = versions?.['2.6.0']?.rules?.find(r => r.id === 'BR-HYBRID-21');
             if (presentation && rule) {
                 const detail = [`${rule.id} · ${labels[rule.status]}${rule.exception ? ' · ' + rule.exception : ''}`, rule.message];
                 if (presentation.pageCount) detail.push(`Untersuchte Seiten · ${presentation.pages.length} von ${presentation.pageCount}`);
@@ -280,7 +281,7 @@ const InvoiceValidation = (() => {
                     'supporting-xml': 'Begleit-XML', ubl: 'UBL-Darstellung', edifact: 'Mögliche EDIFACT-Darstellung' };
                 const primary = attachments.files.find(f => f.id === attachments.primaryId);
                 const additional = attachments.files.filter(f => f !== primary);
-                const pngWaiver = versions['2.6.0']?.rules.some(r => r.compatibility === 'PNG');
+                const pngWaiver = versions?.['2.6.0']?.rules?.some(r => r.compatibility === 'PNG');
                 const list = [primary, ...additional].map(f => {
                     const formats = new Set((f.formats || []).map(s => {
                         const name = s.format === 'unknown' ? 'Format offen' : s.format === 'unsupported' ? 'Nicht zugelassen' : s.format.toUpperCase();
@@ -436,8 +437,8 @@ const InvoiceValidation = (() => {
         return checkedStatus(report, pin);
     }
 
+    const releases = ['2.5.2', '2.6.0'];
     function currentOutcomes(result, report) {
-        const releases = ['2.5.2', '2.6.0'];
         if (!report.versions || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256
             || report.profileId !== result.profileId || !result.profileId.startsWith('urn:cen.eu:en16931:2017')
             || !['BASIC', 'EN 16931', 'EXTENDED'].includes(result.profile)
@@ -455,11 +456,12 @@ const InvoiceValidation = (() => {
         });
     }
 
-    function consistentComparison(report, outcomes) {
+    function consistentComparison(report, outcomes, partial = false) {
         const first = report.versions['2.5.2'];
         if (!Array.isArray(report.issues) || report.profile !== first.profile || report.scope !== first.scope
             || report.release !== undefined || report.syntax !== undefined || report.schematron || report.xsd
-            || outcomes.some(o => o.status === 'unknown')) return false;
+            || outcomes.some(o => o.status === 'unknown' && !(partial && report.versions[o.release].status === 'not-checked'
+                && Array.isArray(report.versions[o.release].issues)))) return false;
         const expected = outcomes.flatMap(({ release }) => report.versions[release].issues.map(i => ({ ...i, release })));
         return report.issues.length === expected.length && expected.every((i, index) => sameFields(report.issues[index], i));
     }
@@ -771,13 +773,136 @@ const InvoiceValidation = (() => {
         return result;
     }
 
+    // A verified pass belongs to a particular edition. No XML success from
+    // another release, including a historical match, can complete this one.
+    function editionXml(result, release) {
+        const part = result.xmlReleases?.find(o => o.release === release);
+        if (part) {
+            // A genuine load failure in the other edition is local to it.
+            // A contradictory summary or evidence record cannot support a pass.
+            if (result.xmlAssessment?.reason === 'incomplete' && !(result.xmlValidation.status === 'not-checked'
+                && result.xmlReleases.some(o => o.status === 'unknown')
+                && consistentComparison(result.xmlValidation, result.xmlReleases, true))) return 'unknown';
+            return part.status === 'pass' && part.warnings ? 'warning' : part.status;
+        }
+        const report = result.xmlValidation;
+        const status = result.checks.find(c => c.id === 'xml')?.status ?? 'unknown';
+        if (report?.release && report.release !== release) return 'unknown';
+        if (status === 'fail') return 'fail';
+        // A current KoSIT CII verdict applies to the XRECHNUNG reference
+        // profile in either envelope. A single FeRD result only covers itself.
+        if (report?.release !== release && xrProfile(result.profileId, result.syntax)?.version !== '3.0') return 'unknown';
+        return status === 'pass' && report?.issues?.some(i => i.severity === 'warning') ? 'warning' : status;
+    }
+
+    function hybridStatus(edition, key, report) {
+        if (!edition || !Array.isArray(edition.rules)) return 'unknown';
+        const { rules, release } = edition;
+        if (edition[key] === 'fail' || rules.some(r => r[key] === 'fail')) return 'fail';
+        if (!['pass', 'warning'].includes(edition[key])) return 'unknown';
+        const waived = rules.some(r => r.compatibility);
+        if (edition.strictStatus !== (waived ? 'fail' : edition.status)) return 'unknown';
+        const issues = report.issues.filter(i => i.release === release);
+        const findings = rules.filter(r => ['fail', 'warning'].includes(r.status));
+        if (issues.length !== findings.length || findings.some(r => !issues.some(i =>
+            i.rule === r.id && i.stage === r.stage && i.severity === (r.status === 'fail' ? 'error' : 'warning')))) return 'unknown';
+        // Never accept a green aggregate with absent, duplicate or unresolved
+        // rules. Only -17 and -18 are content comparisons reserved for humans.
+        const count = release === '2.6.0' ? 22 : 15;
+        const required = new Set(Array.from({ length: count }, (_, i) => 'BR-HYBRID-' + String(i + 1).padStart(2, '0')));
+        for (const id of ['BR-HYBRID-DE-01', 'BR-HYBRID-DE-02', 'BR-HYBRID-FR-01']) required.add(id);
+        if (release === '2.5.2' && report.hybrid.attachments?.files.length > 1) required.add('§ 6.4');
+        for (const rule of rules) {
+            if (!required.delete(rule.id)) return 'unknown';
+            const state = rule[key];
+            if (key === 'status' && state !== rule.strictStatus && !(report.hybrid.compatibilityMode === true
+                && release === '2.6.0' && state === 'warning' && rule.strictStatus === 'fail'
+                && ((rule.id === 'BR-HYBRID-11' && rule.compatibility === 'Data')
+                    || (rule.id === 'BR-HYBRID-19' && rule.compatibility === 'PNG')))) return 'unknown';
+            if (rule.id === 'BR-HYBRID-01') {
+                if (state !== 'info') return 'unknown';
+                continue;
+            }
+            if (['BR-HYBRID-17', 'BR-HYBRID-18'].includes(rule.id)) {
+                if (state !== 'manual') return 'unknown';
+                continue;
+            }
+            if (state === 'not-applicable' && (rule.id === 'BR-HYBRID-10' || /^BR-HYBRID-(DE|FR)-/.test(rule.id))) continue;
+            if (rule.id === 'BR-HYBRID-02' && state !== 'pass') return 'unknown';
+            if (state !== 'pass' && !(state === 'warning' && rule.effectiveSeverity === 'warning')) return 'unknown';
+        }
+        const status = rules.some(r => r[key] === 'warning') ? 'warning' : 'pass';
+        return required.size || status !== edition[key] ? 'unknown' : status;
+    }
+
+    function combinedStatus(...parts) {
+        if (parts.includes('fail')) return 'fail';
+        if (parts.some(s => s !== 'pass' && s !== 'warning')) return 'unknown';
+        return parts.includes('warning') ? 'warning' : 'pass';
+    }
+
+    function sharedPdfChecks(report) {
+        return ['embedding', 'metadata', 'pdf'].every(id => {
+            const checks = report.checks.filter(c => c.id === id);
+            if (checks.length !== 1) return false;
+            if (checks[0].status === 'pass') return true;
+            if (checks[0].status !== 'unknown' || id === 'pdf') return false;
+            return releases.some(release => report.hybrid.versions?.[release]?.rules?.some(r =>
+                r.stage === id && ['fail', 'warning', 'unknown'].includes(r.status)));
+        });
+    }
+
+    function pdfAStatus(result) {
+        if (!result.isPdf) return 'not-applicable';
+        const report = result.pdfValidation;
+        const pdf = report?.pdfA;
+        const status = result.checks.find(c => c.id === 'pdf')?.status;
+        if (pdf?.status === 'invalid' || status === 'fail') return 'fail';
+        return pdf?.status === 'valid' && pdf.coverage === 'complete' && status === 'pass'
+            && ['3a', '3b', '3u', '4f'].includes(pdf.profile)
+            && pdf.profile === report.metadata?.part + report.metadata?.conformance?.toLowerCase()
+            && Array.isArray(pdf.rules) && pdf.rules.some(r => r.status === 'pass')
+            && pdf.rules.every(r => ['pass', 'not-applicable'].includes(r.status)) ? 'pass' : 'unknown';
+    }
+
+    function pdfAssessment(result) {
+        if (!result.isPdf || result.rawReport) return {};
+        const report = result.pdfValidation;
+        const pdfA = pdfAStatus(result);
+        // Aggregated metadata/embedding rows can be open because only the
+        // other edition has findings. Shared limitations still block both.
+        const commonFailure = report?.status === 'invalid' || result.checks.some(c => c.id !== 'xml' && c.status === 'fail');
+        const identified = report?.status === 'valid' && report.hybrid?.profileId === result.profileId
+            && digest(result.sourceSha256) && report.sourceSha256 === result.sourceSha256 && report.xmlSha256 === result.xmlSha256
+            && sharedPdfChecks(report)
+            && report.issues.every(i => releases.includes(i.release))
+            && !result.checks.some(c => ['syntax', 'profile', 'reference'].includes(c.id) && c.status === 'unknown');
+        const shared = commonFailure ? 'fail' : identified ? 'pass' : 'unknown';
+        const visualReview = { status: 'manual', rules: [] };
+        const technical = {};
+        for (const release of releases) {
+            const candidate = report?.hybrid?.versions?.[release];
+            const edition = candidate?.release === release ? candidate : null;
+            for (const rule of edition?.rules || []) {
+                if (rule.id === 'BR-HYBRID-01' || rule.status === 'manual') visualReview.rules.push({ ...rule, release });
+            }
+            const xml = editionXml(result, release);
+            const hybrid = hybridStatus(edition, 'status', report);
+            const strictHybrid = hybridStatus(edition, 'strictStatus', report);
+            technical[release] = { release, xml, pdfA, hybrid, strictHybrid,
+                status: combinedStatus(shared, xml, pdfA, hybrid),
+                strictStatus: combinedStatus(shared, xml, pdfA, strictHybrid) };
+        }
+        return { technical, visualReview };
+    }
+
     function summary(result) {
-        const verdict = baseSummary(result);
+        const verdict = baseSummary(result, pdfAssessment(result).technical);
         if (result.pdfValidation?.hybrid?.compatibilityMode) verdict.label = 'Kompatibilitätsmodus · ' + verdict.label;
         return verdict;
     }
 
-    function baseSummary(result) {
+    function baseSummary(result, technical) {
         const xml = result.checks.find(c => c.id === 'xml')?.status;
         const historicalXr = xrProfile(result.profileId, result.syntax)?.historical;
         const european = result.en16931Assessment?.primary;
@@ -791,8 +916,8 @@ const InvoiceValidation = (() => {
         const pdfA = result.pdfValidation?.pdfA;
         if (pdfA?.status === 'invalid') return { label: 'PDF/A-3-Regelverstoß', status: 'fail' };
         const versions = result.pdfValidation?.hybrid?.versions || {};
-        const hybrid = Object.values(versions);
-        if (hybrid.length && hybrid.every(v => v.rules.some(r => r.id === 'BR-HYBRID-02' && r.status === 'fail'))) {
+        const hybrid = releases.map(release => versions[release]?.release === release ? versions[release] : undefined);
+        if (hybrid.every(v => v?.rules?.some(r => r.id === 'BR-HYBRID-02' && r.status === 'fail'))) {
             return { label: 'PDF/A-Kennung für ZUGFeRD unzulässig', status: 'fail' };
         }
         const national = result.checks.find(c => c.id === 'national');
@@ -801,8 +926,8 @@ const InvoiceValidation = (() => {
         const historicalMatch = result.xmlAssessment?.reason === 'historical-match';
         // Never combine a historical XML pass with a current PDF verdict.
         // Independent failure of both hybrid checks remains conclusive.
-        if (hybrid.length && hybrid.every(v => v.status === 'fail'
-            || (!historicalMatch && result.xmlReleases?.some(xml => xml.release === v.release && xml.status === 'fail')))) {
+        if (technical && releases.every(release => technical[release].hybrid === 'fail'
+            || (!historicalMatch && technical[release].xml === 'fail'))) {
             return { label: 'Kein Regelstand besteht XML- und Hybridprüfung gemeinsam', status: 'fail' };
         }
         if (result.pdfValidation?.status === 'invalid') return { label: 'PDF-Prüfung fehlgeschlagen', status: 'fail' };
@@ -818,7 +943,15 @@ const InvoiceValidation = (() => {
             if (result.checks.some(c => c.status === 'unknown')) return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
             return { label: 'XML-Prüfung bestanden · ' + enLabel, status: 'pass' };
         }
-        if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
+        if (technical) {
+            const passed = Object.values(technical).filter(v => ['pass', 'warning'].includes(v.status));
+            if (passed.length && !result.checks.some(c => c.id === 'reference-engine' && c.status === 'unknown')) {
+                const editions = passed.map(v => v.release).join(' und ');
+                const warnings = passed.some(v => v.status === 'warning') ? ' mit Warnungen' : '';
+                return { label: `Technische Prüfung bestanden${warnings} · ZUGFeRD ${editions} · Sichtprüfung ausstehend`, status: 'pass' };
+            }
+        }
+        if (hybrid.some(v => v?.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
         if (national?.status === 'unknown') return { label: 'Nationale Profilprüfung offen', status: 'unknown' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
         if (result.xmlAssessment?.reason === 'current-different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
@@ -826,7 +959,7 @@ const InvoiceValidation = (() => {
         if (pdfA?.status === 'unsupported') {
             return { label: `${xml === 'pass' ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };
         }
-        const presentation = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
+        const presentation = versions['2.6.0']?.rules?.find(r => r.id === 'BR-HYBRID-21');
         if (presentation && presentation.status !== 'pass' && xml === 'pass') {
             return { label: presentation.status === 'unknown' ? 'XML bestanden · Textdarstellung und PDF/A offen'
                 : 'XML bestanden · Warnung zur Textdarstellung · PDF/A offen', status: 'unknown' };
@@ -836,10 +969,7 @@ const InvoiceValidation = (() => {
         if (result.isPdf && !result.rawReport) {
             if (xml !== 'pass') return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
             if (pdfA?.status !== 'valid') return { label: 'XML bestanden · PDF/A-Prüfung offen', status: 'unknown' };
-            if (result.pdfValidation.status !== 'valid' || ['2.5.2', '2.6.0'].some(release =>
-                !['pass', 'warning'].includes(versions[release]?.status))) {
-                return { label: 'XML bestanden · Hybridprüfung offen', status: 'unknown' };
-            }
+            return { label: 'XML bestanden · Hybridprüfung offen', status: 'unknown' };
         }
         if (result.checks.some(c => c.status === 'unknown')) return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
         return { label: `XML-Prüfung bestanden · Profil ${result.profile}`, status: 'pass' };
@@ -848,7 +978,7 @@ const InvoiceValidation = (() => {
         const value = await crypto.subtle.digest('SHA-256', bytes);
         return [...new Uint8Array(value)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
-    return { decode, parse, profile, preflight, acceptSplitIdentifier, assertionRule, assertionSeverity, invoiceChecks, applyPdfReport, applyXmlReport, applyReferenceComparison, finishReference, applyReport, summary, hash,
+    return { decode, parse, profile, preflight, acceptSplitIdentifier, assertionRule, assertionSeverity, invoiceChecks, applyPdfReport, applyXmlReport, applyReferenceComparison, finishReference, applyReport, pdfAStatus, pdfAssessment, summary, hash,
         historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports, assessXmlReleases };
 })();
 

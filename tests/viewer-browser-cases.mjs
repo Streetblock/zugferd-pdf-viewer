@@ -19,8 +19,12 @@ export async function readViewerReport(page) {
     const report = JSON.parse(await readViewerDownload(page, '#download-report'));
     const visible = await page.evaluate(() => {
         const summary = document.getElementById('validation-summary');
+        const review = document.getElementById('visual-review');
         return {
             summary: { status: summary.dataset.status, label: summary.textContent },
+            technical: [...document.querySelectorAll('#validation-technical span')].map(badge =>
+                [badge.dataset.release, badge.dataset.status, badge.textContent, badge.checkVisibility()]),
+            review: [review.dataset.status ?? null, review.checkVisibility()],
             hybrid: [...document.querySelectorAll('#validation-hybrid span')].map(badge => badge.dataset.status),
             details: document.getElementById('validation-checks').textContent,
         };
@@ -29,6 +33,17 @@ export async function readViewerReport(page) {
     if (report.profileId) assert.ok(visible.details.includes(report.profileId), 'The details must display the original BT-24');
     assert.deepEqual(Object.values(report.pdfValidation?.hybrid.versions || {}).map(v => v.status), visible.hybrid,
         'The downloaded hybrid verdicts must match the displayed badges');
+    const { technical, visualReview } = report.assessment;
+    assert.deepEqual(Object.keys(technical || {}), report.isPdf ? ['2.5.2', '2.6.0'] : []);
+    const compatible = report.pdfValidation?.hybrid.compatibilityMode;
+    const labels = { pass: 'Bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'Offen' };
+    assert.deepEqual(visible.technical, Object.values(technical || {}).map(({ release, status, strictStatus }) => [
+        release, status, `Technisches Gesamturteil ${release} · ` + (compatible
+            ? `Kompatibilitätsmodus ${labels[status]} · Streng ${labels[strictStatus]}` : labels[status]), true,
+    ]), 'Each technical verdict must show the selected mode and preserve the strict result');
+    assert.equal(visualReview?.status, report.isPdf ? 'manual' : undefined);
+    assert.deepEqual(visible.review, [visualReview?.status ?? null, !!report.isPdf],
+        'The manual review remains visible separately from the technical verdicts on PDFs only');
     return report;
 }
 
@@ -38,7 +53,7 @@ export async function assertCleared(page, state) {
         const get = id => document.getElementById(id);
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
-            '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues, '
+            '[id^="val-"], #validation-summary, #validation-technical, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues, '
             + '#validation-layers, #german-vat-summary, #german-vat-scope, #german-vat-checks, '
             + '#plausibility-summary, #plausibility-scope, #plausibility-checks');
         return {
@@ -48,6 +63,7 @@ export async function assertCleared(page, state) {
             filled: [...fields].filter(el => el.textContent).map(el => el.id),
             disabled: get('download-report').disabled && get('download-xml').disabled,
             pdfRemoved: get('open-pdf').hidden && !get('open-pdf').hasAttribute('href'),
+            reviewCleared: get('visual-review').hidden && !get('visual-review').hasAttribute('data-status'),
             details: get('validation-details').open, vatDetails: get('german-vat').open,
             vatStatus: get('german-vat-summary').dataset.status ?? null,
             plausibilityDetails: get('plausibility').open,
@@ -57,7 +73,7 @@ export async function assertCleared(page, state) {
     assert.deepEqual(actual, {
         invoice: false, loading: state === 'loading', drop: state !== 'loading',
         error: state === 'error', status: { error: 'fail', loading: 'unknown' }[state] ?? null, summary: null,
-        filled: [], disabled: true, pdfRemoved: true, details: false, vatDetails: false, vatStatus: null,
+        filled: [], disabled: true, pdfRemoved: true, reviewCleared: true, details: false, vatDetails: false, vatStatus: null,
         plausibilityDetails: false, plausibilityStatus: null,
     }, state);
 }
@@ -142,9 +158,11 @@ export async function testReleaseComparison(page, xml, xrechnung) {
             row.dataset.layerId, row.dataset.status, row.firstElementChild.textContent,
             row.children[1].textContent, row.children[2]?.textContent || '', row.checkVisibility()
         ]));
-        const verdicts = { info: 'Keine Abweichung', pass: 'Bestanden', fail: 'Fehler', warning: 'Hinweis', unknown: 'Offen', 'not-applicable': 'Nicht anwendbar' };
+        const verdicts = { info: 'Keine Abweichung', pass: 'Bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'Offen',
+            manual: 'Manuell prüfen', 'not-applicable': 'Nicht anwendbar' };
         assert.deepEqual(rows, report.assessment.layers.map(layer =>
-            [layer.id, layer.status, layer.label, verdicts[layer.status], layer.detail || '', true]));
+            [layer.id, layer.status, layer.label, layer.status === 'warning' && ['plausibility', 'german-vat'].includes(layer.id)
+                ? 'Hinweis' : verdicts[layer.status], layer.detail || '', true]));
         return Object.fromEntries(rows.map(([id, status]) => [id, status]));
     };
     const show = async (data, name, overall, expected) => {
@@ -208,7 +226,12 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     assert.equal(embedded.checks.find(c => c.id === 'en16931').status, 'info');
     assert.equal(embedded.checks.find(c => c.id === 'xml').status, 'fail');
     assert.equal(embedded.summary.status, 'fail');
-    assert.ok((await checkLayers(embedded)).pdfa);
+    const pdfLayers = await checkLayers(embedded);
+    assert.ok(pdfLayers.pdfa);
+    assert.equal(pdfLayers['technical-2.5.2'], 'fail');
+    assert.equal(pdfLayers['technical-2.6.0'], 'fail');
+    assert.equal(pdfLayers['visual-review'], 'manual');
+    assert.match(await page.$eval('#visual-review', el => el.innerText), /Manuelle Sichtprüfung[\s\S]*Original-PDF[\s\S]*XML/);
     const xr = await show(xrechnung, 'xrechnung.xml', 'pass', []);
     assert.equal((await checkLayers(xr)).xrechnung, 'pass');
     console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');

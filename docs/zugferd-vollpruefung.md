@@ -12,7 +12,7 @@ im Profil EN16931.
 | Erkennung und XML | Der Viewer prüft BASIC, EN16931 und EXTENDED nach 2.5.2 und 2.6.0. Optional vergleicht er dieselben XML-Bytes mit zehn älteren Regelständen ab 2.0.1. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Ein bestandener Vergleich belegt keine genaue Unterversion. Für ältere Ausgaben werden die vorbereiteten Regeldateien benötigt. |
 | Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er unterscheidet die primäre CII-Rechnung, weitere Darstellungen und Begleitdateien anhand ihres Inhalts. | Offen bleiben u. a. mehrdeutige Formate, nationale Zusatzvorgaben außerhalb der deutschen Anwendung, die inhaltliche Zuordnung, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
-| Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
+| Sichtkontrolle | Der Viewer zeigt die technischen Urteile je Ausgabe und eine eigene Anleitung zum Vergleich mit Original-PDF, XML und Anlagen. | Die Sichtkontrolle führt der Anwender durch. Eine Bestätigung des Vergleichs wird nicht erfasst. |
 
 [XML-Profilregister](../src/xml-validator/profiles.mjs) ·
 [Herkunft der XML-Regeln](../rules/en16931/PROVENANCE.md) ·
@@ -1104,15 +1104,30 @@ bricht der Viewer die Auswahl ab. Reine XML-Dateien erhalten kein Hybridurteil.
 Der JSON-Bericht nennt für jede Regel die ursprüngliche Stufe (`severity`),
 die wirksame Stufe (`effectiveSeverity`), den strengen Befund (`strictStatus`)
 und den Befund im gewählten Modus (`status`).
-Ein Fehler hat Vorrang vor offenen und manuellen Prüfungen. Warnungen
-bleiben auch bei offenem Versionsurteil sichtbar. Hinweise und
-`not-applicable` beeinflussen es nicht. Das Gesamturteil in `summary`
-verknüpft XML und Hybridprüfung je Ausgabe. Besteht das XML nur eine
-aktuelle Ausgabe und scheitert genau dort die Hybridprüfung, bleibt das
-Gesamturteil negativ. Scheitern beide aktuellen XML-Prüfungen und besteht
-eine historische, bleibt die Version offen. Ein eigenständiger Fehler in
-beiden Hybridprüfungen, in PDF/A oder bei der Einbettung führt weiterhin
-zur Ablehnung. Der [Browsertest](../tests/viewer-browser-cases.mjs) vergleicht den
+Die [technische Gesamtbewertung](../src/validation.js) verbindet für jede
+Ausgabe den zugehörigen XML-Befund mit den Hybridregeln und derselben
+PDF/A-Prüfung. Das XML einer aktuellen XRechnung erhält in beiden Ausgaben
+das Ergebnis des passenden KoSIT-Szenarios. Das technische Urteil einer
+Ausgabe kann nur dann positiv sein, wenn alle erforderlichen Nachweise
+für diese Ausgabe vorliegen. Fehler haben Vorrang vor offenen Prüfungen,
+Warnungen bleiben sichtbar. Ein Fehler in der anderen Ausgabe hebt einen
+belegten Erfolg nicht auf. Besteht das XML nur eine Ausgabe und scheitert
+genau dort die Hybridprüfung, meldet `summary` einen Fehler.
+
+Scheitern beide aktuellen XML-Prüfungen und besteht eine historische,
+bleiben die aktuellen Einzelergebnisse negativ und die ursprüngliche
+Version offen. Ein unabhängiger Fehler in beiden Hybridprüfungen, in PDF/A
+oder bei der Einbettung führt weiterhin zur Ablehnung.
+Die Sichtprüfung erscheint separat unter `assessment.visualReview`. Nur
+die inhaltlichen Vergleiche `-17` und `-18` sind manuelle Regeln. Der
+Hinweis `-01` erinnert zusätzlich an die Lesbarkeit. Ein offener Befund
+der automatischen Textprüfung `-21` bleibt technisch offen.
+
+Die [Gegenproben](../tests/hybrid-validation.test.mjs) simulieren einen
+vollständigen PDF/A-Nachweis und erkannten Seitentext, um auch positive
+Entscheidungen und gegensätzliche Versionsurteile zu prüfen. Bei den
+Originaldateien verwendet der Viewer ausschließlich seine lokalen Befunde.
+Der [Browsertest](../tests/viewer-browser-cases.mjs) vergleicht den
 heruntergeladenen Bericht mit der Anzeige.
 
 Die [Regressionstests](../tests/ferd-test-harness.mjs) prüfen alle 183
@@ -1126,6 +1141,12 @@ die Hybridprüfung, die XML-Ergebnisse stehen separat.
 | 2.5.2 | 57 | 126 | 0 |
 | 2.6.0 streng | 113 | 70 | 0 |
 | 2.6.0 mit Kompatibilitätsmodus | 7 | 176 | 0 |
+
+Unter Einbeziehung der XML-Prüfung ergeben sich im strengen Modus für
+2.5.2 **60 technische Fehler und 123 offene Urteile**, für 2.6.0
+**115 technische Fehler und 68 offene Urteile**. Drei XRechnung-XMLs
+scheitern an `CII-SR-465`. Bei einer davon scheitert auch die Hybridprüfung
+nach 2.6.0. Die manuelle Sichtprüfung bleibt bei allen 183 PDFs separat.
 
 Durch die lokale Option werden 104 Fälle mit `/Data` und zwei mit PNG zu
 Warnungen. Vier Rechnungen scheitern weiter an BASIC-WL und drei an fehlenden

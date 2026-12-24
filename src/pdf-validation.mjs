@@ -3,7 +3,7 @@ import { pdfAttachmentPayloads } from './invoice-attachments.mjs';
 import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
-import { assessHybrid, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
+import { assessHybrid, completePdfA, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
 import { FX, invoiceFields, readDocumentXmp, xmpProfile, xRechnungVersion } from './hybrid-xmp.mjs';
 
 export { loadPdfRuntime, sha256 };
@@ -144,7 +144,16 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         legacyConvention: namespace === ZF || namespace === ZF_HISTORICAL,
         level: ConformanceLevel, metadata: report.metadata, compatibilityMode: compatibilityMode === true
     });
-    const editions = Object.values(report.hybrid.versions);
+    finalizePdfReport(report);
+    return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report,
+        pdfAttachments: pdfAttachmentPayloads(evidence, attachments, hashes) };
+}
+
+// Combine the original file findings with the two sets of envelope rules.
+// Manual comparisons remain in the report, separate from the machine verdict.
+export function finalizePdfReport(report) {
+    const { pdfA, metadata: { namespace }, hybrid: { filename, relationship, versions } } = report;
+    const editions = Object.values(versions);
     for (const { release, rules } of editions) {
         for (const { id, stage, status, message, exception, compatibility } of rules) {
             if (!['warning', 'fail'].includes(status)) continue;
@@ -153,7 +162,8 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         }
     }
     for (const rule of pdfA.rules) {
-        if (rule.status === 'fail') add('pdf', rule.id, rule.detail, 'error', rule.location);
+        if (rule.status === 'fail') report.issues.push({ stage: 'pdf', rule: rule.id, message: rule.detail,
+            severity: 'error', location: rule.location ?? '' });
     }
     const applicableRules = pdfA.rules.filter(rule => rule.status !== 'not-applicable');
     const passedRules = applicableRules.filter(rule => rule.status === 'pass').length;
@@ -170,13 +180,18 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             && (['BR-HYBRID-11', 'BR-HYBRID-12', 'BR-HYBRID-16', 'BR-HYBRID-19', 'BR-HYBRID-20', 'BR-HYBRID-22', '§ 6.4'].includes(r.id) || namespace === FX)))) return 'unknown';
         return 'pass';
     };
+    const pdfAComplete = completePdfA(pdfA, declaredPdfAProfile(report.metadata));
     report.checks = [
-        check('embedding', status('embedding'), 'XML-Einbettung (Basisprüfungen)', `Datei: ${filename}; Beziehung: ${file.relationship?.value || 'fehlt'}. Dateiverweise, Dokumentzuordnung, MIME-Type und exakte XML-Bytes untersucht. Vollständige versionsabhängige Formatregeln bleiben offen.`),
+        check('embedding', status('embedding'), 'XML-Einbettung (Basisprüfungen)', `Datei: ${filename}; Beziehung: ${relationship || 'fehlt'}. Dateiverweise, Dokumentzuordnung, MIME-Type und exakte XML-Bytes untersucht. Die Bewertung steht bei der jeweiligen Ausgabe.`),
         check('metadata', status('metadata'), 'Metadaten (Basisprüfungen)', `PDF/A-Kennung: ${report.metadata.part || '?'}${report.metadata.conformance || '?'}; Profil: ${report.metadata.ConformanceLevel || '?'}. Kennungen und XML-Abgleich sind kein PDF/A-Konformitätsnachweis.`),
-        check('pdf', pdfA.status === 'invalid' ? 'fail' : 'unknown',
-            pdfA.profile ? `PDF/A-${pdfA.profile}-Konformität` : 'PDF/A-3-Konformität', pdfADetail)
+        check('pdf', pdfA.status === 'invalid' ? 'fail' : pdfAComplete ? 'pass' : 'unknown',
+            pdfA.profile ? `PDF/A-${pdfA.profile}-Konformität` : 'PDF/A-3-Konformität',
+            pdfAComplete ? `PDF/A-${pdfA.profile} vollständig geprüft.` : pdfADetail)
     ];
     if (report.checks.some(c => c.status === 'fail') || editions.every(v => v.status === 'fail')) report.status = 'invalid';
-    return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report,
-        pdfAttachments: pdfAttachmentPayloads(evidence, attachments, hashes) };
+    // Per-edition findings are evaluated within that edition. Recovery,
+    // unreadable objects and other shared uncertainties apply to both.
+    else if (pdfAComplete && !report.issues.some(i => !i.release)
+        && editions.some(v => ['pass', 'warning'].includes(v.status))) report.status = 'valid';
+    else report.status = 'partial';
 }

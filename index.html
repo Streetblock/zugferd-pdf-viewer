@@ -79,8 +79,9 @@
                         <span class="validation-heading">
                             <span id="validation-title">Technische Konformitätsprüfung</span>
                             <span id="validation-summary" role="status" aria-live="polite"></span>
-                            <span id="validation-releases" aria-live="polite"></span>
-                            <span id="validation-hybrid" aria-live="polite"></span>
+                            <span id="validation-technical" class="validation-verdicts" aria-live="polite"></span>
+                            <span id="validation-releases" class="validation-verdicts" aria-live="polite"></span>
+                            <span id="validation-hybrid" class="validation-verdicts" aria-live="polite"></span>
                         </span>
                         <span id="validation-counts"></span>
                         <span class="validation-toggle-label" aria-hidden="true">Details</span>
@@ -92,6 +93,10 @@
                     <p id="validation-hash" class="validation-caption"></p>
                     <p class="validation-caption">Alle Rechnungswerte unten stammen aus dem maßgeblichen XML-Datensatz.</p>
                     </details>
+                    <section id="visual-review" hidden aria-labelledby="visual-review-title">
+                        <h3 id="visual-review-title">Manuelle Sichtprüfung erforderlich</h3>
+                        <p>Prüfen Sie, ob das Original-PDF alle Rechnungsdaten aus dem XML lesbar wiedergibt. Achten Sie auch in den Anhängen auf Widersprüche und auf Pflichtangaben, die im XML fehlen.</p>
+                    </section>
                     <div class="validation-actions">
                         <button id="download-report" disabled type="button" class="viewer-button">Prüfbericht (JSON)</button>
                         <button id="download-xml" disabled type="button" class="viewer-button">Original-XML</button>

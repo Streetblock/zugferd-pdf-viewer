@@ -69,6 +69,14 @@ export function declaredPdfAProfile({ part, conformance }) {
     return null;
 }
 
+// The current local engine emits only partial/invalid. A future complete
+// validator must attest to the declared profile and supply closed findings.
+export function completePdfA(pdfA, profile) {
+    return !!profile && profile === pdfA?.profile && pdfA.status === 'valid' && pdfA.coverage === 'complete'
+        && Array.isArray(pdfA.rules) && pdfA.rules.some(r => r.status === 'pass')
+        && pdfA.rules.every(r => ['pass', 'not-applicable'].includes(r.status));
+}
+
 function checkEnvelope(record, { pdfA, metadata, presentation }) {
     // Reached only after selectInvoice has parsed a unique CII document.
     // Painted text is evidence for -21, never proof of human readability.
@@ -84,6 +92,8 @@ function checkEnvelope(record, { pdfA, metadata, presentation }) {
         record('02', 'pdf', false, 'Die PDF/A-Kennung ist unzulässig. Erlaubt sind PDF/A-3a, -3b, -3u und -4f.');
     } else if (pdfA?.status === 'invalid') {
         record('02', 'pdf', false, 'Mindestens eine PDF/A-Regel ist verletzt. Die Einzelbefunde stehen in der PDF/A-Prüfung.');
+    } else if (completePdfA(pdfA, profile)) {
+        record('02', 'pdf', true, `PDF/A-${profile} vollständig geprüft.`);
     } else {
         // The local validator currently only implements a subset of PDF/A-3.
         // Even a clean run of that subset cannot certify the container.
@@ -147,7 +157,9 @@ function relationshipCheck({ profileId, profile, application }, relationship) {
 
 function versionStatus(rules, key) {
     if (rules.some(r => r[key] === 'fail')) return 'fail';
-    if (rules.some(r => ['unknown', 'manual'].includes(r[key]))) return 'unknown';
+    // Only the two content comparisons are manual. An unresolved automatic
+    // check (including -21) still prevents a technical pass.
+    if (rules.some(r => r[key] === 'unknown' || (r[key] === 'manual' && r.stage !== 'comparison'))) return 'unknown';
     return rules.some(r => r[key] === 'warning') ? 'warning' : 'pass';
 }
 

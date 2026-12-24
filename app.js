@@ -143,7 +143,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
-            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], #validation-releases, #validation-hybrid, #validation-layers, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
+            const review = document.getElementById('visual-review');
+            review.hidden = true;
+            delete review.dataset.status;
+            for (const field of this.invoiceView.querySelectorAll('[id^="val-"], .validation-verdicts, #validation-layers, #validation-counts, #validation-checks, #validation-issues, #validation-hash')) {
                 field.replaceChildren();
             }
             document.getElementById('download-report').disabled = true;
@@ -494,7 +497,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const labels = { pass: 'Bestanden', fail: 'Fehler', unknown: 'Offen', info: 'Hinweis', warning: 'Warnung' };
             const layers = document.getElementById('validation-layers');
             layers.replaceChildren();
-            const verdicts = { ...labels, warning: 'Hinweis', 'not-applicable': 'Nicht anwendbar' };
+            const verdicts = { ...labels, manual: 'Manuell prüfen', 'not-applicable': 'Nicht anwendbar' };
             for (const layer of result.assessment?.layers || []) {
                 const row = document.createElement('div');
                 row.dataset.layerId = layer.id;
@@ -502,8 +505,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const label = document.createElement('dt');
                 label.textContent = layer.label;
                 const verdict = document.createElement('dd');
-                verdict.textContent = layer.id === 'plausibility' && layer.status === 'info'
-                    ? 'Keine Abweichung' : verdicts[layer.status] || verdicts.unknown;
+                const advisory = layer.id === 'plausibility' || layer.id === 'german-vat';
+                verdict.textContent = advisory && layer.status === 'info' ? 'Keine Abweichung'
+                    : advisory && layer.status === 'warning' ? 'Hinweis' : verdicts[layer.status] || verdicts.unknown;
                 row.append(label, verdict);
                 if (layer.detail) {
                     const detail = document.createElement('dd');
@@ -512,6 +516,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
                 layers.append(row);
             }
+            const assessment = result.pdfValidation?.hybrid;
+            const compatible = assessment?.compatibilityMode === true;
+            const renderEditions = (id, label, editions) => {
+                const container = document.getElementById(id);
+                container.replaceChildren();
+                for (const { release, status, strictStatus, rules } of Object.values(editions || {})) {
+                    const badge = document.createElement('span');
+                    badge.dataset.release = release;
+                    badge.dataset.status = status;
+                    const count = rules?.filter(r => r.status === 'warning').length;
+                    badge.textContent = `${label} ${release} · ${compatible ? 'Kompatibilitätsmodus ' : ''}${labels[status]}`
+                        + (count ? ` · ${count} ${count === 1 ? 'Warnung' : 'Warnungen'}` : '')
+                        + (compatible ? ` · Streng ${labels[strictStatus]}` : '');
+                    container.append(badge);
+                }
+            };
+            renderEditions('validation-technical', 'Technisches Gesamturteil', result.assessment?.technical);
+            renderEditions('validation-hybrid', 'Hybridprüfung', assessment?.versions);
+            const review = document.getElementById('visual-review');
+            const visualReview = result.assessment?.visualReview;
+            review.hidden = !visualReview;
+            if (visualReview) review.dataset.status = visualReview.status;
             const releases = document.getElementById('validation-releases');
             releases.replaceChildren();
             for (const { release, status, warnings } of result.xmlReleases || []) {
@@ -526,19 +552,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 badge.dataset.status = 'unknown';
                 badge.textContent = 'XML bestanden nach ZUGFeRD ' + new Intl.ListFormat('de').format(result.xmlAssessment.historicalPasses);
                 releases.append(badge);
-            }
-            const hybrid = document.getElementById('validation-hybrid');
-            hybrid.replaceChildren();
-            const assessment = result.pdfValidation?.hybrid;
-            for (const { release, status, strictStatus, rules } of Object.values(assessment?.versions || {})) {
-                const badge = document.createElement('span');
-                badge.dataset.status = status;
-                const count = rules.filter(r => r.status === 'warning').length;
-                const compatible = assessment.compatibilityMode === true;
-                badge.textContent = `Hybridprüfung ${release} · ${compatible ? 'Kompatibilitätsmodus ' : ''}${labels[status]}`
-                    + (count ? ` · ${count} ${count === 1 ? 'Warnung' : 'Warnungen'}` : '')
-                    + (compatible ? ` · Streng ${labels[strictStatus]}` : '');
-                hybrid.append(badge);
             }
             for (const check of result.checks) {
                 const row = document.createElement('div');
@@ -641,7 +654,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     } });
                     if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                     result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: error.message });
-                    result.assessment = { status: V.summary(result).status, reason: 'engine-error', layers: [] };
+                    result.assessment = { status: V.summary(result).status, reason: 'engine-error', layers: [], ...V.pdfAssessment(result) };
                 }
                 if (selection !== this.selectionId) return;
                 if (result.xmlSha256 !== xmlSha256 || result.sourceSha256 !== sourceSha256) {

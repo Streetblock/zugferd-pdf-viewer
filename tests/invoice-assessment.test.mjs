@@ -34,6 +34,8 @@ test('One input snapshot and one serialization serve all layers and retain the l
     for (const id of ['syntax', 'en16931', 'zugferd-2.5.2', 'zugferd-2.6.0']) assert.equal(layer(r, id).status, 'pass');
     assert.equal(layer(r, 'german-vat').status, 'warning');
     assert.equal(layer(r, 'pdfa').status, 'not-applicable');
+    assert.equal(r.assessment.technical, undefined);
+    assert.equal(r.assessment.visualReview, undefined);
     assert.equal((await validator.validateXml(xml)).release, '2.5.2');
 });
 
@@ -61,6 +63,9 @@ test('An independent EN result survives a missing FeRD package but cannot replac
     assert.equal(pdf.assessment.reason, 'rules-unavailable');
     assert.equal(pdf.summary.status, 'unknown');
     assert.equal(layer(pdf, 'pdfa').status, 'unknown');
+    assert.equal(pdf.assessment.technical['2.5.2'].xml, 'pass');
+    assert.equal(pdf.assessment.technical['2.6.0'].xml, 'unknown');
+    assert.ok(Object.values(pdf.assessment.technical).every(v => v.status === 'unknown'));
 });
 
 test('Missing European rules, an unsupported profile and an invalid document are distinct', async t => {

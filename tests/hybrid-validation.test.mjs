@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { extractInvoice } from '../src/pdf-validation.mjs';
+import { extractInvoice, finalizePdfReport } from '../src/pdf-validation.mjs';
+import { assessHybrid } from '../src/hybrid-validation.mjs';
+import { createValidator } from '../src/xml-validator/node.mjs';
+import { cvdFixture } from './xrechnung-cvd-cases.mjs';
+import { XR_ID } from './xrechnung-cases.mjs';
 import { createHarness } from './ferd-test-harness.mjs';
 import { makeTextPdf } from './hybrid-text-fixtures.mjs';
 import { appendPdfRevision, makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from './pdf-fixtures.mjs';
@@ -62,6 +66,132 @@ function display(source, report) {
     return V.applyPdfReport({ ...V.preflight(source, { isPdf: true }),
         sourceSha256: report.sourceSha256, xmlSha256: report.xmlSha256 }, report);
 }
+
+// Exercise the future positive path without certifying a synthetic PDF. Supply
+// explicit test doubles for a full PDF/A engine and painted text only. The
+// invoice, profile rules, attachments, XMP and both assessments run as usual.
+async function simulatedReport(source, { compatibilityMode = false, ...options } = {}) {
+    const report = await inspect(makePdf(source, options));
+    const { metadata, hybrid } = report;
+    assert.equal(report.pdfA.status, 'partial');
+    report.pdfA = { profile: '3b', coverage: 'complete', status: 'valid',
+        rules: [{ id: 'TEST-ONLY', status: 'pass' }] };
+    report.issues = report.issues.filter(i => !i.release);
+    report.hybrid = assessHybrid(hybrid, { ...hybrid, pdfA: report.pdfA, metadata, compatibilityMode,
+        presentation: { ...hybrid.presentation, satisfied: true, message: 'Test' }, level: metadata.ConformanceLevel });
+    finalizePdfReport(report);
+    return report;
+}
+
+function validatePdf(t) {
+    const validator = createValidator();
+    t.after(async () => (await validator).dispose());
+    return async (source, pdfReport, options = {}) => (await validator).validateInvoice(source,
+        { pdfReport, sourceSha256: pdfReport.sourceSha256, ...options });
+}
+
+test('Technical release verdicts are independent of visual review and of the other release', async t => {
+    const validate = validatePdf(t);
+    const newerOnly = xml.replace(/<ram:ApplicableHeaderTradeDelivery>.*?<\/ram:ApplicableHeaderTradeDelivery>/s, '');
+    const olderOnly = xml.replace('unitCode="C62"', 'unitCode=""');
+    for (const [source, options, expected] of [
+        [xml, {}, ['pass', 'pass']],
+        [xml, { mime: 'application#2fxml' }, ['fail', 'pass']],
+        [xml, { relationship: 'Data' }, ['warning', 'fail']],
+        [newerOnly, {}, ['fail', 'pass']],
+        [olderOnly, {}, ['pass', 'fail']],
+        [newerOnly, { relationship: 'Data' }, ['fail', 'fail']],
+        [olderOnly, { mime: 'application#2fxml' }, ['fail', 'fail']],
+    ]) {
+        const pdf = await simulatedReport(source, options);
+        const result = await validate(source, pdf);
+        const { technical, visualReview, layers } = result.assessment;
+        assert.deepEqual(Object.values(technical).map(v => v.status), expected);
+        assert.deepEqual(Object.values(technical).map(v => v.strictStatus), expected);
+        assert.equal(result.summary.status, expected.every(s => s === 'fail') ? 'fail' : 'pass');
+        assert.equal(result.assessment.status, result.summary.status);
+        if (result.summary.status === 'pass') {
+            for (const v of Object.values(technical)) assert.equal(result.summary.label.includes(v.release), v.status !== 'fail');
+            assert.match(result.summary.label, /Sichtprüfung ausstehend/);
+        }
+        assert.equal(visualReview.status, 'manual');
+        assert.deepEqual(visualReview.rules.map(r => [r.release, r.id]), [
+            ['2.5.2', 'BR-HYBRID-01'], ['2.6.0', 'BR-HYBRID-01'],
+            ['2.6.0', 'BR-HYBRID-17'], ['2.6.0', 'BR-HYBRID-18'],
+        ]);
+        assert.equal(visualReview.rules[2].effectiveSeverity, 'warning');
+        assert.equal(visualReview.rules[3].effectiveSeverity, 'fatal');
+        assert.equal(layers.find(l => l.id === 'visual-review').status, 'manual');
+        for (const v of Object.values(technical)) assert.equal(layers.find(l => l.id === 'technical-' + v.release).status, v.status);
+    }
+});
+
+test('A local waiver is visible beside the strict technical verdict and cannot clear PDF/A or B2G', async t => {
+    const validate = validatePdf(t);
+    const report = await simulatedReport(xml, { relationship: 'Data', compatibilityMode: true });
+    const r = await validate(xml, report);
+    assert.equal(r.assessment.technical['2.6.0'].status, 'warning');
+    assert.equal(r.assessment.technical['2.6.0'].strictStatus, 'fail');
+    assert.match(r.summary.label, /^Kompatibilitätsmodus .*mit Warnungen/);
+    const b2g = await validate(xml, report, { b2g: true });
+    assert.ok(Object.values(b2g.assessment.technical).every(v => v.status === 'fail'));
+    for (const status of ['partial', 'unsupported', 'invalid']) {
+        const partial = await validate(xml, { ...report, pdfA: { ...report.pdfA, status } });
+        const expected = status === 'invalid' ? 'fail' : 'unknown';
+        assert.equal(partial.summary.status, expected);
+        assert.ok(Object.values(partial.assessment.technical).every(v => v.status === expected));
+        assert.equal(partial.assessment.technical['2.6.0'].strictStatus, 'fail');
+    }
+});
+
+test('A partial PDF/A run stays open for current XRechnung even when the XML passes', async t => {
+    const validate = validatePdf(t);
+    const cius = await readFile(new URL('fixtures/invoice-xrechnung.xml', import.meta.url), 'utf8');
+    const extension = cius.replace(XR_ID, XR_ID + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0');
+    for (const source of [cius, extension, cvdFixture('cii')]) {
+        const report = await inspect(makeXRechnungPdf(source));
+        const r = await validate(source, report);
+        assert.equal(r.summary.status, 'unknown');
+        for (const part of Object.values(r.assessment.technical)) {
+            assert.equal(part.xml, 'pass');
+            assert.equal(part.pdfA, 'unknown');
+            assert.equal(part.status, 'unknown');
+        }
+    }
+});
+
+test('Incomplete, contradictory and unrelated evidence cannot manufacture a technical pass', async t => {
+    const validate = validatePdf(t);
+    const report = await simulatedReport(xml, { mime: 'application#2fxml' });
+    for (const mutate of [
+        (v, p) => { p.pdfA.coverage = 'file-structure-subset'; },
+        (v, p) => { p.pdfA.profile = '3u'; },
+        (v, p) => { p.pdfA.rules[0].status = 'unknown'; },
+        (v, p) => { p.checks.find(c => c.id === 'metadata').status = 'unknown'; },
+        (v, p) => { p.hybrid.profileId = 'urn:other'; },
+        (v, p) => { p.issues.push({ stage: 'embedding', severity: 'warning', rule: 'PDF-RECOVERY' }); },
+        (v, p) => { p.issues.push({ release: '2.6.0', stage: 'embedding', rule: 'BR-HYBRID-12', severity: 'error' }); },
+        (v, p) => { delete p.hybrid.versions['2.6.0']; },
+        v => { v.release = '2.5.2'; },
+        v => { v.strictStatus = 'fail'; },
+        v => { v.rules = []; },
+        v => { v.rules.pop(); },
+        v => { v.rules.push(v.rules[0]); },
+        v => { v.rules.find(r => r.id === 'BR-HYBRID-12').strictStatus = 'fail'; },
+        v => { v.rules.find(r => r.id === 'BR-HYBRID-21').status = 'manual'; },
+        v => { v.rules.find(r => r.id === 'BR-HYBRID-02').status = 'unknown'; },
+    ]) {
+        const copy = structuredClone(report);
+        mutate(copy.hybrid.versions['2.6.0'], copy);
+        const result = await validate(xml, copy);
+        assert.equal(result.assessment.technical['2.6.0'].status, 'unknown', String(mutate));
+        assert.equal(result.summary.status, 'unknown', String(mutate));
+    }
+    const r = await validate(xml, report);
+    V.applyXmlReport(r, { ...r.xmlValidation, issues: [{ severity: 'error' }] });
+    assert.equal(V.pdfAssessment(r).technical['2.6.0'].status, 'unknown');
+    assert.equal(V.summary(r).status, 'unknown');
+});
 
 test('A readable, valid XML and visible invoice text cannot conceal an unembedded font in either edition', async t => {
     const harness = await createHarness(t);

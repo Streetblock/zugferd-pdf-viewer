@@ -14,8 +14,7 @@ const legacy = new Set(['MINIMUM', 'BASIC-WL']);
 const levels = { 'BASIC-WL': 'BASIC WL', EN16931: 'EN 16931' };
 const normalizeLines = text => text.replaceAll('\r\n', '\n');
 
-async function checkXml(harness, bytes, profile) {
-    const report = await harness.validateXml(bytes, { release: 'both' });
+async function checkXml(report, bytes, profile) {
     const hash = await sha256(bytes);
     assert.equal(report.sourceSha256, hash);
     if (legacy.has(profile)) {
@@ -45,7 +44,7 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
 
     for (const { name, bytes, profile } of xmls) {
         await t.test(name, async () => {
-            await checkXml(harness, bytes, profile);
+            await checkXml(await harness.validateXml(bytes, { release: 'both' }), bytes, profile);
             await assertAmountSample({ name, bytes, profile }, '2.6.0');
             await assertVatSample({ name, bytes, profile });
         });
@@ -57,13 +56,11 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
             assert.equal(pair?.profile, profile, xmlName);
             standalone.delete(xmlName);
 
-            const { bytes: xml, content, filename, pdfReport } = await harness.extract(bytes);
-            assert.equal(pdfReport.sourceSha256, await sha256(bytes));
-            assert.equal(pdfReport.xmlSha256, await sha256(xml));
+            const { xmlBytes, content, filename, pdfReport, xmlReport } = await harness.inspectPdf(bytes, { release: 'both' });
             // Only normalize line endings for the cross-check. Both validators
             // receive the untouched bytes of the actual invoice attachment.
             assert.equal(normalizeLines(content), normalizeLines(harness.decodeXml(pair.bytes)));
-            await checkXml(harness, xml, profile);
+            await checkXml(xmlReport, xmlBytes, profile);
 
             const xr = profile === 'XRECHNUNG';
             const old = legacy.has(profile);
