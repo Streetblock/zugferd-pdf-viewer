@@ -5,6 +5,7 @@
     "start": "node server.mjs",
     "test": "node --test tests/validation.test.mjs tests/german-vat.test.mjs tests/invoice-display.test.mjs tests/server.test.mjs tests/historical-browser.test.mjs tests/xml-validator.test.mjs tests/xml-release.test.mjs tests/xrechnung.test.mjs tests/pdf-validation.test.mjs tests/hybrid-validation.test.mjs tests/hybrid-attachments.test.mjs tests/hybrid-representations.test.mjs tests/invoice-attachments.test.mjs tests/attachment-preview.test.mjs tests/attachment-view.test.mjs tests/hybrid-supplements.test.mjs tests/hybrid-formats.test.mjs tests/hybrid-text.test.mjs tests/hybrid-spreadsheets.test.mjs tests/hybrid-schema.test.mjs tests/hybrid-xmp.test.mjs tests/pdfa-reference-comparison.test.mjs tests/pdfa-structure.test.mjs tests/pdfa-document.test.mjs tests/pdfa-xmp-packet.test.mjs tests/pdfa-embedding.test.mjs tests/pdfa-font.test.mjs tests/pdfa-cid-encoding.test.mjs tests/pdfa-color.test.mjs tests/pdfa-transparency.test.mjs tests/pdfa-annotation-transparency.test.mjs tests/pdfa-mask-transfer.test.mjs tests/pdfa-mask-sampled.test.mjs tests/pdfa-mask-stitching.test.mjs tests/pdfa-mask-calculator.test.mjs tests/pdfa-jpx-alpha.test.mjs tests/pdfa-jpx-codestream.test.mjs tests/pdfa-jpx-open-ended.test.mjs",
     "build": "node tools/build-validator.mjs",
+    "build:ubl": "node tools/build-ubl.mjs",
     "dev:reference": "node server.mjs --reference",
     "test:reference": "node --test tests/reference.test.mjs",
     "setup:kosit": "node tools/install-kosit.mjs",

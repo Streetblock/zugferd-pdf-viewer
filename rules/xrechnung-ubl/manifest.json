@@ -1,0 +1,58 @@
+{
+  "profileKey": "xrechnung-ubl",
+  "ruleset": "XRechnung 3.0.2 CIUS UBL 2.1 · KoSIT 2026-08-31 · CEN 1.3.16",
+  "source": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31",
+  "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+  "sourceFiles": {
+    "resources/ubl/2.1/xsd/common/CCTS_CCT_SchemaModule-2.1.xsd": "dd546e4809df86b6445589f69f0d6c9df162840ae386574ddfc1da7638103e15",
+    "resources/ubl/2.1/xsd/common/UBL-CommonAggregateComponents-2.1.xsd": "580b5af6f68f7f556bd15945ba0e819cbf561442c81694f9b9468036ebedec4d",
+    "resources/ubl/2.1/xsd/common/UBL-CommonBasicComponents-2.1.xsd": "a3b349bf92e5cff26e303d2f05b7e00c884dcafcfd9e12755fb80289abf5e22e",
+    "resources/ubl/2.1/xsd/common/UBL-CommonExtensionComponents-2.1.xsd": "ad7a4e490978adfbcfc5ec0bb20941cf11ac960ccf0c4de8791a7c731a8dbe87",
+    "resources/ubl/2.1/xsd/common/UBL-CommonSignatureComponents-2.1.xsd": "4fa9e2370100040fe14c43e135ef77e2eb66b21cb8dbfc2ffb8d82ae991fe92e",
+    "resources/ubl/2.1/xsd/common/UBL-CoreComponentParameters-2.1.xsd": "8be3379dbdcbcc7802fafdd16bac72c48fff1c0bb364213a31a17911dd06100b",
+    "resources/ubl/2.1/xsd/common/UBL-ExtensionContentDataType-2.1.xsd": "fcee77a11870208e6377ea6311b9f2a050bca24bdad8606ea02d71e9f9e72f8d",
+    "resources/ubl/2.1/xsd/common/UBL-QualifiedDataTypes-2.1.xsd": "7dcb156e610239c97ae70940cf4653b88e48c3595bf5f56a2204a32e2893e6cf",
+    "resources/ubl/2.1/xsd/common/UBL-SignatureAggregateComponents-2.1.xsd": "9234c2ca48dbfa9a22a786112bb075c5922a305170920eaab1e3c04fa0b7344b",
+    "resources/ubl/2.1/xsd/common/UBL-SignatureBasicComponents-2.1.xsd": "0fbe2d7afff0c1e11164b8ec83e13f18801021c3c87e390a9d76f9cf862f6a64",
+    "resources/ubl/2.1/xsd/common/UBL-UnqualifiedDataTypes-2.1.xsd": "09052d406b4293e2a5f9c2bfee6df10ad4d8d5f0b36e24a6349d7f7936d89eb6",
+    "resources/ubl/2.1/xsd/common/UBL-XAdESv132-2.1.xsd": "a4f726bcf8cc3f7d9ffa4dab99e005535a8e8b60dced1e5d94578d2e05afa96e",
+    "resources/ubl/2.1/xsd/common/UBL-XAdESv141-2.1.xsd": "1fa4625e9cefcb7a9abb5ac1b64315547450031eece8a55bd584e4ba4b79dbc1",
+    "resources/ubl/2.1/xsd/common/UBL-xmldsig-core-schema-2.1.xsd": "101909c9f06456d61ddcc4fb982f1d40dc357b439f393b1a2eb46e42acd60809",
+    "resources/ubl/2.1/xsd/maindoc/UBL-CreditNote-2.1.xsd": "1e117b6c1ab713604b29b0d685442a81a0c78a82575445ee8c43e6050cda7454",
+    "resources/ubl/2.1/xsd/maindoc/UBL-Invoice-2.1.xsd": "3a5aacd823f0e5b8f25ae7b5191c2002d5333ba351d87de9371ed62dca2b2b0c",
+    "resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl": "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698",
+    "resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl": "e32d831668facbbd5136cc0119bf1dd6f92ac20738aa3b3f021586f5a305c738",
+    "scenarios.xml": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0"
+  },
+  "compiler": "xslt3 2.7.0",
+  "compilerInputAdaptations": [
+    "Virtual xml:base for local resource resolution.",
+    "SaxonJS 2.7 integer-precision workaround: xr:checkIBAN uses xs:decimal instead of xs:integer for the digit string before mod 97; integral values and the original rule predicate are preserved."
+  ],
+  "compilerInputHashes": {
+    "cen": "5594e1bf85283b5bf365d4f412fbacdfec74139ffd06299dbfaf751c9baf7c0e",
+    "xrechnung": "54df8f373784a98b9fc3b251960991928b8f7a7bcd42f366d267a5af6f9775be"
+  },
+  "scenarios": {
+    "ubl-invoice": {
+      "schema": "maindoc/UBL-Invoice-2.1.xsd",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning",
+        "UBL-CR-646": "error"
+      }
+    },
+    "ubl-creditnote": {
+      "schema": "maindoc/UBL-CreditNote-2.1.xsd",
+      "customLevels": {
+        "BR-CL-23": "warning",
+        "BR-CL-21": "warning"
+      }
+    }
+  },
+  "files": {
+    "schemas.json": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848",
+    "cen.sef.json": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34",
+    "xrechnung.sef.json": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951"
+  }
+}

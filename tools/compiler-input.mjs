@@ -21,7 +21,7 @@ export function compilerInput(source, pack, schemaHash) {
         if (expressions !== 2 || literals !== 4) throw new Error('EXTENDED compiler adaptation no longer matches the pinned rules.');
         adaptations.push('SaxonJS 2.7 numeric-promotion workaround: four xs:decimal(100) literals become 100 in BR-FXEXT-CO-10 and BR-FXEXT-CO-13; original SVRL test text retained.');
     }
-    if (pack.key === 'xrechnung' && source.includes('name="xr:checkIBAN"')) {
+    if ((pack.key === 'xrechnung' || pack.assetKey === 'xrechnung-ubl') && source.includes('name="xr:checkIBAN"')) {
         let count = 0;
         output = output.replace(/<xsl:function\b[^>]*name="xr:checkIBAN"[\s\S]*?<\/xsl:function>/g, fn =>
             fn.replace('xs:integer(string-join(', () => { count++; return 'xs:decimal(string-join('; }));
