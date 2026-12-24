@@ -307,20 +307,62 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const hybrid = await check(pdf, true);
     assert.deepEqual(hybrid.summary, original.summary);
     assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
-    if (releases.includes('2.3') || releases.includes('2.3.2')) {
-        // The invoice and tax currency lists dropped HRK between 2.3 and 2.3.2.
-        const kuna = xml.replaceAll('EUR', 'HRK');
-        await uploadXml(page, kuna, 'currency-hrk.xml');
-        const { historicalXml, xmlValidation } = await reportFor(kuna);
-        assert.equal(xmlValidation.status, 'invalid');
-        assert.equal(Object.hasOwn(historicalXml, '2.3.1'), false);
-        for (const release of releases.filter(key => ['2.3', '2.3.2', '2.3.3'].includes(key))) {
-            const part = historicalXml[release];
-            assert.equal(part.status, release === '2.3' ? 'valid' : 'invalid');
-            assert.deepEqual(part.issues.map(issue => issue.rule), release === '2.3'
-                ? [] : ['FX-SCH-A-000040', 'FX-SCH-A-000045']);
+    // HRK was removed between 2.3 and 2.3.2. A partial installation may
+    // contain only newer archives, in which case both rejections still stand.
+    const kuna = xml.replaceAll('EUR', 'HRK');
+    const passes = releases.filter(key => ['2.0.1', '2.1', '2.1.1', '2.2', '2.3'].includes(key));
+    const checkKuna = async historicalPasses => {
+        const report = await reportFor(kuna);
+        const match = historicalPasses.length > 0;
+        const status = match ? 'unknown' : 'fail';
+        assert.equal(report.xmlValidation.status, 'invalid');
+        assert.deepEqual(report.xmlReleases.map(o => o.status), ['fail', 'fail']);
+        assert.equal(report.xmlAssessment.currentStatus, 'fail');
+        assert.deepEqual(report.xmlAssessment.historicalPasses, historicalPasses);
+        assert.equal(report.xmlAssessment.reason, match ? 'historical-match' : 'current-fail');
+        assert.equal(report.xmlAssessment.status, status);
+        assert.equal(report.checks.find(c => c.id === 'xml').status, status);
+        assert.equal(report.summary.status, status);
+        const badges = await page.$$eval('#validation-releases span', items =>
+            items.map(el => ({ status: el.dataset.status, text: el.textContent, visible: el.checkVisibility() })));
+        assert.deepEqual(badges.map(b => b.status), match ? ['fail', 'fail', 'unknown'] : ['fail', 'fail']);
+        assert.ok(badges.every(b => b.visible));
+        if (match) {
+            assert.equal(report.summary.label, 'XML nur nach älteren Regeln bestanden · ursprüngliche Version offen');
+            assert.match(badges[2].text, /^XML bestanden nach /);
+            assert.deepEqual(badges[2].text.match(/\d+(?:\.\d+)+/g), historicalPasses);
         }
+        return report;
+    };
+    await uploadXml(page, kuna, 'currency-hrk.xml');
+    const { historicalXml } = await checkKuna(passes);
+    assert.deepEqual(Object.keys(historicalXml), releases);
+    for (const release of releases.filter(key => ['2.3', '2.3.2', '2.3.3'].includes(key))) {
+        const part = historicalXml[release];
+        assert.equal(part.status, release === '2.3' ? 'valid' : 'invalid');
+        assert.deepEqual(part.issues.map(issue => issue.rule), release === '2.3'
+            ? [] : ['FX-SCH-A-000040', 'FX-SCH-A-000045']);
     }
+    await page.click(selector);
+    assert.equal((await checkKuna([])).historicalXml, undefined);
+    await page.click(selector);
+    const standalone = await checkKuna(passes);
+    const kunaPdf = makeHybridPdf(kuna);
+    await uploadPdf(page, kunaPdf, 'currency-hrk.pdf');
+    const embedded = await reportFor(kunaPdf);
+    assert.deepEqual(embedded.xmlAssessment, standalone.xmlAssessment);
+    assert.equal(embedded.xmlSha256, hash(kuna));
+    assert.deepEqual(embedded.summary, standalone.summary);
+
+    // Both XSD gates fail before the validator can publish a normalized XML.
+    // The profile detail must still acknowledge the requested comparison.
+    const malformedAmount = xml.replace('<ram:ChargeAmount>100.00', '<ram:ChargeAmount>invalid');
+    await uploadXml(page, malformedAmount, 'decimal.xml');
+    const rejected = await reportFor(malformedAmount);
+    assert.ok(Object.values(rejected.xmlValidation.versions).every(part => part.xsd.status === 'invalid'));
+    assert.equal(rejected.summary.status, 'fail');
+    assert.deepEqual(Object.keys(rejected.historicalXml), releases);
+    assert.match(rejected.checks.find(c => c.id === 'profile').detail, /gewählten älteren Regelstände/);
     if (releases.includes('2.0.1')) {
         for (const [unit, status] of [['C62', 'valid'], ['43', 'invalid'], ['X43', 'valid']]) {
             const input = xml.replace('unitCode="C62"', 'unitCode="' + unit + '"');

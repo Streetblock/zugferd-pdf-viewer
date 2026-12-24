@@ -70,6 +70,7 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     }
 
     return {
+        viewer: V,
         decodeXml: V.decode,
         validateXml,
         downloads,

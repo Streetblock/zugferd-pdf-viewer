@@ -1,5 +1,5 @@
 /* All decisions remain separate from the tolerant display parser. */
-window.InvoiceValidation = (() => {
+const InvoiceValidation = (() => {
     const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
     const RAM = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
     const child = (node, name, ns) => [...(node?.children || [])].find(n => n.localName === name && (!ns || n.namespaceURI === ns));
@@ -109,7 +109,7 @@ window.InvoiceValidation = (() => {
                     ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
                     : 'Die Profilkennung allein ist kein Konformitätsnachweis. ' + (['BASIC', 'EN 16931', 'EXTENDED'].includes(name)
                         ? 'Geprüft werden die Regelstände 2.5.2 und 2.6.0. BT-24 belegt keine genaue Unterversion. '
-                            + (compareHistory ? 'Der historische Vergleich steht separat. Die steuerliche Zulässigkeit bleibt offen.'
+                            + (compareHistory ? 'Der Vergleich berücksichtigt auch die gewählten älteren Regelstände. Die steuerliche Zulässigkeit bleibt offen.'
                                 : 'Ältere Regelstände und die steuerliche Zulässigkeit bleiben offen.')
                         : 'Das XML-Ergebnis steht separat unter XSD und Schematron.'))),
             check('reference', b2g && !reference ? 'fail' : 'info', 'Käuferreferenz / Leitweg-ID',
@@ -214,52 +214,97 @@ window.InvoiceValidation = (() => {
         return passed ? 'pass' : report.status === 'invalid' ? 'fail' : 'unknown';
     }
 
+    function currentOutcomes(result, report) {
+        const releases = ['2.5.2', '2.6.0'];
+        if (!report.versions || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256
+            || report.profileId !== result.profileId || !result.profileId.startsWith('urn:cen.eu:en16931:2017')
+            || !['BASIC', 'EN 16931', 'EXTENDED'].includes(result.profile)
+            || Object.keys(report.versions).length !== releases.length) {
+            throw new Error('Der Versionsvergleich passt nicht zum XML-Profil.');
+        }
+        return releases.map(release => {
+            const part = report.versions[release];
+            if (part?.release !== release || part.profileId !== report.profileId) {
+                throw new Error('Unvollständiger oder widersprüchlicher Versionsvergleich.');
+            }
+            let status = xmlStatus(result, part);
+            if (status === 'pass') {
+                const { fired, stages } = part.schematron;
+                if (!Array.isArray(stages) || stages.length !== 1 || stages[0]?.status !== 'valid'
+                    || !Number.isSafeInteger(fired) || stages[0].fired !== fired || !onlyAdvisories(part.issues)) {
+                    status = 'unknown';
+                }
+            }
+            const warnings = part.issues.filter(issue => issue.severity === 'warning').length;
+            return { release, status, warnings };
+        });
+    }
+
+    function onlyAdvisories(issues) {
+        return Array.isArray(issues) && issues.every(i => i?.severity === 'warning' || i?.severity === 'info');
+    }
+
+    // Only the two current editions can establish a pass. An earlier success
+    // demonstrates compatibility with those rules, never the invoice's origin.
+    function assessOutcomes(report, outcomes, history) {
+        const historicalPasses = Object.keys(history).filter(key => history[key].status === 'valid');
+        const passed = outcomes.every(o => o.status === 'pass') && report.status === 'valid' && onlyAdvisories(report.issues);
+        const failed = outcomes.every(o => o.status === 'fail') && report.status === 'invalid';
+        const currentStatus = passed ? 'pass' : failed ? 'fail' : 'unknown';
+        const different = outcomes.some(o => o.status === 'pass') && outcomes.some(o => o.status === 'fail');
+        const reason = passed ? 'current-pass' : failed ? (historicalPasses.length ? 'historical-match' : 'current-fail')
+            : different ? 'current-different' : 'incomplete';
+        return { status: reason === 'historical-match' ? 'unknown' : currentStatus, currentStatus, historicalPasses, reason };
+    }
+
+    function updateXmlCheck(result) {
+        const { xmlValidation: report, xmlReleases: outcomes } = result;
+        const assessment = assessOutcomes(report, outcomes, result.historicalXml || {});
+        result.xmlAssessment = assessment;
+        const lines = [];
+        if (assessment.reason === 'historical-match') {
+            lines.push('XML bestanden nach ZUGFeRD ' + assessment.historicalPasses.join(', ') + '. '
+                + '2.5.2 und 2.6.0 melden Fehler. Die ursprüngliche Version ist nicht belegt.');
+        } else if (assessment.reason === 'current-different') {
+            lines.push('Das XML besteht nur einen der beiden aktuellen Regelstände.');
+        } else if (assessment.reason === 'incomplete') {
+            lines.push('Mindestens eine aktuelle Prüfung ist unvollständig.');
+        }
+        lines.push('Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.');
+        for (const { release, status } of outcomes) {
+            const part = report.versions[release];
+            const checks = part.xsd.status === 'invalid' ? 'XSD-Fehler, Schematron entfällt'
+                : status === 'unknown' ? 'Prüfung offen'
+                : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgeführt`;
+            const verdict = status === 'fail' ? 'Fehler · ' : status === 'pass' ? 'Bestanden · ' : '';
+            lines.push(`ZUGFeRD ${release} · ${verdict}${checks}`);
+        }
+        result.checks = result.checks.map(c => c.id === 'xml'
+            ? check('xml', assessment.status, 'XSD und Schematron (JavaScript)', lines.join('\n')) : c);
+    }
+
     function applyXmlReport(result, report) {
         if (historicalReleases.includes(report.release)) {
             throw new Error('Historische XML-Berichte gehören ausschließlich in den separaten Vergleich.');
         }
         if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
-        let status, detail;
-        if (report.versions) {
-            const releases = ['2.5.2', '2.6.0'];
-            if (report.profileId !== result.profileId || result.profile === 'XRechnung 3.0 (CII)'
-                || Object.keys(report.versions).length !== releases.length) {
-                throw new Error('Der Versionsvergleich passt nicht zum XML-Profil.');
-            }
-            const outcomes = releases.map(release => {
-                const part = report.versions[release];
-                if (part?.release !== release || part.profileId !== report.profileId) {
-                    throw new Error('Unvollständiger oder widersprüchlicher Versionsvergleich.');
-                }
-                const status = xmlStatus(result, part);
-                const warnings = part.issues.filter(issue => issue.severity === 'warning').length;
-                return { release, status, warnings };
-            });
+        const outcomes = report.versions ? currentOutcomes(result, report) : null;
+        delete result.historicalXml;
+        result.checks = result.checks.filter(c => c.id !== 'historical-xml');
+        result.xmlValidation = report;
+        if (outcomes) {
             result.xmlReleases = outcomes;
-            const passed = outcomes.every(o => o.status === 'pass') && report.status === 'valid';
-            const failed = outcomes.every(o => o.status === 'fail') && report.status === 'invalid';
-            const different = outcomes.some(o => o.status === 'pass') && outcomes.some(o => o.status === 'fail');
-            status = passed ? 'pass' : failed ? 'fail' : 'unknown';
-            const stageDetails = outcomes.map(({ release, status }) => {
-                const part = report.versions[release];
-                const checks = part.xsd.status === 'invalid' ? 'XSD-Fehler, Schematron entfällt'
-                    : status === 'unknown' ? 'Prüfung offen'
-                    : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgeführt`;
-                return `ZUGFeRD ${release} · ${checks}`;
-            });
-            detail = (different ? 'Das XML besteht nur einen der beiden Regelstände. '
-                : status === 'unknown' ? 'Mindestens eine Prüfung ist unvollständig. ' : '')
-                + 'Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.\n' + stageDetails.join('\n');
+            updateXmlCheck(result);
         } else {
             delete result.xmlReleases;
-            status = xmlStatus(result, report);
-            detail = status === 'pass' ? `${result.profile}-Profilregeln bestanden: XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln. ${report.ruleset}.`
+            delete result.xmlAssessment;
+            const status = xmlStatus(result, report);
+            const detail = status === 'pass' ? `${result.profile}-Profilregeln bestanden: XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln. ${report.ruleset}.`
                 : report.status === 'unsupported' ? 'Dieses Profil wird angezeigt, aber von der JS-Prüfung noch nicht unterstützt.'
                 : status === 'fail' ? 'Die XML-Prüfung meldet Fehler. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
                 : 'Die XML-Prüfung wurde nicht vollständig abgeschlossen. Siehe Detailmeldungen.';
+            result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, 'XSD und Schematron (JavaScript)', detail) : c);
         }
-        result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, 'XSD und Schematron (JavaScript)', detail) : c);
-        result.xmlValidation = report;
         result.issues = [...(result.pdfValidation?.issues || []), ...report.issues];
         result.engine = report.engine;
         result.checkedAt = report.checkedAt;
@@ -296,10 +341,13 @@ window.InvoiceValidation = (() => {
         if (!report) return open('Historisches Regelpaket oder Prüfergebnis nicht verfügbar.');
         if (report.release !== release || report.profileId !== result.profileId || !result.xmlSha256
             || report.sourceSha256 !== result.xmlSha256) return open('Ausgabe, Profil oder XML-Prüfsumme stimmt nicht überein.');
-        if (!Array.isArray(report.issues) || report.issues.some(i => !i?.severity)) return open('Befunde unvollständig.');
+        if (!Array.isArray(report.issues) || report.issues.some(i => !['error', 'warning', 'info'].includes(i?.severity))) return open('Befunde unvollständig.');
         if (['not-checked', 'unsupported'].includes(report.status)) return report;
         if (release === '2.0.1' && result.profileId.includes('urn:factur-x.eu:1p0:')) {
             return open('Die Factur-X-Profilkennung passt nicht zum Regelstand 2.0.1.');
+        }
+        if (['2.2', '2.3'].includes(release) && result.profileId.includes('urn:zugferd.de:2p0:')) {
+            return open('Die ZUGFeRD-2.0-Profilkennung passt nicht zum gewählten Regelstand.');
         }
         if (report.xsd?.status === 'invalid' && report.status === 'invalid') return report;
 
@@ -317,20 +365,33 @@ window.InvoiceValidation = (() => {
         return report;
     }
 
-    // Historical findings belong only to the comparison. Keeping them out of
-    // the current issue list also keeps counts and the main verdict independent.
+    function checkedHistory(result, reports, releases) {
+        return Object.fromEntries(historicalReleases.filter(key => releases.includes(key))
+            .map(key => [key, historicalReport(result, key, reports?.[key])]));
+    }
+
+    // DOM-independent entry point for callers with the two current reports
+    // and a map of explicitly requested historical reports from validateXml.
+    function assessXmlReleases(report, reports = {}) {
+        const result = { profileId: report.profileId, profile: profile(report.profileId || ''), xmlSha256: report.sourceSha256 };
+        const outcomes = currentOutcomes(result, report);
+        return assessOutcomes(report, outcomes, checkedHistory(result, reports, Object.keys(reports)));
+    }
+
     function applyHistoricalXmlReports(result, reports, releases = historicalReleases) {
-        const selected = historicalReleases.filter(release => releases.includes(release));
-        if (!selected.length || !supportsHistoricalXml(result.xmlValidation)) return result;
-        result.historicalXml = {};
+        result.checks = result.checks.filter(c => c.id !== 'historical-xml');
+        delete result.historicalXml;
+        if (!supportsHistoricalXml(result.xmlValidation)) return result;
+        const history = checkedHistory(result, reports, releases);
+        if (Object.keys(history).length) result.historicalXml = history;
+        if (result.xmlReleases) updateXmlCheck(result);
+        if (!result.historicalXml) return result;
         const labels = { valid: 'bestanden', invalid: 'Fehler', 'not-checked': 'offen', unsupported: 'nicht unterstützt' };
-        const lines = ['Eigenständiger Vergleich der XML-Daten. Für das aktuelle Urteil gelten 2.5.2 und 2.6.0.'];
+        const lines = ['Ein bestandener Vergleich belegt weder die ursprüngliche Version noch die damalige PDF-Einbettung.'];
         if (restrictedIds.includes(result.profileId)) {
             lines.push('Nur technische Profilprüfung. MINIMUM und BASIC-WL sind als deutsche B2B-E-Rechnung ausgeschlossen.');
         }
-        for (const release of selected) {
-            const part = historicalReport(result, release, reports?.[release]);
-            result.historicalXml[release] = part;
+        for (const [release, part] of Object.entries(history)) {
             const verdict = part.status === 'valid' && part.issues.some(i => i.severity === 'warning')
                 ? 'bestanden mit Warnung' : labels[part.status];
             const details = [`ZUGFeRD ${release} · ${verdict}`];
@@ -359,7 +420,6 @@ window.InvoiceValidation = (() => {
             }
             if (part.issues.length > 5) lines.push(`${part.issues.length - 5} weitere Befunde im JSON-Bericht.`);
         }
-        result.checks = result.checks.filter(c => c.id !== 'historical-xml');
         result.checks.push(check('historical-xml', 'info', 'Historischer XML-Vergleich', lines.join('\n')));
         return result;
     }
@@ -368,7 +428,7 @@ window.InvoiceValidation = (() => {
     // extras are retained in the download, including PDF/A; they cannot turn a JS failure green.
     function applyReferenceComparison(result, response) {
         const reference = applyReport({ ...result, checks: result.checks.filter(c => c.id !== 'reference-engine'), issues: [] }, response, result.xmlSha256);
-        const jsStatus = result.checks.find(c => c.id === 'xml')?.status;
+        const jsStatus = result.xmlAssessment?.currentStatus ?? result.checks.find(c => c.id === 'xml')?.status;
         const referenceStatus = reference.checks.find(c => c.id === 'xml')?.status;
         result.referenceValidation = reference;
         result.checks.push(check('reference-engine', jsStatus === referenceStatus ? 'info' : 'unknown', 'Mustang-Entwicklungsreferenz',
@@ -437,7 +497,7 @@ window.InvoiceValidation = (() => {
     function baseSummary(result) {
         const xml = result.checks.find(c => c.id === 'xml')?.status;
         if (xml === 'fail') {
-            const editions = result.historicalXml ? ' 2.5.2 und 2.6.0' : '';
+            const editions = result.xmlReleases ? ' 2.5.2 und 2.6.0' : '';
             return { label: `XML-Prüfung${editions}: Regelfehler · Profil ${result.profile}`, status: 'fail' };
         }
         const pdfA = result.pdfValidation?.pdfA;
@@ -450,16 +510,20 @@ window.InvoiceValidation = (() => {
         const national = result.checks.find(c => c.id === 'national');
         if (national?.status === 'fail') return { label: 'Nationale Profilregel verletzt', status: 'fail' };
         if (result.checks.some(c => c.status === 'fail')) return { label: 'Prüfung: Anforderungen nicht erfüllt', status: 'fail' };
+        const historicalMatch = result.xmlAssessment?.reason === 'historical-match';
+        // Never combine a historical XML pass with a current PDF verdict.
+        // Independent failure of both hybrid checks remains conclusive.
         if (hybrid.length && hybrid.every(v => v.status === 'fail'
-            || result.xmlReleases?.some(xml => xml.release === v.release && xml.status === 'fail'))) {
+            || (!historicalMatch && result.xmlReleases?.some(xml => xml.release === v.release && xml.status === 'fail')))) {
             return { label: 'Kein Regelstand besteht XML- und Hybridprüfung gemeinsam', status: 'fail' };
         }
         if (result.pdfValidation?.status === 'invalid') return { label: 'PDF-Prüfung fehlgeschlagen', status: 'fail' };
+        if (historicalMatch) return { label: 'XML nur nach älteren Regeln bestanden · ursprüngliche Version offen', status: 'unknown' };
         if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
         if (national?.status === 'unknown') return { label: 'Nationale Profilprüfung offen', status: 'unknown' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
-        if (result.xmlValidation?.status === 'different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
-        if (result.xmlReleases?.some(o => o.status === 'unknown')) return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
+        if (result.xmlAssessment?.reason === 'current-different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
+        if (result.xmlAssessment?.reason === 'incomplete') return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
         if (pdfA?.status === 'unsupported') {
             return { label: `${xml === 'pass' ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };
         }
@@ -486,5 +550,8 @@ window.InvoiceValidation = (() => {
         return [...new Uint8Array(value)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
     return { decode, parse, profile, preflight, applyPdfReport, applyXmlReport, applyReferenceComparison, applyReport, summary, hash,
-        historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports };
+        historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports, assessXmlReleases };
 })();
+
+if (typeof window !== 'undefined') window.InvoiceValidation = InvoiceValidation;
+if (typeof module !== 'undefined') module.exports.assessXmlReleases = InvoiceValidation.assessXmlReleases;

@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import { XmlDocument } from 'libxml2-wasm';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { createValidator } from '../src/xml-validator/node.mjs';
+import { assessXmlReleases } from '../src/validation.js';
 import { cenAsset, historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
@@ -176,7 +177,7 @@ test('Historical Factur-X packages accept their profile IDs without upgrading re
     }
 });
 
-test('Historical comparisons preserve current failures, badges and issues even when all earlier releases pass', () => {
+test('Historical passes leave the XML verdict open and preserve both current failures', () => {
     const result = modernResult(profile, 'invalid');
     const releases = result.xmlReleases;
     const reports = Object.fromEntries(historicalEditions.map(release => [release, historicalPart(release)]));
@@ -186,14 +187,99 @@ test('Historical comparisons preserve current failures, badges and issues even w
     assert.equal(result.historicalXml['2.0.1'], reports['2.0.1']);
     assert.equal(result.historicalXml['2.1'], reports['2.1']);
     assert.equal(result.issues.length, 0);
-    assert.equal(V.summary(result).status, 'fail');
-    assert.match(V.summary(result).label, /2\.5\.2 und 2\.6\.0/);
+    assert.equal(V.summary(result).status, 'unknown');
+    assert.match(V.summary(result).label, /ursprüngliche Version offen/);
+    const expected = { status: 'unknown', currentStatus: 'fail', reason: 'historical-match', historicalPasses: historicalEditions };
+    assert.deepEqual(JSON.parse(JSON.stringify(result.xmlAssessment)), expected);
+    assert.deepEqual(assessXmlReleases(result.xmlValidation, reports), expected);
+    const xmlCheck = result.checks.find(c => c.id === 'xml');
+    assert.equal(xmlCheck.status, 'unknown');
+    assert.ok(xmlCheck.detail.includes('XML bestanden nach ZUGFeRD ' + historicalEditions.join(', ')));
+    for (const { release } of releases) assert.ok(xmlCheck.detail.includes('ZUGFeRD ' + release + ' · Fehler'));
     const detail = result.checks.find(c => c.id === 'historical-xml').detail;
     assert.match(detail, /ZUGFeRD 2\.1 · bestanden · XSD bestanden · FeRD bestanden .* CEN bestanden/);
     assert.match(detail, /ZUGFeRD 2\.1\.1 · bestanden/);
     assert.match(detail, /ZUGFeRD 2\.2 · bestanden/);
     for (const release of facturXEditions) assert.ok(detail.includes('ZUGFeRD ' + release + ' · bestanden'));
     assert.doesNotMatch(result.checks.find(c => c.id === 'profile').detail, /Ältere Regelstände .* offen/);
+});
+
+test('Only complete, selected and matching historical reports can reopen an XML rejection', () => {
+    const result = modernResult(profile, 'invalid');
+    const current = result.xmlValidation;
+    const original = historicalPart('2.1');
+    const reports = { '2.1': original, '2.4': historicalPart('2.4') };
+    original.issues.push({ severity: 'warning', rule: 'FeRD-P1181-1' });
+    const check = () => result.checks.find(c => c.id === 'xml');
+    const reject = () => {
+        assert.equal(check().status, 'fail');
+        assert.equal(V.summary(result).status, 'fail');
+        assert.match(V.summary(result).label, /2\.5\.2 und 2\.6\.0/);
+        assert.equal(result.xmlAssessment.reason, 'current-fail');
+        assert.deepEqual(Array.from(result.xmlAssessment.historicalPasses), []);
+        assert.doesNotMatch(check().detail, /XML bestanden nach/);
+    };
+    for (const broken of [
+        null, { status: 'unsupported' }, { status: 'not-checked' }, { sourceSha256: 'wrong' },
+        { release: '2.1.1' }, { profileId: 'other' }, { xsd: { status: 'invalid' } },
+        { schematron: historicalPart('2.4').schematron }, { issues: [{ severity: 'fatal' }] },
+        { issues: [{ severity: 'error' }] }, { schematron: { ...original.schematron, fired: 1 } },
+    ]) {
+        V.applyHistoricalXmlReports(result, reports, ['2.1']);
+        assert.deepEqual(Array.from(result.xmlAssessment.historicalPasses), ['2.1']);
+        assert.equal(V.summary(result).status, 'unknown');
+        V.applyHistoricalXmlReports(result, { ...reports, '2.1': broken && { ...original, ...broken } }, ['2.1']);
+        reject();
+    }
+    V.applyHistoricalXmlReports(result, reports, ['2.4', '2.4', '2.3.1']);
+    assert.deepEqual(Array.from(result.xmlAssessment.historicalPasses), ['2.4']);
+    assert.equal(result.checks.filter(c => c.id === 'historical-xml').length, 1);
+    V.applyHistoricalXmlReports(result, reports, []);
+    reject();
+    assert.equal(result.historicalXml, undefined);
+    V.applyHistoricalXmlReports(result, reports);
+    V.applyXmlReport(result, current);
+    reject();
+    assert.equal(result.historicalXml, undefined);
+    assert.ok(!result.checks.some(c => c.id === 'historical-xml'));
+});
+
+test('Profile aliases excluded by a historical edition never create a match', () => {
+    for (const [release, prefix] of [['2.0.1', 'factur-x.eu:1p0'], ['2.2', 'zugferd.de:2p0'], ['2.3', 'zugferd.de:2p0']]) {
+        const id = profile + '#compliant#urn:' + prefix + ':basic';
+        const result = modernResult(id, 'invalid');
+        V.applyHistoricalXmlReports(result, { [release]: historicalPart(release, id) }, [release]);
+        assert.equal(result.historicalXml[release].status, 'not-checked');
+        assert.equal(result.xmlAssessment.status, 'fail');
+    }
+});
+
+test('Historical XML cannot certify PDFs or cancel independent PDF, national and B2G errors', () => {
+    const result = modernResult(profile, 'invalid');
+    result.isPdf = true;
+    const versions = Object.fromEntries(result.xmlReleases.map(({ release }) => [release, { release, status: 'pass', rules: [] }]));
+    result.pdfValidation = { status: 'valid', pdfA: { status: 'valid' }, hybrid: { versions } };
+    V.applyHistoricalXmlReports(result, { '2.1': historicalPart('2.1') }, ['2.1']);
+    assert.equal(V.summary(result).status, 'unknown');
+    const fails = changes => assert.equal(V.summary({ ...result, ...changes }).status, 'fail');
+    for (const id of ['national', 'embedding', 'reference']) {
+        fails({ checks: [...result.checks, { id, status: 'fail' }] });
+    }
+    fails({ pdfValidation: { ...result.pdfValidation, pdfA: { status: 'invalid' } } });
+    fails({ pdfValidation: { ...result.pdfValidation, status: 'invalid' } });
+    versions['2.6.0'].status = 'fail';
+    assert.equal(V.summary(result).status, 'unknown');
+    versions['2.5.2'].status = 'fail';
+    assert.equal(V.summary(result).status, 'fail');
+    assert.equal(result.xmlAssessment.status, 'unknown');
+});
+
+test('The reference engine compares against the current XML result, independently of historical matches', () => {
+    const result = modernResult(profile, 'invalid');
+    V.applyHistoricalXmlReports(result, { '2.1': historicalPart('2.1') }, ['2.1']);
+    V.applyReferenceComparison(result, report('', 'invalid'));
+    assert.equal(result.checks.find(c => c.id === 'reference-engine').status, 'info');
+    assert.equal(V.summary(result).status, 'unknown');
 });
 
 test('Price allowance warnings remain visible on passing historical releases only', () => {
@@ -328,17 +414,35 @@ test('The viewer never certifies a partial or inconsistent XML comparison', asyn
         assert.throws(() => apply(update({ sourceSha256: 'wrong' })), /Prüfsumme/);
         assert.throws(() => apply(update({ release: 'other' })), /Versionsvergleich/);
         assert.throws(() => apply(update({ profileId: 'other' })), /Versionsvergleich/);
-        assert.equal(V.summary(apply(update({ schematron: { status: 'valid', fired: 0 } }))).status, 'unknown');
+        const { schematron } = report.versions[release];
+        for (const broken of [
+            update({ issues: [{ severity: 'error' }] }),
+            { ...report, issues: [{ severity: 'error' }] },
+            update({ schematron: { status: 'valid', fired: 0 } }),
+            update({ schematron: { ...schematron, stages: [] } }),
+            update({ schematron: { ...schematron, fired: schematron.fired + 1 } }),
+            update({ schematron: { ...schematron, stages: [{ ...schematron.stages[0], status: 'invalid' }] } }),
+        ]) {
+            assert.equal(V.summary(apply(broken)).status, 'unknown');
+            assert.equal(assessXmlReleases(broken).reason, 'incomplete');
+        }
         const partial = apply({ ...update({ status: 'not-checked' }), status: 'not-checked' });
         assert.equal(V.summary(partial).status, 'unknown');
+        V.applyHistoricalXmlReports(partial, { '2.1': { ...historicalPart('2.1'), sourceSha256: report.sourceSha256 } }, ['2.1']);
+        assert.equal(partial.xmlAssessment.reason, 'incomplete');
+        assert.equal(partial.xmlAssessment.status, 'unknown');
         assert.match(V.summary(partial).label, /unvollständig/);
     }
+    assert.throws(() => assessXmlReleases({ ...report, profileId: 'urn:factur-x.eu:1p0:basic' }), /XML-Profil/);
     const conflict = await validator.validateXml(xml.replace('unitCode="C62"', 'unitCode=""'), { release: 'both' });
     const result = V.applyXmlReport({ ...V.preflight(xml), xmlSha256: conflict.sourceSha256 }, conflict);
     assert.equal(V.summary(result).status, 'unknown');
     V.applyReferenceComparison(result, { report: `<validation><xml><info><profile>${profile}</profile><rules><fired>1</fired></rules></info><summary status="valid"/></xml></validation>` });
     assert.equal(V.summary(result).status, 'unknown');
     assert.equal(result.xmlValidation.status, 'different');
+    V.applyHistoricalXmlReports(result, { '2.1': { ...historicalPart('2.1'), sourceSha256: conflict.sourceSha256 } }, ['2.1']);
+    assert.equal(result.xmlAssessment.reason, 'current-different');
+    assert.equal(V.summary(result).status, 'unknown');
 });
 
 test('BASIC is allowed; MINIMUM and BASIC-WL are excluded; unknown lookalikes stay unknown', () => {

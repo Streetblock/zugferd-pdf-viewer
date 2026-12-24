@@ -345,6 +345,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     + (warnings ? ` · ${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '');
                 releases.append(badge);
             }
+            if (result.xmlAssessment?.reason === 'historical-match') {
+                const badge = document.createElement('span');
+                badge.dataset.status = 'unknown';
+                badge.textContent = 'XML bestanden nach ZUGFeRD ' + new Intl.ListFormat('de').format(result.xmlAssessment.historicalPasses);
+                releases.append(badge);
+            }
             const hybrid = document.getElementById('validation-hybrid');
             hybrid.replaceChildren();
             const assessment = result.pdfValidation?.hybrid;
@@ -454,7 +460,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     engineError = error;
                 }
                 if (selection !== this.selectionId) return;
-                const result = sourceText ? V.preflight(sourceText, { ...context, compareHistory: !!historicalXml }) : preliminary;
+                // If both current schemas reject the XML, onSourceText never runs.
+                const result = sourceText || historicalXml
+                    ? V.preflight(sourceText ?? xmlData.content, { ...context, compareHistory: !!historicalXml }) : preliminary;
                 Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256 });
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                 if (xmlReport) V.applyXmlReport(result, xmlReport);

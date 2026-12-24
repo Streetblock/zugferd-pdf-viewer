@@ -75,7 +75,22 @@ Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
 nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
 einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
 im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
-Die Hauptbewertung nach 2.5.2 und 2.6.0 und die PDF-Prüfung bleiben unverändert.
+
+**Wenn beide aktuellen Ausgaben das XML ablehnen**, bleibt das XML-Urteil
+**offen**, sobald das XML die vollständige Prüfung einer älteren Ausgabe
+besteht. Der Viewer nennt die bestandenen älteren Regelstände neben den
+beiden aktuellen Ablehnungen.
+Welche Ausgabe der Aussteller verwendet hat, bleibt ungeklärt. Fehler der
+PDF-Prüfung, der nationalen Profilregeln und des gewählten B2G-Kontexts
+gelten weiterhin. Bei ausgeschaltetem Vergleich zählen nur die aktuellen
+Prüfungen.
+
+Im JSON-Bericht fasst `xmlAssessment` die XML-Prüfungen zusammen.
+`currentStatus` gilt für 2.5.2 und 2.6.0, `historicalPasses` nennt die
+bestandenen älteren Ausgaben. Bei einem Konflikt mit beiden aktuellen
+Ablehnungen stehen dort `status: "unknown"` und `reason: "historical-match"`.
+Die Einzelberichte und die Fehler unter `xmlValidation` bleiben erhalten.
+`summary` bewertet die gesamte Datei einschließlich der übrigen Prüfungen.
 
 Der Vergleich umfasst die damaligen XSD, Schematron-Regeln und Codelisten
 für BASIC, EN16931, EXTENDED, MINIMUM und BASIC-WL. In 2.0.1 teilen sich
@@ -135,10 +150,11 @@ oder die Sicherheit der Datei aus. Die Prüfregeln gelten für jeden Verweis.
 - Echte Schema-, Datentyp-, Pflichtfeld-, Steuer-, Summen- und Codeprüfungen.
 - Originale Regelkennungen, XPath-Fundstellen, SVRL, Regelstand, Zeit und
   SHA-256 der geprüften XML-Bytes im JSON-Bericht.
-- Bei zwei bestandenen XML-Prüfungen lautet das Ergebnis `valid`, bei zwei
-  Ablehnungen `invalid`. Besteht das XML nur einen Stand, zeigt der Viewer
-  beide Urteile und lässt das Gesamtergebnis mit `different` offen. Ein
-  technischer Ausfall führt zu `not-checked`. Die andere Prüfung bleibt
+- Für die beiden aktuellen XML-Prüfungen liefert `xmlValidation.status`
+  bei zweimaligem Erfolg `valid` und bei zwei Ablehnungen `invalid`.
+  Besteht das XML nur einen Stand, lautet das Vergleichsergebnis
+  `different`. Die XML-Bewertung in `xmlAssessment.status` bleibt dann
+  `unknown`. Ein technischer Ausfall führt zu `not-checked`. Die andere Prüfung bleibt
   sichtbar. Für unbekannte Profile gilt weiterhin `unsupported`.
 
 Beispielsweise scheitert ein leeres `unitCode` erst am XSD von 2.6.0.
@@ -277,8 +293,8 @@ ist laut Originalregel `BR-DE-19` eine Warnung. `valid` bedeutet daher: keine
 Fehler; vorhandene Warnungen bleiben sichtbar. Originalstufe und angewendete
 Overrides stehen im JSON-Bericht. Die Prüfung bestätigt kein existierendes Bankkonto.
 
-Die Anzeige trennt „XML-Prüfung bestanden · Profil …“, „XML-Prüfung: Regelfehler“
-und „noch nicht unterstützt“. Ein erfolgreiches BASIC-/EXTENDED-Ergebnis bestätigt
+Die Anzeige unterscheidet bestandene Prüfungen, Regelfehler, offene
+Versionsfragen und fehlende Profilunterstützung. Ein erfolgreiches BASIC-/EXTENDED-Ergebnis bestätigt
 die jeweils angegebenen Profilregeln, nicht pauschal alle EN16931-Ausprägungen.
 Ein unbekanntes Profil oder ein Lade-/Laufzeitfehler kann keine grüne Bestätigung
 erzeugen. Es gibt keinen automatischen Rückfall auf ein anderes Regelpaket.
@@ -347,6 +363,26 @@ try {
     }
 } finally {
     validator.dispose();
+}
+```
+
+Für den [historischen Vergleich](#historische-xml-prüfung) kann Node die
+Berichte für dieselben XML-Bytes zusammenführen. `assessXmlReleases` erwartet
+den Bericht mit beiden aktuellen Versionen und die gewünschten historischen
+Einzelberichte aus dem lokalen Validator. Im Viewer steht dieselbe Funktion
+unter `window.InvoiceValidation.assessXmlReleases` bereit.
+
+```js
+import { assessXmlReleases } from './src/validation.js';
+
+async function compareXml(validator, bytes) {
+    const current = await validator.validateXml(bytes, { release: 'both' });
+    if (!current.versions) return current;
+    const history = {};
+    for (const release of ['2.1', '2.1.1', '2.2']) {
+        history[release] = await validator.validateXml(bytes, { release });
+    }
+    return { current, history, xmlAssessment: assessXmlReleases(current, history) };
 }
 ```
 

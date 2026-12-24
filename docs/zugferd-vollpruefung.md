@@ -9,7 +9,7 @@ im Profil EN16931.
 
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
-| Erkennung und XML | Der Viewer prüft dieselben XML-Bytes für BASIC, EN16931 und EXTENDED gegen die FeRD-Originalregeln für 2.5.2 und 2.6.0. Er zeigt je Regelstand ein eigenes Ergebnis. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Bei unterschiedlichen Urteilen bleibt die Unterversion offen. Weitere Ausgaben benötigen eigene Regeln. |
+| Erkennung und XML | Der Viewer prüft BASIC, EN16931 und EXTENDED nach 2.5.2 und 2.6.0. Optional vergleicht er dieselben XML-Bytes mit zehn älteren Regelständen ab 2.0.1. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Ein bestandener Vergleich belegt keine genaue Unterversion. Der historische Vergleich erfordert lokal installierte Regeln. |
 | Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er unterscheidet die primäre CII-Rechnung, weitere Darstellungen und Begleitdateien anhand ihres Inhalts. | Offen bleiben u. a. mehrdeutige Formate, nationale Zusatzvorgaben außerhalb der deutschen Anwendung, die inhaltliche Zuordnung, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
@@ -1107,9 +1107,12 @@ und den Befund im gewählten Modus (`status`).
 Ein Fehler hat Vorrang vor offenen und manuellen Prüfungen. Warnungen
 bleiben auch bei offenem Versionsurteil sichtbar. Hinweise und
 `not-applicable` beeinflussen es nicht. Das Gesamturteil in `summary`
-verknüpft XML und Hybridprüfung je Ausgabe. Bei einem Fehler in jeder
-Ausgabe scheitert die Rechnung auch dann, wenn die Ursachen unterschiedlich
-sind. Der [Browsertest](../tests/viewer-browser-cases.mjs) vergleicht den
+verknüpft XML und Hybridprüfung je Ausgabe. Besteht das XML nur eine
+aktuelle Ausgabe und scheitert genau dort die Hybridprüfung, bleibt das
+Gesamturteil negativ. Scheitern beide aktuellen XML-Prüfungen und besteht
+eine historische, bleibt die Version offen. Ein eigenständiger Fehler in
+beiden Hybridprüfungen, in PDF/A oder bei der Einbettung führt weiterhin
+zur Ablehnung. Der [Browsertest](../tests/viewer-browser-cases.mjs) vergleicht den
 heruntergeladenen Bericht mit der Anzeige.
 
 Die [Regressionstests](../tests/ferd-test-harness.mjs) prüfen alle 183
@@ -1541,8 +1544,27 @@ Kennungen wieder auf. Die `2p0`-Kennungen sind als veraltet markiert
 (z. B. 2.3.3, BASIC, Seite 9).
 Eine Profilkennung belegt keine genaue Unterversion.
 Der Vergleich prüft dieselben XML-Bytes gegen jede installierte Ausgabe und
-verknüpft die Ergebnisse mit ihrer SHA-256. Er läuft unabhängig
-von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettung.
+verknüpft die Ergebnisse mit ihrer SHA-256. Er macht keine Aussage zur
+damaligen PDF-Einbettung. Die [versionsübergreifende Bewertung](../src/validation.js)
+nutzt nur vollständige historische Prüfungen mit passender Ausgabe,
+Profilkennung und Prüfsumme. Eine bestandene XSD-Prüfung allein genügt nicht.
+Erforderliche FeRD- und CEN-Stufen müssen tatsächlich gelaufen sein.
+
+| 2.5.2 und 2.6.0 | Ältere Prüfungen | XML-Urteil im Viewer und in Node | `xmlAssessment.reason` |
+| --- | --- | --- | --- |
+| Beide bestanden | beliebig | bestanden | `current-pass` |
+| Beide abgelehnt | mindestens eine bestanden | offen | `historical-match` |
+| Beide abgelehnt | keine bestanden oder Vergleich aus | Fehler nach beiden aktuellen Ausgaben | `current-fail` |
+| Nur eine bestanden, andere abgelehnt | beliebig | offen | `current-different` |
+| Prüfung unvollständig | beliebig | offen | `incomplete` |
+
+Die Tabelle gilt für BASIC, EN16931 und EXTENDED. `xmlValidation` und
+`xmlReleases` enthalten weiterhin die aktuellen Befunde. Der optionale
+Mustang-Abgleich bezieht sich auf das aktuelle XML-Ergebnis. `historicalXml`
+enthält die ausgewählten früheren Ausgaben mit ihren eigenen Warnungen
+und Fehlern. `xmlAssessment.historicalPasses` nennt alle bestandenen
+früheren Ausgaben in Versionsreihenfolge. Der Viewer leitet daraus weder
+einen Erstellungszeitpunkt noch eine steuerliche Anerkennung ab.
 
 1. Jeder Regelsatz enthält vier zusammengehörige XSD-Dateien. In 2.0.1
    verwenden BASIC und EN16931 gemeinsam den Regelsatz EN16931, MINIMUM
@@ -1820,7 +1842,7 @@ umgekehrten Fall, unbekannte Einheiten und unzulässige Attribute.
 #### Vergleich mit beiden heutigen Regelständen
 
 `npm run test:ferd:historical` führt zusätzlich den
-[XSD-Vergleich mit heutigen Regelständen](../tests/ferd-historical.test.mjs)
+[Vergleich der eingebetteten XMLs mit heutigen Regelständen](../tests/ferd-historical.test.mjs)
 für 2.0.1 bis 2.2 aus. Der [Test für 2.3 bis 2.4](../tests/historical-facturx.test.mjs)
 prüft zusätzlich beide Lieferformen gegen beide heutigen Ausgaben. Bei
 2.5 und 2.5.1 teilen sich die Archive den unveränderten Beispielsatz.
@@ -1847,8 +1869,33 @@ bereits vor `ActualAmount` das Element `ChargeIndicator`.
 
 Drei in 2.1 unter EN16931 abgelegte XRechnungen bestehen das dortige
 Basisschema. Für ihre zusätzlichen Profilregeln ist das kein Nachweis.
-Zu den 22 Ablehnungen durch beide heutigen Regelstände gehören unzulässige
-`schemeID`-Werte und `ReasonCode`-Werte.
+Bei 22 der 122 Archiveinträge aus 2.0.1 bis 2.2 lehnen beide aktuellen
+Regelstände die XML ab, unter anderem wegen `schemeID` und `ReasonCode`.
+Der Regressionstest prüft diese 22 XMLs zusätzlich gegen das jeweilige
+Herkunftsarchiv und vergleicht das Viewer-Ergebnis mit der Node-Funktion.
+Gezählt wird je Archiv, auch wenn ein Muster in mehreren Ausgaben vorkommt.
+
+| Herkunft | Ursprüngliche XML-Prüfung bestanden, Urteil offen | Auch ursprünglich abgelehnt, Urteil Fehler |
+| --- | ---: | ---: |
+| 2.0.1 | 4 | 5 |
+| 2.1 | 5 | 0 |
+| 2.1.1 | 4 | 0 |
+| 2.2 | 2 | 2 |
+| **Summe** | **15** | **7** |
+
+Die Tabelle betrachtet jeweils nur die XML und den Vergleich mit genau
+einer historischen Ausgabe. Beispielsweise besteht `ElektronischeAdresse`
+aus 2.1 die damalige FeRD- und CEN-Prüfung. 2.5.2 und 2.6.0 melden
+`FX-SCH-A-000571`. Beim gleichnamigen Muster aus 2.2 meldet bereits
+die damalige CEN-Prüfung `BR-CL-25`.
+
+Ist der Vergleich mit allen zehn historischen Ausgaben aktiv, ändert sich
+das Ergebnis für zwei weitere Rechnungen. Die beiden 2.2-Muster `ElektronischeAdresse` und
+`RechnungsUebertragung` bestehen 2.0.1, 2.1 und 2.1.1. Ihr 2.2-Fehler
+bleibt sichtbar. Die fünf abgelehnten 2.0.1-Muster bestehen keine der
+zehn Ausgaben. Damit bleiben beim vollständigen Vergleich **17 XML-Urteile
+offen und fünf negativ**. Für keines dieser 22 XMLs entsteht ein positives
+Gesamturteil.
 
 Die beiden in 2.3 abgelehnten EXTENDED-Muster bestehen heute beide Prüfungen.
 Bei sechs EN16931-Mustern aus 2.3.2 warnen beide aktuellen Regelstände
