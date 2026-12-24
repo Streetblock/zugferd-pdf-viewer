@@ -1,6 +1,6 @@
 # Vollständige technische ZUGFeRD-Prüfung
 
-Stand der PDF/A-Prüfung vom 23. Dezember 2026 auf
+Stand der PDF/A-Prüfung vom 24. Dezember 2026 auf
 [`feat/local-pdf-inspection`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/feat/local-pdf-inspection).
 Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2 und 2.6.0
 im Profil EN16931.
@@ -832,6 +832,11 @@ die zusätzlich geforderten Standardnamen nicht belegen.
 4. Eine eindeutige GID größer als null muss im eingebetteten TrueType-Programm
    auf eine lesbare einfache Kontur verweisen. Die Prüfung wertet dazu
    `maxp`, `head`, `loca` und `glyf` aus. Sie prüft auch unbenutzte CIDs.
+   Die dekodierten Koordinaten einschließlich der Kontrollpunkte müssen
+   die angegebenen Grenzen erreichen und einhalten. Bei einer Summe der
+   orientierten Konturflächen von null bleibt der Nachweis offen, da sich
+   Teilflächen aufheben können. Eine uneindeutige Glyphe verhindert die
+   Prüfung weiterer Kandidaten nicht.
    Der Bericht nennt Sammlung, CID und GID. Die Zeichengestalt selbst wird
    dabei nicht visuell erkannt.
 

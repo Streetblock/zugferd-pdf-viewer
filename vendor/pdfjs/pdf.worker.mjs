@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.220
- * pdfjsBuild = d5765ed14
+ * pdfjsVersion = 6.4.221
+ * pdfjsBuild = 256ec1fdb
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67542,42 +67542,108 @@ function readOriginalTrueType(bytes) {
     count
   };
 }
+function contourArea6(x, y, flags, first, last) {
+  let area = 0;
+  for (let i = first; i <= last; i++) {
+    const next = i === last ? first : i + 1;
+    if (flags[i] & 1) {
+      if (flags[next] & 1) {
+        area += 3 * (x[i] * y[next] - y[i] * x[next]);
+      }
+      continue;
+    }
+    const prev = i === first ? last : i - 1;
+    const ax = flags[prev] & 1 ? x[prev] : (x[prev] + x[i]) / 2;
+    const ay = flags[prev] & 1 ? y[prev] : (y[prev] + y[i]) / 2;
+    const bx = flags[next] & 1 ? x[next] : (x[next] + x[i]) / 2;
+    const by = flags[next] & 1 ? y[next] : (y[next] + y[i]) / 2;
+    area += 2 * (ax * y[i] - ay * x[i] + x[i] * by - y[i] * bx) + (ax * by - ay * bx);
+  }
+  return area;
+}
 function hasSimpleOutline(glyf, start, end) {
   if (end - start < 14) {
     return false;
   }
   const contours = glyf.getInt16(start);
+  const xMin = glyf.getInt16(start + 2),
+    yMin = glyf.getInt16(start + 4),
+    xMax = glyf.getInt16(start + 6),
+    yMax = glyf.getInt16(start + 8);
   let pos = start + 10;
-  if (contours <= 0 || pos + 2 * contours + 2 > end || glyf.getInt16(start + 2) >= glyf.getInt16(start + 6) || glyf.getInt16(start + 4) >= glyf.getInt16(start + 8)) {
+  if (contours <= 0 || pos + 2 * contours + 2 > end || xMin >= xMax || yMin >= yMax) {
     return false;
   }
-  let points = 0,
-    hasContour = false;
+  let points = 0;
   for (let i = 0; i < contours; i++, pos += 2) {
     const last = glyf.getUint16(pos);
     if (last < points) {
       return false;
     }
-    hasContour ||= last + 1 - points >= 3;
     points = last + 1;
   }
   pos += 2 + glyf.getUint16(pos);
-  let coordinates = 0;
-  while (points > 0) {
+  if (pos > end || points < 3 || points > 4 * (end - start)) {
+    return false;
+  }
+  const flags = new Uint8Array(points);
+  for (let i = 0; i < points;) {
     if (pos >= end) {
       return false;
     }
     const flag = glyf.getUint8(pos++);
-    if (flag & 0x80 || flag & 8 && pos >= end) {
+    if (flag & 0x80 || flag & 0x40 && i && !(flags[0] & 0x40) || flag & 8 && pos >= end) {
       return false;
     }
     const run = flag & 8 ? 1 + glyf.getUint8(pos++) : 1;
-    const x = flag & 2 ? 1 : flag & 16 ? 0 : 2;
-    const y = flag & 4 ? 1 : flag & 32 ? 0 : 2;
-    coordinates += run * (x + y);
-    points -= run;
+    if (i + run > points) {
+      return false;
+    }
+    flags.fill(flag, i, i + run);
+    i += run;
   }
-  return hasContour && points === 0 && coordinates > 0 && pos + coordinates <= end;
+  function readAxis(short, sameOrPositive, min, max) {
+    const values = new Int16Array(points);
+    let value = 0,
+      sawMin = false,
+      sawMax = false;
+    for (let i = 0; i < points; i++) {
+      const flag = flags[i];
+      if (flag & short) {
+        if (pos >= end) {
+          return null;
+        }
+        const delta = glyf.getUint8(pos++);
+        value += flag & sameOrPositive ? delta : -delta;
+      } else if (!(flag & sameOrPositive)) {
+        if (pos + 2 > end) {
+          return null;
+        }
+        value += glyf.getInt16(pos);
+        pos += 2;
+      }
+      if (value < min || value > max) {
+        return null;
+      }
+      sawMin ||= value === min;
+      sawMax ||= value === max;
+      values[i] = value;
+    }
+    return sawMin && sawMax ? values : null;
+  }
+  const x = readAxis(2, 16, xMin, xMax);
+  const y = x && readAxis(4, 32, yMin, yMax);
+  if (!y) {
+    return false;
+  }
+  let area = 0,
+    first = 0;
+  for (let i = 0; i < contours; i++) {
+    const last = glyf.getUint16(start + 10 + 2 * i);
+    area += contourArea6(x, y, flags, first, last);
+    first = last + 1;
+  }
+  return area !== 0;
 }
 function readCidOutlines(bytes) {
   const font = readOriginalTrueType(bytes);
@@ -73933,7 +73999,11 @@ class Jp2HeaderInspection {
       };
     }
     if (type !== mode) {
-      jpx_unknown("The embedded opacity type and PDF alpha mode require interpretation outside this inspection.");
+      return {
+        status: "unknown",
+        transparent: true,
+        detail: `One opacity channel covers all colours. JP2 cdef type ${type} and /SMaskInData ${mode} leave preblending unresolved.`
+      };
     }
     return {
       status: "pass",
@@ -73943,11 +74013,14 @@ class Jp2HeaderInspection {
   }
 }
 function headerInspection(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length > 4 * 1024 * 1024) {
+  if (!(bytes instanceof Uint8Array)) {
+    jpx_unknown("The original JPEG 2000 input is unavailable as a byte array.");
+  }
+  if (bytes.length > 4 * 1024 * 1024) {
     jpx_unknown("The original JPEG 2000 bytes exceed the supported input limit.");
   }
-  if (bytes.length >= 2 && bytes[0] === 255 && bytes[1] === 79) {
-    jpx_unknown("A raw JPEG 2000 codestream is outside the supported JP2 wrapper inspection.");
+  if (bytes[0] === 0xff && bytes[1] === 0x4f) {
+    jpx_fail("JPXDecode input starts with a raw SOC marker instead of the required JP2 or JPX signature box.");
   }
   return new Jp2HeaderInspection(bytes);
 }
@@ -84454,7 +84527,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.220";
+    const workerVersion = "6.4.221";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

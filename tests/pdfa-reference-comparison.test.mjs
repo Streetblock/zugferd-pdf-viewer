@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import {
-    makePdfaImplicitTrueTypeCases, makePdfaMissingProgramCases, makePdfaNotdefReferenceCases,
+    makePdfaFontFixture, makePdfaImplicitTrueTypeCases, makePdfaMissingProgramCases, makePdfaNotdefReferenceCases,
     makePdfaNativeFontCases, makePdfaOriginalGlyphCases, makePdfaRepertoireCases,
     makePdfaReservedFlagCases, makePdfaTrueTypeComparisonCases,
 } from './pdfa-font-cases.mjs';
+import { makeNamelessCidTrueType } from './pdfa-native-font-fixtures.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import {
     checkFailureExpectations, comparePdfAFailures, expectedReferenceStatus, hasTrueTypeEncodingError,
@@ -249,6 +250,31 @@ test('CID evidence comes from the descendant, the map and an original nameless o
     assert.equal(probeStream(bodies.get('cid-japan1-cidset-conflict.pdf'), 17).length, 1);
     const before = bodies.get('cid-japan1-supplement-0.pdf');
     assert.equal(bodies.get('cid-japan1-supplement-1.pdf'), before.replace('/Supplement 0', '/Supplement 1'));
+});
+
+test('A CID with inconsistent outline bounds cannot prove either symbol class', async () => {
+    const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+    const original = makePdfaRepertoireCases(xml).find(c => c.file === 'cid-japan1-symbolic.pdf');
+    const program = probeStream(probeBody(original.bytes), 13);
+    const damaged = Buffer.from(program);
+    // The test font uses short loca offsets. Change only GID 1's xMax and rebuild checksums.
+    assert.equal(probeTable(damaged, 'head').readInt16BE(50), 0);
+    const offset = 2 * probeTable(damaged, 'loca').readUInt16BE(2) + 6;
+    const glyf = probeTable(damaged, 'glyf');
+    glyf.writeInt16BE(glyf.readInt16BE(offset) - 1, offset);
+    for (const [cidFlags, expected] of [[4, 'pass'], [32, 'fail']]) {
+        for (const font of [program, damaged]) {
+            const bytes = makePdfaFontFixture(xml, {
+                font: 'cid', conformance: 'U', compressed: true, cidFlags, cid: 1125,
+                cidProgram: makeNamelessCidTrueType(font), mappedCidGlyphs: [[1125, 1]],
+                cidSystemInfo: '/CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 0 >>',
+                unicodeMappings: [['0465', '4E9C']],
+            });
+            if (font === program && cidFlags === 4) assert.deepEqual(bytes, original.bytes);
+            const report = await validatePdfA(bytes, { profile: '3u' });
+            assert.equal(report.rules.find(r => r.id === repertoire).status, font === damaged ? 'unknown' : expected);
+        }
+    }
 });
 
 test('the original nine additional rejections have independent font evidence', async () => {

@@ -123,7 +123,7 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     });
     assert.deepEqual(validator.checks.jpxAlpha, {
         source: 'packages/pdfa-validator/jpx.js',
-        sha256: '775a1558f61a782c25cb7272cfaeaca6a8dd0fb6337e6b60bead2662068d980f',
+        sha256: 'e66daa84662637730413e0dd5d540de91146e150c5ba6a01824f2d6585f3813a',
     });
     assert.deepEqual(validator.checks.jpxCodestream, {
         source: 'packages/pdfa-validator/jpx_codestream.js',
@@ -131,7 +131,7 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     });
     assert.deepEqual(validator.checks.trueType, {
         source: 'packages/pdfa-validator/truetype.js',
-        sha256: '39b1fab9d472aadb2cf63791650997dd2966288824ba32e5c3de3ed388e7f9fe',
+        sha256: 'fb471a3532d387629313f29cbec632805c161aa68516628544cb6d988859b131',
     });
     assert.deepEqual(validator.checks.type1Geometry, {
         source: 'packages/pdfa-validator/type1_geometry.js',

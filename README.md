@@ -459,7 +459,9 @@ für diese Testmenge. Die PDF/A-Regelabdeckung bleibt unvollständig.
 
 Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Für den separaten
 Vergleich benötigt man die beiden vollständigen Berichte aus dem vorigen
-Abschnitt und die lokale veraPDF-CLI 1.30.2 mit Java.
+Abschnitt und die lokale veraPDF-CLI 1.30.2 mit Java. Den jeweiligen
+Vergleich im zugehörigen Quellstand ausführen, da das Skript auch die
+erwarteten Regelbefunde der jeweiligen Fassung prüft.
 
 ```sh
 node tools/compare-jpx-reference.mjs .test-artifacts/vorher.jsonl "$VERAPDF" \
@@ -475,18 +477,25 @@ die erwarteten lokalen Befunde. Der Bericht stellt die lokalen Befunde dem
 veraPDF-Ergebnis gegenüber. Ein erfolgreicher Lauf erlaubt Unterschiede
 im Prüfumfang. `cmp` zeigt, ob sich die Ergebnisse beim Umbau geändert haben.
 
-Bei der Auslagerung von `f7fcc42ae` nach `956daa7b9` im PDF.js-Fork blieben
-alle 131 Vergleiche bytegleich. Die 43 Alpha-, 54 Codestream- und 34 Fälle
-mit offenem Tile-Part umfassen 128 unterschiedliche PDF-Dateien.
+Die 43 Alpha-, 54 Codestream- und 34 Fälle mit offenem Tile-Part umfassen
+128 unterschiedliche PDF-Dateien. Beim Wechsel von `d5765ed14` auf
+`256ec1fdb` im PDF.js-Fork änderten sich drei von 1.552 Browser- und
+Node-Berichten. Alle drei betreffen JPEG 2000. Bei zwei Bildern ist die
+Transparenz belegt, obwohl die Vormultiplikation unklar bleibt. Für beide
+fehlt der erforderliche Blendfarbraum der Seite (`6.2.10-2`). Im dritten
+Fall enthält der Stream nur die JPEG-2000-Kodierung ohne den erforderlichen
+Dateirahmen. Beide JPX-Prüfungen schlagen fehl.
 
 | veraPDF 1.30.2 | Viewer meldet `partial` | Viewer meldet `invalid` |
 |---|---:|---:|
 | PDF/A-3b bestanden | 54 | 62 |
-| PDF/A-3b nicht bestanden | 8 | 7 |
+| PDF/A-3b nicht bestanden | 5 | 10 |
 
-Die acht offenen Fälle betreffen die Regeln `6.2.8.3-1`, `6.2.8.3-5` und
-`6.2.10-2`, etwa bei Filterketten, Grau mit Alpha und widersprüchlichen
-Alpha-Modi. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
+Die fünf offenen Fälle betreffen vier verschiedene PDFs und die Regeln
+`6.2.8.3-1` und `6.2.8.3-5`. Drei Fälle haben einen vorgeschalteten
+Flate-Filter, einer einen ASCIIHex-Filter und einer Grau mit Alpha.
+Die [Gegenproben im Validator](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#jpeg-2000-reference-cases)
+dokumentieren die Unterschiede. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
 Kanaldefinitionen, Masken oder der Codestream-Struktur. `partial` lässt
 die vollständige Konformität offen.
 
@@ -1167,7 +1176,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -1377,7 +1386,7 @@ Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -1410,7 +1419,7 @@ untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
 können die Glyphenfrage klären. Die für `/Differences` benötigte
 Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
 
-Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#font-descriptor-flags-api-v1)
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#font-descriptor-flags-api-v1)
 prüft für `PDF-FONT-FLAGS`, ob in einem Schriftdeskriptor genau eines der
 Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Unabhängig davon prüft
 `PDF-FONT-FLAGS-RESERVED`, ob die Bits 5, 8–16 und 20–32 null sind.
@@ -1469,7 +1478,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/ced6c841f1d30b5cdd9074f4c13ebefac44311c7#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.
