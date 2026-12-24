@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadFerd260Samples } from './ferd-samples.mjs';
 import { makeTextPdf } from './hybrid-text-fixtures.mjs';
 import { makeHybridPdf } from './pdf-fixtures.mjs';
+import { readViewerDownload } from './viewer-browser-cases.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -101,5 +102,16 @@ export async function testAttachments(page, xml) {
         await page.click('#preview-close');
         await download(page, row + '.attachment-download', name, digest);
     }
-    console.log('PASS FeRD XR03 image and scanned PDF rendered and downloaded byte-for-byte.');
+    // Previewing or saving an attachment must never waive a format violation.
+    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+    const { versions } = report.pdfValidation.hybrid;
+    assert.deepEqual(await page.$$eval('#validation-hybrid span', badges => badges.map(b => b.dataset.status)),
+        ['unknown', 'fail']);
+    assert.equal(versions['2.5.2'].status, 'unknown');
+    assert.equal(versions['2.6.0'].status, 'fail');
+    assert.equal(versions['2.6.0'].rules.find(r => r.id === 'BR-HYBRID-19').status, 'fail');
+    assert.deepEqual(report.issues.filter(i => i.rule === 'BR-HYBRID-19').map(i => [i.release, i.severity]),
+        [['2.6.0', 'error']]);
+    assert.equal(report.checks.find(c => c.id === 'xml').status, 'pass');
+    console.log('PASS FeRD XR03 previews and downloads preserve strict BR-HYBRID-19 and the separate XML verdict.');
 }

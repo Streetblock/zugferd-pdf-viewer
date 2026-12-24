@@ -140,12 +140,15 @@ Für Binärdaten innerhalb der Rechnungs-XML gelten eigene Regeln.
 
 Die deutsche Anwendung verlangt `/Alternative` für BASIC, EN 16931,
 EXTENDED und XRechnung 3.0. Für MINIMUM und BASIC-WL gilt `/Data`.
-Bei zwei eindeutigen Ländercodes `DE` im XML (BT-40 und BT-55) wählt der
-Viewer die deutsche Anwendung und berücksichtigt die vorübergehende
-Ausnahme `BR-FX-DE-03`. Bei Auslandsbezug oder unklaren Ländern lässt sich
-die deutsche Anwendung manuell wählen. Der Schalter gewährt keine Ausnahme.
-Fehlen die Voraussetzungen für einen eindeutigen Vergleich, bleibt die
-betroffene Regel offen. [Umfang und Quellen](docs/zugferd-vollpruefung.md#dateiname-und-beziehung-des-xml-anhangs)
+Der Viewer liest Verkäuferland (BT-40) und Käuferland (BT-55) aus der XML.
+Bei `DE/DE` wählt er die deutsche Anwendung. Nur dann greift in 2.6.0 die
+vorübergehende Ausnahme `BR-FX-DE-03` für die ausdrücklich genannten Regeln.
+Ein zusätzlicher PNG-Anhang bleibt auch im deutschen Inland ein Fehler.
+Bei `FR/FR` wählt der Viewer die französische Anwendung. Für `/Source` und
+`/Data` können weitere Angaben zur Erzeugung der Rechnung erforderlich sein.
+Bei gemischten oder unklaren Ländern bleibt die automatische Auswahl offen.
+Die manuelle Wahl der deutschen Einbettungsregeln gewährt keine Ausnahme.
+[Länderauswahl und Grenzen](docs/zugferd-vollpruefung.md#gemeinsame-prüfung-für-deutschland-und-frankreich)
 
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.

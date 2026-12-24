@@ -77,6 +77,35 @@ test('BR-HYBRID-19 keeps genuine PNG, MIME mismatches and undecidable bytes sepa
     }
 });
 
+test('BR-FX-DE-03 follows both party countries and never relaxes the PNG restriction', async t => {
+    const xmp = xmpFor().replace('fx:DocumentFileName="factur-x.xml"', 'fx:DocumentFileName="other.xml"');
+    for (const [seller, buyer, application] of [
+        ['DE', 'DE', 'DE'], ['FR', 'FR', 'FR'], ['DE', 'FR', null], ['FR', 'DE', null],
+    ]) await t.test(seller + '/' + buyer, async () => {
+        const countries = [seller, buyer];
+        const source = xml.replaceAll('<ram:CountryID>DE</ram:CountryID>',
+            () => '<ram:CountryID>' + countries.shift() + '</ram:CountryID>');
+        const pdf = makeHybridPdf(source, {
+            xmp, extraName: 'Aufmass.png', extraMime: 'image#2fpng', extraContent: png,
+        });
+        for (const germanApplication of [false, true]) {
+            const { pdfReport: { hybrid } } = await extractInvoice(pdf, { ...adapter, germanApplication });
+            assert.deepEqual([hybrid.sellerCountry, hybrid.buyerCountry], [seller, buyer]);
+            assert.equal(hybrid.application, germanApplication ? 'DE' : application);
+            const current = hybrid.versions['2.6.0'];
+            const rule = id => current.rules.find(r => r.id === 'BR-HYBRID-' + id);
+            for (const id of ['08', '14']) {
+                assert.equal(rule(id).status, application === 'DE' ? 'warning' : 'fail');
+                assert.equal(rule(id).exception, application === 'DE' ? 'BR-FX-DE-03' : undefined);
+            }
+            assert.equal(rule('19').status, 'fail');
+            assert.equal(rule('19').exception, undefined);
+            assert.equal(current.status, 'fail');
+            assert.ok(hybrid.versions['2.5.2'].rules.every(r => !r.exception));
+        }
+    });
+});
+
 test('Text, CSV and MIME parameters are not interchangeable evidence', async () => {
     await check(make('Gruss.txt', plain, 'Hallo, Frau Müller!\nDanke, bis bald!'), ['unknown', 'pass', 'pass']);
     await check(make('Liste.csv', 'text/csv', 'einzelne Spalte'), ['unknown', 'pass', 'pass']);

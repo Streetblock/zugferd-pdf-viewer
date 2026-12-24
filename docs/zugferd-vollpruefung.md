@@ -104,7 +104,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
-| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16`, `-19`, `-20` und `-22` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für die inhaltliche Übereinstimmung und die Zusatzanlagen gelten die unten beschriebenen Grenzen. |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16` und `-19` bis `-22` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für die inhaltliche Übereinstimmung, die Textdarstellung und die Zusatzanlagen gelten die unten beschriebenen Grenzen. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
 
@@ -1067,6 +1067,37 @@ Abweichungen zwischen den Werkzeugen entscheidet die einschlägige Regel der
 FeRD-Ausgabe. [KoSIT-/FeRD-Zuordnung](https://xeinkauf.de/xrechnung/ustg/) ·
 [FeRD-FAQ zur Einbettung](https://www.ferd-net.de/standards/zugferd-faq)
 
+#### Gemeinsame Prüfung für Deutschland und Frankreich
+
+Der Viewer liest Verkäuferland (BT-40) und Käuferland (BT-55) aus den
+eindeutigen Postanschriften im CII. Die [Länderauswahl](../src/hybrid-validation.mjs)
+und eine tatsächlich anwendbare Ausnahme sind getrennte Entscheidungen.
+Sprache, Lieferadresse und Umsatzsteuer-ID ersetzen keinen der beiden Codes.
+
+| BT-40 und BT-55 | Automatische Anwendung | Ausnahmen in 2.6.0 |
+| --- | --- | --- |
+| DE und DE | Deutschland | `BR-FX-DE-03` stuft Verstöße gegen `BR-HYBRID-03` bis `-09`, `-14`, `-17` und `-21` vorübergehend als Warnung ein. |
+| FR und FR | Frankreich | Die französischen Voraussetzungen gelten. Die deutsche Übergangsregel entfällt. |
+| Gemischt, andere Länder oder unklare Angaben | Offen | Gemeinsame Regeln prüfen. Ohne belegte Voraussetzungen keine nationale Ausnahme anwenden. |
+
+Die manuelle Wahl der deutschen Einbettungsregeln verändert die beiden
+Ländercodes nicht. Die [Gegenproben](../tests/hybrid-supplements.test.mjs)
+kombinieren falsche XMP-Dateinamen und PNG-Anlagen für alle vier DE/FR-Paare.
+Ein offener Befund bleibt offen. Die Schweregrade der XML- und PDF/A-Prüfung
+bleiben unverändert. Die Ausnahme für `-17` ist für die spätere Sichtprüfung
+vorgemerkt. Mit der Umstellung auf EN 16931:2026 entfällt die Lockerung
+laut [Anhang 4.g, S. 113](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
+Sie darf nicht automatisch in einen neuen Regelstand übernommen werden.
+
+**Nächster Ausbau.** Die nationalen Profilregeln `BR-HYBRID-DE-01/-02`
+(MINIMUM und BASIC WL) und `BR-HYBRID-FR-01` (XRechnung bei FR/FR) je
+Ausgabe gesondert ausweisen. Bei der Auswahl bleiben die tatsächlichen
+Länder maßgeblich, auch wenn der Nutzer einen anderen Prüfkontext wählt.
+Im Bericht die Herkunft der Auswahl, ursprüngliche Fehlerstufe, angewandte
+Ausnahme und wirksame Fehlerstufe zusammen anzeigen. Für Frankreich
+Erzeugungsweg und Inhalt berücksichtigen, wo die Ländercodes allein nicht
+genügen. Die Sichtprüfung nach `-17` und `-18` bleibt ein eigener Schritt.
+
 #### Dateiname und Beziehung des XML-Anhangs
 
 Grundlage sind § 6.2.2 und Anlage 3.d in [ZUGFeRD 2.5.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
@@ -1209,7 +1240,20 @@ lassen PNG in § 6.4 aus (FR S. 29, EN S. 28). Ob die Auslassung beabsichtigt
 ist, lässt sich aus den Beispielen nicht ableiten.
 Historisch enthielt die deutsche ZUGFeRD-Spezifikation 2.0 vom 28.03.2019
 in § 5.4.2.2 auf S. 29 ausdrücklich den MIME-Typ `image/png`. Diese Liste
-begründet keine Ausnahme für 2.6.0.
+begründet keine Ausnahme für 2.6.0. Auch 2.1 und 2.1.1 führen PNG in
+Anlage A, § 2.4.2.2 (S. 14). Seit der gemeinsamen Dokumentation in 2.2
+fehlt PNG in der Liste in § 6.4 (S. 28). Die Muster allein erklären
+den Wechsel nicht. [FeRD-Versionsarchiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv) ·
+[Unabhängiger Vergleich mit Kaltblut](https://github.com/phax/kaltblut/blob/6a5a6f0be571e1d48e54e686ac5b99dedfb7668c/docs/2.6.md#L391-L414)
+
+**Für später vorgemerkt – optionale PNG-Ausnahme.** Der Standard bleibt
+streng. Ein zusätzlicher PNG-Anhang im PDF führt unter 2.6.0 auch mit
+korrektem MIME-Typ zu einem Fehler (`BR-HYBRID-19`, Fatal). Vorschau und
+Download ändern diesen Befund nicht. Ein möglicher Schalter für die lokale
+Annahme wäre standardmäßig aus. Bei Aktivierung müsste der Bericht die
+Abweichung getrennt vom unveränderten Normurteil ausweisen. Ein falscher
+MIME-Typ bliebe ein Fehler. Die Option beträfe weder XML-Anlagen noch
+Grafiken im Seiteninhalt. Derzeit gibt es keinen solchen Schalter.
 
 [Gegenproben für die Anhänge](../tests/hybrid-supplements.test.mjs) und
 [Tests der Tabellenformate](../tests/hybrid-spreadsheets.test.mjs)
