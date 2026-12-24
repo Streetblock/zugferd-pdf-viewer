@@ -1508,9 +1508,29 @@ grundsätzliche Formateignung. Die Richtigkeit der konkreten Rechnung und die
 Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 
 Für die Entwicklung liegen die ursprünglichen XML-Regeln zu 2.1, 2.1.1 und
-2.2 außerhalb des Repositorys vor. Geplant sind zuerst unabhängige Läufe
-für 2.1 und 2.1.1 mit den jeweiligen Schemata, Schematron-Regeln, Codelisten
-und Originalbelegen, anschließend 2.2. Für 2.0.1, 2.3.3 und 2.4 sind die
+2.2 außerhalb des Repositorys vor. Der [historische Vergleich](../tests/ferd-historical.test.mjs)
+läuft mit `npm run test:ferd:historical`. Er erwartet `ZUGFeRD21_DE.zip`,
+`ZUGFeRD211_DE.zip` und `ZF22_DE.zip` unter `../Referenzen/FeRD/` oder
+im Verzeichnis aus `FERD_HISTORICAL_DIR`. Der Test prüft die SHA-256-Werte
+der Originalarchive und liest ausschließlich die Muster und XSD-Dateien
+in BASIC, EN16931 und EXTENDED. Identische Beispiele in mehreren Paketen
+zählen je Ausgabe einmal.
+
+| Archiv | XMLs im damaligen Profil-XSD bestanden | Beide heutigen Regelstände bestanden | Heute in beiden mit Regelfehler | Alte XRechnung ohne heutiges Prüfpaket |
+| --- | ---: | ---: | ---: | ---: |
+| 2.1 | 34 | 26 | 5 | 3 |
+| 2.1.1 | 30 | 26 | 4 | 0 |
+| 2.2 | 30 | 26 | 4 | 0 |
+
+Drei in 2.1 unter EN16931 abgelegte XRechnungen bestehen das dortige
+Basisschema. Für ihre zusätzlichen Profilregeln ist das kein Nachweis.
+Zu den 13 Abweichungen unter den heutigen Regelständen gehören unzulässige
+`schemeID`-Werte und `ReasonCode`-Werte. Noch offen sind die damaligen
+Schematron-Regeln und Codelisten. Sie müssen unabhängig von den aktuellen
+Regeln gegen die Originale getestet werden, zuerst für 2.1 und 2.1.1, dann
+für 2.2. Im Viewer sind diese historischen Pakete noch nicht auswählbar.
+
+Für 2.0.1, 2.3.3 und 2.4 sind die
 [Originalpakete im FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 noch zu ergänzen. Das März-Paket von 2019 ist kein Ersatz für 2.0.1.
 Mehrere Ausgaben verwenden dieselbe Kennung in BT-24. Für jede Ausgabe
