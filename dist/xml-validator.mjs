@@ -8245,6 +8245,66 @@ var XR_VARIANTS = Object.freeze([
       "CII-SR-475": "info",
       "CII-SR-476": "info"
     }
+  },
+  {
+    "variant": "cvd",
+    "label": "CVD 0.9",
+    "version": "3.0",
+    "release": "3.0.2",
+    "date": "2026-08-31",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9",
+    "scenario": "EN16931 XRechnung CVD (UBL Invoice)",
+    "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+    "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+    "customLevels": {
+      "BR-CL-13": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-21": "warning",
+      "UBL-CR-646": "error"
+    }
+  },
+  {
+    "variant": "cvd",
+    "label": "CVD 0.9",
+    "version": "3.0",
+    "release": "3.0.2",
+    "date": "2026-08-31",
+    "syntax": "ubl-creditnote",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9",
+    "scenario": "EN16931 XRechnung CVD (UBL CreditNote)",
+    "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+    "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+    "customLevels": {
+      "BR-CL-13": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-21": "warning",
+      "UBL-CR-646": "error"
+    }
+  },
+  {
+    "variant": "cvd",
+    "label": "CVD 0.9",
+    "version": "3.0",
+    "release": "3.0.2",
+    "date": "2026-08-31",
+    "syntax": "cii",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9",
+    "scenario": "EN16931 XRechnung CVD (CII)",
+    "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+    "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+    "customLevels": {
+      "BR-CL-13": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-21": "warning",
+      "CII-SR-452": "error",
+      "CII-SR-453": "error",
+      "CII-SR-454": "error",
+      "CII-SR-465": "error",
+      "CII-SR-466": "error",
+      "CII-SR-475": "info",
+      "CII-SR-476": "info"
+    }
   }
 ].map((v) => Object.freeze({ ...v, customLevels: Object.freeze(v.customLevels) })));
 

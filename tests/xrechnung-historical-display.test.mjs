@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 import { XR_ARCHIVES, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
+import { CVD_ID, cvdFixture } from './xrechnung-cvd-cases.mjs';
 
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
 const { window } = new JSDOM('', { runScripts: 'outside-only' });
@@ -172,3 +173,42 @@ test('Extension cannot replace a CIUS report or identify another version or vari
         }
     }
 });
+
+for (const [syntax, fixture] of Object.entries(fixtures)) {
+    test('CVD 0.9 ' + syntax + ' identifies the exact scenario and requires its own validation', async () => {
+        const xml = cvdFixture(syntax);
+        const label = 'XRechnung 3.0 CVD 0.9 (' + (syntax === 'cii' ? 'CII' : 'UBL') + ')';
+        const report = await validate(xml);
+        const result = v.applyXmlReport(preflight(xml), report);
+        assert.equal(result.profile, label);
+        assert.equal(result.profileId, CVD_ID);
+        assert.ok(result.issues.some(i => i.rule === 'BR-CL-13' && i.severity === 'info'));
+        assert.match(check(result, 'reference').detail, /BT-10 unabhängig/);
+        assert.equal(check(result, 'xml').status, 'pass');
+        assert.ok(check(result, 'xml').detail.includes(report.xrechnungRelease + ' CVD 0.9 · KoSIT ' + report.configurationDate));
+        assert.equal(v.summary(result).label, 'XML-Prüfung bestanden · Profil ' + label);
+        assert.equal(v.summary(result).status, 'pass');
+        assert.equal(v.supportsHistoricalXml(report), false);
+
+        const other = syntax === 'ubl-invoice' ? 'ubl-creditnote' : 'ubl-invoice';
+        const otherScenario = 'EN16931 XRechnung CVD (UBL ' + (other === 'ubl-invoice' ? 'Invoice' : 'CreditNote') + ')';
+        for (const change of [
+            { scenario: otherScenario }, { syntax: other }, { xrechnungVariant: 'extension' },
+            { profileId: UBL_PROFILE }, { profile: label.replace(' CVD 0.9', '') }, { historical: true },
+            { schematron: { ...report.schematron, stages: report.schematron.stages.slice(0, 1) } }
+        ]) {
+            const mismatched = v.applyXmlReport(preflight(xml), { ...report, ...change });
+            assert.equal(check(mismatched, 'xml').status, 'unknown');
+            assert.equal(v.summary(mismatched).status, 'unknown');
+        }
+        const incomplete = fixture.replace(UBL_PROFILE, CVD_ID);
+        const failed = v.applyXmlReport(preflight(incomplete), await validate(incomplete));
+        assert.equal(v.summary(failed).status, 'fail');
+        assert.ok(failed.issues.some(i => i.rule === 'BR-DE-CVD-03' && i.severity === 'error'));
+        for (const otherId of [
+            ' ' + CVD_ID, CVD_ID + ' ', CVD_ID.replace('cvd_0.9', 'cvd_1.0'),
+            CVD_ID.replace(UBL_PROFILE, XR_ARCHIVES['2.3'].profileId),
+            CVD_ID.replace(UBL_PROFILE, extensionId('3.0'))
+        ]) assert.equal(preflight(fixture.replace(UBL_PROFILE, otherId)).profile, 'Unbekannt');
+    });
+}

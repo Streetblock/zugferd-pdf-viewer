@@ -5,7 +5,8 @@ Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung CIUS** prüft er
 in den Versionen **1.1, 1.2, 2.0, 2.1, 2.2, 2.3 und 3.0** als CII sowie als
 eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln.
-Für **XRechnung Extension** gibt es [eigene Szenarien je Syntax und Version](#xrechnung-extension).
+Für [XRechnung Extension](#xrechnung-extension) und [XRechnung CVD 0.9](#xrechnung-cvd-09)
+wendet der Viewer die jeweiligen KoSIT-Szenarien an.
 Derselbe Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
 Vergleichswerkzeuge in der Entwicklung.
@@ -119,6 +120,31 @@ UBL Invoice 3.0 bei Unterpositionen `UBL-CR-646` in der CIUS als Fehler und
 in der Extension als Information. Fehlt dort die Steuerkategorie, greift
 `BR-DEX-03` als Fehler. Der JSON-Bericht nennt `xrechnungVariant`,
 `scenario`, die KoSIT-Ausgabe, den Konfigurationsstand und `customLevels`.
+
+### XRechnung CVD 0.9
+
+Die [KoSIT-Spezifikation zur Clean Vehicles Directive](https://xeinkauf.de/xrechnung/cvd/)
+ergänzt XRechnung 3.0 um Angaben zur Beschaffung von Fahrzeugen und
+Dienstleistungen. Der Viewer erkennt die folgende BT-24-Kennung in CII,
+UBL Invoice und UBL CreditNote automatisch.
+
+```text
+urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9
+```
+
+Der Prüfbericht nennt das CVD-Szenario und den Regelstand XRechnung 3.0.2
+vom 31.08.2026. Zu den zusätzlichen Prüfungen gehören
+
+- Vertragsreferenz BT-12 und Vergabe- oder Losreferenz BT-17,
+- mindestens eine Position mit Fahrzeugklasse (`CVD`, M1 bis M3 oder N1 bis N3)
+  und dem zugehörigen Merkmal `cva` (`clean`, `zero-emission` oder `other`),
+- die eindeutige Paarung beider Angaben innerhalb derselben Position.
+
+KoSIT stuft `BR-CL-13` für CVD als Information ein. Die Regel `BR-TMP-CVD-01`
+prüft dabei die um `CVD` erweiterte Liste der Klassifikationsschemata.
+Ein unbekanntes Schema bleibt ein Fehler. Die Prüfung umfasst die XML-Angaben.
+Die tatsächlichen Fahrzeugeigenschaften und die Zugehörigkeit zu einer
+bestimmten Vergabe müssen separat geprüft werden.
 
 ### Ältere ZUGFeRD-Regeln im Browser vergleichen
 
@@ -439,7 +465,8 @@ Einstiegsschema. Der Browser lädt die [UBL-Regeln](rules/xrechnung-ubl/PROVENAN
 erst bei Bedarf. Das Paket ist im Repository enthalten und lässt sich mit
 `npm run build:ubl` separat aus dem offiziellen KoSIT-Bundle erzeugen.
 
-XRechnung 1.0, CVD und weitere UBL-Profile haben noch keine eigene XML-Prüfung. Die ZUGFeRD-Hauptrechnung bleibt CII.
+XRechnung 1.0 und weitere UBL-Profile haben noch keine eigene XML-Prüfung.
+Die ZUGFeRD-Hauptrechnung bleibt CII.
 Bei der PDF-Einbettung kann der Viewer auch
 ältere XRechnung-Kennungen erkennen und etwa `xrechnung.xml` verlangen.
 Ein Ergebnis gilt ausschließlich für den angegebenen
@@ -1260,7 +1287,7 @@ Archivpfad entgegen. Für den Test an einem abweichenden Ort setzt man
 Das Skript prüft die SHA-256-Werte. Die Dateien stehen außerhalb der
 ausgelieferten Anwendung und bleiben von Git ausgeschlossen.
 
-Der vollständige Vergleich umfasst 117 Dokumente. Die offizielle
+Der aktuelle CIUS-Vergleich umfasst 117 Dokumente. Die offizielle
 CIUS-Testsuite liefert 39 CII-Rechnungen und 39 UBL-Rechnungen mit je
 33 Geschäftsbeispielen und sechs technischen Fällen. Hinzu kommen 20
 eigene CII-Fälle, zehn UBL-Rechnungen und neun UBL-Gutschriften.
@@ -1293,6 +1320,9 @@ und des aktuellen Bundles. Vor der Wiederverwendung einer CIUS-Regeldatei
 vergleicht der Build BT-24, XPath, Namensräume, Schema und beide Stylesheet-Pfade.
 `npm run test:kosit:variants` verifiziert die erzeugte Tabelle und vergleicht
 für Extension 24 Originalbeispiele und 50 Gegenproben mit den Java-Berichten.
+Für CVD kommen zwei Originalrechnungen und 40 eigene Testfälle hinzu.
+Die [eigenen CVD-Beispiele](tests/xrechnung-cvd-cases.mjs) schließen
+UBL-Gutschriften ein, für die das Bundle kein CVD-Muster enthält.
 Dazu werden die Konfigurationen und Testsuiten der vier historischen
 2.x-Reihen sowie das vollständige 3.0.2-Bundle benötigt. Den Pfad des Bundles
 kann `KOSIT_BUNDLE_ZIP` vorgeben. Die Originalpakete bleiben außerhalb des Repositories.

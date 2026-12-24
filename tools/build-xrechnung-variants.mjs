@@ -60,6 +60,13 @@ for (const archive of [...Object.values(XR_ARCHIVES).filter(a => a.version.start
         const extension = archive.profileId + '#conformant#urn:' + authority + ':kosit:extension:xrechnung_' + archive.version;
         extract(doc, archive, sha256(source), 'extension', 'Extension', 'Extension', extension,
             ['2.0', '2.1'].includes(archive.version) ? ['UBL Invoice'] : ['UBL Invoice', 'CII']);
+        if (archive === current) {
+            extract(doc, archive, sha256(source), 'cvd', 'CVD', 'CVD 0.9',
+                archive.profileId + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9',
+                ['UBL Invoice', 'UBL CreditNote', 'CII']);
+        } else {
+            assert.equal(doc.find('//s:scenario[contains(s:name,"XRechnung CVD")]', ns).length, 0);
+        }
     } finally { doc.dispose(); }
 }
 

@@ -6,13 +6,15 @@ import { ublKositCases } from './kosit-ubl-cases.mjs';
 import { loadCurrentFiles } from './kosit-samples.mjs';
 
 const counts = {
-    extension: { '2.0': [0, 3], '2.1': [0, 4], '2.2': [1, 4], '2.3': [1, 5], '3.0': [1, 5] }
+    extension: { '2.0': [0, 3], '2.1': [0, 4], '2.2': [1, 4], '2.3': [1, 5], '3.0': [1, 5] },
+    cvd: { '3.0': [1, 1] }
 };
 
 export async function loadVariantSamples(version, variant = 'extension') {
     const expected = counts[variant]?.[version];
     assert.ok(expected, 'Unknown KoSIT test suite: ' + version + ' ' + variant);
-    const dir = version === '2.0' ? 'instances/business-cases/extension/' : 'instances/extension/';
+    const dir = variant === 'cvd' ? 'instances/technical-cases/cvd/'
+        : version === '2.0' ? 'instances/business-cases/extension/' : 'instances/extension/';
     const include = name => name.startsWith(dir) && /^[^/]+_(?:uncefact|ubl)\.xml$/.test(name.slice(dir.length));
     const files = version === '3.0' ? await loadCurrentFiles(include)
         : await loadHistoricalFiles(historicalSampleSources[version], include);

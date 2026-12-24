@@ -9,6 +9,7 @@ import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset 
 import { XR_ARCHIVES, XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
 import { UBL_ASSETS, UBL_PACKS, UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
 import { sublineControls } from '../tests/kosit-variant-samples.mjs';
+import { CVD_ID, cvdFixture } from '../tests/xrechnung-cvd-cases.mjs';
 import { uploadXRechnung } from '../tests/ubl-browser-cases.mjs';
 import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
 import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
@@ -91,6 +92,29 @@ async function compareExtension(page, validator, fixtures) {
         assert.equal(result.issues.find(i => i.rule === 'UBL-CR-646').severity, extension ? 'info' : 'error');
     }
     console.log('PASS XRechnung Extension, 8 scenarios, unsupported combinations, BR-DEX-03 and CIUS severity isolation.');
+}
+
+async function compareCvd(page, validator, fixtures) {
+    for (const [syntax, cius] of Object.entries(fixtures)) {
+        const xml = cvdFixture(syntax);
+        const valid = await compareXr(page, validator, xml, 'valid');
+        assert.equal(valid.xrechnungVariant, 'cvd');
+        assert.equal(valid.xrechnungVersion, '3.0');
+        assert.ok(valid.profile.includes('CVD 0.9'));
+        assert.equal(valid.issues.find(i => i.rule === 'BR-CL-13').severity, 'info');
+        // Keep the vehicle data and change only BT-24. Sharing the XSLTs
+        // must never extend the CVD code-list exception to the CIUS.
+        const ordinary = await compareXr(page, validator, xml.replace(CVD_ID, UBL_PROFILE), 'invalid');
+        assert.equal(ordinary.issues.find(i => i.rule === 'BR-CL-13').severity, 'error');
+        const category = await compareXr(page, validator, xml.replace('>M2<', '>INVALID<'), 'invalid');
+        assert.ok(category.issues.some(i => i.rule === 'BR-DE-CVD-04' && i.severity === 'error'));
+        const missing = await compareXr(page, validator, cius.replace(UBL_PROFILE, CVD_ID), 'invalid');
+        for (const rule of ['BR-DE-CVD-01', 'BR-DE-CVD-02', 'BR-DE-CVD-03']) {
+            assert.ok(missing.issues.some(i => i.rule === rule && i.severity === 'error'), syntax + ' ' + rule);
+        }
+        await compareXr(page, validator, xml.replace('cvd_0.9', 'cvd_1.0'), 'unsupported');
+    }
+    console.log('PASS XRechnung CVD 0.9, all 3 scenarios, vehicle classification, missing data and CIUS severity isolation.');
 }
 
 // This function runs unchanged in both engines. Project each result before
@@ -238,6 +262,7 @@ try {
             await compareXr(page, xr, broken, 'invalid', true);
         }
         await compareExtension(page, xr, fixtures);
+        await compareCvd(page, xr, fixtures);
         assert.deepEqual(new Set(archived()), new Set(XR_ASSET_PATHS.map(n => 'rules/' + n)));
         assert.equal(plans().size, 0);
         const first = XR_PACKS[0];

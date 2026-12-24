@@ -1507,6 +1507,8 @@ auch bei abweichenden Ergebnissen einsehbar.
   [UBL-Rechnungen und Gutschriften](../rules/xrechnung-ubl/PROVENANCE.md)
   umgesetzt. [XRechnung Extension](../README.md#xrechnung-extension) wird
   für UBL Invoice ab 2.0 und im KoSIT-Umfang für CII ab 2.2 geprüft.
+  Für [XRechnung CVD 0.9](../README.md#xrechnung-cvd-09) gibt es je ein
+  Szenario für CII, UBL Invoice und UBL CreditNote.
   Eine ergänzende UBL-Darstellung im ZUGFeRD-PDF bleibt
   Gegenstand der Hybridregeln. Sie ersetzt die eingebettete CII nicht.
 

@@ -74,6 +74,7 @@ const InvoiceValidation = (() => {
     }
 
     const xrechnungId = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+    const xrechnungCvdId = xrechnungId + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9';
     // BT-24 names the CIUS family, not the patch or KoSIT release date.
     // Version 1.1 also used two legacy identifiers without #compliant#urn.
     function historicalXrVersion(id) {
@@ -85,12 +86,18 @@ const InvoiceValidation = (() => {
         // scenario. A mismatched suffix must never fall back to the CIUS.
         if (typeof id !== 'string') return null;
         const split = id.indexOf('#conformant#');
-        const base = split < 0 ? id : id.slice(0, split);
+        const cvd = id === xrechnungCvdId;
+        const base = cvd ? xrechnungId : split < 0 ? id : id.slice(0, split);
         const version = base === xrechnungId ? '3.0' : historicalXrVersion(base);
         if (!version) return null;
         let variant, scenario;
         let suffix = '';
-        if (split >= 0) {
+        if (cvd) {
+            variant = 'cvd';
+            suffix = ' CVD 0.9';
+            const root = syntax === 'cii' ? 'CII' : syntax === 'ubl-invoice' ? 'UBL Invoice' : 'UBL CreditNote';
+            scenario = 'EN16931 XRechnung CVD (' + root + ')';
+        } else if (split >= 0) {
             const domain = version === '3.0' ? 'xeinkauf.de' : 'xoev-de';
             if (id.slice(split) !== `#conformant#urn:${domain}:kosit:extension:xrechnung_${version}`
                 || version.startsWith('1.') || syntax === 'ubl-creditnote'

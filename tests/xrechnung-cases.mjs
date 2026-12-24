@@ -25,7 +25,7 @@ export const xrechnungCases = [
     { name: 'xrechnung invalid iban long', edit: iban('MT85MALT011000012345MTLCAST001S'), status: 'valid', rule: 'BR-DE-19', severity: 'warning' },
     { name: 'xrechnung 2.3 with mistaken 3.0 prefix unsupported', edit: x => x.replace(XR_ID, XR_ID.replace('3.0', '2.3')), status: 'unsupported' },
     { name: 'xrechnung mismatched extension unsupported', edit: x => x.replace(XR_ID, XR_ID + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_2.3'), status: 'unsupported' },
-    { name: 'xrechnung cvd unsupported', edit: x => x.replace(XR_ID, XR_ID + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9'), status: 'unsupported' },
+    { name: 'xrechnung unknown cvd revision unsupported', edit: x => x.replace(XR_ID, XR_ID + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_1.0'), status: 'unsupported' },
     { name: 'xrechnung unknown suffix', edit: x => x.replace(XR_ID, XR_ID + ':fake'), status: 'unsupported' },
     { name: 'xrechnung incorrect UBL namespace', edit: () => '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-1"/>', status: 'unsupported', rule: 'SYNTAX-UNSUPPORTED' }
 ];
