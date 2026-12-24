@@ -3,6 +3,7 @@ import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegi
 import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
+import { UBL_BASIC, UBL_CONFIG_HASH, UBL_PACKS, UBL_PROFILE } from './ubl-profiles.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
 export { PROFILE_ID, SUPPORTED_PROFILES } from './profiles.mjs';
 export const MAX_XML_BYTES = 5 * 1024 * 1024;
@@ -59,22 +60,32 @@ function compileSchema(pack, schemas, manifest) {
 }
 
 /** Pure JS/WASM validation. loadAsset reads only the shipped rules, never invoice URLs. */
-async function loadRules(pack, SaxonJS, loadAsset) {
+async function loadRules(pack, SaxonJS, loadAsset, cached) {
     if (pack.historical) {
         const { schemas, stages, manifest } = await loadHistorical(pack, loadAsset, text => sha256(encoder.encode(text)), SaxonJS);
         return { ...compileSchema(pack, schemas, manifest), stages, manifest };
     }
-    const asset = name => loadAsset(pack.key + '/' + name);
-    const manifest = JSON.parse(await asset('manifest.json'));
-    if (manifest.profileKey !== pack.key || manifest.release !== pack.release) {
+    const key = pack.assetKey || pack.key;
+    const asset = name => loadAsset(key + '/' + name);
+    const manifest = cached?.manifest ?? JSON.parse(await asset('manifest.json'));
+    if (manifest.profileKey !== key || manifest.release !== pack.release) {
         throw new Error('Regelpaket passt nicht zum Profil oder zur angeforderten Version.');
+    }
+    if (pack.syntax) {
+        const scenario = manifest.scenarios?.[pack.syntax];
+        if (manifest.sourceArchiveSha256 !== UBL_CONFIG_HASH || scenario?.schema !== pack.schema ||
+            JSON.stringify(scenario.customLevels) !== JSON.stringify(pack.customLevels)) {
+            throw new Error('Das UBL-Regelpaket passt nicht zum KoSIT-Szenario.');
+        }
     }
     const verified = async name => {
         const text = await asset(name);
         if (await sha256(encoder.encode(text)) !== manifest.files[name]) throw new Error(`Regeldatei beschädigt: ${name}`);
         return text;
     };
-    const { schema, base } = compileSchema(pack, JSON.parse(await verified('schemas.json')), manifest);
+    const schemas = cached?.schemas ?? JSON.parse(await verified('schemas.json'));
+    const { schema, base } = compileSchema(pack, schemas, manifest);
+    if (cached) return { ...cached, schema, base };
     const stages = [];
     try {
         for (const stage of ruleStages(pack)) {
@@ -86,7 +97,7 @@ async function loadRules(pack, SaxonJS, loadAsset) {
         }
     }
     catch (error) { schema.dispose(); throw error; }
-    return { schema, stages, base, manifest };
+    return { schema, stages, base, manifest, ...(pack.syntax ? { schemas } : {}) };
 }
 
 export async function createValidator({ SaxonJS, loadAsset }) {
@@ -106,9 +117,19 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             if (pack.release) result.release = pack.release;
             result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
             let rules = loaded.get(pack.key);
-            if (!rules) { rules = await loadRules(pack, SaxonJS, loadAsset); loaded.set(pack.key, rules); }
+            if (!rules) {
+                // Both UBL scenarios use the same schema pool and SEFs, but
+                // the XSD entry point and the severity overrides are distinct.
+                const shared = pack.syntax && UBL_PACKS.map(p => loaded.get(p.key)).find(Boolean);
+                rules = await loadRules(pack, SaxonJS, loadAsset, shared);
+                loaded.set(pack.key, rules);
+            }
             const { schema, stages, base, manifest } = rules;
             result.ruleset = manifest.ruleset;
+            if (pack.syntax) {
+                result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
+                result.schemaEntry = pack.schema;
+            }
             if (pack.release) {
                 result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
                 result.codeListSha256 = manifest.codeListSha256 || manifest.files['source/' + stages[0].codes];
@@ -175,8 +196,11 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             // SaxonJS checks a compiled stylesheet's checksum on first use.
             // Reload the affected package on retry after the file was repaired.
             if (error.code === 'SXJS0006' && loaded.has(pack.key)) {
-                loaded.get(pack.key).schema.dispose();
-                loaded.delete(pack.key);
+                const keys = pack.syntax ? UBL_PACKS.map(p => p.key) : [pack.key];
+                for (const key of keys) {
+                    loaded.get(key)?.schema.dispose();
+                    loaded.delete(key);
+                }
             }
             result.status = 'not-checked';
             result.issues.push({ severity: 'warning', stage: 'engine', rule: 'ENGINE-ERROR', message: error.message });
@@ -216,18 +240,37 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     result.issues.push({ severity: 'error', stage: 'parse', rule: 'XML-PARSE', message: error.message });
                     return result;
                 }
-                if (!doc.get('/rsm:CrossIndustryInvoice', NS)) {
+                const ubl = UBL_PACKS.find(p => doc.get('/u:' + p.root, { u: p.namespace }));
+                let pack;
+                if (ubl) {
+                    result.syntax = ubl.syntax;
+                    result.scope = 'UBL ' + ubl.root + ' XML';
+                    // KoSIT matches BT-24 exactly. ProfileID is the business
+                    // process (BT-23), not a fallback for CustomizationID.
+                    const ids = doc.find('/*/cbc:CustomizationID', { cbc: UBL_BASIC });
+                    if (ids.length > 1 || ids[0]?.get('*')) {
+                        result.status = 'invalid';
+                        result.issues.push({ severity: 'error', stage: 'profile', rule: 'PROFILE-AMBIGUOUS',
+                            message: 'UBL benötigt eine eindeutige CustomizationID (BT-24) ohne Unterelemente.' });
+                        return result;
+                    }
+                    result.profileId = ids[0]?.content || '';
+                    if (!historical && result.profileId === UBL_PROFILE) pack = ubl;
+                } else if (doc.get('/rsm:CrossIndustryInvoice', NS)) {
+                    result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
+                    pack = historical ? historicalPack(release, result.profileId)
+                        : PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
+                } else {
                     result.status = 'unsupported';
-                    result.issues.push({ severity: 'warning', stage: 'profile', rule: 'SYNTAX-UNSUPPORTED', message: 'Nur CII CrossIndustryInvoice:100 wird unterstützt.' });
+                    result.issues.push({ severity: 'warning', stage: 'profile', rule: 'SYNTAX-UNSUPPORTED',
+                        message: 'Unterstützt werden CII CrossIndustryInvoice:100 und UBL Invoice oder CreditNote für XRechnung 3.0.' });
                     return result;
                 }
-                result.profileId = content(doc, '/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID');
-                const pack = historical ? historicalPack(release, result.profileId)
-                    : PROFILE_PACKS.find(p => p.ids.includes(result.profileId));
                 if (!pack) {
                     result.status = result.profileId ? 'unsupported' : 'invalid';
                     result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: historical
                             ? 'Für diese Profilkennung ist keine historische Prüfung nach ZUGFeRD ' + release + ' verfügbar.'
+                            : ubl ? 'Für UBL wird die genaue CustomizationID der XRechnung 3.0 CIUS benötigt.'
                             : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung 3.0 CIUS (CII) mit den festgelegten Profilkennungen.' });
                     return result;
                 }

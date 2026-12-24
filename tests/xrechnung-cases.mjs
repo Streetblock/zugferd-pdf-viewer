@@ -27,5 +27,5 @@ export const xrechnungCases = [
     { name: 'xrechnung extension unsupported', edit: x => x.replace(XR_ID, XR_ID + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0'), status: 'unsupported' },
     { name: 'xrechnung cvd unsupported', edit: x => x.replace(XR_ID, XR_ID + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9'), status: 'unsupported' },
     { name: 'xrechnung unknown suffix', edit: x => x.replace(XR_ID, XR_ID + ':fake'), status: 'unsupported' },
-    { name: 'xrechnung ubl unsupported', edit: () => '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>', status: 'unsupported', rule: 'SYNTAX-UNSUPPORTED' }
+    { name: 'xrechnung incorrect UBL namespace', edit: () => '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-1"/>', status: 'unsupported', rule: 'SYNTAX-UNSUPPORTED' }
 ];

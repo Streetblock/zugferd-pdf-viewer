@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createServer } from '../server.mjs';
 import { historicalManifest } from '../tools/historical-manifest.mjs';
 import { historicalArchives, historicalAssets } from '../src/xml-validator/historical-profiles.mjs';
+import { UBL_ASSETS, UBL_PACKS } from '../src/xml-validator/ubl-profiles.mjs';
 import { PROFILE_PACKS, ruleAssets } from '../src/xml-validator/profiles.mjs';
 
 test('Historical inventory lists only known files and retains earlier partial installations', async t => {
@@ -57,7 +58,8 @@ test('Normal viewer serves files with reference validation disabled', async t =>
         '/src/invoice-attachments.mjs', '/src/attachment-view.mjs', '/src/attachment-preview.mjs',
         '/src/hybrid-formats.mjs', '/src/hybrid-spreadsheets.mjs', '/src/hybrid-supplements.mjs', '/src/hybrid-text.mjs',
         '/src/pdfa-xmp-packet.mjs', '/src/pdfa-xmp-rdf.mjs', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/vendor/pdfjs/manifest.json',
-        '/vendor/pdfjs/cmaps/LICENSE', '/dist/xml-validator.mjs', '/vendor/SaxonJS2.rt.js', '/rules/en16931-260/Apache-2.0.txt', ...PROFILE_PACKS.flatMap(p =>
+        '/vendor/pdfjs/cmaps/LICENSE', '/dist/xml-validator.mjs', '/vendor/SaxonJS2.rt.js', '/rules/en16931-260/Apache-2.0.txt',
+        ...ruleAssets(UBL_PACKS[0]).map(n => '/rules/' + UBL_ASSETS + '/' + n), ...PROFILE_PACKS.flatMap(p =>
         ruleAssets(p).map(n => '/rules/' + p.key + '/' + n))]) {
         const response = await fetch(url + asset);
         assert.equal(response.status, 200, asset);

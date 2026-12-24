@@ -4,6 +4,7 @@ import { historicalManifest } from './tools/historical-manifest.mjs';
 import { assetHashes, historicalArchives, historicalAssets } from './src/xml-validator/historical-profiles.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { UBL_ASSETS, UBL_PACKS } from './src/xml-validator/ubl-profiles.mjs';
 import { PROFILE_PACKS, ruleAssets } from './src/xml-validator/profiles.mjs';
 import pdfJsManifest from './vendor/pdfjs/manifest.json' with { type: 'json' };
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -54,6 +55,8 @@ const assets = new Map([
     ['/dist/xml-validator.mjs', ['dist/xml-validator.mjs', 'text/javascript']],
     ['/rules/en16931-260/Apache-2.0.txt', ['rules/en16931-260/Apache-2.0.txt', 'text/plain']],
     ...Object.keys(assetHashes).map(name => ['/rules/' + name, ['rules/' + name, 'application/json']]),
+    ...ruleAssets(UBL_PACKS[0]).map(name =>
+        ['/rules/' + UBL_ASSETS + '/' + name, ['rules/' + UBL_ASSETS + '/' + name, 'application/json']]),
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name =>
         ['/rules/' + pack.key + '/' + name, ['rules/' + pack.key + '/' + name, name.endsWith('.xml') ? 'application/xml' : 'application/json']]))
 ]);
