@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { readPinnedZip, sha256 } from './pinned-zip.mjs';
-import { assetHashes, cenAsset, cenContent, cenSourceHash, historicalArchives, historicalProfiles,
+import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets, historicalProfiles,
     planAsset } from '../src/xml-validator/historical-profiles.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -44,7 +44,7 @@ function listsFrom(xml) {
     return lists;
 }
 
-// The pinned ISO schemas use one rule per pattern, absolute XPath 1.0
+// The pinned ISO schemas use one rule per pattern, absolute XPath
 // contexts and only one form of external lookup. Reject unexpected syntax
 // rather than ignoring rules, reordering tests or resolving arbitrary URLs.
 function readSchematron(xml, codeFile, lists) {
@@ -80,6 +80,9 @@ function readSchematron(xml, codeFile, lists) {
             assert.ok(kind === 'assert' || kind === 'report');
             const test = attr(item, 'test');
             const check = { kind, test, message: item.textContent.trim() };
+            // Two EXTENDED assertions in 2.2 require XPath 2.0 despite the
+            // schema's implicit XPath 1.0 binding. Retain the exact source.
+            if (test.includes('xs:decimal(')) check.xpath2 = true;
             if (test.includes('document(') || test.includes('$')) {
                 const match = /^document\('([^']+)'\)\/\/cl\[@id=(\d+)\]\/enumeration\[@value=\$(\w+)\]$/.exec(test);
                 assert.ok(match && binding && kind === 'assert', test);
@@ -100,7 +103,6 @@ function readSchematron(xml, codeFile, lists) {
 }
 
 async function compileCen(bytes) {
-    assert.equal(sha256(bytes), cenSourceHash);
     const dir = await mkdtemp(join(tmpdir(), 'ferd-cen-'));
     try {
         const file = join(dir, 'EN16931-CII-validation.xslt');
@@ -113,8 +115,12 @@ async function compileCen(bytes) {
     } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
+const selected = process.argv.slice(2);
+const releases = selected.length ? [...new Set(selected)] : Object.keys(historicalArchives);
+for (const release of releases) assert.ok(Object.hasOwn(historicalArchives, release), 'Unknown release: ' + release);
 const assets = new Map();
-for (const [release, { file, base, hash, ext }] of Object.entries(historicalArchives)) {
+for (const release of releases) {
+    const { file, base, hash, ext, cen: cenSource } = historicalArchives[release];
     const files = await readPinnedZip(await readFile(join(directory, file)), hash, n => n.startsWith(base + 'Schema/'));
     for (const label of Object.keys(historicalProfiles)) {
         const prefix = base + 'Schema/' + label + '/';
@@ -128,6 +134,9 @@ for (const [release, { file, base, hash, ext }] of Object.entries(historicalArch
         const codeFile = stem + '_codedb.xml', codes = files.get(folder + codeFile);
         const lists = readXml(codes, listsFrom);
         const { namespaces, patterns } = readXml(source, xml => readSchematron(xml, codeFile, lists));
+        const xpath2 = patterns.flatMap(({ checks }, i) => checks.flatMap((check, j) =>
+            check.xpath2 ? [[i + 1, j + 1]] : []));
+        assert.deepEqual(xpath2, release === '2.2' && label === 'EXTENDED' ? [[2, 6], [36, 6]] : []);
         const plan = JSON.stringify({ label, schemas, namespaces, patterns, lists,
             schematronSha256: sha256(source), codeListSha256: sha256(codes) });
         const name = planAsset(release, label);
@@ -135,15 +144,16 @@ for (const [release, { file, base, hash, ext }] of Object.entries(historicalArch
         assets.set(name, plan);
         if (label === 'EN16931') {
             const cen = files.get(folder + 'EN16931-CII-validation.xslt');
-            assert.equal(sha256(cen), cenSourceHash);
-            if (!assets.has(cenAsset)) assets.set(cenAsset, await compileCen(cen));
+            assert.equal(sha256(cen), cenSource.hash);
+            const target = cenAsset(release);
+            if (!assets.has(target)) assets.set(target, await compileCen(cen));
         }
     }
 }
 
-assert.deepEqual([...assets.keys()].sort(), Object.keys(assetHashes).sort());
+assert.deepEqual([...assets.keys()].sort(), [...new Set(releases.flatMap(historicalAssets))].sort());
 for (const [name, text] of assets) {
-    const hash = sha256(name === cenAsset ? cenContent(JSON.parse(text)) : text);
+    const hash = sha256(name.endsWith('.sef.json') ? cenContent(JSON.parse(text)) : text);
     assert.equal(hash, assetHashes[name], name + ' differs from the reviewed build');
     console.log(name, hash);
 }

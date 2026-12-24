@@ -10,10 +10,14 @@ test('Normal viewer serves files with reference validation disabled', async t =>
     const url = `http://127.0.0.1:${server.address().port}`;
     const health = await (await fetch(url + '/api/health')).json();
     assert.equal(health.available, false);
-    assert.equal(typeof health.historicalXml, 'boolean');
+    assert.ok(Array.isArray(health.historicalReleases));
+    assert.equal(health.historicalXml, health.historicalReleases.length > 0);
     assert.equal((await fetch(url + '/rules/historical/unknown.json')).status, 404);
     assert.equal((await fetch(url + '/rules/historical/ZUGFeRD21_DE.zip')).status, 404);
-    if (health.historicalXml) assert.equal((await fetch(url + '/rules/historical/MINIMUM.json')).status, 200);
+    for (const release of health.historicalReleases) {
+        const file = release === '2.2' ? 'MINIMUM-2.2.json' : 'MINIMUM.json';
+        assert.equal((await fetch(url + '/rules/historical/' + file)).status, 200);
+    }
     assert.equal((await fetch(url + '/')).status, 200);
     for (const asset of ['/src/pdf-validation.mjs', '/src/hybrid-validation.mjs', '/src/pdfa-validation.mjs', '/src/pdfa-xml.mjs', '/src/pdfa-xmp.mjs',
         '/src/hybrid-xmp.mjs', '/src/hybrid-attachments.mjs', '/src/xmp-values.mjs',

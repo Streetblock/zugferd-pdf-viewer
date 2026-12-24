@@ -103,7 +103,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.customLevels = pack.customLevels || {};
             for (const stage of stages) {
                 if (stage.key === 'ferd') {
-                    const outcome = runHistoricalSchematron(doc, stage, result.issues);
+                    const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
                     result.schematron.fired += outcome.fired;
                     result.schematron.stages.push(outcome);
                     continue;

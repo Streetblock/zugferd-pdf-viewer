@@ -19,7 +19,7 @@ test('Historical profiles require explicit, local rule packages and never fall b
     } });
     t.after(() => validator.dispose());
     const profile = 'urn:cen.eu:en16931:2017';
-    for (const release of ['2.1', '2.1.1']) {
+    for (const release of ['2.1', '2.1.1', '2.2']) {
         for (const suffix of ['-fake', '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0']) {
             const result = await validator.validateXml(xml.replace(profile, profile + suffix), { release });
             assert.equal(result.status, 'unsupported');
@@ -30,7 +30,7 @@ test('Historical profiles require explicit, local rule packages and never fall b
         assert.equal(report.issues[0].rule, 'ENGINE-ERROR');
         assert.deepEqual(requested.splice(0), ['historical/EN16931-' + release + '.json']);
     }
-    await assert.rejects(validator.validateXml(xml, { release: '2.2' }), /Unbekannter/);
+    await assert.rejects(validator.validateXml(xml, { release: '2.3' }), /Unbekannter/);
     const modern = await validator.validateXml(xml, { release: 'both' });
     assert.equal(modern.status, 'valid');
     assert.deepEqual(Object.keys(modern.versions), ['2.5.2', '2.6.0']);

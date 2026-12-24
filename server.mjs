@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { assetHashes } from './src/xml-validator/historical-profiles.mjs';
+import { assetHashes, historicalArchives, historicalAssets } from './src/xml-validator/historical-profiles.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROFILE_PACKS, ruleAssets } from './src/xml-validator/profiles.mjs';
@@ -70,8 +70,9 @@ export function createServer({ ready = false, runner = null, engine = 'Browsermo
             reply(403, { error: 'Nur lokaler Zugriff über 127.0.0.1 erlaubt.' }); return;
         }
         if (req.method === 'GET' && req.url === '/api/health') {
-            const historicalXml = Object.keys(assetHashes).every(name => existsSync(path.join(root, 'rules', name)));
-            reply(200, { available: ready, engine, historicalXml }); return;
+            const historicalReleases = Object.keys(historicalArchives).filter(release =>
+                historicalAssets(release).every(name => existsSync(path.join(root, 'rules', name))));
+            reply(200, { available: ready, engine, historicalXml: historicalReleases.length > 0, historicalReleases }); return;
         }
         if (req.method === 'POST' && req.url === '/api/validate') {
             if (req.headers['x-viewer-request'] !== 'validate') { reply(403, { error: 'Ungültige Anfrage.' }); return; }

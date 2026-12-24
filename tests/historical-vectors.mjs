@@ -1,9 +1,11 @@
 // Apply these edits to the corresponding original PDF's XML in each archive.
-// The expectations cover the FeRD profile Schematron only. EN 16931 has a
-// separate CEN layer that can independently reject an invalid identifier.
-const both = (...findings) => ({ '2.1': findings, '2.1.1': findings });
+// Keep FeRD profile findings and CEN rule IDs separate. These stages can
+// disagree even when they ship in the same original archive.
+const all = (...findings) => ({ '2.1': findings, '2.1.1': findings, '2.2': findings });
+const unitCode = { kind: 'assert', message: /'@unitCode' is not allowed/ };
 const classCode = { kind: 'assert', message: /'ram:ClassCode' is not allowed/ };
 const listId = { kind: 'assert', message: /'@listID' is not allowed/ };
+const withUnit = code => xml => xml.replace(/(<ram:BilledQuantity unitCode=")[^"]+"/, '$1' + code + '"');
 
 function classify(list, value) {
     const classification = '<ram:DesignatedProductClassification>'
@@ -17,28 +19,57 @@ export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profil
     const cases = [
         {
             name: 'unlisted unit on the first billed quantity',
-            edit: xml => xml.replace(/(<ram:BilledQuantity unitCode=")[^"]+"/, '$1INVALID"'),
-            expected: both({ kind: 'assert', message: /'@unitCode' is not allowed/ }),
+            edit: withUnit('INVALID'),
+            expected: all(unitCode),
+            cen: { '2.1': [], '2.1.1': [], '2.2': ['BR-CL-23'] },
+        },
+        {
+            name: 'unit DBM was added to the 2.2 profile lists',
+            edit: withUnit('DBM'),
+            expected: { '2.1': [unitCode], '2.1.1': [unitCode], '2.2': [] },
         },
         {
             name: 'XSD permits schemeID on BT-1 but the profile reports its use',
             edit: xml => xml.replace(/(<rsm:ExchangedDocument>\s*<ram:ID)>/, '$1 schemeID="0088">'),
-            expected: both({ kind: 'report', message: /@schemeID.*marked as not used/ }),
+            expected: all({ kind: 'report', message: /@schemeID.*marked as not used/ }),
         },
     ];
     if (profile !== 'BASIC') cases.push(
-        // Both profiles bind the first ClassCode check to "." in 2.1 and
-        // to "@listID" in 2.1.1. The second check always tests @listID.
+        // The first ClassCode check uses "." in 2.1 and 2.2 but "@listID"
+        // in 2.1.1. The second check always tests @listID.
         {
             name: 'listed classification scheme, numeric product code',
             edit: classify('TST', '12345678'),
-            expected: { '2.1': [classCode], '2.1.1': [] },
+            expected: { '2.1': [classCode], '2.1.1': [], '2.2': [classCode] },
         },
         {
             name: 'unlisted classification scheme, product code equal to a listed scheme',
             edit: classify('INVALID', 'TST'),
-            expected: { '2.1': [listId], '2.1.1': [classCode, listId] },
+            expected: { '2.1': [listId], '2.1.1': [classCode, listId], '2.2': [listId] },
+            cen: { '2.1': [], '2.1.1': [], '2.2': ['BR-CL-13'] },
+        },
+        {
+            name: 'classification scheme TSQ was added in 2.2',
+            edit: classify('TSQ', 'TST'),
+            expected: { '2.1': [listId], '2.1.1': [classCode, listId], '2.2': [] },
         },
     );
-    return cases.map(vector => ({ profile, example, ...vector }));
+    if (profile === 'EN16931') cases.push(
+        {
+            name: 'currency on the grand total is also reported by FeRD in 2.2',
+            edit: xml => xml.replace('<ram:GrandTotalAmount>', '<ram:GrandTotalAmount currencyID="EUR">'),
+            expected: { '2.1': [], '2.1.1': [], '2.2': [{ kind: 'report', message: /@currencyID.*marked as not used/ }] },
+            cen: all('CII-DT-031'),
+        },
+        {
+            // Earlier XSDs already reject 875, so no Schematron run is expected there.
+            name: '2.2 invoice type 875 passes the profile list but fails CEN',
+            edit: xml => xml.replace('<ram:TypeCode>380<', '<ram:TypeCode>875<'),
+            expected: { '2.2': [] },
+            cen: { '2.2': ['BR-CL-01'] },
+        },
+    );
+    return cases.map(({ cen, ...vector }) => ({
+        profile, example, ...vector, cen: profile === 'EN16931' ? cen ?? all() : undefined,
+    }));
 });

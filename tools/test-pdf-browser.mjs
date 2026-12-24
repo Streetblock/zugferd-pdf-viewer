@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
+import { cenAsset, planAsset } from '../src/xml-validator/historical-profiles.mjs';
 import { assertCleared, readViewerReport, testFrenchXRechnung, testHistoricalXml, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { testAttachments } from '../tests/attachment-browser-cases.mjs';
@@ -327,10 +328,16 @@ try {
     await testSelectionChanges(page, xml);
     const xr = await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8');
     await testReleaseComparison(page, xml, xr);
-    const historicalRequested = () => urls.some(r => r.url.startsWith(base + '/rules/historical/'));
-    assert.equal(historicalRequested(), false, 'Historical assets require explicit opt-in');
-    await testHistoricalXml(page, xml, xr, health.historicalXml === true);
-    assert.equal(historicalRequested(), health.historicalXml === true);
+    const historicalRequests = () => new Set(urls.filter(r => r.url.startsWith(base + '/rules/historical/')).map(r => r.url));
+    assert.equal(historicalRequests().size, 0, 'Historical assets require explicit opt-in');
+    assert.equal(health.historicalXml, health.historicalReleases.length > 0);
+    await testHistoricalXml(page, xml, xr, health.historicalReleases);
+    const expectedAssets = new Set(health.historicalReleases.flatMap(release => {
+        const files = [planAsset(release, 'EN16931'), cenAsset(release)];
+        if (health.historicalReleases.includes('2.2')) files.push(planAsset(release, 'EXTENDED'));
+        return files.map(name => base + '/rules/' + name);
+    }));
+    assert.deepEqual(historicalRequests(), expectedAssets, 'Only installed rules for the selected profiles were requested');
     await testInvoiceDisplay(page, xml);
     await testAttachments(page, xml);
     const foreign = new URL('cross-border.pdf', artifactDir);
@@ -700,7 +707,7 @@ try {
     }
     assert.deepEqual(urls.filter(({ url }) => !url.startsWith(base + '/') && !/^(data|blob):/.test(url)), []);
     assert.ok(!urls.some(r => r.method === 'POST'));
-    if (health.historicalXml !== true) assert.equal(historicalRequested(), false);
+    assert.deepEqual(historicalRequests(), expectedAssets, 'No additional historical rule packages after opt-out');
     assert.deepEqual(errors, []);
     console.log('PASS ambiguous upload rejected; local worker; no Java/upload requests; no page errors.');
 } finally {

@@ -11,10 +11,6 @@ import { createHarness } from './ferd-test-harness.mjs';
 import { historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 
 const directory = process.env.FERD_HISTORICAL_DIR ?? fileURLToPath(new URL('../../Referenzen/FeRD/', import.meta.url));
-const archives = [
-    ...Object.entries(historicalArchives).map(([release, { file, base, hash }]) => [release, file, base, hash]),
-    ['2.2', 'ZF22_DE.zip', '', 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f'],
-];
 const provider = new XmlBufferInputProvider({});
 xmlRegisterInputProvider(provider);
 const options = { option: ParseOption.XML_PARSE_NONET | ParseOption.XML_PARSE_NO_XXE };
@@ -56,7 +52,7 @@ function compareCurrent(report, name) {
 
 test('Historical embedded CII: original profile XSD and separate results for both current releases', async t => {
     const harness = await createHarness(t);
-    for (const [release, file, base, hash] of archives) {
+    for (const [release, { file, base, hash }] of Object.entries(historicalArchives)) {
         const files = await readPinnedZip(await readFile(join(directory, file)), hash,
             name => name.startsWith(base) && /^(Schema|Beispiele)\/(BASIC|EN16931|EXTENDED)\/[^/]+\.(xsd|pdf)$/.test(name.slice(base.length)));
         for (const [profile, count] of [['BASIC', 3], ['EN16931', release === '2.1' ? 26 : 22], ['EXTENDED', 5]]) {

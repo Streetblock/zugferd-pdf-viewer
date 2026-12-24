@@ -46,20 +46,42 @@ function modernResult(id = profile, status = 'valid') {
     return V.applyXmlReport(result, { ...historicalPart(undefined, id), status, versions });
 }
 
+test('Historical selection accepts complete local editions only, including single-edition installs', () => {
+    const installed = health => Array.from(V.installedHistoricalReleases(health));
+    assert.deepEqual(installed({ historicalXml: false, historicalReleases: ['2.2'] }), []);
+    assert.deepEqual(installed({ historicalXml: true, historicalReleases: '2.2' }), []);
+    assert.deepEqual(installed({ historicalXml: true, historicalReleases: [] }), []);
+    assert.deepEqual(installed({ historicalXml: true }), ['2.1', '2.1.1']);
+    const reports = Object.fromEntries(['2.1', '2.1.1', '2.2'].map(release => [release, historicalPart(release)]));
+    for (const releases of [['2.1', '2.1.1'], ['2.2'], ['2.1', '2.2']]) {
+        const selected = installed({ historicalXml: true, historicalReleases: [...releases, '2.6.0', 'unknown', releases[0]].reverse() });
+        assert.deepEqual(selected, releases);
+        const result = modernResult();
+        const verdict = V.summary(result);
+        V.applyHistoricalXmlReports(result, reports, selected);
+        assert.deepEqual(Object.keys(result.historicalXml), releases);
+        const details = result.checks.find(c => c.id === 'historical-xml').detail;
+        for (const release of Object.keys(reports)) {
+            assert.equal(details.includes('ZUGFeRD ' + release + ' ·'), releases.includes(release));
+        }
+        assert.deepEqual(V.summary(result), verdict);
+    }
+});
+
 test('A standalone historical report cannot replace the main XML assessment', () => {
     const result = modernResult(profile, 'invalid');
     const original = result.xmlValidation;
-    for (const release of ['2.1', '2.1.1']) {
+    for (const release of ['2.1', '2.1.1', '2.2']) {
         assert.throws(() => V.applyXmlReport(result, historicalPart(release)), /Historische XML-Berichte/);
         assert.equal(result.xmlValidation, original);
         assert.equal(V.summary(result).status, 'fail');
     }
 });
 
-test('Historical comparisons preserve current failures, badges and issues even when both earlier releases pass', () => {
+test('Historical comparisons preserve current failures, badges and issues even when all earlier releases pass', () => {
     const result = modernResult(profile, 'invalid');
     const releases = result.xmlReleases;
-    const reports = { '2.1': historicalPart('2.1'), '2.1.1': historicalPart('2.1.1') };
+    const reports = { '2.1': historicalPart('2.1'), '2.1.1': historicalPart('2.1.1'), '2.2': historicalPart('2.2') };
     V.applyHistoricalXmlReports(result, reports);
     assert.equal(result.xmlReleases, releases);
     assert.equal(result.xmlValidation.status, 'invalid');
@@ -70,7 +92,30 @@ test('Historical comparisons preserve current failures, badges and issues even w
     const detail = result.checks.find(c => c.id === 'historical-xml').detail;
     assert.match(detail, /ZUGFeRD 2\.1 · bestanden · XSD bestanden · FeRD bestanden .* CEN bestanden/);
     assert.match(detail, /ZUGFeRD 2\.1\.1 · bestanden/);
+    assert.match(detail, /ZUGFeRD 2\.2 · bestanden/);
     assert.doesNotMatch(result.checks.find(c => c.id === 'profile').detail, /Ältere Regelstände .* offen/);
+});
+
+test('Price allowance warnings remain visible on passing historical releases only', () => {
+    const result = modernResult();
+    const verdict = V.summary(result);
+    const reports = { '2.1': historicalPart('2.1'), '2.1.1': historicalPart('2.1.1'), '2.2': historicalPart('2.2') };
+    for (const release of ['2.1', '2.1.1']) {
+        reports[release].issues.push({ rule: 'FeRD-P1181-1', severity: 'warning', message: 'Preisabschlag',
+            note: 'Widerspruch zum technischen Anhang.' });
+    }
+    V.applyHistoricalXmlReports(result, reports);
+    const detail = result.checks.find(c => c.id === 'historical-xml').detail;
+    for (const release of ['2.1', '2.1.1']) {
+        assert.ok(detail.includes('ZUGFeRD ' + release + ' · bestanden mit Warnung · XSD bestanden'));
+        assert.equal(result.historicalXml[release].status, 'valid');
+    }
+    assert.ok(detail.includes('ZUGFeRD 2.2 · bestanden · XSD bestanden'));
+    assert.ok(detail.includes('Warnung · FeRD-P1181-1 · Preisabschlag'));
+    assert.ok(detail.includes('Widerspruch zum technischen Anhang.'));
+    assert.deepEqual(V.summary(result), verdict);
+    assert.equal(result.issues.length, 0);
+    assert.equal(result.xmlValidation.issues.length, 0);
 });
 
 test('Historical XML failures remain separate, including XSD rejection and CEN errors', () => {
@@ -91,6 +136,8 @@ test('Historical XML failures remain separate, including XSD rejection and CEN e
     assert.match(detail, /2 weitere Befunde im JSON-Bericht/);
     assert.equal(result.historicalXml['2.1'].issues[0].rule, 'WARN-0');
     assert.match(detail, /ZUGFeRD 2\.1\.1 · Fehler · XSD Fehler · Schematron entfällt/);
+    assert.equal(result.historicalXml['2.2'].status, 'not-checked');
+    assert.match(detail, /ZUGFeRD 2\.2 · offen/);
     assert.match(detail, /XSD · Feld fehlt/);
 });
 

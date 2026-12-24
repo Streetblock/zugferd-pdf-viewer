@@ -7115,9 +7115,18 @@ var XsdValidator = (() => {
 })();
 
 // src/xml-validator/historical-profiles.mjs
+var cen21 = {
+  file: "historical/EN16931-CII.sef.json",
+  hash: "365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc"
+};
+var cen22 = {
+  file: "historical/EN16931-CII-2.2.sef.json",
+  hash: "49b206d830e8dd78c62442999d13dbf994cf60c651717e6771a8a4ca3865d44b"
+};
 var historicalArchives = {
-  "2.1": { file: "ZUGFeRD21_DE.zip", base: "DE/", ext: "scmt", hash: "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5" },
-  "2.1.1": { file: "ZUGFeRD211_DE.zip", base: "ZUGFeRD211_DE/", ext: "sch", hash: "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be" }
+  "2.1": { cen: cen21, file: "ZUGFeRD21_DE.zip", base: "DE/", ext: "scmt", hash: "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5" },
+  "2.1.1": { cen: cen21, file: "ZUGFeRD211_DE.zip", base: "ZUGFeRD211_DE/", ext: "sch", hash: "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be" },
+  "2.2": { cen: cen22, file: "ZF22_DE.zip", base: "", ext: "sch", hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f" }
 };
 var en = "urn:cen.eu:en16931:2017";
 var fx = "urn:factur-x.eu:1p0:";
@@ -7129,11 +7138,10 @@ var historicalProfiles = {
   MINIMUM: [fx + "minimum", zf + "minimum"],
   "BASIC-WL": [fx + "basicwl", zf + "basicwl"]
 };
-var cenAsset = "historical/EN16931-CII.sef.json";
-var cenSourceHash = "365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc";
+var cenAsset = (release) => historicalArchives[release].cen.file;
 function planAsset(release, label) {
-  const changed = ["EN16931", "EXTENDED"].includes(label);
-  return "historical/" + label + (changed ? "-" + release : "") + ".json";
+  const shared = ["2.1", "2.1.1"].includes(release) && ["BASIC", "BASIC-WL", "MINIMUM"].includes(label);
+  return "historical/" + label + (shared ? "" : "-" + release) + ".json";
 }
 function cenContent(sef) {
   const { buildDateTime, "\u03A3": checksum, ...compiled } = sef;
@@ -7147,12 +7155,18 @@ var assetHashes = Object.freeze({
   "historical/MINIMUM.json": "df9a1088db993a4477deb111b2e031ac1355e5aa74929f36711f1c8b1539265d",
   "historical/BASIC-WL.json": "13bdbc1e6ec42b4a08a1d7c9e5d98ce64d04ec2ba18d841fccdea3dbeb4a067e",
   "historical/EN16931-2.1.1.json": "3b7ea9a409c08f4d11c0f6d67962107dd5c80114f5a0cd99201891ae562f59ad",
-  "historical/EXTENDED-2.1.1.json": "b9c9118ed9bb34467034afdccfda4b010e2503cef15556fa4ff55679afe1d0bb"
+  "historical/EXTENDED-2.1.1.json": "b9c9118ed9bb34467034afdccfda4b010e2503cef15556fa4ff55679afe1d0bb",
+  "historical/BASIC-2.2.json": "de466890a9f1e84496634d819d86d587e4e873db943b1b8432792fa4add14c1d",
+  "historical/EN16931-2.2.json": "3be9d81cf771af73a37519016d9896af7624e338c15830bc69d0b2e79103fc00",
+  "historical/EN16931-CII-2.2.sef.json": "789cdecd0dd19efabb30aacbfd1144acef79984cfb06a139adedf90d9eada38a",
+  "historical/EXTENDED-2.2.json": "fdf295ad4b53a7a09bdee2b8733017674c5e8a6914d081613439b61655e65d5d",
+  "historical/MINIMUM-2.2.json": "27852d9e38af9a68c2a540bbb869ceb1f86edf8f46f132482f9f3bfc976b811f",
+  "historical/BASIC-WL-2.2.json": "429fe63ac8493082a2aef54cab74656307a0e4c4c8931f5ae7f57207ad77755d"
 });
 
 // src/xml-validator/historical.mjs
 function historicalPack(release, id) {
-  const label = Object.keys(historicalProfiles).find((label2) => historicalProfiles[label2].includes(id));
+  const label = Object.keys(historicalProfiles).find((label2) => release === "2.2" ? historicalProfiles[label2][0] === id : historicalProfiles[label2].includes(id));
   if (!label) return null;
   return {
     key: "historical/" + release + "/" + label,
@@ -7170,11 +7184,12 @@ async function loadHistorical(pack, loadAsset, hash) {
   if (await hash(raw) !== assetHashes[name]) throw new Error("Historisches Regelpaket besch\xE4digt: " + name);
   const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
   const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
-  const stages = [{ key: "ferd", label, patterns, namespaces, codes, sha256: schematronSha256 }];
+  const stages = [{ key: "ferd", release, label, patterns, namespaces, codes, sha256: schematronSha256 }];
   if (label === "EN16931") {
-    const sef = JSON.parse(await loadAsset(cenAsset));
-    if (await hash(cenContent(sef)) !== assetHashes[cenAsset]) throw new Error("Historische CEN-Pr\xFCfung besch\xE4digt.");
-    stages.push({ key: "cen", sef, sefName: "EN16931-CII.sef.json", documentPool: {}, sha256: cenSourceHash });
+    const asset = cenAsset(release);
+    const sef = JSON.parse(await loadAsset(asset));
+    if (await hash(cenContent(sef)) !== assetHashes[asset]) throw new Error("Historische CEN-Pr\xFCfung besch\xE4digt.");
+    stages.push({ key: "cen", sef, sefName: asset.split("/").pop(), documentPool: {}, sha256: historicalArchives[release].cen.hash });
   }
   const manifest = {
     ruleset: pack.scope,
@@ -7183,20 +7198,43 @@ async function loadHistorical(pack, loadAsset, hash) {
     files: { "schemas.json": await hash(JSON.stringify(schemas)) },
     compilerInputAdaptations: ["FeRD XPath 1.0 with local lookup of the original profile code lists."]
   };
+  if (release === "2.2" && label === "EXTENDED") {
+    manifest.compilerInputAdaptations.push("FeRD P2-6 and P36-6 use XPath 2.0. SaxonJS evaluates the original expressions with the standard xs namespace.");
+  }
   if (label === "EN16931") manifest.compilerInputAdaptations.push("Virtual xml:base for the additional CEN stylesheet.");
   return { schemas, stages, manifest };
 }
-function runHistoricalSchematron(doc, stage, issues) {
+async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) {
   const { patterns, namespaces, codes } = stage;
-  let fired = 0, evaluated = 0, lookups = 0, failed = 0, reported = 0;
+  let fired = 0, evaluated = 0, lookups = 0, failed = 0, reported = 0, warnings = 0;
+  let saxonDoc;
   for (const [patternIndex, { context, checks }] of patterns.entries()) {
-    for (const node of doc.find(context, namespaces)) {
-      if (++fired > 25e4) throw new Error("Pr\xFCflimit f\xFCr historisches Schematron erreicht.");
+    const nodes = doc.find(context, namespaces);
+    if (!nodes.length) continue;
+    fired += nodes.length;
+    if (fired > 25e4) throw new Error("Pr\xFCflimit f\xFCr historisches Schematron erreicht.");
+    const outcomes = /* @__PURE__ */ new Map();
+    for (const check of checks) {
+      if (!check.xpath2) continue;
+      saxonDoc ??= await SaxonJS.getResource({ type: "xml", text: sourceText });
+      const values = SaxonJS.XPath.evaluate(
+        "(" + context + ") ! boolean(" + check.test + ")",
+        saxonDoc,
+        { namespaceContext: namespaces, resultForm: "array" }
+      );
+      if (!Array.isArray(values) || values.length !== nodes.length || values.some((v) => typeof v !== "boolean")) {
+        throw new Error("Unvollst\xE4ndige XPath-2.0-Pr\xFCfung.");
+      }
+      outcomes.set(check, values);
+    }
+    for (const [position, node] of nodes.entries()) {
       for (const [index, check] of checks.entries()) {
         const { kind, test, list, value, message } = check;
         evaluated++;
         let matches;
-        if (list) {
+        if (check.xpath2) {
+          matches = outcomes.get(check)[position];
+        } else if (list) {
           lookups++;
           const source = value === "." ? node : node.get(value);
           matches = source !== null && codes[list].has(source.content);
@@ -7207,18 +7245,19 @@ function runHistoricalSchematron(doc, stage, issues) {
         if (kind === "assert") failed++;
         else reported++;
         if (failed + reported > 1e3) throw new Error("Zu viele historische Schematron-Befunde.");
-        const conflict = stage.label === "EN16931" && patternIndex === 1180 && kind === "report" && node.eval("udt:Indicator = 'false' or udt:Indicator = '0'", namespaces);
+        const discount = ["2.1", "2.1.1"].includes(stage.release) && stage.label === "EN16931" && patternIndex === 1180 && index === 0 && kind === "report" && node.eval("normalize-space(udt:Indicator) = 'false' or normalize-space(udt:Indicator) = '0'", namespaces);
+        if (discount) warnings++;
         issues.push({
           stage: "schematron",
           layer: stage.key,
           kind,
-          severity: "error",
+          severity: discount ? "warning" : "error",
           originalFlag: "",
           rule: "FeRD-P" + (patternIndex + 1) + "-" + (index + 1),
           location: context + " \xB7 Zeile " + node.line,
           test,
           message,
-          ...conflict ? { note: "Das Schematron beanstandet den Preisabschlag. Der technische Anhang erlaubt an dieser Stelle einen Abschlag (S. 35). Die Fehlerstufe stammt vom Viewer." } : {},
+          ...discount ? { note: "Das Schematron beanstandet das Kennzeichen f\xFCr einen Preisabschlag. Der technische Anhang erlaubt es auf S. 35. Der Viewer wertet den Befund als Warnung." } : {},
           ...list ? { codeList: list, selector: value } : {}
         });
       }
@@ -7227,10 +7266,11 @@ function runHistoricalSchematron(doc, stage, issues) {
   if (!fired) throw new Error("Keine historischen Schematron-Regeln ausgef\xFChrt.");
   return {
     key: stage.key,
-    status: failed + reported ? "invalid" : "valid",
+    status: failed + reported > warnings ? "invalid" : "valid",
     fired,
     evaluated,
     lookups,
+    warnings,
     failedAssertions: failed,
     successfulReports: reported,
     sha256: stage.sha256
@@ -7395,7 +7435,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.customLevels = pack.customLevels || {};
       for (const stage of stages) {
         if (stage.key === "ferd") {
-          const outcome = runHistoricalSchematron(doc, stage, result.issues);
+          const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
           result.schematron.fired += outcome.fired;
           result.schematron.stages.push(outcome);
           continue;

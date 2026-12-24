@@ -207,25 +207,31 @@ function uploadPdf(page, bytes, name) {
     }, [Buffer.from(bytes).toString('base64'), name]);
 }
 
-export async function testHistoricalXml(page, xml, xrechnung, available) {
+export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const selector = '#historical-xml';
+    const available = releases.length > 0;
     const state = await page.$eval(selector, el => [el.checkVisibility(), el.disabled, el.checked]);
     assert.deepEqual(state, [available, !available, false], 'Only installed historical rules may be enabled explicitly');
     if (!available) {
         console.log('PASS historical XML option hidden without local packages.');
         return;
     }
+    assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
 
     const vector = historicalVectors.find(v => v.profile === 'EN16931' && v.name.startsWith('listed classification'));
     const classified = vector.edit(xml);
     assert.ok(classified.includes('<ram:ClassCode listID="TST">12345678</ram:ClassCode>'));
     const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-    const check = async (data, enabled) => {
+    const reportFor = async data => {
         await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
             && !document.querySelector('#download-report').disabled, {}, hash(data));
         const report = await readViewerReport(page);
-        const details = await page.$eval('#validation-checks', el => el.textContent);
         assert.equal(report.sourceSha256, hash(data));
+        return report;
+    };
+    const check = async (data, enabled) => {
+        const report = await reportFor(data);
+        const details = await page.$eval('#validation-checks', el => el.textContent);
         assert.equal(report.xmlValidation.status, 'valid');
         assert.equal(details.includes('Historischer XML-Vergleich'), enabled);
         if (!enabled) {
@@ -233,8 +239,9 @@ export async function testHistoricalXml(page, xml, xrechnung, available) {
             return report;
         }
         assert.equal(report.xmlSha256, hash(classified));
-        assert.deepEqual(Object.keys(report.historicalXml), ['2.1', '2.1.1']);
-        for (const [release, status] of [['2.1', 'invalid'], ['2.1.1', 'valid']]) {
+        assert.deepEqual(Object.keys(report.historicalXml), releases);
+        for (const release of releases) {
+            const status = vector.expected[release].length ? 'invalid' : 'valid';
             const part = report.historicalXml[release];
             assert.equal(part.sourceSha256, report.xmlSha256);
             assert.equal(part.profileId, report.profileId);
@@ -242,14 +249,17 @@ export async function testHistoricalXml(page, xml, xrechnung, available) {
             assert.equal(part.status, status);
             assert.equal(part.xsd.status, 'valid');
             assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status], ['cen', 'valid']]);
+            if (status === 'invalid') {
+                const [issue] = part.issues;
+                assert.match(issue.message, vector.expected[release][0].message);
+                assert.ok(details.includes(issue.rule));
+                assert.ok(details.includes('ZUGFeRD ' + release + ' · Fehler · XSD bestanden · FeRD Fehler'));
+                assert.ok(!report.issues.some(i => i.rule === issue.rule));
+            } else {
+                assert.ok(details.includes('ZUGFeRD ' + release + ' · bestanden · XSD bestanden · FeRD bestanden'));
+                assert.equal(part.issues.length, 0);
+            }
         }
-        const [issue] = report.historicalXml['2.1'].issues;
-        assert.match(issue.message, vector.expected['2.1'][0].message);
-        assert.ok(details.includes(issue.rule));
-        assert.match(details, /ZUGFeRD 2\.1 · Fehler · XSD bestanden · FeRD Fehler .*CEN bestanden/);
-        assert.match(details, /ZUGFeRD 2\.1\.1 · bestanden · XSD bestanden · FeRD bestanden .*CEN bestanden/);
-        assert.equal(report.historicalXml['2.1.1'].issues.length, 0);
-        assert.ok(!report.issues.some(i => i.rule === issue.rule));
         assert.deepEqual(await page.$$eval('#validation-releases span', items => items.map(el => el.dataset.status)), ['pass', 'pass']);
         return report;
     };
@@ -270,6 +280,25 @@ export async function testHistoricalXml(page, xml, xrechnung, available) {
     const hybrid = await check(pdf, true);
     assert.deepEqual(hybrid.summary, original.summary);
     assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
+    if (releases.includes('2.2')) {
+        // The 2.2 EXTENDED totals rule uses xs:decimal. Exercise it inside
+        // the browser with the original fixture and a single changed line.
+        const extended = xml.replace('urn:cen.eu:en16931:2017', '$&#conformant#urn:factur-x.eu:1p0:extended');
+        const mismatch = extended.replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>103.00');
+        assert.notEqual(extended, mismatch);
+        for (const [input, status] of [[extended, 'valid'], [mismatch, 'invalid']]) {
+            await uploadXml(page, input, 'extended-amount.xml');
+            const report = await reportFor(input);
+            assert.deepEqual(Object.keys(report.historicalXml), releases);
+            const part = report.historicalXml['2.2'];
+            assert.equal(part.sourceSha256, hash(input));
+            assert.equal(part.profile, 'EXTENDED');
+            assert.equal(part.xsd.status, 'valid');
+            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status]]);
+            assert.equal(part.status, status);
+            if (status === 'invalid') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P36-6'));
+        }
+    }
     await uploadXml(page, xrechnung, 'historical-isolation.xml');
     const xr = await check(xrechnung, false);
     assert.equal(xr.profile, 'XRechnung 3.0 (CII)');

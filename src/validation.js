@@ -266,7 +266,15 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.1', '2.1.1']);
+    const historicalReleases = Object.freeze(['2.1', '2.1.1', '2.2']);
+
+    function installedHistoricalReleases(health) {
+        if (health?.historicalXml !== true) return [];
+        // The original local server advertised the 2.1 pair as a single flag.
+        const installed = health.historicalReleases === undefined ? ['2.1', '2.1.1'] : health.historicalReleases;
+        return Array.isArray(installed) ? historicalReleases.filter(release => installed.includes(release)) : [];
+    }
+
     const restrictedIds = ['urn:factur-x.eu:1p0:minimum', 'urn:factur-x.eu:1p0:basicwl',
         'urn:zugferd.de:2p0:minimum', 'urn:zugferd.de:2p0:basicwl'];
 
@@ -305,18 +313,21 @@ window.InvoiceValidation = (() => {
 
     // Historical findings belong only to the comparison. Keeping them out of
     // the current issue list also keeps counts and the main verdict independent.
-    function applyHistoricalXmlReports(result, reports) {
-        if (!supportsHistoricalXml(result.xmlValidation)) return result;
+    function applyHistoricalXmlReports(result, reports, releases = historicalReleases) {
+        const selected = historicalReleases.filter(release => releases.includes(release));
+        if (!selected.length || !supportsHistoricalXml(result.xmlValidation)) return result;
         result.historicalXml = {};
         const labels = { valid: 'bestanden', invalid: 'Fehler', 'not-checked': 'offen', unsupported: 'nicht unterstützt' };
         const lines = ['Eigenständiger Vergleich der XML-Daten. Für das aktuelle Urteil gelten 2.5.2 und 2.6.0.'];
         if (restrictedIds.includes(result.profileId)) {
             lines.push('Nur technische Profilprüfung. MINIMUM und BASIC-WL sind als deutsche B2B-E-Rechnung ausgeschlossen.');
         }
-        for (const release of historicalReleases) {
+        for (const release of selected) {
             const part = historicalReport(result, release, reports?.[release]);
             result.historicalXml[release] = part;
-            const details = [`ZUGFeRD ${release} · ${labels[part.status]}`, 'XSD ' + (labels[part.xsd?.status] || 'offen')];
+            const verdict = part.status === 'valid' && part.issues.some(i => i.severity === 'warning')
+                ? 'bestanden mit Warnung' : labels[part.status];
+            const details = [`ZUGFeRD ${release} · ${verdict}`, 'XSD ' + (labels[part.xsd?.status] || 'offen')];
             if (part.xsd?.status === 'invalid') details.push('Schematron entfällt');
             else if (['valid', 'invalid'].includes(part.status)) {
                 for (const stage of part.schematron.stages) {
@@ -459,5 +470,5 @@ window.InvoiceValidation = (() => {
         return [...new Uint8Array(value)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
     return { decode, parse, profile, preflight, applyPdfReport, applyXmlReport, applyReferenceComparison, applyReport, summary, hash,
-        historicalReleases, supportsHistoricalXml, applyHistoricalXmlReports };
+        historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports };
 })();

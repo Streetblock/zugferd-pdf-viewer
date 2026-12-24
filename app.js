@@ -63,6 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
             this.errorBox = document.getElementById("error-box");
             this.errorText = document.getElementById("error-text");
             this.statusBadge = document.getElementById("status-badge");
+            this.historicalReleases = [];
             this.selectionId = 0;
             this.resetSelection();
             this.bindEvents();
@@ -303,7 +304,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!response.ok) throw new Error('Lokaler Prüfstatus nicht verfügbar.');
                 const health = await response.json();
                 if (selection !== this.selectionId) return false;
-                historical.disabled = historical.parentElement.hidden = health.historicalXml !== true;
+                this.historicalReleases = window.InvoiceValidation.installedHistoricalReleases(health);
+                document.getElementById('historical-releases').textContent = new Intl.ListFormat('de').format(this.historicalReleases);
+                historical.disabled = historical.parentElement.hidden = !this.historicalReleases.length;
                 if (historical.disabled) historical.checked = false;
                 document.getElementById('validator-status').textContent = health.available
                     ? `XML-Prüfung im Browser. Zusätzlich ${health.engine} als Entwicklungsreferenz aktiv: Originaldateien werden zur Vergleichsprüfung an diesen lokalen Server gesendet.`
@@ -311,6 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return Boolean(health.available);
             } catch {
                 if (selection !== this.selectionId) return false;
+                this.historicalReleases = [];
                 historical.disabled = historical.parentElement.hidden = true;
                 historical.checked = false;
                 document.getElementById('validator-status').textContent = 'XML-Prüfung im Browser. Keine zusätzliche Mustang-Entwicklungsreferenz erreichbar.';
@@ -415,7 +419,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selection !== this.selectionId) return;
                 this.updateStatus("XML-Prüfung läuft …", "unknown");
                 const historical = document.getElementById('historical-xml');
-                const compareHistory = !historical.disabled && historical.checked;
+                const releases = !historical.disabled && historical.checked ? this.historicalReleases : [];
                 let sourceText, xmlReport, historicalXml, engineError;
                 try {
                     // Serialize use of the shared WASM instance. An older file must never
@@ -429,9 +433,9 @@ document.addEventListener("DOMContentLoaded", () => {
                         const validator = await this.xmlValidatorPromise;
                         if (selection !== this.selectionId) return;
                         const report = await validator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
-                        if (compareHistory && V.supportsHistoricalXml(report)) {
+                        if (releases.length && V.supportsHistoricalXml(report)) {
                             historicalXml = {};
-                            for (const release of V.historicalReleases) {
+                            for (const release of releases) {
                                 if (selection !== this.selectionId) return;
                                 try {
                                     historicalXml[release] = await validator.validateXml(xmlData.bytes, { release });
@@ -454,7 +458,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256 });
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                 if (xmlReport) V.applyXmlReport(result, xmlReport);
-                if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml);
+                if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml, releases);
                 if (engineError) result.issues.push({ severity: 'warning', rule: 'JS-ENGINE', message: engineError.message });
                 const invoice = new InvoiceXMLParser(sourceText ?? xmlData.content);
                 const invoiceData = invoice.parse();

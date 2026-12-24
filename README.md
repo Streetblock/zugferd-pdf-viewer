@@ -35,10 +35,10 @@ Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
 Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
 Links im Fußbereich öffnen sich erst nach einem Klick.
 
-## Optionaler XML-Vergleich mit ZUGFeRD 2.1 und 2.1.1
+## Historische XML-Prüfung
 
-Die beiden deutschen Originalarchive `ZUGFeRD21_DE.zip` und
-`ZUGFeRD211_DE.zip` aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
+Die deutschen Originalarchive `ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip`
+und `ZF22_DE.zip` aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 gehören in `../Referenzen/FeRD/` oder in das Verzeichnis aus
 `FERD_HISTORICAL_DIR`. Nach `npm ci` folgen diese beiden Befehle.
 
@@ -47,10 +47,15 @@ npm run setup:ferd:historical
 npm start
 ```
 
-Auf http://127.0.0.1:8765 erscheint dann **XML zusätzlich mit ZUGFeRD
-2.1 und 2.1.1 vergleichen**. Der Schalter ist anfangs aus. Er gilt für
-einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die beiden Ergebnisse
-stehen im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
+Für eine einzelne Ausgabe genügt das entsprechende Archiv. Mit
+`npm run setup:ferd:historical -- 2.2` kann man zum Beispiel nur 2.2 installieren.
+Bereits installierte Ausgaben bleiben erhalten.
+
+Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
+**XML zusätzlich mit ZUGFeRD 2.1, 2.1.1 und 2.2 vergleichen**. Er nennt
+nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
+einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
+im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
 Die Hauptbewertung nach 2.5.2 und 2.6.0 und die PDF-Prüfung bleiben unverändert.
 
 Der Vergleich umfasst die damaligen XSD, Schematron-Regeln und Codelisten
@@ -59,12 +64,12 @@ die CEN-Prüfung des Originalpakets. Ein technisch bestandenes MINIMUM- oder
 BASIC-WL-Profil genügt nicht für die deutsche B2B-E-Rechnung.
 Historische XRechnungen benötigen eigene KoSIT-Regeln.
 
-In Node wählt `validator.validateXml(bytes, { release: '2.1' })` oder
-`{ release: '2.1.1' }` die Ausgabe ausdrücklich aus. Ohne lokale Regeldaten
-bleibt die angeforderte Prüfung offen. Die Archive und die lokal erzeugten
-Dateien in `rules/historical/` sind vom Git-Repository ausgenommen.
-Für `npm run test:ferd:historical` wird zusätzlich `ZF22_DE.zip` für den
-XSD-Vergleich benötigt. [Testumfang und Widerspruch beim Preisabschlag](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
+In Node wählt `validator.validateXml(bytes, { release: '2.2' })` die
+Ausgabe aus. Weitere historische Werte sind `'2.1'` und `'2.1.1'`.
+Ohne lokale Regeldaten bleibt die angeforderte Prüfung offen. Die Archive
+und die lokal erzeugten Dateien in `rules/historical/` sind vom Git-Repository
+ausgenommen. Der vollständige Test `npm run test:ferd:historical` benötigt alle
+drei Archive. [Testumfang und Konflikte bei Preisabschlägen und Adresskennungen](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
 ## Anlagen ansehen und herunterladen
 
