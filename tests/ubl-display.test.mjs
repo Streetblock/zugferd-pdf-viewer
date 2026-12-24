@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
+import { createValidator } from '../src/xml-validator/node.mjs';
 import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { sha256 } from '../src/pdfa-validation.mjs';
 
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
 const { window } = new JSDOM('', { runScripts: 'outside-only' });
+window.eval(await read('../src/xml-rule-pins.js'));
 window.eval(await read('../src/validation.js'));
 window.eval(await read('../src/lib.js'));
 const display = xml => new window.InvoiceXMLParser(xml).parse();
@@ -159,17 +161,18 @@ test('UBL preflight binds the profile to the root, never to an embedded ZUGFeRD 
     }
 });
 
-test('a shared XRechnung ID cannot substitute CII, the other UBL scenario or incomplete stages', () => {
+test('a shared XRechnung ID cannot substitute CII, the other UBL scenario or incomplete stages', async t => {
     const v = window.InvoiceValidation;
-    const pre = () => ({ ...v.preflight(credit), xmlSha256: 'hash' });
-    const { profile, profileId, syntax } = pre();
-    const stages = [{ key: 'cen', status: 'valid', fired: 35 }, { key: 'xrechnung', status: 'valid', fired: 28 }];
-    const schematron = { status: 'valid', fired: 63, stages };
-    const report = { syntax, profile, profileId, sourceSha256: 'hash', status: 'valid', xsd: { status: 'valid' }, schematron, issues: [] };
+    const validator = await createValidator();
+    t.after(() => validator.dispose());
+    const report = await validator.validateXml(credit);
+    const pre = () => ({ ...v.preflight(credit), xmlSha256: report.sourceSha256 });
+    const { schematron } = report;
+    const { stages } = schematron;
     const status = change => v.summary(v.applyXmlReport(pre(), { ...report, ...change })).status;
     assert.equal(status({}), 'pass');
     for (const change of [{ syntax: undefined }, { syntax: 'ubl-invoice' }, { profile: 'XRechnung 3.0 (CII)' },
-        { issues: [{ severity: 'error' }] }, { schematron: { ...schematron, fired: 64 } },
+        { issues: [{ severity: 'error' }] }, { schematron: { ...schematron, fired: schematron.fired + 1 } },
         { schematron: { ...schematron, stages: [...stages].reverse() } },
         { schematron: { ...schematron, stages: [stages[0]] } }]) assert.equal(status(change), 'unknown');
     assert.throws(() => status({ sourceSha256: 'other' }), /Prüfsumme/);

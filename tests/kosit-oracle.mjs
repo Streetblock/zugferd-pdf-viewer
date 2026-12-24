@@ -23,6 +23,28 @@ export async function runKosit(dir, archive, cases) {
         await mkdir(dirname(join(dir, name)), { recursive: true });
         await writeFile(join(dir, name), data, { flag: 'wx' });
     }
+    return runConfiguredKosit(dir, cases, dir);
+}
+
+// Reuse the pinned offline installation. A separate copy of the large
+// original bundle is optional for the CIUS and identifier controls.
+export async function installedKosit() {
+    const config = join(root, '.test-artifacts/kosit-config');
+    const lock = JSON.parse(await readFile(join(root, 'rules/xrechnung/reference-lock.json')));
+    for (const [name, hash] of Object.entries(lock.files)) {
+        assert.equal(sha256(await readFile(join(root, name))), hash, 'Reference file changed: ' + name);
+    }
+    const { sourceFiles } = JSON.parse(await readFile(join(root, 'rules/xrechnung-ubl/manifest.json')));
+    assert.equal(Object.keys(sourceFiles).length, 19, 'Expected 16 UBL schemas, two stylesheets and the scenario file');
+    for (const [name, hash] of Object.entries(sourceFiles)) {
+        assert.equal(sha256(await readFile(join(config, name))), hash, 'UBL reference file changed: ' + name);
+    }
+    const { archiveSha256 } = JSON.parse(await readFile(join(root, 'rules/xrechnung/source-lock.json')));
+    const archive = { version: '3.0', release: '3.0.2', date: lock.configuration.slice(1), sha256: archiveSha256 };
+    return { config, archive, run: (dir, cases) => runConfiguredKosit(dir, cases, config) };
+}
+
+async function runConfiguredKosit(dir, cases, config) {
     const inputs = [];
     for (const [n, { bytes }] of cases.entries()) {
         const file = join(dir, n + '.xml');
@@ -30,8 +52,8 @@ export async function runKosit(dir, archive, cases) {
         inputs.push(file);
     }
     try {
-        await promisify(execFile)('java', ['-Xmx512m', '-jar', join(root, jar), '-s', join(dir, 'scenarios.xml'),
-            '-r', dir, '-o', dir, ...inputs], { cwd: dir, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
+        await promisify(execFile)('java', ['-Xmx512m', '-jar', join(root, jar), '-s', join(config, 'scenarios.xml'),
+            '-r', config, '-o', dir, ...inputs], { cwd: dir, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
         return 0;
     } catch (error) {
         if (!Number.isInteger(error.code) || error.code < 1 || error.code > cases.length) throw error;

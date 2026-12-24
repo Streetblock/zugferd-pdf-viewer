@@ -717,7 +717,7 @@ async function compareSelected(bytes, fileList) {
 
 `validateXml` bleibt für Einzelprüfungen verfügbar. Intern verwendet die
 Gesamtbewertung für ZUGFeRD `release: 'both'` und `includeEn16931: true`.
-Bereits erzeugte FeRD-Berichte lassen sich weiterhin über
+Vollständige FeRD-Berichte desselben Regelstands lassen sich über
 `assessXmlReleases(current, history)` aus `src/validation.js` zusammenführen.
 Für einen einzelnen aktuellen Regelstand akzeptiert `validateXml` `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
 Einzelbericht für 2.5.2 erhalten. Unbekannte Werte werden abgewiesen.
@@ -751,13 +751,43 @@ Exceptions. Fehler beim Laden eines Regelpakets und bei seiner Ausführung
 ergeben `not-checked` mit Detailmeldung. Ein fehlgeschlagener Ladevorgang wird
 beim nächsten Prüfversuch wiederholt.
 
-`schematron.stages` enthält pro Stufe Status, Anzahl ausgeführter Regeln,
-SEF-SHA-256 und den SVRL-Bericht der ausgeführten Stufe. Fehlen in älteren
-XRechnung-Prüfregeln Nachweise über ausgeführte Regeln, ergänzt der Build
-in der Compilerkopie `fired-rule`-Markierungen. Für eine bestandene XRechnung müssen `cen` und
-`xrechnung` erfolgreich abgeschlossen sein. Das bisherige `svrl`-Feld bleibt für einstufige Profile erhalten.
-Bei mehreren Stufen ist `rulesetSha256` der SHA-256 der in Ausführungsreihenfolge
-mit LF verbundenen SEF-Prüfsummen; die einzelnen Prüfsummen stehen in den Stufen.
+`schematron.stages` enthält je Stufe Status, Zahl ausgeführter Regeln,
+Prüfsumme und, soweit vom Verfahren erzeugt, den SVRL-Bericht. Für
+ältere XRechnung-Regeln ergänzt der Build fehlende `fired-rule`-Markierungen
+in der Compilerkopie. Eine XRechnung muss zuerst `cen` und anschließend
+`xrechnung` bestehen. Für einstufige XSLT-Prüfungen bleibt auch das Feld
+`svrl` erhalten. Bei mehreren Stufen ist `rulesetSha256` der SHA-256
+der in Ausführungsreihenfolge mit LF verbundenen Stufenprüfsummen.
+
+### Herkunft und Konsistenz der XML-Berichte
+
+Jeder ausgewählte Regelstand nennt `ruleSource` (FeRD, KoSIT oder CEN),
+`ruleVersion`, `ruleSyntax` und `scenario`. Für KoSIT-Szenarien der
+XRechnung kommt das Veröffentlichungsdatum des Konfigurationspakets als
+`configurationDate` hinzu. Beispielsweise führt die CII-Kennung für
+XRechnung 3.0 zum Szenario `EN16931 XRechnung (CII)` aus der Konfiguration
+vom 31.08.2026 für 3.0.2. BT-24 allein belegt keine Korrekturfassung.
+
+Der [Katalog](src/xml-rule-pins.js) enthält die erwarteten Profile,
+Einstiegsschemata, Fehlerstufen, Prüfschritte und SHA-256-Werte.
+Er umfasst 56 ZUGFeRD-Kombinationen, 32 XRechnung-Szenarien und
+sechs eigenständige EN-Prüfungen. Auch bei einer XSD-Ablehnung bleiben die
+verifizierten Herkunftsangaben sichtbar. Eine fehlende Regeldatei lässt
+die betroffene Prüfung offen.
+
+Beim Zusammenführen gleicht der Viewer die Befunde mit dem Bericht jeder
+Stufe ab. Er prüft Reihenfolge, Regelkennungen, Fehlerstufen, Fundstellen
+und Zahl ausgeführter Regeln. Die frühen FeRD-Prüfungen bis 2.2 liefern
+für ihre native Stufe Zähler statt SVRL. Die zusätzliche CEN-Stufe für
+EN16931 in 2.1, 2.1.1 und 2.2 hat einen eigenen SVRL-Bericht.
+Bei XSD-Fehlern darf keine Schematron-Stufe als ausgeführt gelten.
+
+Widersprüchliche oder verkürzte Ergebnisse bleiben offen. Das betrifft
+auch ältere JSON-Berichte ohne die erforderlichen Prüfnachweise.
+Bei abweichender Eingabeprüfsumme bricht die Zusammenführung der
+aktuellen Berichte ab. Die Konsistenzprüfung liefert keinen Nachweis
+über die Echtheit eines fremden JSON-Exports. Zur erneuten Prüfung
+immer die ursprünglichen Rechnungsbytes verwenden.
 
 ## Bauen und testen
 
@@ -1308,10 +1338,20 @@ Für XRechnung verwendet die IBAN-Funktion in der Compilerkopie `xs:decimal`
 statt `xs:integer`, um die Modulo-97-Rechnung jenseits der JS-Ganzzahlpräzision
 exakt auszuführen. Der Build prüft außerdem Kennung, Regelstufen und Fehlerstufen
 gegen das unveränderte KoSIT-Szenario. Siehe [XRechnung-Regelherkunft](rules/xrechnung/PROVENANCE.md).
-Compiler-Metadaten können sich beim Neubauen ändern. Mit
+Der Build übernimmt bei unverändertem ausführbarem Inhalt die bisherigen,
+per SHA-256 geprüften SEF-Dateien. Damit erzeugt allein der Zeitstempel
+des Compilers keinen neuen Regelstand. Mit
 `npm run build -- basic basic-260` lassen sich beide BASIC-Pakete neu bauen.
 Entsprechend heißen die Schlüssel für die anderen Profile `en16931`,
 `en16931-260`, `extended`, `extended-260` und `xrechnung`.
+
+Ein normaler Build aktualisiert auch den [Regelkatalog](tools/build-xml-rule-pins.mjs).
+`npm run check:xml-rules` vergleicht ihn mit den verfügbaren Paketdaten.
+Ein sauberer Checkout benötigt dafür keine historischen FeRD-Originale.
+Mit vollständig vorbereiteten historischen Regeln prüft
+`npm run check:xml-rules -- --historical` auch deren Einzelwerte erneut.
+Bei einer beabsichtigten Änderung dieser Regeln zuerst
+`node tools/build-xml-rule-pins.mjs --historical` und dann `npm run build` ausführen.
 
 Normale Tests brauchen kein Java. Sie umfassen positive und negative Rechnungen,
 Summen, Steuerangaben, Codes, XSD-Datentypen, Kodierungen, nicht unterstützte
@@ -1411,6 +1451,12 @@ sowie XPath-Fundstellen. Die Einstufungen stammen aus dem jeweiligen
 KoSIT-Szenario im Originalbericht. Der Prozessstatus muss zur Zahl der
 Ablehnungen passen. Im Referenzlauf haben beide Validatoren alle 78
 Originale akzeptiert und dieselben 23 gezielt fehlerhaften Dateien abgelehnt.
+
+Hinzu kommen 38 [Gegenproben für die Profilkennung BT-24](tests/kosit-identifiers-reference.test.mjs).
+Bei sechs absichtlich aufgeteilten Kennungen prüft der Viewer strenger.
+Die [Auswertung](docs/zugferd-vollpruefung.md#geteilte-profilkennungen-und-kosit)
+zeigt die betroffenen CII-Rechnungen und UBL-Gutschriften und erläutert
+die abweichende Auswahl der Regeln.
 
 Ein separater Test vergleicht die deutschen Umsatzsteuerhinweise des Viewers
 für alle 39 CII-/UBL-Paare. KoSIT bewertet diese Hinweise nicht.

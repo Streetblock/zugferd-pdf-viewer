@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { cenContent } from '../src/xml-validator/historical-profiles.mjs';
 import { PROFILE_PACKS, ruleStages } from '../src/xml-validator/profiles.mjs';
 import { XmlDocument } from 'libxml2-wasm';
 import { compilerInput as prepareInput } from './compiler-input.mjs';
@@ -39,9 +40,21 @@ const originalXslt = await readFile(rules + 'source/' + stage.source, 'utf8');
 const compilerInput = '.test-artifacts/compiler/' + pack.key + '-' + stage.source;
 const prepared = prepareInput(originalXslt, pack, schemaHash);
 await writeFile(compilerInput, prepared.output);
+const compiledPath = '.test-artifacts/compiler/' + pack.key + '-' + stage.sef;
 const { stderr } = await promisify(execFile)(process.execPath, ['node_modules/xslt3/xslt3.js',
-    '-xsl:' + compilerInput, '-export:' + rules + stage.sef, '-nogo', '-relocate:on'], { maxBuffer: 1024 * 1024 });
+    '-xsl:' + compilerInput, '-export:' + compiledPath, '-nogo', '-relocate:on'], { maxBuffer: 1024 * 1024 });
 if (stderr) process.stderr.write(stderr);
+// xslt3 includes compilation time in its export. Keep the existing,
+// verified bytes when only the timestamp and export checksum changed.
+const compiled = await readFile(compiledPath, 'utf8');
+let reuse = false;
+try {
+    const previous = JSON.parse(await readFile(rules + 'manifest.json'));
+    const existing = await readFile(rules + stage.sef, 'utf8');
+    reuse = createHash('sha256').update(existing).digest('hex') === previous.files[stage.sef]
+        && cenContent(JSON.parse(existing)) === cenContent(JSON.parse(compiled));
+} catch (error) { if (error.code !== 'ENOENT') throw error; }
+if (!reuse) await writeFile(rules + stage.sef, compiled);
 adaptations.push(...prepared.adaptations);
 compilerInputs[stage.key] = createHash('sha256').update(prepared.output).digest('hex');
 }
@@ -73,6 +86,7 @@ await writeFile(rules + 'manifest.json', JSON.stringify({
 }, null, 2) + '\n');
 console.log(pack.label + ': Regelpaket gebaut.');
 }
+await import('./build-xml-rule-pins.mjs');
 await mkdir('dist', { recursive: true });
 await build({ absWorkingDir: fileURLToPath(root), entryPoints: ['./src/xml-validator/browser.mjs'], outfile: 'dist/xml-validator.mjs', tsconfigRaw: {}, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', external: ['node:module'], minify: false });
 console.log('XML-Validator gebaut; Original-Regeln unverändert.');

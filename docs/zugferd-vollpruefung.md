@@ -1517,6 +1517,34 @@ ZUGFeRD ab 2.0.1 mit Ausnahme von MINIMUM und BASIC-WL. Das beschreibt die
 grundsätzliche Formateignung. Die Richtigkeit der konkreten Rechnung und die
 Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 
+### Geteilte Profilkennungen und KoSIT
+
+Der [Vergleich der Profilkennungen](../tests/kosit-identifiers-reference.test.mjs)
+umfasst 38 zusätzliche Dokumente zur [KoSIT-Konfiguration vom 31.08.2026](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31).
+Der Viewer und KoSIT treffen 32-mal dieselbe Annahmeentscheidung. Bei sechs
+Dokumenten meldet der Viewer bewusst `PROFILE-AMBIGUOUS`. Alle sechs werden
+als eigener Erwartungswert geprüft.
+
+| Änderung an BT-24 | CII und UBL CreditNote bei KoSIT | Viewer |
+| --- | --- | --- |
+| Ein Kommentar trennt einen fremden Präfix von der vollständigen XRechnung-Kennung | XRechnung mit Warnung `BR-DE-21` | Ablehnung |
+| Eine Verarbeitungsanweisung trennt die vollständige Kennung von einem fremden Suffix | XRechnung mit Warnung `BR-DE-21` | Ablehnung |
+| Zwischen der allgemeinen EN-Kennung und `#compliant#…` steht ein Kommentar | Wechsel zur allgemeinen EN-Prüfung | Ablehnung |
+
+Der Grund liegt im XPath-Ausdruck für die Szenarioauswahl. Ein Vergleich
+mit `text()` kann bereits bei einem einzigen passenden Textknoten zutreffen.
+Bei UBL Invoice prüft das XRechnung-Szenario dagegen den Gesamtwert des
+Elements. Dort darf ein Kommentar etwa `kosit:` und `xrechnung_3.0`
+trennen, sofern die ganze Kennung passt und kein zusätzlicher EN-Treffer
+entsteht. Bei der allgemeinen EN-Prüfung bleibt ein aufgeteilter Wert
+mehrdeutig. Zeichenreferenzen und angrenzendes CDATA gehören zum Text.
+Doppelte Kennungen und untergeordnete Elemente sind unzulässig.
+
+Die [lokalen Gegenproben](../tests/profile-identifiers.test.mjs) prüfen
+zusätzlich die unterstützten historischen CIUS- und Extension-Szenarien.
+Für 1.1 und 1.2 zählt der Gesamtwert. Auch hier verlangt der Viewer eine
+vollständige bekannte Kennung. Ein gemeinsames Präfix reicht nicht aus.
+
 ### Eigenständige EN-Szenarien
 
 Für BT-24 `urn:cen.eu:en16931:2017` verwendet der Viewer das jeweilige

@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import test, { after } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createValidator, PROFILE_ID } from '../src/xml-validator/node.mjs';
+import pins from '../src/xml-rule-pins.js';
 import { UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
 
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
 const { window } = new JSDOM('', { runScripts: 'outside-only' });
+window.eval(await read('../src/xml-rule-pins.js'));
 window.eval(await read('../src/validation.js'));
 const v = window.InvoiceValidation;
 const validator = await createValidator();
@@ -116,10 +118,12 @@ test('Historical compatibility leaves current CEN errors visible and the origina
     const xml = cii.replaceAll('EUR', 'HRK');
     const result = apply(xml, await validate(xml));
     assert.equal(v.summary(result).status, 'fail');
+    const pin = pins.find(p => p.fields.release === '2.3' && p.ids.includes(PROFILE_ID));
+    const svrl = '<svrl:schematron-output xmlns:svrl="http://purl.oclc.org/dsdl/svrl"><svrl:fired-rule context="/"/></svrl:schematron-output>';
     const history = {
-        release: '2.3', status: 'valid', profileId: PROFILE_ID, sourceSha256: result.xmlSha256,
-        xsd: { status: 'valid' }, issues: [],
-        schematron: { status: 'valid', fired: 1, stages: [{ key: 'ferd', status: 'valid', fired: 1 }] }
+        ...pin.fields, status: 'valid', profileId: PROFILE_ID, sourceSha256: result.xmlSha256,
+        xsd: { status: 'valid' }, issues: [], customLevels: {}, svrl,
+        schematron: { status: 'valid', fired: 1, stages: [{ ...pin.stages[0], status: 'valid', fired: 1, svrl }] }
     };
     v.applyHistoricalXmlReports(result, { '2.3': history }, ['2.3']);
     assert.equal(result.en16931Assessment.status, 'fail');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { extractInvoice, loadPdfRuntime, sha256 } from '../src/pdf-validation.mjs';
+import { createValidator } from '../src/xml-validator/node.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import { appendPdfRevision, makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
@@ -10,6 +11,7 @@ import { makeAmbiguousPdfaIdentification, makePdfaIdentificationPrefixCases } fr
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
 dom.window.TextEncoder = TextEncoder;
+dom.window.eval(await readFile(new URL('../src/xml-rule-pins.js', import.meta.url), 'utf8'));
 dom.window.eval(await readFile(new URL('../src/validation.js', import.meta.url), 'utf8'));
 const V = dom.window.InvoiceValidation;
 const adapter = { parseXml: V.parse, decodeXml: V.decode, profileOf: V.profile };
@@ -254,13 +256,21 @@ test('Different supplementary streams without invoice content remain separate fr
     assert.equal(second.sha256, await sha256(Buffer.from('<delivery-note/>')));
 });
 
+async function applyEmbeddedXml(result, data) {
+    const validator = await createValidator();
+    try {
+        V.applyXmlReport(result, await validator.validateXml(data.bytes));
+        assert.equal(result.checks.find(c => c.id === 'xml').status, 'pass');
+    } finally { validator.dispose(); }
+}
+
 test('PDF findings persist after successful XML validation and reports cannot be rebound', async () => {
     const input = makePdf(xml, { missingAF: true });
     const data = await extractInvoice(input, adapter);
     const result = { ...V.preflight(xml, { isPdf: true }), sourceSha256: await sha256(input), xmlSha256: await sha256(data.bytes) };
     assert.throws(() => V.applyPdfReport(result, { ...data.pdfReport, xmlSha256: 'wrong' }), /Prüfsumme/);
     V.applyPdfReport(result, data.pdfReport);
-    V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 100 }, issues: [] });
+    await applyEmbeddedXml(result, data);
     assert.equal(V.summary(result).status, 'fail');
     assert.ok(result.issues.some(i => i.rule === 'PDF-AF'));
     assert.equal(result.checks.filter(c => c.id === 'embedding').length, 1);
@@ -269,7 +279,7 @@ test('Successful basis checks never certify the PDF/A container', async () => {
     const input = makePdf(xml), data = await extractInvoice(input, adapter);
     const result = { ...V.preflight(xml, { isPdf: true }), sourceSha256: await sha256(input), xmlSha256: await sha256(data.bytes) };
     V.applyPdfReport(result, data.pdfReport);
-    V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 100 }, issues: [] });
+    await applyEmbeddedXml(result, data);
     assert.equal(V.summary(result).status, 'unknown');
     assert.match(V.summary(result).label, /Textdarstellung und PDF\/A offen/);
 });
@@ -288,8 +298,7 @@ test('A PDF/A-4f declaration leaves compliance open without applying PDF/A-3 rul
     assert.ok(data.pdfReport.issues.some(i => i.rule === 'PDF-A-UNSUPPORTED' && i.severity === 'warning'));
     const result = { ...V.preflight(xml, { isPdf: true }), sourceSha256: await sha256(pdf), xmlSha256: await sha256(data.bytes) };
     V.applyPdfReport(result, data.pdfReport);
-    V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid',
-        xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 1 }, issues: [] });
+    await applyEmbeddedXml(result, data);
     assert.equal(V.summary(result).status, 'unknown');
     assert.match(V.summary(result).label, /PDF\/A-4f.*nicht unterstützt/);
     const broken = await extractInvoice(makePdf(xml, { xmp, missingAF: true }), adapter);
@@ -304,7 +313,7 @@ test('A proven PDF/A file error remains after successful XML validation', async 
     const data = await extractInvoice(input, adapter);
     const result = { ...V.preflight(xml, { isPdf: true }), sourceSha256: await sha256(input), xmlSha256: await sha256(data.bytes) };
     V.applyPdfReport(result, data.pdfReport);
-    V.applyXmlReport(result, { sourceSha256: result.xmlSha256, profileId: result.profileId, status: 'valid', xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 100 }, issues: [] });
+    await applyEmbeddedXml(result, data);
     assert.equal(status(data, 'embedding'), 'pass');
     assert.equal(status(data, 'metadata'), 'pass');
     assert.equal(status(data, 'pdf'), 'fail');

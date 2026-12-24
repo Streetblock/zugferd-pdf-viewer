@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { XmlDocument } from 'libxml2-wasm';
 import { createValidator } from '../src/xml-validator/node.mjs';
-import { assertXRechnungAssessment } from './kosit-assessment.mjs';
+import { assertXRechnungAssessment, kositMetadata } from './kosit-assessment.mjs';
 import { XR_ARCHIVES } from '../src/xml-validator/xrechnung-archives.mjs';
 import { sha256 } from '../tools/pinned-zip.mjs';
 import { loadHistoricalSamples, loadLegacyEnSamples } from './kosit-historical-samples.mjs';
@@ -60,13 +60,17 @@ test('Historical XRechnung CIUS vs. original KoSIT XML reports', { timeout: 9000
         const ferd = await loadFerdXRechnungen(t, archive.version);
         const cases = [...await controls(archive), ...(originals ?? []), ...ferd];
         const exit = await runKosit(dir, archive, cases);
+        const checkMetadata = await kositMetadata(dir, archive);
         const validator = await createValidator();
         t.after(() => validator.dispose());
         let rejected = 0, cliRejected = 0;
         for (const [n, sample] of cases.entries()) await t.test(sample.name, async () => {
             const doc = XmlDocument.fromBuffer(await readFile(join(dir, n + '-report.xml')));
-            let expected;
-            try { expected = inspectReport(doc, sample, archive); }
+            let expected, scenario;
+            try {
+                expected = inspectReport(doc, sample, archive);
+                scenario = doc.get('//s:scenario/s:name', { s: 'http://www.xoev.de/de/validator/framework/1/scenarios' }).content;
+            }
             finally { doc.dispose(); }
             if (!expected.accepted) rejected++;
             if (!expected.cliAccepted) cliRejected++;
@@ -74,11 +78,8 @@ test('Historical XRechnung CIUS vs. original KoSIT XML reports', { timeout: 9000
             assertXRechnungAssessment(invoiceReport, expected.accepted, archive.version);
             const result = invoiceReport.xmlValidation;
             assert.equal(result.sourceSha256, sha256(sample.bytes));
-            assert.equal(result.sourceArchiveSha256, archive.sha256);
+            await checkMetadata(result, sample.syntax, scenario);
             assert.equal(result.historical, true);
-            assert.equal(result.xrechnungVersion, archive.version);
-            assert.equal(result.xrechnungRelease, archive.release);
-            assert.equal(result.configurationDate, archive.date);
             assert.equal(result.syntax ?? 'cii', sample.syntax);
             assert.equal(result.status, expected.accepted ? 'valid' : 'invalid');
             assert.equal(result.status, sample.status ?? 'valid');

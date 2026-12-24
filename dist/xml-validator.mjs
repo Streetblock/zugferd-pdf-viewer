@@ -24,6 +24,2027 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// src/xml-rule-pins.js
+var require_xml_rule_pins = __commonJS({
+  "src/xml-rule-pins.js"(exports, module) {
+    (() => {
+      const freeze = (value2) => {
+        if (value2 && typeof value2 === "object") {
+          for (const part of Object.values(value2)) freeze(part);
+          Object.freeze(value2);
+        }
+        return value2;
+      };
+      const pins2 = freeze([
+        { "key": "en16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09.2_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.5.2", "release": "2.5.2", "scenario": "ZUGFeRD 2.5.2 \xB7 EN16931", "scope": "ZUGFeRD/Factur-X EN16931 XML", "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 EN16931", "sourceArchiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43", "schemaSha256": "f77dec7d5f02c8b3dabc01ea5546210d4d62fdff43b002fc46749d0160a27cd4", "codeListSha256": "70339a41d71b02bb97683f8eea04acbd764e077a88a446b32860d89c3351b62f", "rulesetSha256": "98500265a19d15ee487d1dd01ee733f1e5533b74106fd345e1b7f48d2df492b6" }, "stages": [{ "key": "en16931", "sha256": "98500265a19d15ee487d1dd01ee733f1e5533b74106fd345e1b7f48d2df492b6" }], "customLevels": {}, "manifestSha256": "4c62fcf08285c3a9d1c86bb41aab8b525aa661c1dfadd1a41b1030cf34f4de80" },
+        { "key": "basic", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09.2_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.5.2", "release": "2.5.2", "scenario": "ZUGFeRD 2.5.2 \xB7 BASIC", "scope": "ZUGFeRD/Factur-X BASIC XML", "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 BASIC", "sourceArchiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43", "schemaSha256": "8680e23e02fd4aab7a82776a135a216a27f2ae774ece9f9edd2f603928e19bab", "codeListSha256": "a150b48359a72e1c1629edddb147d5133aabd03adb6ce8b3d287d0c2a6936d21", "rulesetSha256": "5906d0b3c1b72c4bbf2deda9744e9390334c99e6efda901ca74191859b08ebfb" }, "stages": [{ "key": "basic", "sha256": "5906d0b3c1b72c4bbf2deda9744e9390334c99e6efda901ca74191859b08ebfb" }], "customLevels": {}, "manifestSha256": "0873325402c872040f33273ed46f042b5d062d03668c69f35200e7f192aac7a2" },
+        { "key": "extended", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09.2_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.5.2", "release": "2.5.2", "scenario": "ZUGFeRD 2.5.2 \xB7 EXTENDED", "scope": "ZUGFeRD/Factur-X EXTENDED XML", "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 EXTENDED", "sourceArchiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43", "schemaSha256": "af1099b76ec7712fb67299c860e7c0d8549ee34ba74991900eeb15b7594ebcb4", "codeListSha256": "6e23aedbba0e3b32b3b1211d145186193215f56f755201555306c42327e75fbc", "rulesetSha256": "574a1f0783891e82ee2d2c788b7ffa7d1dc91cf2de6e9f952e5dcc35b507658c" }, "stages": [{ "key": "extended", "sha256": "574a1f0783891e82ee2d2c788b7ffa7d1dc91cf2de6e9f952e5dcc35b507658c" }], "customLevels": {}, "manifestSha256": "6682a26113543b8fcd7f8499ce9d87f69971dc04412cd53d0d6977595dace1eb" },
+        { "key": "en16931-260", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.10.0_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.6.0", "release": "2.6.0", "scenario": "ZUGFeRD 2.6.0 \xB7 EN16931", "scope": "ZUGFeRD/Factur-X EN16931 XML", "ruleset": "ZUGFeRD 2.6.0 / Factur-X 1.10.0 EN16931", "sourceArchiveSha256": "9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e", "schemaSha256": "49c72fffbd1a8bf2da9c472da06e9b554d1fd5fb7e4fcfe9d09a786caccde31d", "codeListSha256": "d4b3920ff3408d5501d68ec3d4c88c53627a2e714fcf0ef18cefbfc7e6f56de9", "rulesetSha256": "646c86cf83c3ecb9afbe1de1fbb3d52f763f4794d89187ec21ed07b9c5e7b711" }, "stages": [{ "key": "en16931-260", "sha256": "646c86cf83c3ecb9afbe1de1fbb3d52f763f4794d89187ec21ed07b9c5e7b711" }], "customLevels": {}, "manifestSha256": "20e00237baf2f5c54b391bcde1e8cf2a65ad716b0219a19b43ffbeab4a8ab00e" },
+        { "key": "basic-260", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.10.0_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.6.0", "release": "2.6.0", "scenario": "ZUGFeRD 2.6.0 \xB7 BASIC", "scope": "ZUGFeRD/Factur-X BASIC XML", "ruleset": "ZUGFeRD 2.6.0 / Factur-X 1.10.0 BASIC", "sourceArchiveSha256": "9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e", "schemaSha256": "68321de07a0cba85d67045862f07cb242cb98c1bbc3994422653426ff5710ca1", "codeListSha256": "3ccec3d440cd5ccb8727d62895ba3ce2c5e6ec9a7ae5aab7e98a927bb877091c", "rulesetSha256": "435dbabb3e54fc1793c87026e680e3d43d77577a1378d3f4b55dab38424b51ca" }, "stages": [{ "key": "basic-260", "sha256": "435dbabb3e54fc1793c87026e680e3d43d77577a1378d3f4b55dab38424b51ca" }], "customLevels": {}, "manifestSha256": "907415a67b3273f31801fd632fb862481961a6f89ad05f32fcd08b5a3ea3c279" },
+        { "key": "extended-260", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.10.0_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.6.0", "release": "2.6.0", "scenario": "ZUGFeRD 2.6.0 \xB7 EXTENDED", "scope": "ZUGFeRD/Factur-X EXTENDED XML", "ruleset": "ZUGFeRD 2.6.0 / Factur-X 1.10.0 EXTENDED", "sourceArchiveSha256": "9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e", "schemaSha256": "a4795dcdc1e81bca4b62302b1344535bf60d63cea46e01d562b75d62d2274b07", "codeListSha256": "72f7acfccbf484b0f3efc1f884384309250e975fec2312a921d07299a904288a", "rulesetSha256": "eec5435a101ccf0f72dc05d12f99ef771ba1f29782eef7c2e71514b64a4be5fc" }, "stages": [{ "key": "extended-260", "sha256": "eec5435a101ccf0f72dc05d12f99ef771ba1f29782eef7c2e71514b64a4be5fc" }], "customLevels": {}, "manifestSha256": "9748a7dd66cb6e978fc3a43013f05bcd16426943838aecec804d6afd2f90efd8" },
+        { "key": "xrechnung", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 3.0 (CII)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung (CII)", "ruleset": "XRechnung 3.0.2 CIUS CII; KoSIT 2026-08-31; CEN 1.3.16", "scope": "XRechnung 3.0 CIUS (CII) XML", "rulesetSha256": "a65903a1a4613895a4fee2a7b7dd39aa1fdb5dbae5e345ad2f5b56de68540b3e" }, "stages": [{ "key": "cen", "sha256": "206f77a251986b444bbf8598c7b73f1cc11427924d80c67cce6069c9d4f9e381" }, { "key": "xrechnung", "sha256": "439547c8e612325518d4702b08d41cc2226657b216a49a5c0eaaa554d6485df6" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning", "CII-SR-452": "error", "CII-SR-453": "error", "CII-SR-454": "error", "CII-SR-465": "error", "CII-SR-466": "error", "CII-SR-475": "info", "CII-SR-476": "info" }, "manifestSha256": "df17bdec405b2bfcd8593678ba8acac8c6581d4c02dcb193cbf70bea6d703206" },
+        { "key": "xrechnung", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 3.0 Extension (CII)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung Extension (CII)", "ruleset": "XRechnung 3.0.2 Extension CII; KoSIT 2026-08-31; CEN 1.3.16", "scope": "XRechnung 3.0 Extension (CII) XML", "xrechnungVariant": "extension", "rulesetSha256": "a65903a1a4613895a4fee2a7b7dd39aa1fdb5dbae5e345ad2f5b56de68540b3e" }, "stages": [{ "key": "cen", "sha256": "206f77a251986b444bbf8598c7b73f1cc11427924d80c67cce6069c9d4f9e381" }, { "key": "xrechnung", "sha256": "439547c8e612325518d4702b08d41cc2226657b216a49a5c0eaaa554d6485df6" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "info", "BR-CL-11": "info", "BR-CL-10": "info", "BR-CL-24": "info", "BR-CL-25": "info", "BR-CL-26": "info", "CII-SR-452": "error", "CII-SR-453": "error", "CII-SR-454": "error", "CII-SR-465": "error", "CII-SR-466": "error", "CII-SR-475": "info", "CII-SR-476": "info" }, "manifestSha256": "df17bdec405b2bfcd8593678ba8acac8c6581d4c02dcb193cbf70bea6d703206" },
+        { "key": "xrechnung", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 3.0 CVD 0.9 (CII)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung CVD (CII)", "ruleset": "XRechnung 3.0.2 CVD 0.9 CII; KoSIT 2026-08-31; CEN 1.3.16", "scope": "XRechnung 3.0 CVD 0.9 (CII) XML", "xrechnungVariant": "cvd", "rulesetSha256": "a65903a1a4613895a4fee2a7b7dd39aa1fdb5dbae5e345ad2f5b56de68540b3e" }, "stages": [{ "key": "cen", "sha256": "206f77a251986b444bbf8598c7b73f1cc11427924d80c67cce6069c9d4f9e381" }, { "key": "xrechnung", "sha256": "439547c8e612325518d4702b08d41cc2226657b216a49a5c0eaaa554d6485df6" }], "customLevels": { "BR-CL-13": "info", "BR-CL-23": "warning", "BR-CL-21": "warning", "CII-SR-452": "error", "CII-SR-453": "error", "CII-SR-454": "error", "CII-SR-465": "error", "CII-SR-466": "error", "CII-SR-475": "info", "CII-SR-476": "info" }, "manifestSha256": "df17bdec405b2bfcd8593678ba8acac8c6581d4c02dcb193cbf70bea6d703206" },
+        { "key": "xrechnung-ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 3.0 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL Invoice)", "ruleset": "XRechnung 3.0.2 CIUS UBL 2.1 \xB7 KoSIT 2026-08-31 \xB7 CEN 1.3.16", "scope": "XRechnung 3.0 CIUS (UBL Invoice) XML", "rulesetSha256": "f6ca15dcc6d6f4a2ecc65e0d42e697834b024e0e362fbf0ce4fed9b6c367e0e4" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, { "key": "xrechnung", "sha256": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning", "UBL-CR-646": "error" }, "manifestSha256": "0b508e59abcaa11bc49f342c34c41cd431d129efc33669624fe45e6e7189b605" },
+        { "key": "xrechnung-ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 3.0 Extension (UBL)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung Extension (UBL Invoice)", "ruleset": "XRechnung 3.0.2 Extension UBL 2.1 \xB7 KoSIT 2026-08-31 \xB7 CEN 1.3.16", "scope": "XRechnung 3.0 Extension (UBL Invoice) XML", "xrechnungVariant": "extension", "rulesetSha256": "f6ca15dcc6d6f4a2ecc65e0d42e697834b024e0e362fbf0ce4fed9b6c367e0e4" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, { "key": "xrechnung", "sha256": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951" }], "customLevels": { "BR-CL-21": "info", "BR-CL-23": "warning", "BR-CL-24": "info", "BR-CL-10": "info", "BR-CL-11": "info", "BR-CL-25": "info", "BR-CL-26": "info", "BR-CO-16": "info", "UBL-CR-470": "info", "UBL-CR-646": "info" }, "manifestSha256": "0b508e59abcaa11bc49f342c34c41cd431d129efc33669624fe45e6e7189b605" },
+        { "key": "xrechnung-ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 3.0 CVD 0.9 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung CVD (UBL Invoice)", "ruleset": "XRechnung 3.0.2 CVD 0.9 UBL 2.1 \xB7 KoSIT 2026-08-31 \xB7 CEN 1.3.16", "scope": "XRechnung 3.0 CVD 0.9 (UBL Invoice) XML", "xrechnungVariant": "cvd", "rulesetSha256": "f6ca15dcc6d6f4a2ecc65e0d42e697834b024e0e362fbf0ce4fed9b6c367e0e4" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, { "key": "xrechnung", "sha256": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951" }], "customLevels": { "BR-CL-13": "info", "BR-CL-23": "warning", "BR-CL-21": "warning", "UBL-CR-646": "error" }, "manifestSha256": "0b508e59abcaa11bc49f342c34c41cd431d129efc33669624fe45e6e7189b605" },
+        { "key": "xrechnung-ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 3.0 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL CreditNote)", "ruleset": "XRechnung 3.0.2 CIUS UBL 2.1 \xB7 KoSIT 2026-08-31 \xB7 CEN 1.3.16", "scope": "XRechnung 3.0 CIUS (UBL CreditNote) XML", "rulesetSha256": "f6ca15dcc6d6f4a2ecc65e0d42e697834b024e0e362fbf0ce4fed9b6c367e0e4" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, { "key": "xrechnung", "sha256": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning" }, "manifestSha256": "0b508e59abcaa11bc49f342c34c41cd431d129efc33669624fe45e6e7189b605" },
+        { "key": "xrechnung-ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 3.0 CVD 0.9 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "3.0.2", "xrechnungVersion": "3.0", "xrechnungRelease": "3.0.2", "configurationDate": "2026-08-31", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung CVD (UBL CreditNote)", "ruleset": "XRechnung 3.0.2 CVD 0.9 UBL 2.1 \xB7 KoSIT 2026-08-31 \xB7 CEN 1.3.16", "scope": "XRechnung 3.0 CVD 0.9 (UBL CreditNote) XML", "xrechnungVariant": "cvd", "rulesetSha256": "f6ca15dcc6d6f4a2ecc65e0d42e697834b024e0e362fbf0ce4fed9b6c367e0e4" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, { "key": "xrechnung", "sha256": "5a92a14ba4e58930d77c6d822f586f24ebe99da3e8484b1c5284734132139951" }], "customLevels": { "BR-CL-13": "info", "BR-CL-23": "warning", "BR-CL-21": "warning", "UBL-CR-646": "error" }, "manifestSha256": "0b508e59abcaa11bc49f342c34c41cd431d129efc33669624fe45e6e7189b605" },
+        { "key": "xrechnung-historical/1.1/cii", "ids": ["urn:ce.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.1"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 1.1 (CII)", "ruleSource": "KoSIT", "ruleVersion": "1.1", "xrechnungVersion": "1.1", "xrechnungRelease": "1.1", "configurationDate": "2018-08-31", "historical": true, "sourceArchiveSha256": "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08", "scenariosSha256": "2f08a5b005a8511f1e6dc494239999e82d36c2540e61c04f384d99bc6d59fbe5", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 CIUS XRechnung (CII)", "ruleset": "XRechnung 1.1 CIUS \xB7 KoSIT 2018-08-31", "scope": "Historische XRechnung 1.1 CIUS (CII) XML", "rulesetSha256": "034b3eabfe38d7f5d8ca46deb204679135c1771a4e3b3545e9c0883cc72386cc" }, "stages": [{ "key": "cen", "sha256": "927e6ae96d64d726281ee901b3d49c96e2dcab3898318605cd36d7f8ad6fdf0d" }, { "key": "xrechnung", "sha256": "d58a223adde918a66ef78dd874858c54a629c1a1533e05897e90e27ffd70afc9" }], "customLevels": {} },
+        { "key": "xrechnung-historical/1.1/ubl-invoice", "ids": ["urn:ce.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.1"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 1.1 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "1.1", "xrechnungVersion": "1.1", "xrechnungRelease": "1.1", "configurationDate": "2018-08-31", "historical": true, "sourceArchiveSha256": "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08", "scenariosSha256": "2f08a5b005a8511f1e6dc494239999e82d36c2540e61c04f384d99bc6d59fbe5", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 CIUS XRechnung (UBL Invoice)", "ruleset": "XRechnung 1.1 CIUS \xB7 KoSIT 2018-08-31", "scope": "Historische XRechnung 1.1 CIUS (UBL Invoice) XML", "rulesetSha256": "f09a5265cdfe7353ec924968850c1e1ee94b09be6935aaee6792420fbf882eb4" }, "stages": [{ "key": "cen", "sha256": "8cefd585d4716b0df8a2400a15cf152c953edc691ff8ba72fd56969b6678771f" }, { "key": "xrechnung", "sha256": "b66c34d9346ee39a2265d0a6be97879d3be64d85ac9ed2d8bf9459e49dfcb23d" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/1.1/ubl-creditnote", "ids": ["urn:ce.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1.1", "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.1"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 1.1 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "1.1", "xrechnungVersion": "1.1", "xrechnungRelease": "1.1", "configurationDate": "2018-08-31", "historical": true, "sourceArchiveSha256": "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08", "scenariosSha256": "2f08a5b005a8511f1e6dc494239999e82d36c2540e61c04f384d99bc6d59fbe5", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 CIUS XRechnung (UBL CreditNote)", "ruleset": "XRechnung 1.1 CIUS \xB7 KoSIT 2018-08-31", "scope": "Historische XRechnung 1.1 CIUS (UBL CreditNote) XML", "rulesetSha256": "f2b0d649eb4da4f86e3972d5ff76affdfa93786883485e5d459d8e6fd5174106" }, "stages": [{ "key": "cen", "sha256": "8cefd585d4716b0df8a2400a15cf152c953edc691ff8ba72fd56969b6678771f" }, { "key": "xrechnung", "sha256": "573615ebeef4ec61f25b4c02963944d350fdfac53663bc9647226d56b93c67d9" }], "customLevels": {} },
+        { "key": "xrechnung-historical/1.2/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 1.2 (CII)", "ruleSource": "KoSIT", "ruleVersion": "1.2.2", "xrechnungVersion": "1.2", "xrechnungRelease": "1.2.2", "configurationDate": "2019-12-30", "historical": true, "sourceArchiveSha256": "b9624c9f1c936e09ba99642b182b364aade921c95ffb6405e1ae49a4655b1740", "scenariosSha256": "c33032b365b4f7a2cb8c61a439ff87afe9403eb0d07c2fb1d0eb64157c496cd6", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 CIUS XRechnung (CII)", "ruleset": "XRechnung 1.2.2 CIUS \xB7 KoSIT 2019-12-30", "scope": "Historische XRechnung 1.2 CIUS (CII) XML", "rulesetSha256": "79c8e6b28a248ce00d595647603fe8c69e505c80ed2729e991ec3fe99b0866af" }, "stages": [{ "key": "cen", "sha256": "c2372d8fcb68bd57328a0049582d88497123e456e616b7a9005fc3145d8cb07d" }, { "key": "xrechnung", "sha256": "4271e52158ee238447a80e31a6457f21aa1221dc22f3ec8c30eb6aca3edd1903" }], "customLevels": {} },
+        { "key": "xrechnung-historical/1.2/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 1.2 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "1.2.2", "xrechnungVersion": "1.2", "xrechnungRelease": "1.2.2", "configurationDate": "2019-12-30", "historical": true, "sourceArchiveSha256": "b9624c9f1c936e09ba99642b182b364aade921c95ffb6405e1ae49a4655b1740", "scenariosSha256": "c33032b365b4f7a2cb8c61a439ff87afe9403eb0d07c2fb1d0eb64157c496cd6", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 CIUS XRechnung (UBL Invoice)", "ruleset": "XRechnung 1.2.2 CIUS \xB7 KoSIT 2019-12-30", "scope": "Historische XRechnung 1.2 CIUS (UBL Invoice) XML", "rulesetSha256": "1a4eb10db47d3a1f91271f50c55115fe85361d5032d1e811b98720e1f6d9f838" }, "stages": [{ "key": "cen", "sha256": "1e6850f5a98b63b12323b59953b58154e5f6bcbbd30d462e2a408bd66970865f" }, { "key": "xrechnung", "sha256": "f018dc11f5080f3ebe276077f6f6a0d28bf5a299b83b6186e42710a152a9e904" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/1.2/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_1.2"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 1.2 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "1.2.2", "xrechnungVersion": "1.2", "xrechnungRelease": "1.2.2", "configurationDate": "2019-12-30", "historical": true, "sourceArchiveSha256": "b9624c9f1c936e09ba99642b182b364aade921c95ffb6405e1ae49a4655b1740", "scenariosSha256": "c33032b365b4f7a2cb8c61a439ff87afe9403eb0d07c2fb1d0eb64157c496cd6", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 CIUS XRechnung (UBL CreditNote)", "ruleset": "XRechnung 1.2.2 CIUS \xB7 KoSIT 2019-12-30", "scope": "Historische XRechnung 1.2 CIUS (UBL CreditNote) XML", "rulesetSha256": "8368b8049b506f32ccc539dceca7bb577c815e853a5d5213b0ed6f6e4a70109d" }, "stages": [{ "key": "cen", "sha256": "1e6850f5a98b63b12323b59953b58154e5f6bcbbd30d462e2a408bd66970865f" }, { "key": "xrechnung", "sha256": "d57d8f0951fbbf1ce3d1490dd1944f4ab347404b02a0e674768878a041a16dad" }], "customLevels": {} },
+        { "key": "xrechnung-historical/2.0/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.0 (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.0.1", "xrechnungVersion": "2.0", "xrechnungRelease": "2.0.1", "configurationDate": "2020-12-31", "historical": true, "sourceArchiveSha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415", "scenariosSha256": "2f5125a28216ddfd0ae50c126c8b5fed007bb3de8c8decb917514f287f078ea2", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung (CII)", "ruleset": "XRechnung 2.0.1 CIUS \xB7 KoSIT 2020-12-31", "scope": "Historische XRechnung 2.0 CIUS (CII) XML", "rulesetSha256": "4337f039550842dae1a1131e2443b391f02bcf21a99c78808fae7a5a161403f0" }, "stages": [{ "key": "cen", "sha256": "10979c4fe93e899b90ab89a173bffcf75239e7bdfbbfa9818d3873e1b9d92d72" }, { "key": "xrechnung", "sha256": "6da1145a9a8322b18d968985f6a72de5b9f846d86e158c05b659cb88b913a18e" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.0/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.0 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.0.1", "xrechnungVersion": "2.0", "xrechnungRelease": "2.0.1", "configurationDate": "2020-12-31", "historical": true, "sourceArchiveSha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415", "scenariosSha256": "2f5125a28216ddfd0ae50c126c8b5fed007bb3de8c8decb917514f287f078ea2", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL Invoice)", "ruleset": "XRechnung 2.0.1 CIUS \xB7 KoSIT 2020-12-31", "scope": "Historische XRechnung 2.0 CIUS (UBL Invoice) XML", "rulesetSha256": "b4d0039f2066d76d09c06e9cda82b5bbbfc91d6b1bb56c201b6ca27f9d446dda" }, "stages": [{ "key": "cen", "sha256": "099dc25fd63194ef6b907e28658c319762a172e70f869a2c749f4b940e8685e2" }, { "key": "xrechnung", "sha256": "da688b18b9f32b91570a3f06db33bc41870f8bd1dfed860c41fc0371c01479b8" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.0/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0#conformant#urn:xoev-de:kosit:extension:xrechnung_2.0"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.0 Extension (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.0.1", "xrechnungVersion": "2.0", "xrechnungRelease": "2.0.1", "configurationDate": "2020-12-31", "historical": true, "sourceArchiveSha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415", "scenariosSha256": "2f5125a28216ddfd0ae50c126c8b5fed007bb3de8c8decb917514f287f078ea2", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung Extension (UBL Invoice)", "ruleset": "XRechnung 2.0.1 Extension \xB7 KoSIT 2020-12-31", "scope": "Historische XRechnung 2.0 Extension (UBL Invoice) XML", "xrechnungVariant": "extension", "rulesetSha256": "b4d0039f2066d76d09c06e9cda82b5bbbfc91d6b1bb56c201b6ca27f9d446dda" }, "stages": [{ "key": "cen", "sha256": "099dc25fd63194ef6b907e28658c319762a172e70f869a2c749f4b940e8685e2" }, { "key": "xrechnung", "sha256": "da688b18b9f32b91570a3f06db33bc41870f8bd1dfed860c41fc0371c01479b8" }], "customLevels": { "BR-CL-01": "info", "BR-CL-21": "warning", "BR-CL-23": "warning", "BR-CL-24": "warning" } },
+        { "key": "xrechnung-historical/2.0/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 2.0 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.0.1", "xrechnungVersion": "2.0", "xrechnungRelease": "2.0.1", "configurationDate": "2020-12-31", "historical": true, "sourceArchiveSha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415", "scenariosSha256": "2f5125a28216ddfd0ae50c126c8b5fed007bb3de8c8decb917514f287f078ea2", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL CreditNote)", "ruleset": "XRechnung 2.0.1 CIUS \xB7 KoSIT 2020-12-31", "scope": "Historische XRechnung 2.0 CIUS (UBL CreditNote) XML", "rulesetSha256": "f751e68e19a37dcf53de350b3a09b408af6ad094622d110945998f1be7567f73" }, "stages": [{ "key": "cen", "sha256": "099dc25fd63194ef6b907e28658c319762a172e70f869a2c749f4b940e8685e2" }, { "key": "xrechnung", "sha256": "b9ac2313134e5b735cf5c4022269424656a5037e6461bc9477e3bc041a5f36c8" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.1/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.1 (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.1.1", "xrechnungVersion": "2.1", "xrechnungRelease": "2.1.1", "configurationDate": "2021-11-15", "historical": true, "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799", "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung (CII)", "ruleset": "XRechnung 2.1.1 CIUS \xB7 KoSIT 2021-11-15", "scope": "Historische XRechnung 2.1 CIUS (CII) XML", "rulesetSha256": "4e5a2049ce183e73f3ea2e296d5e4c2ee908099e7dfcdd96f527399ace64d297" }, "stages": [{ "key": "cen", "sha256": "a5d73a800cf7a45b56c4f42238d433cd61438fc2a6fca976ae0d0425473f9fac" }, { "key": "xrechnung", "sha256": "0a0699c98827bd8602c3de69989bddba5b925aecbe21d26f7d803a103bb824b6" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.1/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.1 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.1.1", "xrechnungVersion": "2.1", "xrechnungRelease": "2.1.1", "configurationDate": "2021-11-15", "historical": true, "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799", "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL Invoice)", "ruleset": "XRechnung 2.1.1 CIUS \xB7 KoSIT 2021-11-15", "scope": "Historische XRechnung 2.1 CIUS (UBL Invoice) XML", "rulesetSha256": "24b4f6d5f2ffd5b0eff3abd546de026a82d66231a5e798e034bd2ddc3dfc0403" }, "stages": [{ "key": "cen", "sha256": "2dbff66c928cd4298b27873d871a74290bb5ce1e072fec15d267805bdcd9d66f" }, { "key": "xrechnung", "sha256": "4a31379ae93a93bbcf7ab3318d53aec45d695663ab59b03abf3b0ad2f6693659" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.1/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1#conformant#urn:xoev-de:kosit:extension:xrechnung_2.1"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.1 Extension (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.1.1", "xrechnungVersion": "2.1", "xrechnungRelease": "2.1.1", "configurationDate": "2021-11-15", "historical": true, "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799", "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung Extension (UBL Invoice)", "ruleset": "XRechnung 2.1.1 Extension \xB7 KoSIT 2021-11-15", "scope": "Historische XRechnung 2.1 Extension (UBL Invoice) XML", "xrechnungVariant": "extension", "rulesetSha256": "24b4f6d5f2ffd5b0eff3abd546de026a82d66231a5e798e034bd2ddc3dfc0403" }, "stages": [{ "key": "cen", "sha256": "2dbff66c928cd4298b27873d871a74290bb5ce1e072fec15d267805bdcd9d66f" }, { "key": "xrechnung", "sha256": "4a31379ae93a93bbcf7ab3318d53aec45d695663ab59b03abf3b0ad2f6693659" }], "customLevels": { "BR-CL-01": "info", "BR-CL-21": "warning", "BR-CL-23": "warning", "BR-CL-24": "warning" } },
+        { "key": "xrechnung-historical/2.1/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 2.1 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.1.1", "xrechnungVersion": "2.1", "xrechnungRelease": "2.1.1", "configurationDate": "2021-11-15", "historical": true, "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799", "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL CreditNote)", "ruleset": "XRechnung 2.1.1 CIUS \xB7 KoSIT 2021-11-15", "scope": "Historische XRechnung 2.1 CIUS (UBL CreditNote) XML", "rulesetSha256": "25e7b5183a1ae48da39b9b001bc3cc43a0dafd492e707fdb8d0be7d7d21f61c0" }, "stages": [{ "key": "cen", "sha256": "2dbff66c928cd4298b27873d871a74290bb5ce1e072fec15d267805bdcd9d66f" }, { "key": "xrechnung", "sha256": "980e9c6184f0d754e98e6021cb9c45d3ce3e6f5636440498bdf7bdbff6d596ce" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.2/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.2 (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.2.0", "xrechnungVersion": "2.2", "xrechnungRelease": "2.2.0", "configurationDate": "2022-11-15", "historical": true, "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b", "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung (CII)", "ruleset": "XRechnung 2.2.0 CIUS \xB7 KoSIT 2022-11-15", "scope": "Historische XRechnung 2.2 CIUS (CII) XML", "rulesetSha256": "c2398a1965313c7643ed7f2152f0f5f20a2514e46ff052e1f93a01e6bbaea66a" }, "stages": [{ "key": "cen", "sha256": "4882e9e7728fe5ea7d80088c192122981b8e83b29435cfee013ae13e70d8badf" }, { "key": "xrechnung", "sha256": "7ae331b82b85b2491863976d8454629b5ea2a36b580587e5c1355e2d9be11596" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.2/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2#conformant#urn:xoev-de:kosit:extension:xrechnung_2.2"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.2 Extension (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.2.0", "xrechnungVersion": "2.2", "xrechnungRelease": "2.2.0", "configurationDate": "2022-11-15", "historical": true, "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b", "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung Extension (CII)", "ruleset": "XRechnung 2.2.0 Extension \xB7 KoSIT 2022-11-15", "scope": "Historische XRechnung 2.2 Extension (CII) XML", "xrechnungVariant": "extension", "rulesetSha256": "c2398a1965313c7643ed7f2152f0f5f20a2514e46ff052e1f93a01e6bbaea66a" }, "stages": [{ "key": "cen", "sha256": "4882e9e7728fe5ea7d80088c192122981b8e83b29435cfee013ae13e70d8badf" }, { "key": "xrechnung", "sha256": "7ae331b82b85b2491863976d8454629b5ea2a36b580587e5c1355e2d9be11596" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "info", "BR-CL-11": "info", "BR-CL-10": "info", "BR-CL-25": "info", "BR-CL-26": "info" } },
+        { "key": "xrechnung-historical/2.2/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.2 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.2.0", "xrechnungVersion": "2.2", "xrechnungRelease": "2.2.0", "configurationDate": "2022-11-15", "historical": true, "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b", "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL Invoice)", "ruleset": "XRechnung 2.2.0 CIUS \xB7 KoSIT 2022-11-15", "scope": "Historische XRechnung 2.2 CIUS (UBL Invoice) XML", "rulesetSha256": "50a1858099c2bb61b72643abc921f5d62972b3dcc80f488c03d1300278056aea" }, "stages": [{ "key": "cen", "sha256": "d0687af65ef6f411dfab22e7ba40d82a64c485a31ace09e0562a741714e3859c" }, { "key": "xrechnung", "sha256": "00c827f46926e4115d0b68e7cff3cf2a7b5614a76398a9853861e2e067a003f1" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.2/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2#conformant#urn:xoev-de:kosit:extension:xrechnung_2.2"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.2 Extension (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.2.0", "xrechnungVersion": "2.2", "xrechnungRelease": "2.2.0", "configurationDate": "2022-11-15", "historical": true, "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b", "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung Extension (UBL Invoice)", "ruleset": "XRechnung 2.2.0 Extension \xB7 KoSIT 2022-11-15", "scope": "Historische XRechnung 2.2 Extension (UBL Invoice) XML", "xrechnungVariant": "extension", "rulesetSha256": "50a1858099c2bb61b72643abc921f5d62972b3dcc80f488c03d1300278056aea" }, "stages": [{ "key": "cen", "sha256": "d0687af65ef6f411dfab22e7ba40d82a64c485a31ace09e0562a741714e3859c" }, { "key": "xrechnung", "sha256": "00c827f46926e4115d0b68e7cff3cf2a7b5614a76398a9853861e2e067a003f1" }], "customLevels": { "BR-CL-01": "info", "BR-CL-21": "info", "BR-CL-23": "warning", "BR-CL-24": "warning", "BR-CL-10": "info", "BR-CL-11": "info", "BR-CL-25": "info", "BR-CL-26": "info" } },
+        { "key": "xrechnung-historical/2.2/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 2.2 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.2.0", "xrechnungVersion": "2.2", "xrechnungRelease": "2.2.0", "configurationDate": "2022-11-15", "historical": true, "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b", "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL CreditNote)", "ruleset": "XRechnung 2.2.0 CIUS \xB7 KoSIT 2022-11-15", "scope": "Historische XRechnung 2.2 CIUS (UBL CreditNote) XML", "rulesetSha256": "0732b3b11f33a706749d37e183934f2f80e0ba49740c826494052f777bf5f055" }, "stages": [{ "key": "cen", "sha256": "d0687af65ef6f411dfab22e7ba40d82a64c485a31ace09e0562a741714e3859c" }, { "key": "xrechnung", "sha256": "e4a5a1e00dfb41e311088a010336e0d9299980a424dc9381c8d3711aa9dc2969" }], "customLevels": { "BR-CL-01": "info", "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.3/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.3 (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.3.1", "xrechnungVersion": "2.3", "xrechnungRelease": "2.3.1", "configurationDate": "2023-05-12", "historical": true, "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a", "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung (CII)", "ruleset": "XRechnung 2.3.1 CIUS \xB7 KoSIT 2023-05-12", "scope": "Historische XRechnung 2.3 CIUS (CII) XML", "rulesetSha256": "8fb4ba814fe63251159ca0d32f5f3cc261752dadd0e14c8eecb2773f10e18cfc" }, "stages": [{ "key": "cen", "sha256": "807f2b8e14363e1964a35dd0b7c2a2215d086eb1aa2e68eb072cee760fe48975" }, { "key": "xrechnung", "sha256": "1b7e6dfa19b4e851ebc5741bd1ff41b1fe024b3d39f56fff43dfd1742af783c2" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.3/cii", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "XRechnung 2.3 Extension (CII)", "ruleSource": "KoSIT", "ruleVersion": "2.3.1", "xrechnungVersion": "2.3", "xrechnungRelease": "2.3.1", "configurationDate": "2023-05-12", "historical": true, "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a", "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "scenario": "EN16931 XRechnung Extension (CII)", "ruleset": "XRechnung 2.3.1 Extension \xB7 KoSIT 2023-05-12", "scope": "Historische XRechnung 2.3 Extension (CII) XML", "xrechnungVariant": "extension", "rulesetSha256": "8fb4ba814fe63251159ca0d32f5f3cc261752dadd0e14c8eecb2773f10e18cfc" }, "stages": [{ "key": "cen", "sha256": "807f2b8e14363e1964a35dd0b7c2a2215d086eb1aa2e68eb072cee760fe48975" }, { "key": "xrechnung", "sha256": "1b7e6dfa19b4e851ebc5741bd1ff41b1fe024b3d39f56fff43dfd1742af783c2" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "info", "BR-CL-11": "info", "BR-CL-10": "info", "BR-CL-25": "info", "BR-CL-26": "info" } },
+        { "key": "xrechnung-historical/2.3/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.3 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.3.1", "xrechnungVersion": "2.3", "xrechnungRelease": "2.3.1", "configurationDate": "2023-05-12", "historical": true, "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a", "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL Invoice)", "ruleset": "XRechnung 2.3.1 CIUS \xB7 KoSIT 2023-05-12", "scope": "Historische XRechnung 2.3 CIUS (UBL Invoice) XML", "rulesetSha256": "a4ccb38d00e4b374091be6c37c0ae7ab9b6d4e0497c4fd453fc5ddb596d1ece6" }, "stages": [{ "key": "cen", "sha256": "1014fcf3570ea5ba806044e8e52177cbde079b77df54175b6e3b757205e0261b" }, { "key": "xrechnung", "sha256": "0fb8b205ac9d2d37f242e284b27d28dba9986855bc6d4befe8df91999764abbe" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "xrechnung-historical/2.3/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "XRechnung 2.3 Extension (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.3.1", "xrechnungVersion": "2.3", "xrechnungRelease": "2.3.1", "configurationDate": "2023-05-12", "historical": true, "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a", "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung Extension (UBL Invoice)", "ruleset": "XRechnung 2.3.1 Extension \xB7 KoSIT 2023-05-12", "scope": "Historische XRechnung 2.3 Extension (UBL Invoice) XML", "xrechnungVariant": "extension", "rulesetSha256": "a4ccb38d00e4b374091be6c37c0ae7ab9b6d4e0497c4fd453fc5ddb596d1ece6" }, "stages": [{ "key": "cen", "sha256": "1014fcf3570ea5ba806044e8e52177cbde079b77df54175b6e3b757205e0261b" }, { "key": "xrechnung", "sha256": "0fb8b205ac9d2d37f242e284b27d28dba9986855bc6d4befe8df91999764abbe" }], "customLevels": { "BR-CL-21": "info", "BR-CL-23": "warning", "BR-CL-24": "warning", "BR-CL-10": "info", "BR-CL-11": "info", "BR-CL-25": "info", "BR-CL-26": "info", "BR-CO-16": "info", "UBL-CR-470": "info" } },
+        { "key": "xrechnung-historical/2.3/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "XRechnung 2.3 (UBL)", "ruleSource": "KoSIT", "ruleVersion": "2.3.1", "xrechnungVersion": "2.3", "xrechnungRelease": "2.3.1", "configurationDate": "2023-05-12", "historical": true, "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a", "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "scenario": "EN16931 XRechnung (UBL CreditNote)", "ruleset": "XRechnung 2.3.1 CIUS \xB7 KoSIT 2023-05-12", "scope": "Historische XRechnung 2.3 CIUS (UBL CreditNote) XML", "rulesetSha256": "a4ccb38d00e4b374091be6c37c0ae7ab9b6d4e0497c4fd453fc5ddb596d1ece6" }, "stages": [{ "key": "cen", "sha256": "1014fcf3570ea5ba806044e8e52177cbde079b77df54175b6e3b757205e0261b" }, { "key": "xrechnung", "sha256": "0fb8b205ac9d2d37f242e284b27d28dba9986855bc6d4befe8df91999764abbe" }], "customLevels": { "BR-CL-23": "warning", "BR-CL-21": "warning" } },
+        { "key": "en16931-eu/1.3.17/cii", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "EN 16931 (CII)", "ruleSource": "CEN", "ruleVersion": "1.3.17", "cenVersion": "1.3.17", "scenario": "EN16931 (CII)", "scope": "EN 16931 (CII) XML", "ruleset": "EN 16931 \xB7 CII D16B \xB7 CEN 1.3.17", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "sourceArchiveSha256": "e5f3235824b6b38454b1d54cf3f14e01efb5b33971fbefc4e64997d0ef619e89", "stylesheetSha256": "0757f07909938b1b297b8356ab7b66406c89f1b342325385d6a2def998c817f0", "rulesetSha256": "548eb5af62a3ab5c13b45a09d3771c5bfab19a929ef20d1ad507162f92cecfa7" }, "stages": [{ "key": "cen", "sha256": "548eb5af62a3ab5c13b45a09d3771c5bfab19a929ef20d1ad507162f92cecfa7" }], "customLevels": {} },
+        { "key": "en16931-eu/1.3.17/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "EN 16931 (UBL Invoice)", "ruleSource": "CEN", "ruleVersion": "1.3.17", "cenVersion": "1.3.17", "scenario": "EN16931 (UBL Invoice)", "scope": "EN 16931 (UBL Invoice) XML", "ruleset": "EN 16931 \xB7 UBL 2.1 \xB7 CEN 1.3.17", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "sourceArchiveSha256": "bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92", "stylesheetSha256": "fc4e6cfa8596bba0c2abd19038a98960c6ee9fc1f44566787c115efd4f4aca7c", "rulesetSha256": "67b5a582b6e7205030272cb81b6e55506955811d2441a06c46e5579b2dafc620" }, "stages": [{ "key": "cen", "sha256": "67b5a582b6e7205030272cb81b6e55506955811d2441a06c46e5579b2dafc620" }], "customLevels": {} },
+        { "key": "en16931-eu/1.3.17/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "EN 16931 (UBL CreditNote)", "ruleSource": "CEN", "ruleVersion": "1.3.17", "cenVersion": "1.3.17", "scenario": "EN16931 (UBL CreditNote)", "scope": "EN 16931 (UBL CreditNote) XML", "ruleset": "EN 16931 \xB7 UBL 2.1 \xB7 CEN 1.3.17", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "sourceArchiveSha256": "bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92", "stylesheetSha256": "fc4e6cfa8596bba0c2abd19038a98960c6ee9fc1f44566787c115efd4f4aca7c", "rulesetSha256": "67b5a582b6e7205030272cb81b6e55506955811d2441a06c46e5579b2dafc620" }, "stages": [{ "key": "cen", "sha256": "67b5a582b6e7205030272cb81b6e55506955811d2441a06c46e5579b2dafc620" }], "customLevels": {} },
+        { "key": "en16931-eu/1.3.16/cii", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "CrossIndustryInvoice_100pD16B.xsd", "profile": "EN 16931 (CII)", "ruleSource": "KoSIT", "ruleVersion": "1.3.16", "cenVersion": "1.3.16", "scenario": "EN16931 (CII)", "scope": "EN 16931 (CII) XML", "ruleset": "EN 16931 \xB7 CII D16B \xB7 CEN 1.3.16", "schemaSha256": "c443bed51b6eba639eddcfcb47cdb20e6646c1e360db2bb72eb85f412555e8f7", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "stylesheetSha256": "0911e927f13f9ae2cdc7f973643f27bf0ad3c5da02483c04a5b8a47eb4822199", "rulesetSha256": "206f77a251986b444bbf8598c7b73f1cc11427924d80c67cce6069c9d4f9e381" }, "stages": [{ "key": "cen", "sha256": "206f77a251986b444bbf8598c7b73f1cc11427924d80c67cce6069c9d4f9e381" }], "customLevels": {} },
+        { "key": "en16931-eu/1.3.16/ubl-invoice", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "ubl-invoice", "schemaEntry": "maindoc/UBL-Invoice-2.1.xsd", "profile": "EN 16931 (UBL Invoice)", "ruleSource": "KoSIT", "ruleVersion": "1.3.16", "cenVersion": "1.3.16", "scenario": "EN16931 (UBL Invoice)", "scope": "EN 16931 (UBL Invoice) XML", "ruleset": "EN 16931 \xB7 UBL 2.1 \xB7 CEN 1.3.16", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "stylesheetSha256": "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698", "rulesetSha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }], "customLevels": {} },
+        { "key": "en16931-eu/1.3.16/ubl-creditnote", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "ubl-creditnote", "schemaEntry": "maindoc/UBL-CreditNote-2.1.xsd", "profile": "EN 16931 (UBL CreditNote)", "ruleSource": "KoSIT", "ruleVersion": "1.3.16", "cenVersion": "1.3.16", "scenario": "EN16931 (UBL CreditNote)", "scope": "EN 16931 (UBL CreditNote) XML", "ruleset": "EN 16931 \xB7 UBL 2.1 \xB7 CEN 1.3.16", "schemaSha256": "0f6b0bdd8f9b08728806af47b374e518410fb7bad00e939137e2f31e4f453848", "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8", "stylesheetSha256": "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698", "rulesetSha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }, "stages": [{ "key": "cen", "sha256": "a76d09c7b023e46fdae156f27d6bdf4c1ca41f998c717a76ce65208b124f6e34" }], "customLevels": {} },
+        { "key": "historical/2.0.1/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "zugferd2p0_en16931.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.0.1", "release": "2.0.1", "scenario": "ZUGFeRD 2.0.1 \xB7 BASIC", "scope": "ZUGFeRD 2.0.1 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.0.1 \xB7 BASIC XML", "sourceArchiveSha256": "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42", "schemaSha256": "8e96deff670d49d29b9324780a432780e3cd0634414bfe0f93f197a386cebcaa", "codeListSha256": "9cc566b210545083f9bd4848a41ce5896fc41c738be36b372c5f30836c3e89b5", "rulesetSha256": "3484d338ee8ac8537cfe57e8be46f99d5448e24c4260b7bc7c5a4d033ebe072d" }, "stages": [{ "key": "ferd", "sha256": "3484d338ee8ac8537cfe57e8be46f99d5448e24c4260b7bc7c5a4d033ebe072d" }], "customLevels": {} },
+        { "key": "historical/2.0.1/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "zugferd2p0_en16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.0.1", "release": "2.0.1", "scenario": "ZUGFeRD 2.0.1 \xB7 EN16931", "scope": "ZUGFeRD 2.0.1 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.0.1 \xB7 EN16931 XML", "sourceArchiveSha256": "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42", "schemaSha256": "8e96deff670d49d29b9324780a432780e3cd0634414bfe0f93f197a386cebcaa", "codeListSha256": "9cc566b210545083f9bd4848a41ce5896fc41c738be36b372c5f30836c3e89b5", "rulesetSha256": "3484d338ee8ac8537cfe57e8be46f99d5448e24c4260b7bc7c5a4d033ebe072d" }, "stages": [{ "key": "ferd", "sha256": "3484d338ee8ac8537cfe57e8be46f99d5448e24c4260b7bc7c5a4d033ebe072d" }], "customLevels": {} },
+        { "key": "historical/2.0.1/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "zugferd2p0_extended.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.0.1", "release": "2.0.1", "scenario": "ZUGFeRD 2.0.1 \xB7 EXTENDED", "scope": "ZUGFeRD 2.0.1 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.0.1 \xB7 EXTENDED XML", "sourceArchiveSha256": "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42", "schemaSha256": "00c5108baebdd17d1c0d74089018fc479feac518734ef5a1faeb7a29bf3dbf64", "codeListSha256": "d58baee6facba3f252963dcc52a7bfcb91e59ecb258506421163e335e7e359b2", "rulesetSha256": "40d81df06ad92cfa91361ce549902086300cdf9af6c7f00c0fb9253facc15103" }, "stages": [{ "key": "ferd", "sha256": "40d81df06ad92cfa91361ce549902086300cdf9af6c7f00c0fb9253facc15103" }], "customLevels": {} },
+        { "key": "historical/2.0.1/MINIMUM", "ids": ["urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "zugferd2p0_basicwl_minimum.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.0.1", "release": "2.0.1", "scenario": "ZUGFeRD 2.0.1 \xB7 MINIMUM", "scope": "ZUGFeRD 2.0.1 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.0.1 \xB7 MINIMUM XML", "sourceArchiveSha256": "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42", "schemaSha256": "6bde12f72d7d4597c6b5b5901630af5aabf2ede0929cf79317105670f5065b83", "codeListSha256": "d73824778f9e25ef5cbff81996ec2235577ac5ea4c51bd7735b9efb018908c01", "rulesetSha256": "3afd3a461ef7357d9f3d2e4dd5e01c1f3817b1b1fe5d56aa0f534041b9585b01" }, "stages": [{ "key": "ferd", "sha256": "3afd3a461ef7357d9f3d2e4dd5e01c1f3817b1b1fe5d56aa0f534041b9585b01" }], "customLevels": {} },
+        { "key": "historical/2.0.1/BASIC-WL", "ids": ["urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "zugferd2p0_basicwl_minimum.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.0.1", "release": "2.0.1", "scenario": "ZUGFeRD 2.0.1 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.0.1 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.0.1 \xB7 BASIC-WL XML", "sourceArchiveSha256": "0f0d036b75eef0e3a6c8f364ad4a6bdb1f3cf8342a0117b40cb44fec5ee12d42", "schemaSha256": "6bde12f72d7d4597c6b5b5901630af5aabf2ede0929cf79317105670f5065b83", "codeListSha256": "d73824778f9e25ef5cbff81996ec2235577ac5ea4c51bd7735b9efb018908c01", "rulesetSha256": "3afd3a461ef7357d9f3d2e4dd5e01c1f3817b1b1fe5d56aa0f534041b9585b01" }, "stages": [{ "key": "ferd", "sha256": "3afd3a461ef7357d9f3d2e4dd5e01c1f3817b1b1fe5d56aa0f534041b9585b01" }], "customLevels": {} },
+        { "key": "historical/2.1/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.1", "release": "2.1", "scenario": "ZUGFeRD 2.1 \xB7 BASIC", "scope": "ZUGFeRD 2.1 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.1 \xB7 BASIC XML", "sourceArchiveSha256": "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5", "schemaSha256": "f0a2da6d90f6f0eb50f305b9de3b58f8dc1bd1b905ddd168e3fe72fcd0266ef9", "codeListSha256": "beb982bab7228702732020eb3c8c54a1d696359b6dd215fe9055b25e89cf7fd4", "rulesetSha256": "c8a74b1ff1db3fcc27da23e3531336ad7570bb820c8ba16074dbd112d5184abc" }, "stages": [{ "key": "ferd", "sha256": "c8a74b1ff1db3fcc27da23e3531336ad7570bb820c8ba16074dbd112d5184abc" }], "customLevels": {} },
+        { "key": "historical/2.1/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.1", "release": "2.1", "scenario": "ZUGFeRD 2.1 \xB7 EN16931", "scope": "ZUGFeRD 2.1 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.1 \xB7 EN16931 XML", "sourceArchiveSha256": "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5", "schemaSha256": "eb8c270da02a112b58aa5bad2ca9ac9479ab3129ac749b0886d4f9c66a4be23e", "codeListSha256": "73133ff8df9f93ca1db25035b4e7925f38d321f4d974bbfc2dee0ce6f538574a", "rulesetSha256": "7a230f8dc464bb4a5e0ebc7837e9841889a920f5e5ecc3f048fdc02b6ab77cb5" }, "stages": [{ "key": "ferd", "sha256": "a559265b968694a6b835b703519f24aeab2d6850459d9c962a6e1f9048581cef" }, { "key": "cen", "sha256": "365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc" }], "customLevels": {} },
+        { "key": "historical/2.1/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.1", "release": "2.1", "scenario": "ZUGFeRD 2.1 \xB7 EXTENDED", "scope": "ZUGFeRD 2.1 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.1 \xB7 EXTENDED XML", "sourceArchiveSha256": "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5", "schemaSha256": "9f3751dca3cfa1b490a517add7a8fc87d9c395704681cd6f01c46fc1bd17109b", "codeListSha256": "17bd917bc3f0445810b3d2fc618f4930420f733f236ff40e4ccad29c802def93", "rulesetSha256": "221a31c39c2dbcd77ed124bfe88827b3de6f83d664f500ddcadde944cd6b0109" }, "stages": [{ "key": "ferd", "sha256": "221a31c39c2dbcd77ed124bfe88827b3de6f83d664f500ddcadde944cd6b0109" }], "customLevels": {} },
+        { "key": "historical/2.1/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.1", "release": "2.1", "scenario": "ZUGFeRD 2.1 \xB7 MINIMUM", "scope": "ZUGFeRD 2.1 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.1 \xB7 MINIMUM XML", "sourceArchiveSha256": "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5", "schemaSha256": "446e963c6111b5ee8d9a0e70129f81bfac4f97a4d2d05ea15418edef5eb84ab7", "codeListSha256": "f07356ad62eab3055786ef7b024942de49696d064e74df6e1b60882ddccfcea7", "rulesetSha256": "6540c7cc9d14c6a0e0b7cfd68a563d1b498921ffaf5af4add9db2971e88d4464" }, "stages": [{ "key": "ferd", "sha256": "6540c7cc9d14c6a0e0b7cfd68a563d1b498921ffaf5af4add9db2971e88d4464" }], "customLevels": {} },
+        { "key": "historical/2.1/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC-WL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.1", "release": "2.1", "scenario": "ZUGFeRD 2.1 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.1 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.1 \xB7 BASIC-WL XML", "sourceArchiveSha256": "e16a3eb38169e8faa0647720dc6103a04130aa447046d1ecaa2a1d6a07b2e3f5", "schemaSha256": "63e160d29ed252b7251d6c21a188a6f611c4f8c9f1ae83ccf10216caf328f72f", "codeListSha256": "cf7fda757f3e1e47c30527e127e945721f00cd905927e12a6533c43539d64897", "rulesetSha256": "0a521b5a57742fcc727d8774ce28331b963a6be569c0952289c054dfea277cd9" }, "stages": [{ "key": "ferd", "sha256": "0a521b5a57742fcc727d8774ce28331b963a6be569c0952289c054dfea277cd9" }], "customLevels": {} },
+        { "key": "historical/2.1.1/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.1.1", "release": "2.1.1", "scenario": "ZUGFeRD 2.1.1 \xB7 BASIC", "scope": "ZUGFeRD 2.1.1 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.1.1 \xB7 BASIC XML", "sourceArchiveSha256": "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be", "schemaSha256": "f0a2da6d90f6f0eb50f305b9de3b58f8dc1bd1b905ddd168e3fe72fcd0266ef9", "codeListSha256": "beb982bab7228702732020eb3c8c54a1d696359b6dd215fe9055b25e89cf7fd4", "rulesetSha256": "c8a74b1ff1db3fcc27da23e3531336ad7570bb820c8ba16074dbd112d5184abc" }, "stages": [{ "key": "ferd", "sha256": "c8a74b1ff1db3fcc27da23e3531336ad7570bb820c8ba16074dbd112d5184abc" }], "customLevels": {} },
+        { "key": "historical/2.1.1/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.1.1", "release": "2.1.1", "scenario": "ZUGFeRD 2.1.1 \xB7 EN16931", "scope": "ZUGFeRD 2.1.1 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.1.1 \xB7 EN16931 XML", "sourceArchiveSha256": "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be", "schemaSha256": "eb8c270da02a112b58aa5bad2ca9ac9479ab3129ac749b0886d4f9c66a4be23e", "codeListSha256": "73133ff8df9f93ca1db25035b4e7925f38d321f4d974bbfc2dee0ce6f538574a", "rulesetSha256": "1f5368f2d0bc0c43e6398fcd083e85680b2844265f692a01aecd809a70cefede" }, "stages": [{ "key": "ferd", "sha256": "112bf5f120de0e747bfcc3f1a0cbc8e223091c20b8f08d4b470d205885c92999" }, { "key": "cen", "sha256": "365a095af579cb1736c775c055cb09213d91c0cb681ff4569b685987bd3458dc" }], "customLevels": {} },
+        { "key": "historical/2.1.1/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.1.1", "release": "2.1.1", "scenario": "ZUGFeRD 2.1.1 \xB7 EXTENDED", "scope": "ZUGFeRD 2.1.1 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.1.1 \xB7 EXTENDED XML", "sourceArchiveSha256": "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be", "schemaSha256": "9f3751dca3cfa1b490a517add7a8fc87d9c395704681cd6f01c46fc1bd17109b", "codeListSha256": "17bd917bc3f0445810b3d2fc618f4930420f733f236ff40e4ccad29c802def93", "rulesetSha256": "637439d9c5eed06a63787a4bc5c91b446edf8003f997acde52df2e16427f874a" }, "stages": [{ "key": "ferd", "sha256": "637439d9c5eed06a63787a4bc5c91b446edf8003f997acde52df2e16427f874a" }], "customLevels": {} },
+        { "key": "historical/2.1.1/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.1.1", "release": "2.1.1", "scenario": "ZUGFeRD 2.1.1 \xB7 MINIMUM", "scope": "ZUGFeRD 2.1.1 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.1.1 \xB7 MINIMUM XML", "sourceArchiveSha256": "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be", "schemaSha256": "446e963c6111b5ee8d9a0e70129f81bfac4f97a4d2d05ea15418edef5eb84ab7", "codeListSha256": "f07356ad62eab3055786ef7b024942de49696d064e74df6e1b60882ddccfcea7", "rulesetSha256": "6540c7cc9d14c6a0e0b7cfd68a563d1b498921ffaf5af4add9db2971e88d4464" }, "stages": [{ "key": "ferd", "sha256": "6540c7cc9d14c6a0e0b7cfd68a563d1b498921ffaf5af4add9db2971e88d4464" }], "customLevels": {} },
+        { "key": "historical/2.1.1/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC-WL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.1.1", "release": "2.1.1", "scenario": "ZUGFeRD 2.1.1 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.1.1 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.1.1 \xB7 BASIC-WL XML", "sourceArchiveSha256": "f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be", "schemaSha256": "63e160d29ed252b7251d6c21a188a6f611c4f8c9f1ae83ccf10216caf328f72f", "codeListSha256": "cf7fda757f3e1e47c30527e127e945721f00cd905927e12a6533c43539d64897", "rulesetSha256": "0a521b5a57742fcc727d8774ce28331b963a6be569c0952289c054dfea277cd9" }, "stages": [{ "key": "ferd", "sha256": "0a521b5a57742fcc727d8774ce28331b963a6be569c0952289c054dfea277cd9" }], "customLevels": {} },
+        { "key": "historical/2.2/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.2", "release": "2.2", "scenario": "ZUGFeRD 2.2 \xB7 BASIC", "scope": "ZUGFeRD 2.2 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.2 \xB7 BASIC XML", "sourceArchiveSha256": "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f", "schemaSha256": "217ed1606843934290363613de706335ae46bc4932ecfefbb4db68208e0fd5fa", "codeListSha256": "cefbc2a08896f9e961e97a6ad5e951524525602b1039c6547e2dd70913f3abe8", "rulesetSha256": "9c271735070b30f227cb5a27cb2c03f10db06d3111e8f873d06103a967901690" }, "stages": [{ "key": "ferd", "sha256": "9c271735070b30f227cb5a27cb2c03f10db06d3111e8f873d06103a967901690" }], "customLevels": {} },
+        { "key": "historical/2.2/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.2", "release": "2.2", "scenario": "ZUGFeRD 2.2 \xB7 EN16931", "scope": "ZUGFeRD 2.2 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.2 \xB7 EN16931 XML", "sourceArchiveSha256": "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f", "schemaSha256": "09db15f845bee084a5e78688108565cdc594b2843fac06ce671ac018b8c43c3c", "codeListSha256": "a7fe37141a8b50abf0535eee037155626aa53f5786c56f09272ca48f7604f5c0", "rulesetSha256": "77773b35deb81ca73ba41304551c763b303b0900b5b5db6b5792860b356533af" }, "stages": [{ "key": "ferd", "sha256": "ef360b213519d39b663935df4516d35eb5df00465c2d996ed9fbb15e63dbed3e" }, { "key": "cen", "sha256": "49b206d830e8dd78c62442999d13dbf994cf60c651717e6771a8a4ca3865d44b" }], "customLevels": {} },
+        { "key": "historical/2.2/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.2", "release": "2.2", "scenario": "ZUGFeRD 2.2 \xB7 EXTENDED", "scope": "ZUGFeRD 2.2 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.2 \xB7 EXTENDED XML", "sourceArchiveSha256": "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f", "schemaSha256": "4b8e47b4e8c584802b1bb87bbd46f01dae9030f6abba36de5d415de87790ac3b", "codeListSha256": "abe8986a1502241a6aa3b96cb37390c3ffabc8f5a703d33c067e147c99cf5900", "rulesetSha256": "8d98595474b844b123a818d83607acb415c7da70383ccdf6d0a8e43ebda44cce" }, "stages": [{ "key": "ferd", "sha256": "8d98595474b844b123a818d83607acb415c7da70383ccdf6d0a8e43ebda44cce" }], "customLevels": {} },
+        { "key": "historical/2.2/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.2", "release": "2.2", "scenario": "ZUGFeRD 2.2 \xB7 MINIMUM", "scope": "ZUGFeRD 2.2 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.2 \xB7 MINIMUM XML", "sourceArchiveSha256": "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f", "schemaSha256": "f0c2a35151efddfc40abd9e5b509e35c8beb6b2c60f63d3e15bd0113b034f9f4", "codeListSha256": "18c5b165b79e4caec69107a72acc7ff6fad2fc533b9cf3f56d49451df13e7594", "rulesetSha256": "56cb9415de446d62031b828f7a97f0343feb5fddf0012900280004043bcb8188" }, "stages": [{ "key": "ferd", "sha256": "56cb9415de446d62031b828f7a97f0343feb5fddf0012900280004043bcb8188" }], "customLevels": {} },
+        { "key": "historical/2.2/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC-WL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.2", "release": "2.2", "scenario": "ZUGFeRD 2.2 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.2 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.2 \xB7 BASIC-WL XML", "sourceArchiveSha256": "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f", "schemaSha256": "3ed5099098c6cf63c1320f3d1a15b7104cbd02c1522b9e16a9a2b2ef63395227", "codeListSha256": "fba0455ab79ea8584358cd553c685307f45a6912ba6ae1ce3486f094cd521039", "rulesetSha256": "ed637b403c0336e65e735082c9014098d11d73f835a177510516de8ae396cd2b" }, "stages": [{ "key": "ferd", "sha256": "ed637b403c0336e65e735082c9014098d11d73f835a177510516de8ae396cd2b" }], "customLevels": {} },
+        { "key": "historical/2.3/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.0.07_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.3", "release": "2.3", "scenario": "ZUGFeRD 2.3 \xB7 BASIC", "scope": "ZUGFeRD 2.3 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.3 \xB7 BASIC XML", "sourceArchiveSha256": "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6", "schemaSha256": "0adf6f9f130e57a143804857e13560955b3d8f996b13c252ea7172943fd9bee6", "codeListSha256": "8cf66b158e05344206bf99431c055fa02280ce5ec83bfb8883e15eb3f112534b", "rulesetSha256": "db54553dcaa429bf85f4cf1d026735a7553d3fca952b3811188bb427ed6b241c" }, "stages": [{ "key": "ferd", "sha256": "db54553dcaa429bf85f4cf1d026735a7553d3fca952b3811188bb427ed6b241c" }], "customLevels": {} },
+        { "key": "historical/2.3/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.0.07_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.3", "release": "2.3", "scenario": "ZUGFeRD 2.3 \xB7 EN16931", "scope": "ZUGFeRD 2.3 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.3 \xB7 EN16931 XML", "sourceArchiveSha256": "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6", "schemaSha256": "71f06c1ab246e9a63becb6accc498de50132606ff6d3ce9f9a83eeb146c01571", "codeListSha256": "5f2dde09df57bb0c0179168b5c374ade056921b47f582ecc54e516a7cb8914cb", "rulesetSha256": "7a3f917696535e6a87ff8e69c9be66c14bb2f52ad058d8c861d0f9ae9323fba2" }, "stages": [{ "key": "ferd", "sha256": "7a3f917696535e6a87ff8e69c9be66c14bb2f52ad058d8c861d0f9ae9323fba2" }], "customLevels": {} },
+        { "key": "historical/2.3/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.0.07_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.3", "release": "2.3", "scenario": "ZUGFeRD 2.3 \xB7 EXTENDED", "scope": "ZUGFeRD 2.3 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.3 \xB7 EXTENDED XML", "sourceArchiveSha256": "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6", "schemaSha256": "619bc868b78b7f8dd813b8ab28d496ff38b863b21f601339c74c5f60b559a3fd", "codeListSha256": "6beb25f78fbe4365adcdc4080dd1457664c690bcc37edbbd42fa91b036a04b39", "rulesetSha256": "deef0c19f511d5f947cef1bc7a027cf36dac371d8ae09a5d2b2095429aff5c6c" }, "stages": [{ "key": "ferd", "sha256": "deef0c19f511d5f947cef1bc7a027cf36dac371d8ae09a5d2b2095429aff5c6c" }], "customLevels": {} },
+        { "key": "historical/2.3/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.0.07_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.3", "release": "2.3", "scenario": "ZUGFeRD 2.3 \xB7 MINIMUM", "scope": "ZUGFeRD 2.3 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.3 \xB7 MINIMUM XML", "sourceArchiveSha256": "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6", "schemaSha256": "4297ee9222442673bebff05d1bf89ff38cdabaf0a239f54f7e0501ddb9e4c87a", "codeListSha256": "8b9afcb6fe8b69b4086963b341274fe4f581f8d7c8358d5bf7944a5cd3209d9a", "rulesetSha256": "646faf187d402da78fe39a0fc1ede8858dc2bd93e4e971480c4a773c54230d42" }, "stages": [{ "key": "ferd", "sha256": "646faf187d402da78fe39a0fc1ede8858dc2bd93e4e971480c4a773c54230d42" }], "customLevels": {} },
+        { "key": "historical/2.3/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.0.07_BASICWL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.3", "release": "2.3", "scenario": "ZUGFeRD 2.3 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.3 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.3 \xB7 BASIC-WL XML", "sourceArchiveSha256": "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6", "schemaSha256": "3699a99285905988c12adaeb409d14e583c290a143f09839fc5dcc2cee5ee5fa", "codeListSha256": "9dda0b5e9bf9016b7e684ddc023ac440184bf469767a7a22032c7362ebc33935", "rulesetSha256": "2c82a2cf548ce6780e8614a298ed075d9831f3189178d8c2a8baf4d059aedb13" }, "stages": [{ "key": "ferd", "sha256": "2c82a2cf548ce6780e8614a298ed075d9831f3189178d8c2a8baf4d059aedb13" }], "customLevels": {} },
+        { "key": "historical/2.3.2/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.2_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.3.2", "release": "2.3.2", "scenario": "ZUGFeRD 2.3.2 \xB7 BASIC", "scope": "ZUGFeRD 2.3.2 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.3.2 \xB7 BASIC XML", "sourceArchiveSha256": "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755", "schemaSha256": "a41cae0cf93d408410ac662760fe92a57f181bd39c96f0841cd6ecb69da044ac", "codeListSha256": "1a1e93d0c02ee51a428d07d6489b84a28415ac7313ab739dc01bd45bab7cf248", "rulesetSha256": "13e0c8b607b9872edefcc4384bd95c3cedf653d6bb2289f3e11bc9e10b07641d" }, "stages": [{ "key": "ferd", "sha256": "13e0c8b607b9872edefcc4384bd95c3cedf653d6bb2289f3e11bc9e10b07641d" }], "customLevels": {} },
+        { "key": "historical/2.3.2/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.2_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.3.2", "release": "2.3.2", "scenario": "ZUGFeRD 2.3.2 \xB7 EN16931", "scope": "ZUGFeRD 2.3.2 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.3.2 \xB7 EN16931 XML", "sourceArchiveSha256": "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755", "schemaSha256": "08b807a0a3185d9673ba9990a1dae53d12669a755115392688adaf06643b48a6", "codeListSha256": "0155be073b5bd8beba87a865469a158ecf9392799616a0f98a424bcd15548a6d", "rulesetSha256": "1eee9689856bf736121aae7de90bd16d66bd234f771730fa8af1ad372d30efee" }, "stages": [{ "key": "ferd", "sha256": "1eee9689856bf736121aae7de90bd16d66bd234f771730fa8af1ad372d30efee" }], "customLevels": {} },
+        { "key": "historical/2.3.2/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.2_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.3.2", "release": "2.3.2", "scenario": "ZUGFeRD 2.3.2 \xB7 EXTENDED", "scope": "ZUGFeRD 2.3.2 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.3.2 \xB7 EXTENDED XML", "sourceArchiveSha256": "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755", "schemaSha256": "403f9bcf5d81d9949e1796529c45ad5688802b20b45f433bf407220fd0eaf3c1", "codeListSha256": "51e1019e8337386a8e3bcdb9d98bff28160461c76db4440eed3fbfefcce845f5", "rulesetSha256": "30facbe100383cb014ece36389536b6020ee134c778538ffbb36043890869457" }, "stages": [{ "key": "ferd", "sha256": "30facbe100383cb014ece36389536b6020ee134c778538ffbb36043890869457" }], "customLevels": {} },
+        { "key": "historical/2.3.2/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.2_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.3.2", "release": "2.3.2", "scenario": "ZUGFeRD 2.3.2 \xB7 MINIMUM", "scope": "ZUGFeRD 2.3.2 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.3.2 \xB7 MINIMUM XML", "sourceArchiveSha256": "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755", "schemaSha256": "f8d1c4aad8559d8efb4c47376575fc69a922559892fc2fe88a62531abd88e8cb", "codeListSha256": "694e5fbf8d21ec02ff554fee070a93dd9e344c52cad973f3a1127c3fcbd39c6b", "rulesetSha256": "073f6df0b81fd1d8d42e6072401c5d4062b05f1b1d552b15635b075235587c17" }, "stages": [{ "key": "ferd", "sha256": "073f6df0b81fd1d8d42e6072401c5d4062b05f1b1d552b15635b075235587c17" }], "customLevels": {} },
+        { "key": "historical/2.3.2/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.2_BASICWL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.3.2", "release": "2.3.2", "scenario": "ZUGFeRD 2.3.2 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.3.2 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.3.2 \xB7 BASIC-WL XML", "sourceArchiveSha256": "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755", "schemaSha256": "828410a62fe775c51f586b9cc9dca71b81d272b289af6911e0b000e5c38f213d", "codeListSha256": "bf07e90870006c3dce42132d2ea99f4d7193ee52088efacdf49d2920cbf3550a", "rulesetSha256": "e8bbe009ecf491ad24d5ffe42b5d862559987f28f07a6073bbd933edbae3d199" }, "stages": [{ "key": "ferd", "sha256": "e8bbe009ecf491ad24d5ffe42b5d862559987f28f07a6073bbd933edbae3d199" }], "customLevels": {} },
+        { "key": "historical/2.3.3/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.3_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.3.3", "release": "2.3.3", "scenario": "ZUGFeRD 2.3.3 \xB7 BASIC", "scope": "ZUGFeRD 2.3.3 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.3.3 \xB7 BASIC XML", "sourceArchiveSha256": "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446", "schemaSha256": "0f7049ec031d326ca0df4e528322274e6d7a42f5472e40e79768f19bdf42768f", "codeListSha256": "c8612ce11c05255fef75f5a004aebccafee599a251c12716c19c4bad2eb0b19a", "rulesetSha256": "553d9e3d8c18cf74024ec4b151945ef8a7e689679f01048a8ea39125130b4277" }, "stages": [{ "key": "ferd", "sha256": "553d9e3d8c18cf74024ec4b151945ef8a7e689679f01048a8ea39125130b4277" }], "customLevels": {} },
+        { "key": "historical/2.3.3/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.3_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.3.3", "release": "2.3.3", "scenario": "ZUGFeRD 2.3.3 \xB7 EN16931", "scope": "ZUGFeRD 2.3.3 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.3.3 \xB7 EN16931 XML", "sourceArchiveSha256": "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446", "schemaSha256": "25807a4b31ee7d1cb37dad1d0bc9b7da51a143a927ab6169988d415688a8847d", "codeListSha256": "33d04741e2970478d2e1129854b8960aef972e16e0352dd16108d35f94ad147a", "rulesetSha256": "af0473fbae13ca9d46c7c70a5dc2ef95985544e779d9be8a7fc84c2555864cea" }, "stages": [{ "key": "ferd", "sha256": "af0473fbae13ca9d46c7c70a5dc2ef95985544e779d9be8a7fc84c2555864cea" }], "customLevels": {} },
+        { "key": "historical/2.3.3/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.3_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.3.3", "release": "2.3.3", "scenario": "ZUGFeRD 2.3.3 \xB7 EXTENDED", "scope": "ZUGFeRD 2.3.3 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.3.3 \xB7 EXTENDED XML", "sourceArchiveSha256": "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446", "schemaSha256": "5a65c7e32fe5e63b7ced39499f752014a03d090659c406f03e244d6913ca3a4a", "codeListSha256": "08a5e27ed66695c2f45cac060eec7a3505aead933386bea0e09e8ea0145f6286", "rulesetSha256": "8b50459eb7f1acb8b4bd2d2c791d904641697a0535eccd3b038378e3c4f90ddc" }, "stages": [{ "key": "ferd", "sha256": "8b50459eb7f1acb8b4bd2d2c791d904641697a0535eccd3b038378e3c4f90ddc" }], "customLevels": {} },
+        { "key": "historical/2.3.3/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.3_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.3.3", "release": "2.3.3", "scenario": "ZUGFeRD 2.3.3 \xB7 MINIMUM", "scope": "ZUGFeRD 2.3.3 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.3.3 \xB7 MINIMUM XML", "sourceArchiveSha256": "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446", "schemaSha256": "006569c07c580371de732f7ada276c05ed0a48c407c9c5a6abd4b8e9acd6e3f5", "codeListSha256": "ab152b26bff314b5a38584ab8b8e2801227489f5d1ca20dc1937b815eb1cc967", "rulesetSha256": "6cbd0dba0c0d4638f5fe85d78ae0140428d91a87bf953ea7358e623a7c1677af" }, "stages": [{ "key": "ferd", "sha256": "6cbd0dba0c0d4638f5fe85d78ae0140428d91a87bf953ea7358e623a7c1677af" }], "customLevels": {} },
+        { "key": "historical/2.3.3/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.07.3_BASICWL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.3.3", "release": "2.3.3", "scenario": "ZUGFeRD 2.3.3 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.3.3 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.3.3 \xB7 BASIC-WL XML", "sourceArchiveSha256": "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446", "schemaSha256": "9b59ec57c2267953ba22e7563e71eeed2ddbb53e4b79853581f0b7380ef019f8", "codeListSha256": "58895e62df12c2dda539d9102de91cb47dbd18785e9e288b2ac033e023ab1ed5", "rulesetSha256": "9976d1ee0bb0a72530215f3a35fa3a6cc0b7de2e833e657f572b2a2d807634f7" }, "stages": [{ "key": "ferd", "sha256": "9976d1ee0bb0a72530215f3a35fa3a6cc0b7de2e833e657f572b2a2d807634f7" }], "customLevels": {} },
+        { "key": "historical/2.4/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.4", "release": "2.4", "scenario": "ZUGFeRD 2.4 \xB7 BASIC", "scope": "ZUGFeRD 2.4 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.4 \xB7 BASIC XML", "sourceArchiveSha256": "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962", "schemaSha256": "cb66d371050d538a06f3f10bb52e3bbad3c4474af1f37040312226f9e4e04f0d", "codeListSha256": "6b7a0c623e6b3e99de46cf860def49d9c4033f84c978815625457e54bed99d1f", "rulesetSha256": "a6de93b7a76be147abe6b45fa0739554394542dc2f960e9c0b9d4743f41d84b5" }, "stages": [{ "key": "ferd", "sha256": "a6de93b7a76be147abe6b45fa0739554394542dc2f960e9c0b9d4743f41d84b5" }], "customLevels": {} },
+        { "key": "historical/2.4/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.4", "release": "2.4", "scenario": "ZUGFeRD 2.4 \xB7 EN16931", "scope": "ZUGFeRD 2.4 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.4 \xB7 EN16931 XML", "sourceArchiveSha256": "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962", "schemaSha256": "2f72c1e84a1267e0a072b217c7e2f5ee3e556463fac0f719bfca0c4863814cad", "codeListSha256": "6220fe2eb865a8479311cec72d5446ea9bc0191924647d606bd174caaebba429", "rulesetSha256": "4567650bc7be6fedeff8b2b413ba9a54b4d5084593ea8d2a6630b6e812200451" }, "stages": [{ "key": "ferd", "sha256": "4567650bc7be6fedeff8b2b413ba9a54b4d5084593ea8d2a6630b6e812200451" }], "customLevels": {} },
+        { "key": "historical/2.4/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.4", "release": "2.4", "scenario": "ZUGFeRD 2.4 \xB7 EXTENDED", "scope": "ZUGFeRD 2.4 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.4 \xB7 EXTENDED XML", "sourceArchiveSha256": "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962", "schemaSha256": "d70c3afd353a3aaaa4f25d9c0e164ba17952017609374fc940f8b0402ff3925c", "codeListSha256": "a69b1b124fd41a3b5d18f21cf4d6d2f045f4ece0038353ff124bbc683bfd6230", "rulesetSha256": "d9792ed4098bae3044a15a44b4df1a7723f46aa15d234d0cf804fdaf877850b2" }, "stages": [{ "key": "ferd", "sha256": "d9792ed4098bae3044a15a44b4df1a7723f46aa15d234d0cf804fdaf877850b2" }], "customLevels": {} },
+        { "key": "historical/2.4/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.4", "release": "2.4", "scenario": "ZUGFeRD 2.4 \xB7 MINIMUM", "scope": "ZUGFeRD 2.4 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.4 \xB7 MINIMUM XML", "sourceArchiveSha256": "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962", "schemaSha256": "f4d772dd5067587944aebb09b485a9078f412497c9abc2619ddca609b9493611", "codeListSha256": "29c688db0dc3bd3320ff4079652ac0e7eb02324d2338b11cb179c27c25a861e8", "rulesetSha256": "8b02661715ffcc1306d039b166e5e67a2798c5c4d4a268ab1ed9d587dee8f635" }, "stages": [{ "key": "ferd", "sha256": "8b02661715ffcc1306d039b166e5e67a2798c5c4d4a268ab1ed9d587dee8f635" }], "customLevels": {} },
+        { "key": "historical/2.4/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "FACTUR-X_BASIC-WL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.4", "release": "2.4", "scenario": "ZUGFeRD 2.4 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.4 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.4 \xB7 BASIC-WL XML", "sourceArchiveSha256": "132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962", "schemaSha256": "f8ce4e731cbaa1e40a27bf40668f50edd7a9eba8f90fbe0b1462c02fb75c53d7", "codeListSha256": "46b2d1d16a4dd95eba7fe819e9e4216ec4f078350a6c1cf84cac58eb48f8ed99", "rulesetSha256": "8184cc952e8f08fa98ae7969dc743135544da204a5eb85d9ef6b8ef327d58375" }, "stages": [{ "key": "ferd", "sha256": "8184cc952e8f08fa98ae7969dc743135544da204a5eb85d9ef6b8ef327d58375" }], "customLevels": {} },
+        { "key": "historical/2.5/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.5", "release": "2.5", "scenario": "ZUGFeRD 2.5 \xB7 BASIC", "scope": "ZUGFeRD 2.5 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.5 \xB7 BASIC XML", "sourceArchiveSha256": "9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1", "schemaSha256": "e12cacb1aaa1cba99b0add531c087a8b7021e2352bd34463e44963ef80683697", "codeListSha256": "2c3b0f04ab30c5c6632bb3966d53481ebc7222d6e0394cf0ce78aa9090cf0da2", "rulesetSha256": "e9d062e077a010ac0e2f41deac62b0378a16edfa38ccc3a73af9b50cb16f648c" }, "stages": [{ "key": "ferd", "sha256": "e9d062e077a010ac0e2f41deac62b0378a16edfa38ccc3a73af9b50cb16f648c" }], "customLevels": {} },
+        { "key": "historical/2.5/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.5", "release": "2.5", "scenario": "ZUGFeRD 2.5 \xB7 EN16931", "scope": "ZUGFeRD 2.5 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.5 \xB7 EN16931 XML", "sourceArchiveSha256": "9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1", "schemaSha256": "7967dd45bc800efbc1211f2469e17235368125b0fdaf498a43a7ca622de855e7", "codeListSha256": "faa3ef78a23a5910e9c90bbcd3c3de5e45b6a84a3d62e11e1e6097fa466d52d8", "rulesetSha256": "0a8856c74676c35c447660e2371d5e29d8d255418ac6bbfd2c168549f17055f0" }, "stages": [{ "key": "ferd", "sha256": "0a8856c74676c35c447660e2371d5e29d8d255418ac6bbfd2c168549f17055f0" }], "customLevels": {} },
+        { "key": "historical/2.5/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.5", "release": "2.5", "scenario": "ZUGFeRD 2.5 \xB7 EXTENDED", "scope": "ZUGFeRD 2.5 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.5 \xB7 EXTENDED XML", "sourceArchiveSha256": "9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1", "schemaSha256": "c174e9259d99ecf284d8735763e2686a1c00623a6db53bbe36646805a41f1fd5", "codeListSha256": "1fe24c1adc4572fe3296c84d49c839fa4f99c24696fe3559dfa3419fcb3c9d2d", "rulesetSha256": "c703ced81eb2e369860ae8fb916ff5a748f46677006279d9ca2bffd2a1d13eae" }, "stages": [{ "key": "ferd", "sha256": "c703ced81eb2e369860ae8fb916ff5a748f46677006279d9ca2bffd2a1d13eae" }], "customLevels": {} },
+        { "key": "historical/2.5/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.5", "release": "2.5", "scenario": "ZUGFeRD 2.5 \xB7 MINIMUM", "scope": "ZUGFeRD 2.5 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.5 \xB7 MINIMUM XML", "sourceArchiveSha256": "9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1", "schemaSha256": "99150d10ef4cbef2289db9cbfeabb4175b02127447dd2de4f6f08d2bd7f5996f", "codeListSha256": "cc785beb1199c7ad95af35501dddb44935fd8eb3a20c3bdb244a86cd13e11a1a", "rulesetSha256": "73d3c874b6ac31b84bb98773fb4d6708eae41380607365343055035f0d02bd70" }, "stages": [{ "key": "ferd", "sha256": "73d3c874b6ac31b84bb98773fb4d6708eae41380607365343055035f0d02bd70" }], "customLevels": {} },
+        { "key": "historical/2.5/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_BASICWL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.5", "release": "2.5", "scenario": "ZUGFeRD 2.5 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.5 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.5 \xB7 BASIC-WL XML", "sourceArchiveSha256": "9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1", "schemaSha256": "9e90a22e1a4af1bff156ba77b5b34a73e994e46d560b4f1d0b68604188b5f780", "codeListSha256": "fc044aa713dad2598d4202a6e04adc141ded5c4b682893d3a0d34bd76c59df38", "rulesetSha256": "acf1878fb723cbfc30775d3f4006fbbc23540e319fbd70e2cb20ade1f487224c" }, "stages": [{ "key": "ferd", "sha256": "acf1878fb723cbfc30775d3f4006fbbc23540e319fbd70e2cb20ade1f487224c" }], "customLevels": {} },
+        { "key": "historical/2.5.1/BASIC", "ids": ["urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_BASIC.xsd", "profile": "BASIC", "ruleSource": "FeRD", "ruleVersion": "2.5.1", "release": "2.5.1", "scenario": "ZUGFeRD 2.5.1 \xB7 BASIC", "scope": "ZUGFeRD 2.5.1 \xB7 BASIC XML", "ruleset": "ZUGFeRD 2.5.1 \xB7 BASIC XML", "sourceArchiveSha256": "48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c", "schemaSha256": "e12cacb1aaa1cba99b0add531c087a8b7021e2352bd34463e44963ef80683697", "codeListSha256": "2c3b0f04ab30c5c6632bb3966d53481ebc7222d6e0394cf0ce78aa9090cf0da2", "rulesetSha256": "e9d062e077a010ac0e2f41deac62b0378a16edfa38ccc3a73af9b50cb16f648c" }, "stages": [{ "key": "ferd", "sha256": "e9d062e077a010ac0e2f41deac62b0378a16edfa38ccc3a73af9b50cb16f648c" }], "customLevels": {} },
+        { "key": "historical/2.5.1/EN16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.5.1", "release": "2.5.1", "scenario": "ZUGFeRD 2.5.1 \xB7 EN16931", "scope": "ZUGFeRD 2.5.1 \xB7 EN16931 XML", "ruleset": "ZUGFeRD 2.5.1 \xB7 EN16931 XML", "sourceArchiveSha256": "48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c", "schemaSha256": "7967dd45bc800efbc1211f2469e17235368125b0fdaf498a43a7ca622de855e7", "codeListSha256": "faa3ef78a23a5910e9c90bbcd3c3de5e45b6a84a3d62e11e1e6097fa466d52d8", "rulesetSha256": "0a8856c74676c35c447660e2371d5e29d8d255418ac6bbfd2c168549f17055f0" }, "stages": [{ "key": "ferd", "sha256": "0a8856c74676c35c447660e2371d5e29d8d255418ac6bbfd2c168549f17055f0" }], "customLevels": {} },
+        { "key": "historical/2.5.1/EXTENDED", "ids": ["urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_EXTENDED.xsd", "profile": "EXTENDED", "ruleSource": "FeRD", "ruleVersion": "2.5.1", "release": "2.5.1", "scenario": "ZUGFeRD 2.5.1 \xB7 EXTENDED", "scope": "ZUGFeRD 2.5.1 \xB7 EXTENDED XML", "ruleset": "ZUGFeRD 2.5.1 \xB7 EXTENDED XML", "sourceArchiveSha256": "48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c", "schemaSha256": "c174e9259d99ecf284d8735763e2686a1c00623a6db53bbe36646805a41f1fd5", "codeListSha256": "1fe24c1adc4572fe3296c84d49c839fa4f99c24696fe3559dfa3419fcb3c9d2d", "rulesetSha256": "8edb6ba3eee5808cdcd200c89cf31e61d2de0cd4a8e0b4471bc68c0454b86195" }, "stages": [{ "key": "ferd", "sha256": "8edb6ba3eee5808cdcd200c89cf31e61d2de0cd4a8e0b4471bc68c0454b86195" }], "customLevels": {} },
+        { "key": "historical/2.5.1/MINIMUM", "ids": ["urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_MINIMUM.xsd", "profile": "MINIMUM", "ruleSource": "FeRD", "ruleVersion": "2.5.1", "release": "2.5.1", "scenario": "ZUGFeRD 2.5.1 \xB7 MINIMUM", "scope": "ZUGFeRD 2.5.1 \xB7 MINIMUM XML", "ruleset": "ZUGFeRD 2.5.1 \xB7 MINIMUM XML", "sourceArchiveSha256": "48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c", "schemaSha256": "99150d10ef4cbef2289db9cbfeabb4175b02127447dd2de4f6f08d2bd7f5996f", "codeListSha256": "cc785beb1199c7ad95af35501dddb44935fd8eb3a20c3bdb244a86cd13e11a1a", "rulesetSha256": "73d3c874b6ac31b84bb98773fb4d6708eae41380607365343055035f0d02bd70" }, "stages": [{ "key": "ferd", "sha256": "73d3c874b6ac31b84bb98773fb4d6708eae41380607365343055035f0d02bd70" }], "customLevels": {} },
+        { "key": "historical/2.5.1/BASIC-WL", "ids": ["urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09_BASICWL.xsd", "profile": "BASIC-WL", "ruleSource": "FeRD", "ruleVersion": "2.5.1", "release": "2.5.1", "scenario": "ZUGFeRD 2.5.1 \xB7 BASIC-WL", "scope": "ZUGFeRD 2.5.1 \xB7 BASIC-WL XML", "ruleset": "ZUGFeRD 2.5.1 \xB7 BASIC-WL XML", "sourceArchiveSha256": "48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c", "schemaSha256": "9e90a22e1a4af1bff156ba77b5b34a73e994e46d560b4f1d0b68604188b5f780", "codeListSha256": "fc044aa713dad2598d4202a6e04adc141ded5c4b682893d3a0d34bd76c59df38", "rulesetSha256": "acf1878fb723cbfc30775d3f4006fbbc23540e319fbd70e2cb20ade1f487224c" }, "stages": [{ "key": "ferd", "sha256": "acf1878fb723cbfc30775d3f4006fbbc23540e319fbd70e2cb20ade1f487224c" }], "customLevels": {} }
+      ]);
+      if (typeof module !== "undefined") module.exports = pins2;
+      else window.XmlRulePins = pins2;
+    })();
+  }
+});
+
+// node_modules/xmlchars/xml/1.0/ed5.js
+var require_ed5 = __commonJS({
+  "node_modules/xmlchars/xml/1.0/ed5.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.CHAR = "	\n\r -\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}";
+    exports.S = " 	\r\n";
+    exports.NAME_START_CHAR = ":A-Z_a-z\xC0-\xD6\xD8-\xF6\xF8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}";
+    exports.NAME_CHAR = "-" + exports.NAME_START_CHAR + ".0-9\xB7\u0300-\u036F\u203F-\u2040";
+    exports.CHAR_RE = new RegExp("^[" + exports.CHAR + "]$", "u");
+    exports.S_RE = new RegExp("^[" + exports.S + "]+$", "u");
+    exports.NAME_START_CHAR_RE = new RegExp("^[" + exports.NAME_START_CHAR + "]$", "u");
+    exports.NAME_CHAR_RE = new RegExp("^[" + exports.NAME_CHAR + "]$", "u");
+    exports.NAME_RE = new RegExp("^[" + exports.NAME_START_CHAR + "][" + exports.NAME_CHAR + "]*$", "u");
+    exports.NMTOKEN_RE = new RegExp("^[" + exports.NAME_CHAR + "]+$", "u");
+    var TAB = 9;
+    var NL = 10;
+    var CR = 13;
+    var SPACE = 32;
+    exports.S_LIST = [SPACE, NL, CR, TAB];
+    function isChar(c) {
+      return c >= SPACE && c <= 55295 || c === NL || c === CR || c === TAB || c >= 57344 && c <= 65533 || c >= 65536 && c <= 1114111;
+    }
+    exports.isChar = isChar;
+    function isS(c) {
+      return c === SPACE || c === NL || c === CR || c === TAB;
+    }
+    exports.isS = isS;
+    function isNameStartChar(c) {
+      return c >= 65 && c <= 90 || c >= 97 && c <= 122 || c === 58 || c === 95 || c === 8204 || c === 8205 || c >= 192 && c <= 214 || c >= 216 && c <= 246 || c >= 248 && c <= 767 || c >= 880 && c <= 893 || c >= 895 && c <= 8191 || c >= 8304 && c <= 8591 || c >= 11264 && c <= 12271 || c >= 12289 && c <= 55295 || c >= 63744 && c <= 64975 || c >= 65008 && c <= 65533 || c >= 65536 && c <= 983039;
+    }
+    exports.isNameStartChar = isNameStartChar;
+    function isNameChar(c) {
+      return isNameStartChar(c) || c >= 48 && c <= 57 || c === 45 || c === 46 || c === 183 || c >= 768 && c <= 879 || c >= 8255 && c <= 8256;
+    }
+    exports.isNameChar = isNameChar;
+  }
+});
+
+// node_modules/xmlchars/xml/1.1/ed2.js
+var require_ed2 = __commonJS({
+  "node_modules/xmlchars/xml/1.1/ed2.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.CHAR = "-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}";
+    exports.RESTRICTED_CHAR = "-\b\v\f-\x7F-\x84\x86-\x9F";
+    exports.S = " 	\r\n";
+    exports.NAME_START_CHAR = ":A-Z_a-z\xC0-\xD6\xD8-\xF6\xF8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}";
+    exports.NAME_CHAR = "-" + exports.NAME_START_CHAR + ".0-9\xB7\u0300-\u036F\u203F-\u2040";
+    exports.CHAR_RE = new RegExp("^[" + exports.CHAR + "]$", "u");
+    exports.RESTRICTED_CHAR_RE = new RegExp("^[" + exports.RESTRICTED_CHAR + "]$", "u");
+    exports.S_RE = new RegExp("^[" + exports.S + "]+$", "u");
+    exports.NAME_START_CHAR_RE = new RegExp("^[" + exports.NAME_START_CHAR + "]$", "u");
+    exports.NAME_CHAR_RE = new RegExp("^[" + exports.NAME_CHAR + "]$", "u");
+    exports.NAME_RE = new RegExp("^[" + exports.NAME_START_CHAR + "][" + exports.NAME_CHAR + "]*$", "u");
+    exports.NMTOKEN_RE = new RegExp("^[" + exports.NAME_CHAR + "]+$", "u");
+    var TAB = 9;
+    var NL = 10;
+    var CR = 13;
+    var SPACE = 32;
+    exports.S_LIST = [SPACE, NL, CR, TAB];
+    function isChar(c) {
+      return c >= 1 && c <= 55295 || c >= 57344 && c <= 65533 || c >= 65536 && c <= 1114111;
+    }
+    exports.isChar = isChar;
+    function isRestrictedChar(c) {
+      return c >= 1 && c <= 8 || c === 11 || c === 12 || c >= 14 && c <= 31 || c >= 127 && c <= 132 || c >= 134 && c <= 159;
+    }
+    exports.isRestrictedChar = isRestrictedChar;
+    function isCharAndNotRestricted(c) {
+      return c === 9 || c === 10 || c === 13 || c > 31 && c < 127 || c === 133 || c > 159 && c <= 55295 || c >= 57344 && c <= 65533 || c >= 65536 && c <= 1114111;
+    }
+    exports.isCharAndNotRestricted = isCharAndNotRestricted;
+    function isS(c) {
+      return c === SPACE || c === NL || c === CR || c === TAB;
+    }
+    exports.isS = isS;
+    function isNameStartChar(c) {
+      return c >= 65 && c <= 90 || c >= 97 && c <= 122 || c === 58 || c === 95 || c === 8204 || c === 8205 || c >= 192 && c <= 214 || c >= 216 && c <= 246 || c >= 248 && c <= 767 || c >= 880 && c <= 893 || c >= 895 && c <= 8191 || c >= 8304 && c <= 8591 || c >= 11264 && c <= 12271 || c >= 12289 && c <= 55295 || c >= 63744 && c <= 64975 || c >= 65008 && c <= 65533 || c >= 65536 && c <= 983039;
+    }
+    exports.isNameStartChar = isNameStartChar;
+    function isNameChar(c) {
+      return isNameStartChar(c) || c >= 48 && c <= 57 || c === 45 || c === 46 || c === 183 || c >= 768 && c <= 879 || c >= 8255 && c <= 8256;
+    }
+    exports.isNameChar = isNameChar;
+  }
+});
+
+// node_modules/xmlchars/xmlns/1.0/ed3.js
+var require_ed3 = __commonJS({
+  "node_modules/xmlchars/xmlns/1.0/ed3.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.NC_NAME_START_CHAR = "A-Z_a-z\xC0-\xD6\xD8-\xF6\xF8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}";
+    exports.NC_NAME_CHAR = "-" + exports.NC_NAME_START_CHAR + ".0-9\xB7\u0300-\u036F\u203F-\u2040";
+    exports.NC_NAME_START_CHAR_RE = new RegExp("^[" + exports.NC_NAME_START_CHAR + "]$", "u");
+    exports.NC_NAME_CHAR_RE = new RegExp("^[" + exports.NC_NAME_CHAR + "]$", "u");
+    exports.NC_NAME_RE = new RegExp("^[" + exports.NC_NAME_START_CHAR + "][" + exports.NC_NAME_CHAR + "]*$", "u");
+    function isNCNameStartChar(c) {
+      return c >= 65 && c <= 90 || c === 95 || c >= 97 && c <= 122 || c >= 192 && c <= 214 || c >= 216 && c <= 246 || c >= 248 && c <= 767 || c >= 880 && c <= 893 || c >= 895 && c <= 8191 || c >= 8204 && c <= 8205 || c >= 8304 && c <= 8591 || c >= 11264 && c <= 12271 || c >= 12289 && c <= 55295 || c >= 63744 && c <= 64975 || c >= 65008 && c <= 65533 || c >= 65536 && c <= 983039;
+    }
+    exports.isNCNameStartChar = isNCNameStartChar;
+    function isNCNameChar(c) {
+      return isNCNameStartChar(c) || (c === 45 || c === 46 || c >= 48 && c <= 57 || c === 183 || c >= 768 && c <= 879 || c >= 8255 && c <= 8256);
+    }
+    exports.isNCNameChar = isNCNameChar;
+  }
+});
+
+// node_modules/saxes/saxes.js
+var require_saxes = __commonJS({
+  "node_modules/saxes/saxes.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.SaxesParser = exports.EVENTS = void 0;
+    var ed5 = require_ed5();
+    var ed2 = require_ed2();
+    var NSed3 = require_ed3();
+    var isS = ed5.isS;
+    var isChar10 = ed5.isChar;
+    var isNameStartChar = ed5.isNameStartChar;
+    var isNameChar = ed5.isNameChar;
+    var S_LIST = ed5.S_LIST;
+    var NAME_RE = ed5.NAME_RE;
+    var isChar11 = ed2.isChar;
+    var isNCNameStartChar = NSed3.isNCNameStartChar;
+    var isNCNameChar = NSed3.isNCNameChar;
+    var NC_NAME_RE = NSed3.NC_NAME_RE;
+    var XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+    var XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
+    var rootNS = {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment
+      __proto__: null,
+      xml: XML_NAMESPACE,
+      xmlns: XMLNS_NAMESPACE
+    };
+    var XML_ENTITIES = {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment
+      __proto__: null,
+      amp: "&",
+      gt: ">",
+      lt: "<",
+      quot: '"',
+      apos: "'"
+    };
+    var EOC = -1;
+    var NL_LIKE = -2;
+    var S_BEGIN = 0;
+    var S_BEGIN_WHITESPACE = 1;
+    var S_DOCTYPE = 2;
+    var S_DOCTYPE_QUOTE = 3;
+    var S_DTD = 4;
+    var S_DTD_QUOTED = 5;
+    var S_DTD_OPEN_WAKA = 6;
+    var S_DTD_OPEN_WAKA_BANG = 7;
+    var S_DTD_COMMENT = 8;
+    var S_DTD_COMMENT_ENDING = 9;
+    var S_DTD_COMMENT_ENDED = 10;
+    var S_DTD_PI = 11;
+    var S_DTD_PI_ENDING = 12;
+    var S_TEXT = 13;
+    var S_ENTITY = 14;
+    var S_OPEN_WAKA = 15;
+    var S_OPEN_WAKA_BANG = 16;
+    var S_COMMENT = 17;
+    var S_COMMENT_ENDING = 18;
+    var S_COMMENT_ENDED = 19;
+    var S_CDATA = 20;
+    var S_CDATA_ENDING = 21;
+    var S_CDATA_ENDING_2 = 22;
+    var S_PI_FIRST_CHAR = 23;
+    var S_PI_REST = 24;
+    var S_PI_BODY = 25;
+    var S_PI_ENDING = 26;
+    var S_XML_DECL_NAME_START = 27;
+    var S_XML_DECL_NAME = 28;
+    var S_XML_DECL_EQ = 29;
+    var S_XML_DECL_VALUE_START = 30;
+    var S_XML_DECL_VALUE = 31;
+    var S_XML_DECL_SEPARATOR = 32;
+    var S_XML_DECL_ENDING = 33;
+    var S_OPEN_TAG = 34;
+    var S_OPEN_TAG_SLASH = 35;
+    var S_ATTRIB = 36;
+    var S_ATTRIB_NAME = 37;
+    var S_ATTRIB_NAME_SAW_WHITE = 38;
+    var S_ATTRIB_VALUE = 39;
+    var S_ATTRIB_VALUE_QUOTED = 40;
+    var S_ATTRIB_VALUE_CLOSED = 41;
+    var S_ATTRIB_VALUE_UNQUOTED = 42;
+    var S_CLOSE_TAG = 43;
+    var S_CLOSE_TAG_SAW_WHITE = 44;
+    var TAB = 9;
+    var NL = 10;
+    var CR = 13;
+    var SPACE = 32;
+    var BANG = 33;
+    var DQUOTE = 34;
+    var AMP = 38;
+    var SQUOTE = 39;
+    var MINUS = 45;
+    var FORWARD_SLASH = 47;
+    var SEMICOLON = 59;
+    var LESS = 60;
+    var EQUAL = 61;
+    var GREATER = 62;
+    var QUESTION = 63;
+    var OPEN_BRACKET = 91;
+    var CLOSE_BRACKET = 93;
+    var NEL = 133;
+    var LS = 8232;
+    var isQuote = (c) => c === DQUOTE || c === SQUOTE;
+    var QUOTES = [DQUOTE, SQUOTE];
+    var DOCTYPE_TERMINATOR = [...QUOTES, OPEN_BRACKET, GREATER];
+    var DTD_TERMINATOR = [...QUOTES, LESS, CLOSE_BRACKET];
+    var XML_DECL_NAME_TERMINATOR = [EQUAL, QUESTION, ...S_LIST];
+    var ATTRIB_VALUE_UNQUOTED_TERMINATOR = [...S_LIST, GREATER, AMP, LESS];
+    function nsPairCheck(parser, prefix, uri) {
+      switch (prefix) {
+        case "xml":
+          if (uri !== XML_NAMESPACE) {
+            parser.fail(`xml prefix must be bound to ${XML_NAMESPACE}.`);
+          }
+          break;
+        case "xmlns":
+          if (uri !== XMLNS_NAMESPACE) {
+            parser.fail(`xmlns prefix must be bound to ${XMLNS_NAMESPACE}.`);
+          }
+          break;
+        default:
+      }
+      switch (uri) {
+        case XMLNS_NAMESPACE:
+          parser.fail(prefix === "" ? `the default namespace may not be set to ${uri}.` : `may not assign a prefix (even "xmlns") to the URI ${XMLNS_NAMESPACE}.`);
+          break;
+        case XML_NAMESPACE:
+          switch (prefix) {
+            case "xml":
+              break;
+            case "":
+              parser.fail(`the default namespace may not be set to ${uri}.`);
+              break;
+            default:
+              parser.fail("may not assign the xml namespace to another prefix.");
+          }
+          break;
+        default:
+      }
+    }
+    function nsMappingCheck(parser, mapping) {
+      for (const local of Object.keys(mapping)) {
+        nsPairCheck(parser, local, mapping[local]);
+      }
+    }
+    var isNCName = (name) => NC_NAME_RE.test(name);
+    var isName = (name) => NAME_RE.test(name);
+    var FORBIDDEN_START = 0;
+    var FORBIDDEN_BRACKET = 1;
+    var FORBIDDEN_BRACKET_BRACKET = 2;
+    exports.EVENTS = [
+      "xmldecl",
+      "text",
+      "processinginstruction",
+      "doctype",
+      "comment",
+      "opentagstart",
+      "attribute",
+      "opentag",
+      "closetag",
+      "cdata",
+      "error",
+      "end",
+      "ready"
+    ];
+    var EVENT_NAME_TO_HANDLER_NAME = {
+      xmldecl: "xmldeclHandler",
+      text: "textHandler",
+      processinginstruction: "piHandler",
+      doctype: "doctypeHandler",
+      comment: "commentHandler",
+      opentagstart: "openTagStartHandler",
+      attribute: "attributeHandler",
+      opentag: "openTagHandler",
+      closetag: "closeTagHandler",
+      cdata: "cdataHandler",
+      error: "errorHandler",
+      end: "endHandler",
+      ready: "readyHandler"
+    };
+    var SaxesParser = class {
+      /**
+       * @param opt The parser options.
+       */
+      constructor(opt) {
+        this.opt = opt !== null && opt !== void 0 ? opt : {};
+        this.fragmentOpt = !!this.opt.fragment;
+        const xmlnsOpt = this.xmlnsOpt = !!this.opt.xmlns;
+        this.trackPosition = this.opt.position !== false;
+        this.fileName = this.opt.fileName;
+        if (xmlnsOpt) {
+          this.nameStartCheck = isNCNameStartChar;
+          this.nameCheck = isNCNameChar;
+          this.isName = isNCName;
+          this.processAttribs = this.processAttribsNS;
+          this.pushAttrib = this.pushAttribNS;
+          this.ns = Object.assign({ __proto__: null }, rootNS);
+          const additional = this.opt.additionalNamespaces;
+          if (additional != null) {
+            nsMappingCheck(this, additional);
+            Object.assign(this.ns, additional);
+          }
+        } else {
+          this.nameStartCheck = isNameStartChar;
+          this.nameCheck = isNameChar;
+          this.isName = isName;
+          this.processAttribs = this.processAttribsPlain;
+          this.pushAttrib = this.pushAttribPlain;
+        }
+        this.stateTable = [
+          /* eslint-disable @typescript-eslint/unbound-method */
+          this.sBegin,
+          this.sBeginWhitespace,
+          this.sDoctype,
+          this.sDoctypeQuote,
+          this.sDTD,
+          this.sDTDQuoted,
+          this.sDTDOpenWaka,
+          this.sDTDOpenWakaBang,
+          this.sDTDComment,
+          this.sDTDCommentEnding,
+          this.sDTDCommentEnded,
+          this.sDTDPI,
+          this.sDTDPIEnding,
+          this.sText,
+          this.sEntity,
+          this.sOpenWaka,
+          this.sOpenWakaBang,
+          this.sComment,
+          this.sCommentEnding,
+          this.sCommentEnded,
+          this.sCData,
+          this.sCDataEnding,
+          this.sCDataEnding2,
+          this.sPIFirstChar,
+          this.sPIRest,
+          this.sPIBody,
+          this.sPIEnding,
+          this.sXMLDeclNameStart,
+          this.sXMLDeclName,
+          this.sXMLDeclEq,
+          this.sXMLDeclValueStart,
+          this.sXMLDeclValue,
+          this.sXMLDeclSeparator,
+          this.sXMLDeclEnding,
+          this.sOpenTag,
+          this.sOpenTagSlash,
+          this.sAttrib,
+          this.sAttribName,
+          this.sAttribNameSawWhite,
+          this.sAttribValue,
+          this.sAttribValueQuoted,
+          this.sAttribValueClosed,
+          this.sAttribValueUnquoted,
+          this.sCloseTag,
+          this.sCloseTagSawWhite
+          /* eslint-enable @typescript-eslint/unbound-method */
+        ];
+        this._init();
+      }
+      /**
+       * Indicates whether or not the parser is closed. If ``true``, wait for
+       * the ``ready`` event to write again.
+       */
+      get closed() {
+        return this._closed;
+      }
+      _init() {
+        var _a;
+        this.openWakaBang = "";
+        this.text = "";
+        this.name = "";
+        this.piTarget = "";
+        this.entity = "";
+        this.q = null;
+        this.tags = [];
+        this.tag = null;
+        this.topNS = null;
+        this.chunk = "";
+        this.chunkPosition = 0;
+        this.i = 0;
+        this.prevI = 0;
+        this.carriedFromPrevious = void 0;
+        this.forbiddenState = FORBIDDEN_START;
+        this.attribList = [];
+        const { fragmentOpt } = this;
+        this.state = fragmentOpt ? S_TEXT : S_BEGIN;
+        this.reportedTextBeforeRoot = this.reportedTextAfterRoot = this.closedRoot = this.sawRoot = fragmentOpt;
+        this.xmlDeclPossible = !fragmentOpt;
+        this.xmlDeclExpects = ["version"];
+        this.entityReturnState = void 0;
+        let { defaultXMLVersion } = this.opt;
+        if (defaultXMLVersion === void 0) {
+          if (this.opt.forceXMLVersion === true) {
+            throw new Error("forceXMLVersion set but defaultXMLVersion is not set");
+          }
+          defaultXMLVersion = "1.0";
+        }
+        this.setXMLVersion(defaultXMLVersion);
+        this.positionAtNewLine = 0;
+        this.doctype = false;
+        this._closed = false;
+        this.xmlDecl = {
+          version: void 0,
+          encoding: void 0,
+          standalone: void 0
+        };
+        this.line = 1;
+        this.column = 0;
+        this.ENTITIES = Object.create(XML_ENTITIES);
+        (_a = this.readyHandler) === null || _a === void 0 ? void 0 : _a.call(this);
+      }
+      /**
+       * The stream position the parser is currently looking at. This field is
+       * zero-based.
+       *
+       * This field is not based on counting Unicode characters but is to be
+       * interpreted as a plain index into a JavaScript string.
+       */
+      get position() {
+        return this.chunkPosition + this.i;
+      }
+      /**
+       * The column number of the next character to be read by the parser.  *
+       * This field is zero-based. (The first column in a line is 0.)
+       *
+       * This field reports the index at which the next character would be in the
+       * line if the line were represented as a JavaScript string.  Note that this
+       * *can* be different to a count based on the number of *Unicode characters*
+       * due to how JavaScript handles astral plane characters.
+       *
+       * See [[column]] for a number that corresponds to a count of Unicode
+       * characters.
+       */
+      get columnIndex() {
+        return this.position - this.positionAtNewLine;
+      }
+      /**
+       * Set an event listener on an event. The parser supports one handler per
+       * event type. If you try to set an event handler over an existing handler,
+       * the old handler is silently overwritten.
+       *
+       * @param name The event to listen to.
+       *
+       * @param handler The handler to set.
+       */
+      on(name, handler) {
+        this[EVENT_NAME_TO_HANDLER_NAME[name]] = handler;
+      }
+      /**
+       * Unset an event handler.
+       *
+       * @parma name The event to stop listening to.
+       */
+      off(name) {
+        this[EVENT_NAME_TO_HANDLER_NAME[name]] = void 0;
+      }
+      /**
+       * Make an error object. The error object will have a message that contains
+       * the ``fileName`` option passed at the creation of the parser. If position
+       * tracking was turned on, it will also have line and column number
+       * information.
+       *
+       * @param message The message describing the error to report.
+       *
+       * @returns An error object with a properly formatted message.
+       */
+      makeError(message) {
+        var _a;
+        let msg = (_a = this.fileName) !== null && _a !== void 0 ? _a : "";
+        if (this.trackPosition) {
+          if (msg.length > 0) {
+            msg += ":";
+          }
+          msg += `${this.line}:${this.column}`;
+        }
+        if (msg.length > 0) {
+          msg += ": ";
+        }
+        return new Error(msg + message);
+      }
+      /**
+       * Report a parsing error. This method is made public so that client code may
+       * check for issues that are outside the scope of this project and can report
+       * errors.
+       *
+       * @param message The error to report.
+       *
+       * @returns this
+       */
+      fail(message) {
+        const err = this.makeError(message);
+        const handler = this.errorHandler;
+        if (handler === void 0) {
+          throw err;
+        } else {
+          handler(err);
+        }
+        return this;
+      }
+      /**
+       * Write a XML data to the parser.
+       *
+       * @param chunk The XML data to write.
+       *
+       * @returns this
+       */
+      // We do need object for the type here. Yes, it often causes problems
+      // but not in this case.
+      write(chunk) {
+        if (this.closed) {
+          return this.fail("cannot write after close; assign an onready handler.");
+        }
+        let end = false;
+        if (chunk === null) {
+          end = true;
+          chunk = "";
+        } else if (typeof chunk === "object") {
+          chunk = chunk.toString();
+        }
+        if (this.carriedFromPrevious !== void 0) {
+          chunk = `${this.carriedFromPrevious}${chunk}`;
+          this.carriedFromPrevious = void 0;
+        }
+        let limit = chunk.length;
+        const lastCode = chunk.charCodeAt(limit - 1);
+        if (!end && // A trailing CR or surrogate must be carried over to the next
+        // chunk.
+        (lastCode === CR || lastCode >= 55296 && lastCode <= 56319)) {
+          this.carriedFromPrevious = chunk[limit - 1];
+          limit--;
+          chunk = chunk.slice(0, limit);
+        }
+        const { stateTable } = this;
+        this.chunk = chunk;
+        this.i = 0;
+        while (this.i < limit) {
+          stateTable[this.state].call(this);
+        }
+        this.chunkPosition += limit;
+        return end ? this.end() : this;
+      }
+      /**
+       * Close the current stream. Perform final well-formedness checks and reset
+       * the parser tstate.
+       *
+       * @returns this
+       */
+      close() {
+        return this.write(null);
+      }
+      /**
+       * Get a single code point out of the current chunk. This updates the current
+       * position if we do position tracking.
+       *
+       * This is the algorithm to use for XML 1.0.
+       *
+       * @returns The character read.
+       */
+      getCode10() {
+        const { chunk, i } = this;
+        this.prevI = i;
+        this.i = i + 1;
+        if (i >= chunk.length) {
+          return EOC;
+        }
+        const code = chunk.charCodeAt(i);
+        this.column++;
+        if (code < 55296) {
+          if (code >= SPACE || code === TAB) {
+            return code;
+          }
+          switch (code) {
+            case NL:
+              this.line++;
+              this.column = 0;
+              this.positionAtNewLine = this.position;
+              return NL;
+            case CR:
+              if (chunk.charCodeAt(i + 1) === NL) {
+                this.i = i + 2;
+              }
+              this.line++;
+              this.column = 0;
+              this.positionAtNewLine = this.position;
+              return NL_LIKE;
+            default:
+              this.fail("disallowed character.");
+              return code;
+          }
+        }
+        if (code > 56319) {
+          if (!(code >= 57344 && code <= 65533)) {
+            this.fail("disallowed character.");
+          }
+          return code;
+        }
+        const final = 65536 + (code - 55296) * 1024 + (chunk.charCodeAt(i + 1) - 56320);
+        this.i = i + 2;
+        if (final > 1114111) {
+          this.fail("disallowed character.");
+        }
+        return final;
+      }
+      /**
+       * Get a single code point out of the current chunk. This updates the current
+       * position if we do position tracking.
+       *
+       * This is the algorithm to use for XML 1.1.
+       *
+       * @returns {number} The character read.
+       */
+      getCode11() {
+        const { chunk, i } = this;
+        this.prevI = i;
+        this.i = i + 1;
+        if (i >= chunk.length) {
+          return EOC;
+        }
+        const code = chunk.charCodeAt(i);
+        this.column++;
+        if (code < 55296) {
+          if (code > 31 && code < 127 || code > 159 && code !== LS || code === TAB) {
+            return code;
+          }
+          switch (code) {
+            case NL:
+              this.line++;
+              this.column = 0;
+              this.positionAtNewLine = this.position;
+              return NL;
+            case CR: {
+              const next = chunk.charCodeAt(i + 1);
+              if (next === NL || next === NEL) {
+                this.i = i + 2;
+              }
+            }
+            /* yes, fall through */
+            case NEL:
+            // 0x85
+            case LS:
+              this.line++;
+              this.column = 0;
+              this.positionAtNewLine = this.position;
+              return NL_LIKE;
+            default:
+              this.fail("disallowed character.");
+              return code;
+          }
+        }
+        if (code > 56319) {
+          if (!(code >= 57344 && code <= 65533)) {
+            this.fail("disallowed character.");
+          }
+          return code;
+        }
+        const final = 65536 + (code - 55296) * 1024 + (chunk.charCodeAt(i + 1) - 56320);
+        this.i = i + 2;
+        if (final > 1114111) {
+          this.fail("disallowed character.");
+        }
+        return final;
+      }
+      /**
+       * Like ``getCode`` but with the return value normalized so that ``NL`` is
+       * returned for ``NL_LIKE``.
+       */
+      getCodeNorm() {
+        const c = this.getCode();
+        return c === NL_LIKE ? NL : c;
+      }
+      unget() {
+        this.i = this.prevI;
+        this.column--;
+      }
+      /**
+       * Capture characters into a buffer until encountering one of a set of
+       * characters.
+       *
+       * @param chars An array of codepoints. Encountering a character in the array
+       * ends the capture. (``chars`` may safely contain ``NL``.)
+       *
+       * @return The character code that made the capture end, or ``EOC`` if we hit
+       * the end of the chunk. The return value cannot be NL_LIKE: NL is returned
+       * instead.
+       */
+      captureTo(chars) {
+        let { i: start } = this;
+        const { chunk } = this;
+        while (true) {
+          const c = this.getCode();
+          const isNLLike = c === NL_LIKE;
+          const final = isNLLike ? NL : c;
+          if (final === EOC || chars.includes(final)) {
+            this.text += chunk.slice(start, this.prevI);
+            return final;
+          }
+          if (isNLLike) {
+            this.text += `${chunk.slice(start, this.prevI)}
+`;
+            start = this.i;
+          }
+        }
+      }
+      /**
+       * Capture characters into a buffer until encountering a character.
+       *
+       * @param char The codepoint that ends the capture. **NOTE ``char`` MAY NOT
+       * CONTAIN ``NL``.** Passing ``NL`` will result in buggy behavior.
+       *
+       * @return ``true`` if we ran into the character. Otherwise, we ran into the
+       * end of the current chunk.
+       */
+      captureToChar(char) {
+        let { i: start } = this;
+        const { chunk } = this;
+        while (true) {
+          let c = this.getCode();
+          switch (c) {
+            case NL_LIKE:
+              this.text += `${chunk.slice(start, this.prevI)}
+`;
+              start = this.i;
+              c = NL;
+              break;
+            case EOC:
+              this.text += chunk.slice(start);
+              return false;
+            default:
+          }
+          if (c === char) {
+            this.text += chunk.slice(start, this.prevI);
+            return true;
+          }
+        }
+      }
+      /**
+       * Capture characters that satisfy ``isNameChar`` into the ``name`` field of
+       * this parser.
+       *
+       * @return The character code that made the test fail, or ``EOC`` if we hit
+       * the end of the chunk. The return value cannot be NL_LIKE: NL is returned
+       * instead.
+       */
+      captureNameChars() {
+        const { chunk, i: start } = this;
+        while (true) {
+          const c = this.getCode();
+          if (c === EOC) {
+            this.name += chunk.slice(start);
+            return EOC;
+          }
+          if (!isNameChar(c)) {
+            this.name += chunk.slice(start, this.prevI);
+            return c === NL_LIKE ? NL : c;
+          }
+        }
+      }
+      /**
+       * Skip white spaces.
+       *
+       * @return The character that ended the skip, or ``EOC`` if we hit
+       * the end of the chunk. The return value cannot be NL_LIKE: NL is returned
+       * instead.
+       */
+      skipSpaces() {
+        while (true) {
+          const c = this.getCodeNorm();
+          if (c === EOC || !isS(c)) {
+            return c;
+          }
+        }
+      }
+      setXMLVersion(version) {
+        this.currentXMLVersion = version;
+        if (version === "1.0") {
+          this.isChar = isChar10;
+          this.getCode = this.getCode10;
+        } else {
+          this.isChar = isChar11;
+          this.getCode = this.getCode11;
+        }
+      }
+      // STATE ENGINE METHODS
+      // This needs to be a state separate from S_BEGIN_WHITESPACE because we want
+      // to be sure never to come back to this state later.
+      sBegin() {
+        if (this.chunk.charCodeAt(0) === 65279) {
+          this.i++;
+          this.column++;
+        }
+        this.state = S_BEGIN_WHITESPACE;
+      }
+      sBeginWhitespace() {
+        const iBefore = this.i;
+        const c = this.skipSpaces();
+        if (this.prevI !== iBefore) {
+          this.xmlDeclPossible = false;
+        }
+        switch (c) {
+          case LESS:
+            this.state = S_OPEN_WAKA;
+            if (this.text.length !== 0) {
+              throw new Error("no-empty text at start");
+            }
+            break;
+          case EOC:
+            break;
+          default:
+            this.unget();
+            this.state = S_TEXT;
+            this.xmlDeclPossible = false;
+        }
+      }
+      sDoctype() {
+        var _a;
+        const c = this.captureTo(DOCTYPE_TERMINATOR);
+        switch (c) {
+          case GREATER: {
+            (_a = this.doctypeHandler) === null || _a === void 0 ? void 0 : _a.call(this, this.text);
+            this.text = "";
+            this.state = S_TEXT;
+            this.doctype = true;
+            break;
+          }
+          case EOC:
+            break;
+          default:
+            this.text += String.fromCodePoint(c);
+            if (c === OPEN_BRACKET) {
+              this.state = S_DTD;
+            } else if (isQuote(c)) {
+              this.state = S_DOCTYPE_QUOTE;
+              this.q = c;
+            }
+        }
+      }
+      sDoctypeQuote() {
+        const q = this.q;
+        if (this.captureToChar(q)) {
+          this.text += String.fromCodePoint(q);
+          this.q = null;
+          this.state = S_DOCTYPE;
+        }
+      }
+      sDTD() {
+        const c = this.captureTo(DTD_TERMINATOR);
+        if (c === EOC) {
+          return;
+        }
+        this.text += String.fromCodePoint(c);
+        if (c === CLOSE_BRACKET) {
+          this.state = S_DOCTYPE;
+        } else if (c === LESS) {
+          this.state = S_DTD_OPEN_WAKA;
+        } else if (isQuote(c)) {
+          this.state = S_DTD_QUOTED;
+          this.q = c;
+        }
+      }
+      sDTDQuoted() {
+        const q = this.q;
+        if (this.captureToChar(q)) {
+          this.text += String.fromCodePoint(q);
+          this.state = S_DTD;
+          this.q = null;
+        }
+      }
+      sDTDOpenWaka() {
+        const c = this.getCodeNorm();
+        this.text += String.fromCodePoint(c);
+        switch (c) {
+          case BANG:
+            this.state = S_DTD_OPEN_WAKA_BANG;
+            this.openWakaBang = "";
+            break;
+          case QUESTION:
+            this.state = S_DTD_PI;
+            break;
+          default:
+            this.state = S_DTD;
+        }
+      }
+      sDTDOpenWakaBang() {
+        const char = String.fromCodePoint(this.getCodeNorm());
+        const owb = this.openWakaBang += char;
+        this.text += char;
+        if (owb !== "-") {
+          this.state = owb === "--" ? S_DTD_COMMENT : S_DTD;
+          this.openWakaBang = "";
+        }
+      }
+      sDTDComment() {
+        if (this.captureToChar(MINUS)) {
+          this.text += "-";
+          this.state = S_DTD_COMMENT_ENDING;
+        }
+      }
+      sDTDCommentEnding() {
+        const c = this.getCodeNorm();
+        this.text += String.fromCodePoint(c);
+        this.state = c === MINUS ? S_DTD_COMMENT_ENDED : S_DTD_COMMENT;
+      }
+      sDTDCommentEnded() {
+        const c = this.getCodeNorm();
+        this.text += String.fromCodePoint(c);
+        if (c === GREATER) {
+          this.state = S_DTD;
+        } else {
+          this.fail("malformed comment.");
+          this.state = S_DTD_COMMENT;
+        }
+      }
+      sDTDPI() {
+        if (this.captureToChar(QUESTION)) {
+          this.text += "?";
+          this.state = S_DTD_PI_ENDING;
+        }
+      }
+      sDTDPIEnding() {
+        const c = this.getCodeNorm();
+        this.text += String.fromCodePoint(c);
+        if (c === GREATER) {
+          this.state = S_DTD;
+        }
+      }
+      sText() {
+        if (this.tags.length !== 0) {
+          this.handleTextInRoot();
+        } else {
+          this.handleTextOutsideRoot();
+        }
+      }
+      sEntity() {
+        let { i: start } = this;
+        const { chunk } = this;
+        loop:
+          while (true) {
+            switch (this.getCode()) {
+              case NL_LIKE:
+                this.entity += `${chunk.slice(start, this.prevI)}
+`;
+                start = this.i;
+                break;
+              case SEMICOLON: {
+                const { entityReturnState } = this;
+                const entity = this.entity + chunk.slice(start, this.prevI);
+                this.state = entityReturnState;
+                let parsed;
+                if (entity === "") {
+                  this.fail("empty entity name.");
+                  parsed = "&;";
+                } else {
+                  parsed = this.parseEntity(entity);
+                  this.entity = "";
+                }
+                if (entityReturnState !== S_TEXT || this.textHandler !== void 0) {
+                  this.text += parsed;
+                }
+                break loop;
+              }
+              case EOC:
+                this.entity += chunk.slice(start);
+                break loop;
+              default:
+            }
+          }
+      }
+      sOpenWaka() {
+        const c = this.getCode();
+        if (isNameStartChar(c)) {
+          this.state = S_OPEN_TAG;
+          this.unget();
+          this.xmlDeclPossible = false;
+        } else {
+          switch (c) {
+            case FORWARD_SLASH:
+              this.state = S_CLOSE_TAG;
+              this.xmlDeclPossible = false;
+              break;
+            case BANG:
+              this.state = S_OPEN_WAKA_BANG;
+              this.openWakaBang = "";
+              this.xmlDeclPossible = false;
+              break;
+            case QUESTION:
+              this.state = S_PI_FIRST_CHAR;
+              break;
+            default:
+              this.fail("disallowed character in tag name");
+              this.state = S_TEXT;
+              this.xmlDeclPossible = false;
+          }
+        }
+      }
+      sOpenWakaBang() {
+        this.openWakaBang += String.fromCodePoint(this.getCodeNorm());
+        switch (this.openWakaBang) {
+          case "[CDATA[":
+            if (!this.sawRoot && !this.reportedTextBeforeRoot) {
+              this.fail("text data outside of root node.");
+              this.reportedTextBeforeRoot = true;
+            }
+            if (this.closedRoot && !this.reportedTextAfterRoot) {
+              this.fail("text data outside of root node.");
+              this.reportedTextAfterRoot = true;
+            }
+            this.state = S_CDATA;
+            this.openWakaBang = "";
+            break;
+          case "--":
+            this.state = S_COMMENT;
+            this.openWakaBang = "";
+            break;
+          case "DOCTYPE":
+            this.state = S_DOCTYPE;
+            if (this.doctype || this.sawRoot) {
+              this.fail("inappropriately located doctype declaration.");
+            }
+            this.openWakaBang = "";
+            break;
+          default:
+            if (this.openWakaBang.length >= 7) {
+              this.fail("incorrect syntax.");
+            }
+        }
+      }
+      sComment() {
+        if (this.captureToChar(MINUS)) {
+          this.state = S_COMMENT_ENDING;
+        }
+      }
+      sCommentEnding() {
+        var _a;
+        const c = this.getCodeNorm();
+        if (c === MINUS) {
+          this.state = S_COMMENT_ENDED;
+          (_a = this.commentHandler) === null || _a === void 0 ? void 0 : _a.call(this, this.text);
+          this.text = "";
+        } else {
+          this.text += `-${String.fromCodePoint(c)}`;
+          this.state = S_COMMENT;
+        }
+      }
+      sCommentEnded() {
+        const c = this.getCodeNorm();
+        if (c !== GREATER) {
+          this.fail("malformed comment.");
+          this.text += `--${String.fromCodePoint(c)}`;
+          this.state = S_COMMENT;
+        } else {
+          this.state = S_TEXT;
+        }
+      }
+      sCData() {
+        if (this.captureToChar(CLOSE_BRACKET)) {
+          this.state = S_CDATA_ENDING;
+        }
+      }
+      sCDataEnding() {
+        const c = this.getCodeNorm();
+        if (c === CLOSE_BRACKET) {
+          this.state = S_CDATA_ENDING_2;
+        } else {
+          this.text += `]${String.fromCodePoint(c)}`;
+          this.state = S_CDATA;
+        }
+      }
+      sCDataEnding2() {
+        var _a;
+        const c = this.getCodeNorm();
+        switch (c) {
+          case GREATER: {
+            (_a = this.cdataHandler) === null || _a === void 0 ? void 0 : _a.call(this, this.text);
+            this.text = "";
+            this.state = S_TEXT;
+            break;
+          }
+          case CLOSE_BRACKET:
+            this.text += "]";
+            break;
+          default:
+            this.text += `]]${String.fromCodePoint(c)}`;
+            this.state = S_CDATA;
+        }
+      }
+      // We need this separate state to check the first character fo the pi target
+      // with this.nameStartCheck which allows less characters than this.nameCheck.
+      sPIFirstChar() {
+        const c = this.getCodeNorm();
+        if (this.nameStartCheck(c)) {
+          this.piTarget += String.fromCodePoint(c);
+          this.state = S_PI_REST;
+        } else if (c === QUESTION || isS(c)) {
+          this.fail("processing instruction without a target.");
+          this.state = c === QUESTION ? S_PI_ENDING : S_PI_BODY;
+        } else {
+          this.fail("disallowed character in processing instruction name.");
+          this.piTarget += String.fromCodePoint(c);
+          this.state = S_PI_REST;
+        }
+      }
+      sPIRest() {
+        const { chunk, i: start } = this;
+        while (true) {
+          const c = this.getCodeNorm();
+          if (c === EOC) {
+            this.piTarget += chunk.slice(start);
+            return;
+          }
+          if (!this.nameCheck(c)) {
+            this.piTarget += chunk.slice(start, this.prevI);
+            const isQuestion = c === QUESTION;
+            if (isQuestion || isS(c)) {
+              if (this.piTarget === "xml") {
+                if (!this.xmlDeclPossible) {
+                  this.fail("an XML declaration must be at the start of the document.");
+                }
+                this.state = isQuestion ? S_XML_DECL_ENDING : S_XML_DECL_NAME_START;
+              } else {
+                this.state = isQuestion ? S_PI_ENDING : S_PI_BODY;
+              }
+            } else {
+              this.fail("disallowed character in processing instruction name.");
+              this.piTarget += String.fromCodePoint(c);
+            }
+            break;
+          }
+        }
+      }
+      sPIBody() {
+        if (this.text.length === 0) {
+          const c = this.getCodeNorm();
+          if (c === QUESTION) {
+            this.state = S_PI_ENDING;
+          } else if (!isS(c)) {
+            this.text = String.fromCodePoint(c);
+          }
+        } else if (this.captureToChar(QUESTION)) {
+          this.state = S_PI_ENDING;
+        }
+      }
+      sPIEnding() {
+        var _a;
+        const c = this.getCodeNorm();
+        if (c === GREATER) {
+          const { piTarget } = this;
+          if (piTarget.toLowerCase() === "xml") {
+            this.fail("the XML declaration must appear at the start of the document.");
+          }
+          (_a = this.piHandler) === null || _a === void 0 ? void 0 : _a.call(this, {
+            target: piTarget,
+            body: this.text
+          });
+          this.piTarget = this.text = "";
+          this.state = S_TEXT;
+        } else if (c === QUESTION) {
+          this.text += "?";
+        } else {
+          this.text += `?${String.fromCodePoint(c)}`;
+          this.state = S_PI_BODY;
+        }
+        this.xmlDeclPossible = false;
+      }
+      sXMLDeclNameStart() {
+        const c = this.skipSpaces();
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          return;
+        }
+        if (c !== EOC) {
+          this.state = S_XML_DECL_NAME;
+          this.name = String.fromCodePoint(c);
+        }
+      }
+      sXMLDeclName() {
+        const c = this.captureTo(XML_DECL_NAME_TERMINATOR);
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          this.name += this.text;
+          this.text = "";
+          this.fail("XML declaration is incomplete.");
+          return;
+        }
+        if (!(isS(c) || c === EQUAL)) {
+          return;
+        }
+        this.name += this.text;
+        this.text = "";
+        if (!this.xmlDeclExpects.includes(this.name)) {
+          switch (this.name.length) {
+            case 0:
+              this.fail("did not expect any more name/value pairs.");
+              break;
+            case 1:
+              this.fail(`expected the name ${this.xmlDeclExpects[0]}.`);
+              break;
+            default:
+              this.fail(`expected one of ${this.xmlDeclExpects.join(", ")}`);
+          }
+        }
+        this.state = c === EQUAL ? S_XML_DECL_VALUE_START : S_XML_DECL_EQ;
+      }
+      sXMLDeclEq() {
+        const c = this.getCodeNorm();
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          this.fail("XML declaration is incomplete.");
+          return;
+        }
+        if (isS(c)) {
+          return;
+        }
+        if (c !== EQUAL) {
+          this.fail("value required.");
+        }
+        this.state = S_XML_DECL_VALUE_START;
+      }
+      sXMLDeclValueStart() {
+        const c = this.getCodeNorm();
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          this.fail("XML declaration is incomplete.");
+          return;
+        }
+        if (isS(c)) {
+          return;
+        }
+        if (!isQuote(c)) {
+          this.fail("value must be quoted.");
+          this.q = SPACE;
+        } else {
+          this.q = c;
+        }
+        this.state = S_XML_DECL_VALUE;
+      }
+      sXMLDeclValue() {
+        const c = this.captureTo([this.q, QUESTION]);
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          this.text = "";
+          this.fail("XML declaration is incomplete.");
+          return;
+        }
+        if (c === EOC) {
+          return;
+        }
+        const value2 = this.text;
+        this.text = "";
+        switch (this.name) {
+          case "version": {
+            this.xmlDeclExpects = ["encoding", "standalone"];
+            const version = value2;
+            this.xmlDecl.version = version;
+            if (!/^1\.[0-9]+$/.test(version)) {
+              this.fail("version number must match /^1\\.[0-9]+$/.");
+            } else if (!this.opt.forceXMLVersion) {
+              this.setXMLVersion(version);
+            }
+            break;
+          }
+          case "encoding":
+            if (!/^[A-Za-z][A-Za-z0-9._-]*$/.test(value2)) {
+              this.fail("encoding value must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/.");
+            }
+            this.xmlDeclExpects = ["standalone"];
+            this.xmlDecl.encoding = value2;
+            break;
+          case "standalone":
+            if (value2 !== "yes" && value2 !== "no") {
+              this.fail('standalone value must match "yes" or "no".');
+            }
+            this.xmlDeclExpects = [];
+            this.xmlDecl.standalone = value2;
+            break;
+          default:
+        }
+        this.name = "";
+        this.state = S_XML_DECL_SEPARATOR;
+      }
+      sXMLDeclSeparator() {
+        const c = this.getCodeNorm();
+        if (c === QUESTION) {
+          this.state = S_XML_DECL_ENDING;
+          return;
+        }
+        if (!isS(c)) {
+          this.fail("whitespace required.");
+          this.unget();
+        }
+        this.state = S_XML_DECL_NAME_START;
+      }
+      sXMLDeclEnding() {
+        var _a;
+        const c = this.getCodeNorm();
+        if (c === GREATER) {
+          if (this.piTarget !== "xml") {
+            this.fail("processing instructions are not allowed before root.");
+          } else if (this.name !== "version" && this.xmlDeclExpects.includes("version")) {
+            this.fail("XML declaration must contain a version.");
+          }
+          (_a = this.xmldeclHandler) === null || _a === void 0 ? void 0 : _a.call(this, this.xmlDecl);
+          this.name = "";
+          this.piTarget = this.text = "";
+          this.state = S_TEXT;
+        } else {
+          this.fail("The character ? is disallowed anywhere in XML declarations.");
+        }
+        this.xmlDeclPossible = false;
+      }
+      sOpenTag() {
+        var _a;
+        const c = this.captureNameChars();
+        if (c === EOC) {
+          return;
+        }
+        const tag = this.tag = {
+          name: this.name,
+          attributes: /* @__PURE__ */ Object.create(null)
+        };
+        this.name = "";
+        if (this.xmlnsOpt) {
+          this.topNS = tag.ns = /* @__PURE__ */ Object.create(null);
+        }
+        (_a = this.openTagStartHandler) === null || _a === void 0 ? void 0 : _a.call(this, tag);
+        this.sawRoot = true;
+        if (!this.fragmentOpt && this.closedRoot) {
+          this.fail("documents may contain only one root.");
+        }
+        switch (c) {
+          case GREATER:
+            this.openTag();
+            break;
+          case FORWARD_SLASH:
+            this.state = S_OPEN_TAG_SLASH;
+            break;
+          default:
+            if (!isS(c)) {
+              this.fail("disallowed character in tag name.");
+            }
+            this.state = S_ATTRIB;
+        }
+      }
+      sOpenTagSlash() {
+        if (this.getCode() === GREATER) {
+          this.openSelfClosingTag();
+        } else {
+          this.fail("forward-slash in opening tag not followed by >.");
+          this.state = S_ATTRIB;
+        }
+      }
+      sAttrib() {
+        const c = this.skipSpaces();
+        if (c === EOC) {
+          return;
+        }
+        if (isNameStartChar(c)) {
+          this.unget();
+          this.state = S_ATTRIB_NAME;
+        } else if (c === GREATER) {
+          this.openTag();
+        } else if (c === FORWARD_SLASH) {
+          this.state = S_OPEN_TAG_SLASH;
+        } else {
+          this.fail("disallowed character in attribute name.");
+        }
+      }
+      sAttribName() {
+        const c = this.captureNameChars();
+        if (c === EQUAL) {
+          this.state = S_ATTRIB_VALUE;
+        } else if (isS(c)) {
+          this.state = S_ATTRIB_NAME_SAW_WHITE;
+        } else if (c === GREATER) {
+          this.fail("attribute without value.");
+          this.pushAttrib(this.name, this.name);
+          this.name = this.text = "";
+          this.openTag();
+        } else if (c !== EOC) {
+          this.fail("disallowed character in attribute name.");
+        }
+      }
+      sAttribNameSawWhite() {
+        const c = this.skipSpaces();
+        switch (c) {
+          case EOC:
+            return;
+          case EQUAL:
+            this.state = S_ATTRIB_VALUE;
+            break;
+          default:
+            this.fail("attribute without value.");
+            this.text = "";
+            this.name = "";
+            if (c === GREATER) {
+              this.openTag();
+            } else if (isNameStartChar(c)) {
+              this.unget();
+              this.state = S_ATTRIB_NAME;
+            } else {
+              this.fail("disallowed character in attribute name.");
+              this.state = S_ATTRIB;
+            }
+        }
+      }
+      sAttribValue() {
+        const c = this.getCodeNorm();
+        if (isQuote(c)) {
+          this.q = c;
+          this.state = S_ATTRIB_VALUE_QUOTED;
+        } else if (!isS(c)) {
+          this.fail("unquoted attribute value.");
+          this.state = S_ATTRIB_VALUE_UNQUOTED;
+          this.unget();
+        }
+      }
+      sAttribValueQuoted() {
+        const { q, chunk } = this;
+        let { i: start } = this;
+        while (true) {
+          switch (this.getCode()) {
+            case q:
+              this.pushAttrib(this.name, this.text + chunk.slice(start, this.prevI));
+              this.name = this.text = "";
+              this.q = null;
+              this.state = S_ATTRIB_VALUE_CLOSED;
+              return;
+            case AMP:
+              this.text += chunk.slice(start, this.prevI);
+              this.state = S_ENTITY;
+              this.entityReturnState = S_ATTRIB_VALUE_QUOTED;
+              return;
+            case NL:
+            case NL_LIKE:
+            case TAB:
+              this.text += `${chunk.slice(start, this.prevI)} `;
+              start = this.i;
+              break;
+            case LESS:
+              this.text += chunk.slice(start, this.prevI);
+              this.fail("disallowed character.");
+              return;
+            case EOC:
+              this.text += chunk.slice(start);
+              return;
+            default:
+          }
+        }
+      }
+      sAttribValueClosed() {
+        const c = this.getCodeNorm();
+        if (isS(c)) {
+          this.state = S_ATTRIB;
+        } else if (c === GREATER) {
+          this.openTag();
+        } else if (c === FORWARD_SLASH) {
+          this.state = S_OPEN_TAG_SLASH;
+        } else if (isNameStartChar(c)) {
+          this.fail("no whitespace between attributes.");
+          this.unget();
+          this.state = S_ATTRIB_NAME;
+        } else {
+          this.fail("disallowed character in attribute name.");
+        }
+      }
+      sAttribValueUnquoted() {
+        const c = this.captureTo(ATTRIB_VALUE_UNQUOTED_TERMINATOR);
+        switch (c) {
+          case AMP:
+            this.state = S_ENTITY;
+            this.entityReturnState = S_ATTRIB_VALUE_UNQUOTED;
+            break;
+          case LESS:
+            this.fail("disallowed character.");
+            break;
+          case EOC:
+            break;
+          default:
+            if (this.text.includes("]]>")) {
+              this.fail('the string "]]>" is disallowed in char data.');
+            }
+            this.pushAttrib(this.name, this.text);
+            this.name = this.text = "";
+            if (c === GREATER) {
+              this.openTag();
+            } else {
+              this.state = S_ATTRIB;
+            }
+        }
+      }
+      sCloseTag() {
+        const c = this.captureNameChars();
+        if (c === GREATER) {
+          this.closeTag();
+        } else if (isS(c)) {
+          this.state = S_CLOSE_TAG_SAW_WHITE;
+        } else if (c !== EOC) {
+          this.fail("disallowed character in closing tag.");
+        }
+      }
+      sCloseTagSawWhite() {
+        switch (this.skipSpaces()) {
+          case GREATER:
+            this.closeTag();
+            break;
+          case EOC:
+            break;
+          default:
+            this.fail("disallowed character in closing tag.");
+        }
+      }
+      // END OF STATE ENGINE METHODS
+      handleTextInRoot() {
+        let { i: start, forbiddenState } = this;
+        const { chunk, textHandler: handler } = this;
+        scanLoop:
+          while (true) {
+            switch (this.getCode()) {
+              case LESS: {
+                this.state = S_OPEN_WAKA;
+                if (handler !== void 0) {
+                  const { text } = this;
+                  const slice = chunk.slice(start, this.prevI);
+                  if (text.length !== 0) {
+                    handler(text + slice);
+                    this.text = "";
+                  } else if (slice.length !== 0) {
+                    handler(slice);
+                  }
+                }
+                forbiddenState = FORBIDDEN_START;
+                break scanLoop;
+              }
+              case AMP:
+                this.state = S_ENTITY;
+                this.entityReturnState = S_TEXT;
+                if (handler !== void 0) {
+                  this.text += chunk.slice(start, this.prevI);
+                }
+                forbiddenState = FORBIDDEN_START;
+                break scanLoop;
+              case CLOSE_BRACKET:
+                switch (forbiddenState) {
+                  case FORBIDDEN_START:
+                    forbiddenState = FORBIDDEN_BRACKET;
+                    break;
+                  case FORBIDDEN_BRACKET:
+                    forbiddenState = FORBIDDEN_BRACKET_BRACKET;
+                    break;
+                  case FORBIDDEN_BRACKET_BRACKET:
+                    break;
+                  default:
+                    throw new Error("impossible state");
+                }
+                break;
+              case GREATER:
+                if (forbiddenState === FORBIDDEN_BRACKET_BRACKET) {
+                  this.fail('the string "]]>" is disallowed in char data.');
+                }
+                forbiddenState = FORBIDDEN_START;
+                break;
+              case NL_LIKE:
+                if (handler !== void 0) {
+                  this.text += `${chunk.slice(start, this.prevI)}
+`;
+                }
+                start = this.i;
+                forbiddenState = FORBIDDEN_START;
+                break;
+              case EOC:
+                if (handler !== void 0) {
+                  this.text += chunk.slice(start);
+                }
+                break scanLoop;
+              default:
+                forbiddenState = FORBIDDEN_START;
+            }
+          }
+        this.forbiddenState = forbiddenState;
+      }
+      handleTextOutsideRoot() {
+        let { i: start } = this;
+        const { chunk, textHandler: handler } = this;
+        let nonSpace = false;
+        outRootLoop:
+          while (true) {
+            const code = this.getCode();
+            switch (code) {
+              case LESS: {
+                this.state = S_OPEN_WAKA;
+                if (handler !== void 0) {
+                  const { text } = this;
+                  const slice = chunk.slice(start, this.prevI);
+                  if (text.length !== 0) {
+                    handler(text + slice);
+                    this.text = "";
+                  } else if (slice.length !== 0) {
+                    handler(slice);
+                  }
+                }
+                break outRootLoop;
+              }
+              case AMP:
+                this.state = S_ENTITY;
+                this.entityReturnState = S_TEXT;
+                if (handler !== void 0) {
+                  this.text += chunk.slice(start, this.prevI);
+                }
+                nonSpace = true;
+                break outRootLoop;
+              case NL_LIKE:
+                if (handler !== void 0) {
+                  this.text += `${chunk.slice(start, this.prevI)}
+`;
+                }
+                start = this.i;
+                break;
+              case EOC:
+                if (handler !== void 0) {
+                  this.text += chunk.slice(start);
+                }
+                break outRootLoop;
+              default:
+                if (!isS(code)) {
+                  nonSpace = true;
+                }
+            }
+          }
+        if (!nonSpace) {
+          return;
+        }
+        if (!this.sawRoot && !this.reportedTextBeforeRoot) {
+          this.fail("text data outside of root node.");
+          this.reportedTextBeforeRoot = true;
+        }
+        if (this.closedRoot && !this.reportedTextAfterRoot) {
+          this.fail("text data outside of root node.");
+          this.reportedTextAfterRoot = true;
+        }
+      }
+      pushAttribNS(name, value2) {
+        var _a;
+        const { prefix, local } = this.qname(name);
+        const attr2 = { name, prefix, local, value: value2 };
+        this.attribList.push(attr2);
+        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr2);
+        if (prefix === "xmlns") {
+          const trimmed = value2.trim();
+          if (this.currentXMLVersion === "1.0" && trimmed === "") {
+            this.fail("invalid attempt to undefine prefix in XML 1.0");
+          }
+          this.topNS[local] = trimmed;
+          nsPairCheck(this, local, trimmed);
+        } else if (name === "xmlns") {
+          const trimmed = value2.trim();
+          this.topNS[""] = trimmed;
+          nsPairCheck(this, "", trimmed);
+        }
+      }
+      pushAttribPlain(name, value2) {
+        var _a;
+        const attr2 = { name, value: value2 };
+        this.attribList.push(attr2);
+        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr2);
+      }
+      /**
+       * End parsing. This performs final well-formedness checks and resets the
+       * parser to a clean state.
+       *
+       * @returns this
+       */
+      end() {
+        var _a, _b;
+        if (!this.sawRoot) {
+          this.fail("document must contain a root element.");
+        }
+        const { tags } = this;
+        while (tags.length > 0) {
+          const tag = tags.pop();
+          this.fail(`unclosed tag: ${tag.name}`);
+        }
+        if (this.state !== S_BEGIN && this.state !== S_TEXT) {
+          this.fail("unexpected end.");
+        }
+        const { text } = this;
+        if (text.length !== 0) {
+          (_a = this.textHandler) === null || _a === void 0 ? void 0 : _a.call(this, text);
+          this.text = "";
+        }
+        this._closed = true;
+        (_b = this.endHandler) === null || _b === void 0 ? void 0 : _b.call(this);
+        this._init();
+        return this;
+      }
+      /**
+       * Resolve a namespace prefix.
+       *
+       * @param prefix The prefix to resolve.
+       *
+       * @returns The namespace URI or ``undefined`` if the prefix is not defined.
+       */
+      resolve(prefix) {
+        var _a, _b;
+        let uri = this.topNS[prefix];
+        if (uri !== void 0) {
+          return uri;
+        }
+        const { tags } = this;
+        for (let index = tags.length - 1; index >= 0; index--) {
+          uri = tags[index].ns[prefix];
+          if (uri !== void 0) {
+            return uri;
+          }
+        }
+        uri = this.ns[prefix];
+        if (uri !== void 0) {
+          return uri;
+        }
+        return (_b = (_a = this.opt).resolvePrefix) === null || _b === void 0 ? void 0 : _b.call(_a, prefix);
+      }
+      /**
+       * Parse a qname into its prefix and local name parts.
+       *
+       * @param name The name to parse
+       *
+       * @returns
+       */
+      qname(name) {
+        const colon = name.indexOf(":");
+        if (colon === -1) {
+          return { prefix: "", local: name };
+        }
+        const local = name.slice(colon + 1);
+        const prefix = name.slice(0, colon);
+        if (prefix === "" || local === "" || local.includes(":")) {
+          this.fail(`malformed name: ${name}.`);
+        }
+        return { prefix, local };
+      }
+      processAttribsNS() {
+        var _a;
+        const { attribList } = this;
+        const tag = this.tag;
+        {
+          const { prefix, local } = this.qname(tag.name);
+          tag.prefix = prefix;
+          tag.local = local;
+          const uri = tag.uri = (_a = this.resolve(prefix)) !== null && _a !== void 0 ? _a : "";
+          if (prefix !== "") {
+            if (prefix === "xmlns") {
+              this.fail('tags may not have "xmlns" as prefix.');
+            }
+            if (uri === "") {
+              this.fail(`unbound namespace prefix: ${JSON.stringify(prefix)}.`);
+              tag.uri = prefix;
+            }
+          }
+        }
+        if (attribList.length === 0) {
+          return;
+        }
+        const { attributes } = tag;
+        const seen = /* @__PURE__ */ new Set();
+        for (const attr2 of attribList) {
+          const { name, prefix, local } = attr2;
+          let uri;
+          let eqname;
+          if (prefix === "") {
+            uri = name === "xmlns" ? XMLNS_NAMESPACE : "";
+            eqname = name;
+          } else {
+            uri = this.resolve(prefix);
+            if (uri === void 0) {
+              this.fail(`unbound namespace prefix: ${JSON.stringify(prefix)}.`);
+              uri = prefix;
+            }
+            eqname = `{${uri}}${local}`;
+          }
+          if (seen.has(eqname)) {
+            this.fail(`duplicate attribute: ${eqname}.`);
+          }
+          seen.add(eqname);
+          attr2.uri = uri;
+          attributes[name] = attr2;
+        }
+        this.attribList = [];
+      }
+      processAttribsPlain() {
+        const { attribList } = this;
+        const attributes = this.tag.attributes;
+        for (const { name, value: value2 } of attribList) {
+          if (attributes[name] !== void 0) {
+            this.fail(`duplicate attribute: ${name}.`);
+          }
+          attributes[name] = value2;
+        }
+        this.attribList = [];
+      }
+      /**
+       * Handle a complete open tag. This parser code calls this once it has seen
+       * the whole tag. This method checks for well-formeness and then emits
+       * ``onopentag``.
+       */
+      openTag() {
+        var _a;
+        this.processAttribs();
+        const { tags } = this;
+        const tag = this.tag;
+        tag.isSelfClosing = false;
+        (_a = this.openTagHandler) === null || _a === void 0 ? void 0 : _a.call(this, tag);
+        tags.push(tag);
+        this.state = S_TEXT;
+        this.name = "";
+      }
+      /**
+       * Handle a complete self-closing tag. This parser code calls this once it has
+       * seen the whole tag. This method checks for well-formeness and then emits
+       * ``onopentag`` and ``onclosetag``.
+       */
+      openSelfClosingTag() {
+        var _a, _b, _c;
+        this.processAttribs();
+        const { tags } = this;
+        const tag = this.tag;
+        tag.isSelfClosing = true;
+        (_a = this.openTagHandler) === null || _a === void 0 ? void 0 : _a.call(this, tag);
+        (_b = this.closeTagHandler) === null || _b === void 0 ? void 0 : _b.call(this, tag);
+        const top = this.tag = (_c = tags[tags.length - 1]) !== null && _c !== void 0 ? _c : null;
+        if (top === null) {
+          this.closedRoot = true;
+        }
+        this.state = S_TEXT;
+        this.name = "";
+      }
+      /**
+       * Handle a complete close tag. This parser code calls this once it has seen
+       * the whole tag. This method checks for well-formeness and then emits
+       * ``onclosetag``.
+       */
+      closeTag() {
+        const { tags, name } = this;
+        this.state = S_TEXT;
+        this.name = "";
+        if (name === "") {
+          this.fail("weird empty close tag.");
+          this.text += "</>";
+          return;
+        }
+        const handler = this.closeTagHandler;
+        let l = tags.length;
+        while (l-- > 0) {
+          const tag = this.tag = tags.pop();
+          this.topNS = tag.ns;
+          handler === null || handler === void 0 ? void 0 : handler(tag);
+          if (tag.name === name) {
+            break;
+          }
+          this.fail("unexpected close tag.");
+        }
+        if (l === 0) {
+          this.closedRoot = true;
+        } else if (l < 0) {
+          this.fail(`unmatched closing tag: ${name}.`);
+          this.text += `</${name}>`;
+        }
+      }
+      /**
+       * Resolves an entity. Makes any necessary well-formedness checks.
+       *
+       * @param entity The entity to resolve.
+       *
+       * @returns The parsed entity.
+       */
+      parseEntity(entity) {
+        if (entity[0] !== "#") {
+          const defined = this.ENTITIES[entity];
+          if (defined !== void 0) {
+            return defined;
+          }
+          this.fail(this.isName(entity) ? "undefined entity." : "disallowed character in entity name.");
+          return `&${entity};`;
+        }
+        let num = NaN;
+        if (entity[1] === "x" && /^#x[0-9a-f]+$/i.test(entity)) {
+          num = parseInt(entity.slice(2), 16);
+        } else if (/^#[0-9]+$/.test(entity)) {
+          num = parseInt(entity.slice(1), 10);
+        }
+        if (!this.isChar(num)) {
+          this.fail("malformed character entity.");
+          return `&${entity};`;
+        }
+        return String.fromCodePoint(num);
+      }
+    };
+    exports.SaxesParser = SaxesParser;
+  }
+});
+
 // src/validation.js
 var require_validation = __commonJS({
   "src/validation.js"(exports, module) {
@@ -142,9 +2163,24 @@ var require_validation = __commonJS({
         const node = one2(parent, name, ns2);
         return node && !node.childElementCount ? node.textContent : "";
       }
+      function acceptSplitIdentifier(id, syntax, hasGenericPart) {
+        const xr = xrProfile(id, syntax);
+        return !!xr && (xr.version.startsWith("1.") || syntax === "ubl-invoice" && !hasGenericPart);
+      }
+      function identifier(parent, name, ns2, syntax) {
+        const node = one2(parent, name, ns2);
+        if (!node || node.childElementCount) return "";
+        const parts = [""];
+        for (const child2 of node.childNodes) {
+          if (child2.nodeType === 3 || child2.nodeType === 4) parts[parts.length - 1] += child2.data;
+          else parts.push("");
+        }
+        const id = node.textContent;
+        return parts.filter(Boolean).length <= 1 || acceptSplitIdentifier(id, syntax, parts.includes(enId)) ? id : "";
+      }
       function ublFields(root) {
-        const id = scalar(root, "CustomizationID");
         const syntax = "ubl-" + root.localName.toLowerCase();
+        const id = identifier(root, "CustomizationID", CBC, syntax);
         const country = ["AccountingCustomerParty", "Party", "PostalAddress", "Country"].reduce((parent, name) => one2(parent, name, CAC), root);
         return {
           id,
@@ -156,7 +2192,7 @@ var require_validation = __commonJS({
       function ciiFields(root) {
         const context = one2(root, "ExchangedDocumentContext", CII);
         const guideline = one2(context, "GuidelineSpecifiedDocumentContextParameter", RAM);
-        const rawId = scalar(guideline, "ID", RAM);
+        const rawId = identifier(guideline, "ID", RAM, "cii");
         const id = rawId.includes("xrechnung_") || rawId.trim() === enId ? rawId : rawId.trim();
         const transaction = child(root, "SupplyChainTradeTransaction", CII);
         const agreement = child(transaction, "ApplicableHeaderTradeAgreement", RAM);
@@ -290,26 +2326,122 @@ var require_validation = __commonJS({
         result.issues = [...report.issues, ...xmlIssues(result)];
         return result;
       }
-      function xrEdition(result, report, xr) {
-        if (!xr?.historical && !xr?.variant) return null;
-        const { version, variant, scenario } = xr;
-        const release = report.xrechnungRelease;
-        if ((xr.historical ? report.historical !== true : report.historical) || report.xrechnungVersion !== version || report.xrechnungVariant !== variant || variant && report.scenario !== scenario || !result.xmlSha256 || report.profile !== result.profile || report.profileId !== result.profileId || result.syntax !== report.syntax || typeof release !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(release) || release !== version && !release.startsWith(version + ".") || typeof report.configurationDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(report.configurationDate)) return null;
-        return { release, date: report.configurationDate };
+      const pins2 = typeof module !== "undefined" ? require_xml_rule_pins() : window.XmlRulePins;
+      const digest = (value2) => typeof value2 === "string" && /^[a-f0-9]{64}$/.test(value2);
+      function sameFields(left, right) {
+        return !!left && typeof left === "object" && !Array.isArray(left) && Object.keys(left).length === Object.keys(right).length && Object.keys(right).every((key) => Object.hasOwn(left, key) && left[key] === right[key]);
       }
-      function xmlStatus(result, report, xr, edition) {
-        if (report.sourceSha256 !== result.xmlSha256) throw new Error("XML-Pr\xFCfsumme stimmt nicht mit dem JS-Bericht \xFCberein.");
-        const stages2 = report.schematron?.stages || [];
-        if ((xr?.historical || xr?.variant) && !edition || !xr?.historical && report.historical || report.xrechnungVariant !== xr?.variant || result.profile === "XRECHNUNG") return "unknown";
-        const complete = !xr || Array.isArray(stages2) && stages2.length === 2 && ["cen", "xrechnung"].every((key, index) => {
-          const stage = stages2[index];
-          return stage?.key === key && stage.status === "valid" && Number.isSafeInteger(stage.fired) && stage.fired > 0;
-        }) && stages2[0].fired + stages2[1].fired === report.schematron.fired && onlyAdvisories(report.issues);
-        if (result.syntax !== report.syntax || result.syntax && (!xr || report.profile !== result.profile)) {
-          return report.status === "invalid" ? "fail" : "unknown";
+      const identityKeys = new Set(pins2?.flatMap((pin) => Object.keys(pin.fields)));
+      function rulePin(result, release, european = false) {
+        if (!release && !european && !xrProfile(result.profileId, result.syntax)) return;
+        return pins2?.find(({ ids, fields }) => ids.includes(result.profileId) && fields.ruleSyntax === (result.syntax || "cii") && fields.release === release && fields.cenVersion === (european ? enVersion : void 0));
+      }
+      const svrlNs = "http://purl.oclc.org/dsdl/svrl";
+      function readSvrl(xml) {
+        if (typeof xml !== "string" || !xml || xml.includes("<!DOCTYPE")) return;
+        let fired = 0;
+        const assertions = [];
+        const visit = (name, attr2) => {
+          if (name === "fired-rule") fired++;
+          if (name !== "failed-assert" && name !== "successful-report") return;
+          const item = {
+            id: attr2("id"),
+            flag: (attr2("flag") || attr2("role")).toLowerCase(),
+            location: attr2("location"),
+            test: attr2("test"),
+            text: ""
+          };
+          assertions.push(item);
+          return item;
+        };
+        try {
+          if (typeof DOMParser !== "undefined") {
+            const root = parse2(xml).documentElement;
+            if (root.namespaceURI !== svrlNs || root.localName !== "schematron-output") return;
+            for (const node of root.getElementsByTagNameNS(svrlNs, "*")) {
+              const item = visit(node.localName, (name) => node.getAttribute(name)?.trim() || "");
+              if (item) item.text = text(child(node, "text", svrlNs));
+            }
+          } else {
+            const { SaxesParser } = require_saxes();
+            const parser = new SaxesParser({ xmlns: true });
+            let depth = 0, assertion, assertionDepth, textDepth;
+            parser.on("opentag", (node) => {
+              if (++depth === 1 && (node.uri !== svrlNs || node.local !== "schematron-output")) throw new Error("SVRL");
+              if (node.uri !== svrlNs) return;
+              const item = visit(node.local, (name) => node.attributes[name]?.value.trim() || "");
+              if (item) {
+                assertion = item;
+                assertionDepth = depth;
+              }
+              if (assertion && depth === assertionDepth + 1 && node.local === "text") textDepth = depth;
+            });
+            const append = (str) => {
+              if (textDepth) assertion.text += str;
+            };
+            parser.on("text", append);
+            parser.on("cdata", append);
+            parser.on("closetag", () => {
+              if (depth === textDepth) textDepth = void 0;
+              if (depth === assertionDepth) {
+                assertion = void 0;
+                assertionDepth = void 0;
+              }
+              depth--;
+            });
+            parser.write(xml).close();
+          }
+        } catch {
+          return;
         }
-        const passed = report.status === "valid" && report.profileId === result.profileId && report.xsd?.status === "valid" && report.schematron?.status === "valid" && report.schematron.fired > 0 && complete;
-        return passed ? "pass" : report.status === "invalid" ? "fail" : "unknown";
+        return { fired, assertions };
+      }
+      function assertionRule(id, message) {
+        return id || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || "SCHEMATRON";
+      }
+      function assertionSeverity(levels, rule, flag) {
+        if (Object.hasOwn(levels, rule)) return levels[rule];
+        return flag === "information" ? "info" : ["warning", "info"].includes(flag) ? flag : "error";
+      }
+      function completeStage(stage, expected, issues, pin) {
+        if (stage?.key !== expected.key || stage.sha256 !== expected.sha256 || !Number.isSafeInteger(stage.fired) || stage.fired < 1 || stage.status !== (issues.some((i) => i.severity === "error") ? "invalid" : "valid")) return false;
+        if (stage.key === "ferd" && ["2.0.1", ...separateCenReleases].includes(pin.fields.release)) {
+          return stage.svrl === void 0 && [
+            stage.evaluated,
+            stage.lookups,
+            stage.failedAssertions,
+            stage.successfulReports,
+            stage.warnings
+          ].every((n) => Number.isSafeInteger(n) && n >= 0) && stage.evaluated >= stage.fired && stage.lookups <= stage.evaluated && stage.failedAssertions + stage.successfulReports === issues.length && issues.length <= stage.evaluated && stage.warnings === issues.filter((i) => i.severity === "warning").length && stage.failedAssertions === issues.filter((i) => i.kind === "assert").length && stage.successfulReports === issues.filter((i) => i.kind === "report").length;
+        }
+        const raw = readSvrl(stage.svrl);
+        return raw?.fired === stage.fired && raw.assertions.length === issues.length && issues.every((issue, index) => {
+          const { id, flag, location, test, text: text2 } = raw.assertions[index];
+          const rule = assertionRule(id, text2.trim());
+          return rule === issue.rule && issue.message === text2.trim() && assertionSeverity(pin.customLevels, rule, flag) === issue.severity && (issue.originalFlag === void 0 || flag === issue.originalFlag) && location === (issue.location ?? "") && test === (issue.test ?? "");
+        });
+      }
+      function checkedStatus(report, pin) {
+        if (!pin || !["valid", "invalid"].includes(report.status) || !digest(report.sourceSha256) || report.failure !== void 0 || !Array.isArray(report.issues)) return "unknown";
+        for (const key of identityKeys) if (report[key] !== pin.fields[key]) return "unknown";
+        const { issues, schematron: sch, xsd } = report;
+        if (xsd?.status === "invalid") {
+          return report.status === "invalid" && sch?.status === "not-checked" && sch.fired === 0 && sch.stages === void 0 && report.svrl === void 0 && report.customLevels === void 0 && issues.length && issues.every((i) => i?.stage === "xsd" && i.rule === "XSD" && i.severity === "error") ? "fail" : "unknown";
+        }
+        if (xsd?.status !== "valid" || sch?.status !== report.status || !sameFields(report.customLevels, pin.customLevels) || !Array.isArray(sch.stages) || sch.stages.length !== pin.stages.length || !Number.isSafeInteger(sch.fired) || sch.fired < 1 || issues.some((i) => i?.stage !== "schematron" || !["error", "warning", "info"].includes(i.severity) || !i.rule || !pin.stages.some((s) => s.key === i.layer)) || issues.some((i) => i.severity === "error") !== (report.status === "invalid")) return "unknown";
+        if (!pin.stages.every((s, index) => completeStage(sch.stages[index], s, issues.filter((i) => i.layer === s.key), pin)) || sch.stages.reduce((n, stage) => n + stage.fired, 0) !== sch.fired || report.svrl !== (sch.stages.length === 1 ? sch.stages[0].svrl : void 0)) return "unknown";
+        return report.status === "valid" ? "pass" : "fail";
+      }
+      function xmlStatus(result, report) {
+        if (report.sourceSha256 !== result.xmlSha256) throw new Error("XML-Pr\xFCfsumme stimmt nicht mit dem JS-Bericht \xFCberein.");
+        if (report.profileId !== result.profileId || result.syntax !== report.syntax) return "unknown";
+        if (report.status === "invalid" && !report.profileId && !report.profile && !report.scenario && report.xsd?.status === "not-checked" && report.schematron?.status === "not-checked" && report.schematron.fired === 0 && !report.schematron.stages && report.issues?.length === 1) {
+          const issue = report.issues[0];
+          if (issue?.severity === "error" && (issue.stage === "parse" && issue.rule === "XML-PARSE" || issue.stage === "profile" && ["PROFILE-AMBIGUOUS", "PROFILE-MISSING"].includes(issue.rule))) return "fail";
+        }
+        const pin = rulePin(result, report.release);
+        if (!pin || pin.fields.xrechnungVersion && pin.fields.profile !== result.profile) return "unknown";
+        return checkedStatus(report, pin);
       }
       function currentOutcomes(result, report) {
         const releases = ["2.5.2", "2.6.0"];
@@ -321,49 +2453,40 @@ var require_validation = __commonJS({
           if (part?.release !== release || part.profileId !== report.profileId) {
             throw new Error("Unvollst\xE4ndiger oder widerspr\xFCchlicher Versionsvergleich.");
           }
-          let status = xmlStatus(result, part);
-          if (status === "pass") {
-            const { fired, stages: stages2 } = part.schematron;
-            if (!Array.isArray(stages2) || stages2.length !== 1 || stages2[0]?.status !== "valid" || !Number.isSafeInteger(fired) || stages2[0].fired !== fired || !onlyAdvisories(part.issues)) {
-              status = "unknown";
-            }
-          }
-          const warnings = part.issues.filter((issue) => issue.severity === "warning").length;
+          const status = xmlStatus(result, part);
+          const warnings = Array.isArray(part.issues) ? part.issues.filter((issue) => issue?.severity === "warning").length : 0;
           return { release, status, warnings };
         });
       }
-      function onlyAdvisories(issues) {
-        return Array.isArray(issues) && issues.every((i) => i?.severity === "warning" || i?.severity === "info");
+      function consistentComparison(report, outcomes) {
+        const first = report.versions["2.5.2"];
+        if (!Array.isArray(report.issues) || report.profile !== first.profile || report.scope !== first.scope || report.release !== void 0 || report.syntax !== void 0 || report.schematron || report.xsd || outcomes.some((o) => o.status === "unknown")) return false;
+        const expected = outcomes.flatMap(({ release }) => report.versions[release].issues.map((i) => ({ ...i, release })));
+        return report.issues.length === expected.length && expected.every((i, index) => sameFields(report.issues[index], i));
       }
       function assessOutcomes(report, outcomes, history) {
         const historicalPasses = Object.keys(history).filter((key) => history[key].status === "valid");
-        const passed = outcomes.every((o) => o.status === "pass") && report.status === "valid" && onlyAdvisories(report.issues);
-        const failed = outcomes.every((o) => o.status === "fail") && report.status === "invalid";
+        const complete = consistentComparison(report, outcomes);
+        const passed = complete && outcomes.every((o) => o.status === "pass") && report.status === "valid";
+        const failed = complete && outcomes.every((o) => o.status === "fail") && report.status === "invalid";
         const currentStatus = passed ? "pass" : failed ? "fail" : "unknown";
-        const different = outcomes.some((o) => o.status === "pass") && outcomes.some((o) => o.status === "fail");
+        const different = complete && report.status === "different" && outcomes.some((o) => o.status === "pass") && outcomes.some((o) => o.status === "fail");
         const reason = passed ? "current-pass" : failed ? historicalPasses.length ? "historical-match" : "current-fail" : different ? "current-different" : "incomplete";
         return { status: reason === "historical-match" ? "unknown" : currentStatus, currentStatus, historicalPasses, reason };
       }
       function europeanStatus(result, report) {
         const syntax = result.syntax || "cii";
-        const root = enSyntax[syntax];
-        if (!report || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256 || report.profileId !== enId || report.syntax !== syntax || report.profile !== `EN 16931 (${root})` || report.scope !== `EN 16931 (${root}) XML` || report.scenario !== `EN16931 (${root})` || report.cenVersion !== enVersion || report.release || report.historical || report.xrechnungVariant || Object.keys(report.customLevels || {}).length || !Array.isArray(report.issues)) return "unknown";
-        const failed = report.status === "invalid";
-        if (report.xsd?.status === "invalid") {
-          return failed && report.issues.some((i) => i?.stage === "xsd" && i.severity === "error") ? "fail" : "unknown";
-        }
-        const { stages: stages2, fired, status } = report.schematron || {};
-        if (report.xsd?.status !== "valid" || !failed && report.status !== "valid" || status !== report.status || !Number.isSafeInteger(fired) || fired < 1 || !Array.isArray(stages2) || stages2.length !== 1 || stages2[0]?.key !== "cen" || stages2[0].status !== status || stages2[0].fired !== fired) return "unknown";
-        if (failed) return report.issues.some((i) => i?.severity === "error" && i.stage === "schematron" && i.layer === "cen") ? "fail" : "unknown";
-        return onlyAdvisories(report.issues) ? "pass" : "unknown";
+        if (!report || report.sourceSha256 !== result.xmlSha256 || report.profileId !== enId || report.syntax !== syntax) return "unknown";
+        return checkedStatus(report, rulePin(result, void 0, true));
       }
       function xmlIssues(result) {
         const report = result.xmlValidation;
-        if (!result.en16931Assessment) return report?.issues || [];
+        const local = Array.isArray(report?.issues) ? report.issues.filter((i) => typeof i?.severity === "string") : [];
+        if (!result.en16931Assessment) return local;
         const eu = report.versions || report.release ? report.en16931 : report;
         const issues = Array.isArray(eu?.issues) && eu.sourceSha256 === result.xmlSha256 ? eu.issues.filter((i) => typeof i?.severity === "string").map((i) => ({ ...i, cenVersion: eu.cenVersion })) : [];
-        if (report.versions) return [...issues, ...report.issues];
-        if (report.release) return [...issues, ...report.issues.map((i) => ({ ...i, release: report.release }))];
+        if (report.versions) return [...issues, ...local];
+        if (report.release) return [...issues, ...local.map((i) => ({ ...i, release: report.release }))];
         return issues;
       }
       function showEuropeanCheck(result, comparison) {
@@ -396,7 +2519,7 @@ var require_validation = __commonJS({
         lines.push("Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.");
         for (const { release, status } of outcomes) {
           const part = report.versions[release];
-          const checks = part.xsd.status === "invalid" ? "XSD-Fehler, Schematron entf\xE4llt" : status === "unknown" ? "Pr\xFCfung offen" : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgef\xFChrt`;
+          const checks = status === "unknown" ? "Pr\xFCfung offen" : part.xsd?.status === "invalid" ? "XSD-Fehler, Schematron entf\xE4llt" : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgef\xFChrt`;
           const verdict = status === "fail" ? "Fehler \xB7 " : status === "pass" ? "Bestanden \xB7 " : "";
           lines.push(`ZUGFeRD ${release} \xB7 ${verdict}${checks}`);
         }
@@ -433,11 +2556,11 @@ var require_validation = __commonJS({
           showEuropeanCheck(result, comparison);
         } else {
           const xr = xrProfile(result.profileId, result.syntax);
-          const edition = xrEdition(result, report, xr);
-          const status = xmlStatus(result, report, xr, edition);
+          const status = xmlStatus(result, report);
+          const edition = xr && status !== "unknown" ? rulePin(result)?.fields : null;
           const detail = status === "pass" ? `${result.profile}-Profilregeln bestanden \xB7 XSD und ${report.schematron.fired} ausgef\xFChrte Schematron-Regeln.` + (!edition && report.ruleset ? " " + report.ruleset + "." : "") : report.status === "unsupported" ? "Dieses Profil wird angezeigt, aber von der JS-Pr\xFCfung noch nicht unterst\xFCtzt." : status === "fail" ? "Die XML-Pr\xFCfung meldet Fehler. Regelkennungen und Fundstellen stehen unter \u201EFehler und Warnungen\u201C." : "Die XML-Pr\xFCfung wurde nicht vollst\xE4ndig abgeschlossen. Siehe Detailmeldungen.";
           const title = xr?.historical ? "Historische XML-Pr\xFCfung mit XSD und Schematron" : "XSD und Schematron (JavaScript)";
-          const heading = edition ? `XRechnung ${edition.release}${xr.suffix} \xB7 KoSIT ${edition.date}
+          const heading = edition ? `XRechnung ${edition.xrechnungRelease}${xr.suffix} \xB7 KoSIT ${edition.configurationDate}
 ` : "";
           result.checks = result.checks.map((c) => c.id === "xml" ? check("xml", status, title, heading + detail) : c);
         }
@@ -488,20 +2611,9 @@ var require_validation = __commonJS({
         if (report.release !== release || report.profileId !== result.profileId || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256) return open("Ausgabe, Profil oder XML-Pr\xFCfsumme stimmt nicht \xFCberein.");
         if (!Array.isArray(report.issues) || report.issues.some((i) => !["error", "warning", "info"].includes(i?.severity))) return open("Befunde unvollst\xE4ndig.");
         if (["not-checked", "unsupported"].includes(report.status)) return report;
-        if (release === "2.0.1" && result.profileId.includes("urn:factur-x.eu:1p0:")) {
-          return open("Die Factur-X-Profilkennung passt nicht zum Regelstand 2.0.1.");
+        if (report.syntax !== void 0 || checkedStatus(report, rulePin(result, release)) === "unknown") {
+          return open("Regelstand, Befunde oder erforderliche Pr\xFCfstufen fehlen oder widersprechen dem Ergebnis.");
         }
-        if (["2.2", "2.3"].includes(release) && result.profileId.includes("urn:zugferd.de:2p0:")) {
-          return open("Die ZUGFeRD-2.0-Profilkennung passt nicht zum gew\xE4hlten Regelstand.");
-        }
-        if (report.xsd?.status === "invalid" && report.status === "invalid") return report;
-        const expected = result.profile === "EN 16931" && separateCenReleases.includes(release) ? ["ferd", "cen"] : ["ferd"];
-        const sch = report.schematron;
-        const stages2 = sch?.stages;
-        const incomplete = () => open("XSD oder erforderliche Schematron-Stufen fehlen oder widersprechen dem Ergebnis.");
-        if (report.xsd?.status !== "valid" || !Array.isArray(stages2) || stages2.length !== expected.length || !expected.every((key) => stages2.some((s) => s?.key === key && ["valid", "invalid"].includes(s.status) && Number.isSafeInteger(s.fired) && s.fired > 0)) || sch.fired !== stages2.reduce((total, stage) => total + stage.fired, 0)) return incomplete();
-        const failed = stages2.some((s) => s.status === "invalid");
-        if (sch.status !== (failed ? "invalid" : "valid") || report.status !== sch.status || failed !== report.issues.some((i) => i.severity === "error")) return incomplete();
         return report;
       }
       function checkedHistory(result, reports, releases) {
@@ -518,7 +2630,11 @@ var require_validation = __commonJS({
         if (!supportsHistoricalXml(result.xmlValidation)) return result;
         const history = checkedHistory(result, reports, releases);
         if (Object.keys(history).length) result.historicalXml = history;
-        if (result.xmlReleases) updateXmlCheck(result);
+        if (result.xmlReleases) {
+          const outcomes = currentOutcomes(result, result.xmlValidation);
+          if (outcomes.some((o, index) => !sameFields(o, result.xmlReleases[index]))) result.xmlReleases = outcomes;
+          updateXmlCheck(result);
+        }
         if (!result.historicalXml) return result;
         const labels = { valid: "bestanden", invalid: "Fehler", "not-checked": "offen", unsupported: "nicht unterst\xFCtzt" };
         const lines = ["Ein bestandener Vergleich belegt weder die urspr\xFCngliche Version noch die damalige PDF-Einbettung."];
@@ -709,6 +2825,9 @@ var require_validation = __commonJS({
         parse: parse2,
         profile,
         preflight,
+        acceptSplitIdentifier,
+        assertionRule,
+        assertionSeverity,
         invoiceChecks,
         applyPdfReport,
         applyXmlReport,
@@ -1529,9 +3648,9 @@ async function Module(moduleArg = {}) {
         c instanceof ua || "unwind" == c || l(1, c);
       }
     }
-  }, V2 = [], mb = (a) => {
-    var c = V2[a];
-    c || (V2[a] = c = W.get(a));
+  }, V3 = [], mb = (a) => {
+    var c = V3[a];
+    c || (V3[a] = c = W.get(a));
     return c;
   }, X, nb = [], ob = (a) => {
     const c = a.length;
@@ -1595,14 +3714,14 @@ async function Module(moduleArg = {}) {
     if (b = X.get(a) || 0) return b;
     b = nb.length ? nb.pop() : W.grow(1);
     try {
-      W.set(b, a), V2[b] = W.get(b);
+      W.set(b, a), V3[b] = W.get(b);
     } catch (g) {
       if (!(g instanceof TypeError)) throw g;
       c = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, ...ob([1, 96, ...qb(c.slice(1)), ...qb("v" === c[0] ? "" : c[0])]), 2, 7, 1, 1, 101, 1, 102, 0, 0, 7, 5, 1, 1, 102, 0, 0);
       c = new WebAssembly.Module(c);
       c = new WebAssembly.Instance(c, { e: { f: a } }).exports.f;
       W.set(b, c);
-      V2[b] = W.get(b);
+      V3[b] = W.get(b);
     }
     X.set(a, b);
     return b;
@@ -1610,7 +3729,7 @@ async function Module(moduleArg = {}) {
   f.removeFunction = (a) => {
     X.delete(mb(a));
     W.set(a, null);
-    V2[a] = W.get(a);
+    V3[a] = W.get(a);
     nb.push(a);
   };
   f.getValue = function(a, c = "i8") {
@@ -7847,6 +9966,10 @@ var XsdValidator = (() => {
   return XsdValidator2 = _classThis;
 })();
 
+// src/xml-validator/core.mjs
+var import_validation2 = __toESM(require_validation(), 1);
+var import_xml_rule_pins = __toESM(require_xml_rule_pins(), 1);
+
 // src/xml-validator/invoice.mjs
 var import_validation = __toESM(require_validation(), 1);
 
@@ -9550,8 +11673,22 @@ async function assessGermanVat(input, { germanApplication = false } = {}) {
     doc?.dispose();
   }
 }
-function invalidIdentifier(node) {
-  return node && (node.get("*") || node.content === PROFILE_ID && node.find("text()").length !== 1);
+function invalidIdentifier(node, syntax = "cii") {
+  if (!node) return false;
+  if (node.get("*")) return true;
+  if (!node.get("comment() | processing-instruction()")) return false;
+  const runs = [];
+  let separated = true;
+  for (const child of node.find("node()")) {
+    if (!(child instanceof XmlText || child instanceof XmlCData)) {
+      separated = true;
+    } else if (child.content) {
+      if (separated) runs.push(child.content);
+      else runs[runs.length - 1] += child.content;
+      separated = false;
+    }
+  }
+  return runs.length > 1 && !import_validation2.default.acceptSplitIdentifier(node.content, syntax, runs.includes(PROFILE_ID));
 }
 function compileSchema(pack, schemas, manifest) {
   const base = `https://zugferd-rules.invalid/${manifest.files["schemas.json"]}/`;
@@ -9564,7 +11701,7 @@ function compileSchema(pack, schemas, manifest) {
     doc.dispose();
   }
 }
-async function loadRules(pack, SaxonJS, loadAsset, cached) {
+async function loadRules(pack, pin, SaxonJS, loadAsset, cached) {
   if (pack.cenVersion) {
     const rules = cached || await loadEn16931(pack, loadAsset, sha256);
     return { ...rules, ...compileSchema(pack, rules.schemas, rules.manifest) };
@@ -9579,7 +11716,14 @@ async function loadRules(pack, SaxonJS, loadAsset, cached) {
   }
   const key = pack.assetKey || pack.key;
   const asset = (name) => loadAsset(key + "/" + name);
-  const manifest = cached?.manifest ?? JSON.parse(await asset("manifest.json"));
+  let manifest = cached?.manifest;
+  if (!manifest) {
+    const raw = await asset("manifest.json");
+    if (await sha256(encoder.encode(raw)) !== pin.manifestSha256) {
+      throw new Error("Das Regelmanifest passt nicht zum festgelegten Regelstand.");
+    }
+    manifest = JSON.parse(raw);
+  }
   if (manifest.profileKey !== key || manifest.release !== pack.release) {
     throw new Error("Regelpaket passt nicht zum Profil oder zur angeforderten Version.");
   }
@@ -9633,29 +11777,14 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
     };
     let svrl;
     try {
-      result.profile = pack.label;
-      if (pack.cenVersion) {
-        result.syntax = pack.syntax;
-        result.cenVersion = pack.cenVersion;
-        result.scenario = pack.scenario;
+      const pin = import_xml_rule_pins.default.find((p) => p.key === pack.key && p.ids.includes(common.profileId));
+      if (!pin || pin.fields.xrechnungVariant !== variant?.variant) {
+        throw new Error("Kein eindeutiger Regelstand f\xFCr das gew\xE4hlte Szenario.");
       }
-      if (pack.archive) {
-        result.historical = true;
-        result.xrechnungVersion = pack.archive.version;
-        result.xrechnungRelease = pack.archive.release;
-        result.configurationDate = pack.archive.date;
+      for (const [name, value2] of Object.entries(pin.fields)) {
+        if (!name.endsWith("Sha256")) result[name] = value2;
       }
-      if (pack.release) result.release = pack.release;
-      result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
-      if (variant) {
-        result.xrechnungVariant = variant.variant;
-        result.xrechnungVersion = variant.version;
-        result.xrechnungRelease = variant.release;
-        result.configurationDate = variant.date;
-        result.scenario = variant.scenario;
-        result.profile = "XRechnung " + variant.version + " " + variant.label + (common.syntax ? " (UBL)" : " (CII)");
-        result.scope = pack.scope.replace(" CIUS ", " " + variant.label + " ");
-      }
+      if (pack.cenVersion) result.syntax = pack.syntax;
       let rules = loaded.get(pack.key);
       if (!rules) {
         if (pack.archive) {
@@ -9667,7 +11796,7 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
         }
         const shared = cacheKeys(pack).map((key) => loaded.get(key)).find(Boolean);
         try {
-          rules = await loadRules(pack, SaxonJS, loadAsset, shared);
+          rules = await loadRules(pack, pin, SaxonJS, loadAsset, shared);
         } catch (error2) {
           result.failure = "rules-unavailable";
           throw error2;
@@ -9675,28 +11804,15 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
         loaded.set(pack.key, rules);
       }
       const { schema, stages: stages2, base, manifest } = rules;
-      result.ruleset = manifest.ruleset;
-      if (pack.cenVersion) result.stylesheetSha256 = manifest.stylesheetSha256;
-      if (variant) {
-        const source = pack.archive ? manifest.scenariosSha256 : pack.syntax ? manifest.sourceFiles?.["scenarios.xml"] : manifest.files["source/scenarios.xml"];
-        if (source !== variant.scenariosSha256 || (pack.archive || pack.syntax) && manifest.sourceArchiveSha256 !== variant.sourceArchiveSha256) {
-          const error2 = new Error("Das KoSIT-Szenario passt nicht zum geladenen Regelstand.");
-          error2.code = "XR-SCENARIO";
-          throw error2;
-        }
-        result.ruleset = manifest.ruleset.replace(" CIUS", " " + variant.label);
-      }
-      if (pack.syntax || variant) {
-        result.sourceArchiveSha256 = variant?.sourceArchiveSha256 || manifest.sourceArchiveSha256;
-        result.schemaEntry = pack.schema;
-      }
-      if (pack.release) {
-        result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
-        result.codeListSha256 = manifest.codeListSha256 || manifest.files["source/" + stages2[0].codes];
-      }
+      const levels = variant?.customLevels || rules.customLevels || pack.customLevels || {};
       const digests = stages2.map((s) => s.sha256 || manifest.files[s.sefName]);
-      result.rulesetSha256 = stages2.length === 1 ? digests[0] : await sha256(encoder.encode(digests.join("\n")));
-      result.schemaSha256 = manifest.files["schemas.json"];
+      const schemaDigest = manifest.files["schemas.json"];
+      if (schemaDigest !== pin.fields.schemaSha256 || pack.schema !== pin.fields.schemaEntry || stages2.length !== pin.stages.length || stages2.some((s, i) => s.key !== pin.stages[i].key || digests[i] !== pin.stages[i].sha256) || JSON.stringify(levels) !== JSON.stringify(pin.customLevels)) {
+        const error2 = new Error("Pr\xFCfstufen oder Fehlerstufen passen nicht zum festgelegten Szenario.");
+        error2.code = "XR-SCENARIO";
+        throw error2;
+      }
+      Object.assign(result, pin.fields);
       result.compilerInputAdaptations = manifest.compilerInputAdaptations?.slice() || [manifest.compilerInputAdaptation].filter(Boolean);
       try {
         schema.validate(doc);
@@ -9711,7 +11827,7 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
       }
       const sourceText = getSourceText();
       result.schematron.stages = [];
-      result.customLevels = { ...variant?.customLevels || rules.customLevels || pack.customLevels };
+      result.customLevels = { ...levels };
       for (const stage of stages2) {
         if (stage.patterns) {
           const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
@@ -9730,15 +11846,15 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
         }, "async");
         if (stages2.length === 1) result.svrl = transformed.principalResult;
         svrl = XmlDocument.fromString(transformed.principalResult, OPTIONS);
-        if (!svrl.get("/svrl:schematron-output", NS)) throw new Error("Kein SVRL-Pr\xFCfbericht erhalten.");
+        if (svrl.dtd || !svrl.get("/svrl:schematron-output", NS)) throw new Error("Kein SVRL-Pr\xFCfbericht erhalten.");
         const fired = svrl.find("//svrl:fired-rule", NS).length;
         if (!fired) throw new Error(`Keine Schematron-Regeln ausgef\xFChrt: ${stage.key}.`);
         const stageIssues = [];
         for (const assertion of svrl.find("//svrl:failed-assert | //svrl:successful-report", NS)) {
           const message = content(assertion, "svrl:text");
-          const rule = content(assertion, "@id") || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || "SCHEMATRON";
+          const rule = import_validation2.default.assertionRule(content(assertion, "@id"), message);
           const flag = (content(assertion, "@flag") || content(assertion, "@role")).toLowerCase();
-          const severity = result.customLevels[rule] || (flag === "information" ? "info" : ["warning", "info"].includes(flag) ? flag : "error");
+          const severity = import_validation2.default.assertionSeverity(result.customLevels, rule, flag);
           stageIssues.push({
             severity,
             originalFlag: flag,
@@ -9887,13 +12003,13 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
         result.syntax = ubl.syntax;
         result.scope = "UBL " + ubl.root + " XML";
         const ids = doc.find("/*/cbc:CustomizationID", { cbc: UBL_BASIC });
-        if (ids.length > 1 || invalidIdentifier(ids[0])) {
+        if (ids.length > 1 || invalidIdentifier(ids[0], ubl.syntax)) {
           result.status = "invalid";
           result.issues.push({
             severity: "error",
             stage: "profile",
             rule: "PROFILE-AMBIGUOUS",
-            message: "UBL ben\xF6tigt genau eine CustomizationID (BT-24) mit zusammenh\xE4ngendem Text."
+            message: "UBL ben\xF6tigt genau eine eindeutige CustomizationID (BT-24) f\xFCr das Pr\xFCfszenario."
           });
           return result;
         }
@@ -9909,7 +12025,7 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
             severity: "error",
             stage: "profile",
             rule: "PROFILE-AMBIGUOUS",
-            message: "CII ben\xF6tigt genau eine Spezifikationskennung (BT-24) mit zusammenh\xE4ngendem Text."
+            message: "CII ben\xF6tigt genau eine eindeutige Spezifikationskennung (BT-24) f\xFCr das Pr\xFCfszenario."
           });
           return result;
         }
@@ -10049,3 +12165,32 @@ export {
   assessGermanVat,
   createValidator2 as createValidator
 };
+/*! Bundled license information:
+
+xmlchars/xml/1.0/ed5.js:
+  (**
+   * Character classes and associated utilities for the 5th edition of XML 1.0.
+   *
+   * @author Louis-Dominique Dubeau
+   * @license MIT
+   * @copyright Louis-Dominique Dubeau
+   *)
+
+xmlchars/xml/1.1/ed2.js:
+  (**
+   * Character classes and associated utilities for the 2nd edition of XML 1.1.
+   *
+   * @author Louis-Dominique Dubeau
+   * @license MIT
+   * @copyright Louis-Dominique Dubeau
+   *)
+
+xmlchars/xmlns/1.0/ed3.js:
+  (**
+   * Character class utilities for XML NS 1.0 edition 3.
+   *
+   * @author Louis-Dominique Dubeau
+   * @license MIT
+   * @copyright Louis-Dominique Dubeau
+   *)
+*/

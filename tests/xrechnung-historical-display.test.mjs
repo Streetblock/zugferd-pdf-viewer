@@ -10,6 +10,7 @@ import { CVD_ID, cvdFixture } from './xrechnung-cvd-cases.mjs';
 
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
 const { window } = new JSDOM('', { runScripts: 'outside-only' });
+window.eval(await read('../src/xml-rule-pins.js'));
 window.eval(await read('../src/validation.js'));
 const v = window.InvoiceValidation;
 const fixtures = {

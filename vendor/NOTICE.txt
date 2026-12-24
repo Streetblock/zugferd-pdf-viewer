@@ -15,6 +15,13 @@ Enthält libxml2; dessen Lizenz: libxml2-LICENSE.txt.
 Der Browser-Build in ../dist/xml-validator.mjs enthält diese JS-/WASM-Laufzeit.
 Quelle: https://github.com/jameslan/libxml2-wasm
 
+saxes 6.0.0 und xmlchars 2.2.0
+Der XML-Prüfkern verwendet diese Parserbibliotheken für SVRL-Berichte in
+Laufzeiten ohne DOMParser. Die Browserdatei enthält beide Bibliotheken.
+ISC-Lizenz und weitere Hinweise: saxes-LICENSE.txt
+MIT-Lizenz: xmlchars-LICENSE.txt
+Quellen: https://github.com/lddubeau/saxes und https://github.com/lddubeau/xmlchars
+
 Regeln und abgeleitetes SEF
 Die FeRD-/FNFE-MPE-Regeln für ZUGFeRD 2.5.2 liegen unter ../rules/en16931/,
 ../rules/basic/ und ../rules/extended/. Die Verzeichnisse für 2.6.0 tragen

@@ -1,15 +1,14 @@
 // Opt-in development test only: never imported by the viewer or npm test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { installedKosit } from './kosit-oracle.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { assessGermanVat, createValidator } from '../src/xml-validator/node.mjs';
-import { assertXRechnungAssessment } from './kosit-assessment.mjs';
+import { assertXRechnungAssessment, kositMetadata } from './kosit-assessment.mjs';
 import { ublKositCases } from './kosit-ubl-cases.mjs';
 import { xrechnungCases } from './xrechnung-cases.mjs';
 import { loadKositSamples, loadKositUblSamples } from './kosit-samples.mjs';
@@ -23,16 +22,9 @@ const scenarios = {
 };
 
 test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned KoSIT', { timeout: 180000 }, async t => {
-    const lock = JSON.parse(await readFile(new URL('../rules/xrechnung/reference-lock.json', import.meta.url)));
-    for (const [name, hash] of Object.entries(lock.files)) {
-        assert.equal(digest(await readFile(path.join(root, name))), hash, 'Reference file changed: ' + name);
-    }
     const artifacts = path.join(root, '.test-artifacts');
-    const { sourceFiles } = JSON.parse(await readFile(new URL('../rules/xrechnung-ubl/manifest.json', import.meta.url)));
-    assert.equal(Object.keys(sourceFiles).length, 19, 'Expected 16 UBL schemas, two stylesheets and the scenario file');
-    for (const [name, hash] of Object.entries(sourceFiles)) {
-        assert.equal(digest(await readFile(path.join(artifacts, 'kosit-config', name))), hash, 'UBL reference file changed: ' + name);
-    }
+    const { config, archive, run } = await installedKosit();
+    const checkMetadata = await kositMetadata(config, archive);
     await mkdir(artifacts, { recursive: true });
     const dir = await mkdtemp(path.join(artifacts, 'kosit-test-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
@@ -67,21 +59,7 @@ test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned
         }
         assert.equal(paired.size, 0);
     });
-    const inputs = [];
-    for (const [n, c] of cases.entries()) {
-        const file = path.join(dir, n + '.xml'); inputs.push(file);
-        await writeFile(file, c.bytes);
-    }
-    let exitCode = 0;
-    try {
-        await promisify(execFile)('java', ['-Xmx512m', '-jar', path.join(root, 'tools/kosit-validator-1.6.3.jar'),
-            '-s', path.join(artifacts, 'kosit-config/scenarios.xml'), '-r', path.join(artifacts, 'kosit-config'),
-            '-o', dir, ...inputs], { cwd: root, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
-    } catch (error) {
-        // KoSIT exits with the number of rejected documents for this batch.
-        if (!Number.isInteger(error.code) || error.code < 1 || error.code > cases.length) throw error;
-        exitCode = error.code;
-    }
+    const exitCode = await run(dir, cases);
     const validator = await createValidator(); t.after(() => validator.dispose());
     const ns = 'http://www.xoev.de/de/validator/varl/1';
     const scenarioNS = 'http://www.xoev.de/de/validator/framework/1/scenarios';
@@ -106,6 +84,7 @@ test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned
             const matched = d.getElementsByTagNameNS(scenarioNS, 'scenario');
             assert.equal(matched.length, 1);
             assert.equal(matched[0].getElementsByTagNameNS(scenarioNS, 'name')[0].textContent, scenarios[c.syntax]);
+            await checkMetadata(r, c.syntax, scenarios[c.syntax]);
             const levels = Object.fromEntries([...matched[0].getElementsByTagNameNS(scenarioNS, 'customLevel')]
                 .map(item => [item.textContent, severity(item)]));
             const accepted = nodes('accept').length;

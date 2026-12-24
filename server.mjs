@@ -16,6 +16,7 @@ const assets = new Map([
     ['/', ['index.html', 'text/html']], ['/index.html', ['index.html', 'text/html']],
     ['/app.js', ['app.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
     ['/src/lib.js', ['src/lib.js', 'text/javascript']],
+    ['/src/xml-rule-pins.js', ['src/xml-rule-pins.js', 'text/javascript']],
     ['/src/validation.js', ['src/validation.js', 'text/javascript']],
     ['/src/xml-validator/historical-browser.mjs', ['src/xml-validator/historical-browser.mjs', 'text/javascript']],
     ['/src/xml-validator/historical-profiles.mjs', ['src/xml-validator/historical-profiles.mjs', 'text/javascript']],

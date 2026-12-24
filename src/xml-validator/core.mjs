@@ -1,5 +1,7 @@
-import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
+import { XmlCData, XmlDocument, XmlText, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
+import V from '../validation.js';
+import pins from '../xml-rule-pins.js';
 import { assessInvoice, invoiceOptions } from './invoice.mjs';
 import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
@@ -55,10 +57,24 @@ export async function assessGermanVat(input, { germanApplication = false } = {})
     } finally { doc?.dispose(); }
 }
 
-// Generic KoSIT scenarios match BT-24 via text(). Do not join split
-// text nodes across comments or processing instructions to invent an ID.
-function invalidIdentifier(node) {
-    return node && (node.get('*') || (node.content === PROFILE_ID && node.find('text()').length !== 1));
+function invalidIdentifier(node, syntax = 'cii') {
+    if (!node) return false;
+    if (node.get('*')) return true;
+    if (!node.get('comment() | processing-instruction()')) return false;
+    // XML character data and adjacent CDATA form one XPath text node.
+    // Comments and PIs separate runs, but may also surround a single ID.
+    const runs = [];
+    let separated = true;
+    for (const child of node.find('node()')) {
+        if (!(child instanceof XmlText || child instanceof XmlCData)) {
+            separated = true;
+        } else if (child.content) {
+            if (separated) runs.push(child.content);
+            else runs[runs.length - 1] += child.content;
+            separated = false;
+        }
+    }
+    return runs.length > 1 && !V.acceptSplitIdentifier(node.content, syntax, runs.includes(PROFILE_ID));
 }
 
 function compileSchema(pack, schemas, manifest) {
@@ -71,7 +87,7 @@ function compileSchema(pack, schemas, manifest) {
 }
 
 /** Pure JS/WASM validation. loadAsset reads only the shipped rules, never invoice URLs. */
-async function loadRules(pack, SaxonJS, loadAsset, cached) {
+async function loadRules(pack, pin, SaxonJS, loadAsset, cached) {
     if (pack.cenVersion) {
         const rules = cached || await loadEn16931(pack, loadAsset, sha256);
         return { ...rules, ...compileSchema(pack, rules.schemas, rules.manifest) };
@@ -86,7 +102,15 @@ async function loadRules(pack, SaxonJS, loadAsset, cached) {
     }
     const key = pack.assetKey || pack.key;
     const asset = name => loadAsset(key + '/' + name);
-    const manifest = cached?.manifest ?? JSON.parse(await asset('manifest.json'));
+    let manifest = cached?.manifest;
+    if (!manifest) {
+        const raw = await asset('manifest.json');
+        // A manifest cannot authenticate its own replacement assets.
+        if (await sha256(encoder.encode(raw)) !== pin.manifestSha256) {
+            throw new Error('Das Regelmanifest passt nicht zum festgelegten Regelstand.');
+        }
+        manifest = JSON.parse(raw);
+    }
     if (manifest.profileKey !== key || manifest.release !== pack.release) {
         throw new Error('Regelpaket passt nicht zum Profil oder zur angeforderten Version.');
     }
@@ -139,29 +163,16 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
             schematron: { status: 'not-checked', fired: 0 }, issues: [] };
         let svrl;
         try {
-            result.profile = pack.label;
-            if (pack.cenVersion) {
-                result.syntax = pack.syntax;
-                result.cenVersion = pack.cenVersion;
-                result.scenario = pack.scenario;
+            const pin = pins.find(p => p.key === pack.key && p.ids.includes(common.profileId));
+            if (!pin || pin.fields.xrechnungVariant !== variant?.variant) {
+                throw new Error('Kein eindeutiger Regelstand für das gewählte Szenario.');
             }
-            if (pack.archive) {
-                result.historical = true;
-                result.xrechnungVersion = pack.archive.version;
-                result.xrechnungRelease = pack.archive.release;
-                result.configurationDate = pack.archive.date;
+            // Disclose the requested scenario on a failed load as well, but
+            // only attest to the actual checksums after verifying the assets.
+            for (const [name, value] of Object.entries(pin.fields)) {
+                if (!name.endsWith('Sha256')) result[name] = value;
             }
-            if (pack.release) result.release = pack.release;
-            result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
-            if (variant) {
-                result.xrechnungVariant = variant.variant;
-                result.xrechnungVersion = variant.version;
-                result.xrechnungRelease = variant.release;
-                result.configurationDate = variant.date;
-                result.scenario = variant.scenario;
-                result.profile = 'XRechnung ' + variant.version + ' ' + variant.label + (common.syntax ? ' (UBL)' : ' (CII)');
-                result.scope = pack.scope.replace(' CIUS ', ' ' + variant.label + ' ');
-            }
+            if (pack.cenVersion) result.syntax = pack.syntax;
             let rules = loaded.get(pack.key);
             if (!rules) {
                 // Both UBL scenarios use the same schema pool and SEFs, but
@@ -176,7 +187,7 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                     }
                 }
                 const shared = cacheKeys(pack).map(key => loaded.get(key)).find(Boolean);
-                try { rules = await loadRules(pack, SaxonJS, loadAsset, shared); }
+                try { rules = await loadRules(pack, pin, SaxonJS, loadAsset, shared); }
                 catch (error) {
                     result.failure = 'rules-unavailable';
                     throw error;
@@ -184,32 +195,18 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                 loaded.set(pack.key, rules);
             }
             const { schema, stages, base, manifest } = rules;
-            result.ruleset = manifest.ruleset;
-            if (pack.cenVersion) result.stylesheetSha256 = manifest.stylesheetSha256;
-            if (variant) {
-                // A scenario owns its severity policy. Only the schema and the
-                // two byte-identical stylesheets are shared with the CIUS.
-                const source = pack.archive ? manifest.scenariosSha256 : pack.syntax
-                    ? manifest.sourceFiles?.['scenarios.xml'] : manifest.files['source/scenarios.xml'];
-                if (source !== variant.scenariosSha256 || (pack.archive || pack.syntax)
-                    && manifest.sourceArchiveSha256 !== variant.sourceArchiveSha256) {
-                    const error = new Error('Das KoSIT-Szenario passt nicht zum geladenen Regelstand.');
-                    error.code = 'XR-SCENARIO';
-                    throw error;
-                }
-                result.ruleset = manifest.ruleset.replace(' CIUS', ' ' + variant.label);
-            }
-            if (pack.syntax || variant) {
-                result.sourceArchiveSha256 = variant?.sourceArchiveSha256 || manifest.sourceArchiveSha256;
-                result.schemaEntry = pack.schema;
-            }
-            if (pack.release) {
-                result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
-                result.codeListSha256 = manifest.codeListSha256 || manifest.files['source/' + stages[0].codes];
-            }
+            const levels = variant?.customLevels || rules.customLevels || pack.customLevels || {};
             const digests = stages.map(s => s.sha256 || manifest.files[s.sefName]);
-            result.rulesetSha256 = stages.length === 1 ? digests[0] : await sha256(encoder.encode(digests.join('\n')));
-            result.schemaSha256 = manifest.files['schemas.json'];
+            const schemaDigest = manifest.files['schemas.json'];
+            if (schemaDigest !== pin.fields.schemaSha256 || pack.schema !== pin.fields.schemaEntry
+                || stages.length !== pin.stages.length || stages.some((s, i) =>
+                    s.key !== pin.stages[i].key || digests[i] !== pin.stages[i].sha256)
+                || JSON.stringify(levels) !== JSON.stringify(pin.customLevels)) {
+                const error = new Error('Prüfstufen oder Fehlerstufen passen nicht zum festgelegten Szenario.');
+                error.code = 'XR-SCENARIO';
+                throw error;
+            }
+            Object.assign(result, pin.fields);
             result.compilerInputAdaptations = manifest.compilerInputAdaptations?.slice() || [manifest.compilerInputAdaptation].filter(Boolean);
             try { schema.validate(doc); result.xsd.status = 'valid'; }
             catch (error) {
@@ -223,7 +220,7 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
             const sourceText = getSourceText();
             result.schematron.stages = [];
             // Do not expose mutable, cached scenario settings to a caller.
-            result.customLevels = { ...(variant?.customLevels || rules.customLevels || pack.customLevels) };
+            result.customLevels = { ...levels };
             for (const stage of stages) {
                 if (stage.patterns) {
                     const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
@@ -239,7 +236,7 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                 }, 'async');
                 if (stages.length === 1) result.svrl = transformed.principalResult;
                 svrl = XmlDocument.fromString(transformed.principalResult, OPTIONS);
-                if (!svrl.get('/svrl:schematron-output', NS)) throw new Error('Kein SVRL-Prüfbericht erhalten.');
+                if (svrl.dtd || !svrl.get('/svrl:schematron-output', NS)) throw new Error('Kein SVRL-Prüfbericht erhalten.');
                 const fired = svrl.find('//svrl:fired-rule', NS).length;
                 if (!fired) throw new Error(`Keine Schematron-Regeln ausgeführt: ${stage.key}.`);
                 const stageIssues = [];
@@ -247,12 +244,9 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                     const message = content(assertion, 'svrl:text');
                     // Older stylesheets sometimes prefix the message with [BR-…].
                     // XPath predicates inside the explanation are not identifiers.
-                    const rule = content(assertion, '@id') || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || 'SCHEMATRON';
+                    const rule = V.assertionRule(content(assertion, '@id'), message);
                     const flag = (content(assertion, '@flag') || content(assertion, '@role')).toLowerCase();
-                    // KoSIT's explicit scenario overrides are versioned and disclosed;
-                    // Factur-X keeps upstream severity unchanged.
-                    const severity = result.customLevels[rule] || (flag === 'information' ? 'info'
-                        : ['warning', 'info'].includes(flag) ? flag : 'error');
+                    const severity = V.assertionSeverity(result.customLevels, rule, flag);
                     stageIssues.push({ severity, originalFlag: flag, stage: 'schematron', layer: stage.key, rule,
                         location: content(assertion, '@location'), test: content(assertion, '@test'), message });
                 }
@@ -366,10 +360,10 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                 // KoSIT matches BT-24 exactly. ProfileID is the business
                 // process (BT-23), not a fallback for CustomizationID.
                 const ids = doc.find('/*/cbc:CustomizationID', { cbc: UBL_BASIC });
-                if (ids.length > 1 || invalidIdentifier(ids[0])) {
+                if (ids.length > 1 || invalidIdentifier(ids[0], ubl.syntax)) {
                     result.status = 'invalid';
                     result.issues.push({ severity: 'error', stage: 'profile', rule: 'PROFILE-AMBIGUOUS',
-                        message: 'UBL benötigt genau eine CustomizationID (BT-24) mit zusammenhängendem Text.' });
+                        message: 'UBL benötigt genau eine eindeutige CustomizationID (BT-24) für das Prüfszenario.' });
                     return result;
                 }
                 result.profileId = ids[0]?.content || '';
@@ -381,7 +375,7 @@ export async function createValidator({ SaxonJS, loadAsset, discoverHistory = as
                 if (contexts.length > 1 || guidelines.length > 1 || ids.length > 1 || invalidIdentifier(ids[0])) {
                     result.status = 'invalid';
                     result.issues.push({ severity: 'error', stage: 'profile', rule: 'PROFILE-AMBIGUOUS',
-                        message: 'CII benötigt genau eine Spezifikationskennung (BT-24) mit zusammenhängendem Text.' });
+                        message: 'CII benötigt genau eine eindeutige Spezifikationskennung (BT-24) für das Prüfszenario.' });
                     return result;
                 }
                 const raw = ids[0]?.content || '';

@@ -36,6 +36,7 @@ export async function createHarness(t, { checkDisplay = false } = {}) {
     const dom = new JSDOM('', { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
     dom.window.TextDecoder = TextDecoder;
+    dom.window.eval(await readFile(new URL('../src/xml-rule-pins.js', import.meta.url), 'utf8'));
     dom.window.eval(await readFile(new URL('../src/validation.js', import.meta.url), 'utf8'));
     dom.window.eval(await readFile(new URL('../src/lib.js', import.meta.url), 'utf8'));
     const V = dom.window.InvoiceValidation;

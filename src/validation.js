@@ -136,9 +136,26 @@ const InvoiceValidation = (() => {
         const node = one(parent, name, ns);
         return node && !node.childElementCount ? node.textContent : '';
     }
+    // KoSIT uses the element value for XRechnung UBL invoices and
+    // the 1.x families. Never select by an isolated matching text node.
+    function acceptSplitIdentifier(id, syntax, hasGenericPart) {
+        const xr = xrProfile(id, syntax);
+        return !!xr && (xr.version.startsWith('1.') || (syntax === 'ubl-invoice' && !hasGenericPart));
+    }
+    function identifier(parent, name, ns, syntax) {
+        const node = one(parent, name, ns);
+        if (!node || node.childElementCount) return '';
+        const parts = [''];
+        for (const child of node.childNodes) {
+            if (child.nodeType === 3 || child.nodeType === 4) parts[parts.length - 1] += child.data;
+            else parts.push('');
+        }
+        const id = node.textContent;
+        return parts.filter(Boolean).length <= 1 || acceptSplitIdentifier(id, syntax, parts.includes(enId)) ? id : '';
+    }
     function ublFields(root) {
-        const id = scalar(root, 'CustomizationID');
         const syntax = 'ubl-' + root.localName.toLowerCase();
+        const id = identifier(root, 'CustomizationID', CBC, syntax);
         const country = ['AccountingCustomerParty', 'Party', 'PostalAddress', 'Country']
             .reduce((parent, name) => one(parent, name, CAC), root);
         return {
@@ -151,7 +168,7 @@ const InvoiceValidation = (() => {
     function ciiFields(root) {
         const context = one(root, 'ExchangedDocumentContext', CII);
         const guideline = one(context, 'GuidelineSpecifiedDocumentContextParameter', RAM);
-        const rawId = scalar(guideline, 'ID', RAM);
+        const rawId = identifier(guideline, 'ID', RAM, 'cii');
         const id = rawId.includes('xrechnung_') || rawId.trim() === enId ? rawId : rawId.trim();
         const transaction = child(root, 'SupplyChainTradeTransaction', CII);
         const agreement = child(transaction, 'ApplicableHeaderTradeAgreement', RAM);
@@ -284,39 +301,139 @@ const InvoiceValidation = (() => {
         return result;
     }
 
-    function xrEdition(result, report, xr) {
-        // Check the binding to the document and the release family. The
-        // validator verifies the exact configuration and pinned archive.
-        if (!xr?.historical && !xr?.variant) return null;
-        const { version, variant, scenario } = xr;
-        const release = report.xrechnungRelease;
-        if ((xr.historical ? report.historical !== true : report.historical) || report.xrechnungVersion !== version
-            || report.xrechnungVariant !== variant || (variant && report.scenario !== scenario)
-            || !result.xmlSha256 || report.profile !== result.profile || report.profileId !== result.profileId
-            || result.syntax !== report.syntax || typeof release !== 'string'
-            || !/^\d+\.\d+(?:\.\d+)?$/.test(release) || (release !== version && !release.startsWith(version + '.'))
-            || typeof report.configurationDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(report.configurationDate)) return null;
-        return { release, date: report.configurationDate };
+    // Pin identity independently of values supplied by the report. Selection
+    // starts from the actual BT-24, syntax and requested edition.
+    const pins = typeof module !== 'undefined' ? require('./xml-rule-pins.js') : window.XmlRulePins;
+    const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+    function sameFields(left, right) {
+        return !!left && typeof left === 'object' && !Array.isArray(left)
+            && Object.keys(left).length === Object.keys(right).length
+            && Object.keys(right).every(key => Object.hasOwn(left, key) && left[key] === right[key]);
+    }
+    const identityKeys = new Set(pins?.flatMap(pin => Object.keys(pin.fields)));
+    function rulePin(result, release, european = false) {
+        if (!release && !european && !xrProfile(result.profileId, result.syntax)) return;
+        return pins?.find(({ ids, fields }) => ids.includes(result.profileId)
+            && fields.ruleSyntax === (result.syntax || 'cii') && fields.release === release
+            && fields.cenVersion === (european ? enVersion : undefined));
     }
 
-    function xmlStatus(result, report, xr, edition) {
-        if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
-        const stages = report.schematron?.stages || [];
-        if (((xr?.historical || xr?.variant) && !edition) || (!xr?.historical && report.historical)
-            || report.xrechnungVariant !== xr?.variant || result.profile === 'XRECHNUNG') return 'unknown';
-        const complete = !xr || (Array.isArray(stages) && stages.length === 2
-            && ['cen', 'xrechnung'].every((key, index) => {
-                const stage = stages[index];
-                return stage?.key === key && stage.status === 'valid' && Number.isSafeInteger(stage.fired) && stage.fired > 0;
-            }) && stages[0].fired + stages[1].fired === report.schematron.fired && onlyAdvisories(report.issues));
-        // The same BT-24 is used by CII and both UBL scenarios. Never
-        // accept a success for a different syntax, even with a matching ID.
-        if (result.syntax !== report.syntax || (result.syntax && (!xr || report.profile !== result.profile))) {
-            return report.status === 'invalid' ? 'fail' : 'unknown';
+    // Check the raw findings when reports are merged. A well-formed but
+    // unrelated SVRL must not supply a green status or hide a finding.
+    const svrlNs = 'http://purl.oclc.org/dsdl/svrl';
+    function readSvrl(xml) {
+        if (typeof xml !== 'string' || !xml || xml.includes('<!DOCTYPE')) return;
+        let fired = 0;
+        const assertions = [];
+        const visit = (name, attr) => {
+            if (name === 'fired-rule') fired++;
+            if (name !== 'failed-assert' && name !== 'successful-report') return;
+            const item = { id: attr('id'), flag: (attr('flag') || attr('role')).toLowerCase(),
+                location: attr('location'), test: attr('test'), text: '' };
+            assertions.push(item);
+            return item;
+        };
+        try {
+            if (typeof DOMParser !== 'undefined') {
+                const root = parse(xml).documentElement;
+                if (root.namespaceURI !== svrlNs || root.localName !== 'schematron-output') return;
+                for (const node of root.getElementsByTagNameNS(svrlNs, '*')) {
+                    const item = visit(node.localName, name => node.getAttribute(name)?.trim() || '');
+                    if (item) item.text = text(child(node, 'text', svrlNs));
+                }
+            } else {
+                const { SaxesParser } = require('saxes');
+                const parser = new SaxesParser({ xmlns: true });
+                let depth = 0, assertion, assertionDepth, textDepth;
+                parser.on('opentag', node => {
+                    if (++depth === 1 && (node.uri !== svrlNs || node.local !== 'schematron-output')) throw new Error('SVRL');
+                    if (node.uri !== svrlNs) return;
+                    const item = visit(node.local, name => node.attributes[name]?.value.trim() || '');
+                    if (item) { assertion = item; assertionDepth = depth; }
+                    if (assertion && depth === assertionDepth + 1 && node.local === 'text') textDepth = depth;
+                });
+                const append = str => { if (textDepth) assertion.text += str; };
+                parser.on('text', append);
+                parser.on('cdata', append);
+                parser.on('closetag', () => {
+                    if (depth === textDepth) textDepth = undefined;
+                    if (depth === assertionDepth) { assertion = undefined; assertionDepth = undefined; }
+                    depth--;
+                });
+                parser.write(xml).close();
+            }
+        } catch { return; }
+        return { fired, assertions };
+    }
+    function assertionRule(id, message) {
+        return id || message.match(/^\[([A-Za-z][\w.-]*)\]/)?.[1] || 'SCHEMATRON';
+    }
+    function assertionSeverity(levels, rule, flag) {
+        if (Object.hasOwn(levels, rule)) return levels[rule];
+        return flag === 'information' ? 'info' : ['warning', 'info'].includes(flag) ? flag : 'error';
+    }
+    function completeStage(stage, expected, issues, pin) {
+        if (stage?.key !== expected.key || stage.sha256 !== expected.sha256
+            || !Number.isSafeInteger(stage.fired) || stage.fired < 1
+            || stage.status !== (issues.some(i => i.severity === 'error') ? 'invalid' : 'valid')) return false;
+        if (stage.key === 'ferd' && ['2.0.1', ...separateCenReleases].includes(pin.fields.release)) {
+            // The original XPath 1.0 plans have counters, no SVRL output.
+            return stage.svrl === undefined && [stage.evaluated, stage.lookups, stage.failedAssertions,
+                stage.successfulReports, stage.warnings].every(n => Number.isSafeInteger(n) && n >= 0)
+                && stage.evaluated >= stage.fired && stage.lookups <= stage.evaluated
+                && stage.failedAssertions + stage.successfulReports === issues.length
+                && issues.length <= stage.evaluated && stage.warnings === issues.filter(i => i.severity === 'warning').length
+                && stage.failedAssertions === issues.filter(i => i.kind === 'assert').length
+                && stage.successfulReports === issues.filter(i => i.kind === 'report').length;
         }
-        const passed = report.status === 'valid' && report.profileId === result.profileId
-            && report.xsd?.status === 'valid' && report.schematron?.status === 'valid' && report.schematron.fired > 0 && complete;
-        return passed ? 'pass' : report.status === 'invalid' ? 'fail' : 'unknown';
+        const raw = readSvrl(stage.svrl);
+        return raw?.fired === stage.fired && raw.assertions.length === issues.length && issues.every((issue, index) => {
+            const { id, flag, location, test, text } = raw.assertions[index];
+            const rule = assertionRule(id, text.trim());
+            return rule === issue.rule && issue.message === text.trim()
+                && assertionSeverity(pin.customLevels, rule, flag) === issue.severity
+                && (issue.originalFlag === undefined || flag === issue.originalFlag)
+                && location === (issue.location ?? '') && test === (issue.test ?? '');
+        });
+    }
+    function checkedStatus(report, pin) {
+        if (!pin || !['valid', 'invalid'].includes(report.status) || !digest(report.sourceSha256)
+            || report.failure !== undefined || !Array.isArray(report.issues)) return 'unknown';
+        for (const key of identityKeys) if (report[key] !== pin.fields[key]) return 'unknown';
+        const { issues, schematron: sch, xsd } = report;
+        if (xsd?.status === 'invalid') {
+            return report.status === 'invalid' && sch?.status === 'not-checked' && sch.fired === 0
+                && sch.stages === undefined && report.svrl === undefined && report.customLevels === undefined
+                && issues.length && issues.every(i => i?.stage === 'xsd' && i.rule === 'XSD' && i.severity === 'error')
+                ? 'fail' : 'unknown';
+        }
+        if (xsd?.status !== 'valid' || sch?.status !== report.status || !sameFields(report.customLevels, pin.customLevels)
+            || !Array.isArray(sch.stages) || sch.stages.length !== pin.stages.length
+            || !Number.isSafeInteger(sch.fired) || sch.fired < 1
+            || issues.some(i => i?.stage !== 'schematron' || !['error', 'warning', 'info'].includes(i.severity)
+                || !i.rule || !pin.stages.some(s => s.key === i.layer))
+            || issues.some(i => i.severity === 'error') !== (report.status === 'invalid')) return 'unknown';
+        if (!pin.stages.every((s, index) => completeStage(sch.stages[index], s, issues.filter(i => i.layer === s.key), pin))
+            || sch.stages.reduce((n, stage) => n + stage.fired, 0) !== sch.fired
+            || report.svrl !== (sch.stages.length === 1 ? sch.stages[0].svrl : undefined)) return 'unknown';
+        return report.status === 'valid' ? 'pass' : 'fail';
+    }
+
+    function xmlStatus(result, report) {
+        if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
+        if (report.profileId !== result.profileId || result.syntax !== report.syntax) return 'unknown';
+        // Parser and BT-24 failures precede scenario selection and have no
+        // rule package. They are the only errors that may omit all stages.
+        if (report.status === 'invalid' && !report.profileId && !report.profile && !report.scenario
+            && report.xsd?.status === 'not-checked' && report.schematron?.status === 'not-checked'
+            && report.schematron.fired === 0 && !report.schematron.stages && report.issues?.length === 1) {
+            const issue = report.issues[0];
+            if (issue?.severity === 'error' && (issue.stage === 'parse' && issue.rule === 'XML-PARSE'
+                || issue.stage === 'profile' && ['PROFILE-AMBIGUOUS', 'PROFILE-MISSING'].includes(issue.rule))) return 'fail';
+        }
+        const pin = rulePin(result, report.release);
+        if (!pin || (pin.fields.xrechnungVersion && pin.fields.profile !== result.profile)) return 'unknown';
+        return checkedStatus(report, pin);
     }
 
     function currentOutcomes(result, report) {
@@ -332,31 +449,30 @@ const InvoiceValidation = (() => {
             if (part?.release !== release || part.profileId !== report.profileId) {
                 throw new Error('Unvollständiger oder widersprüchlicher Versionsvergleich.');
             }
-            let status = xmlStatus(result, part);
-            if (status === 'pass') {
-                const { fired, stages } = part.schematron;
-                if (!Array.isArray(stages) || stages.length !== 1 || stages[0]?.status !== 'valid'
-                    || !Number.isSafeInteger(fired) || stages[0].fired !== fired || !onlyAdvisories(part.issues)) {
-                    status = 'unknown';
-                }
-            }
-            const warnings = part.issues.filter(issue => issue.severity === 'warning').length;
+            const status = xmlStatus(result, part);
+            const warnings = Array.isArray(part.issues) ? part.issues.filter(issue => issue?.severity === 'warning').length : 0;
             return { release, status, warnings };
         });
     }
 
-    function onlyAdvisories(issues) {
-        return Array.isArray(issues) && issues.every(i => i?.severity === 'warning' || i?.severity === 'info');
+    function consistentComparison(report, outcomes) {
+        const first = report.versions['2.5.2'];
+        if (!Array.isArray(report.issues) || report.profile !== first.profile || report.scope !== first.scope
+            || report.release !== undefined || report.syntax !== undefined || report.schematron || report.xsd
+            || outcomes.some(o => o.status === 'unknown')) return false;
+        const expected = outcomes.flatMap(({ release }) => report.versions[release].issues.map(i => ({ ...i, release })));
+        return report.issues.length === expected.length && expected.every((i, index) => sameFields(report.issues[index], i));
     }
 
     // Only the two current editions can establish a pass. An earlier success
     // demonstrates compatibility with those rules, never the invoice's origin.
     function assessOutcomes(report, outcomes, history) {
         const historicalPasses = Object.keys(history).filter(key => history[key].status === 'valid');
-        const passed = outcomes.every(o => o.status === 'pass') && report.status === 'valid' && onlyAdvisories(report.issues);
-        const failed = outcomes.every(o => o.status === 'fail') && report.status === 'invalid';
+        const complete = consistentComparison(report, outcomes);
+        const passed = complete && outcomes.every(o => o.status === 'pass') && report.status === 'valid';
+        const failed = complete && outcomes.every(o => o.status === 'fail') && report.status === 'invalid';
         const currentStatus = passed ? 'pass' : failed ? 'fail' : 'unknown';
-        const different = outcomes.some(o => o.status === 'pass') && outcomes.some(o => o.status === 'fail');
+        const different = complete && report.status === 'different' && outcomes.some(o => o.status === 'pass') && outcomes.some(o => o.status === 'fail');
         const reason = passed ? 'current-pass' : failed ? (historicalPasses.length ? 'historical-match' : 'current-fail')
             : different ? 'current-different' : 'incomplete';
         return { status: reason === 'historical-match' ? 'unknown' : currentStatus, currentStatus, historicalPasses, reason };
@@ -367,33 +483,20 @@ const InvoiceValidation = (() => {
     // the other or accept an XRechnung CEN stage with national overrides.
     function europeanStatus(result, report) {
         const syntax = result.syntax || 'cii';
-        const root = enSyntax[syntax];
-        if (!report || !result.xmlSha256 || report.sourceSha256 !== result.xmlSha256
-            || report.profileId !== enId || report.syntax !== syntax || report.profile !== `EN 16931 (${root})`
-            || report.scope !== `EN 16931 (${root}) XML` || report.scenario !== `EN16931 (${root})` || report.cenVersion !== enVersion
-            || report.release || report.historical || report.xrechnungVariant || Object.keys(report.customLevels || {}).length
-            || !Array.isArray(report.issues)) return 'unknown';
-        const failed = report.status === 'invalid';
-        if (report.xsd?.status === 'invalid') {
-            return failed && report.issues.some(i => i?.stage === 'xsd' && i.severity === 'error') ? 'fail' : 'unknown';
-        }
-        const { stages, fired, status } = report.schematron || {};
-        if (report.xsd?.status !== 'valid' || (!failed && report.status !== 'valid')
-            || status !== report.status || !Number.isSafeInteger(fired) || fired < 1
-            || !Array.isArray(stages) || stages.length !== 1 || stages[0]?.key !== 'cen'
-            || stages[0].status !== status || stages[0].fired !== fired) return 'unknown';
-        if (failed) return report.issues.some(i => i?.severity === 'error' && i.stage === 'schematron' && i.layer === 'cen') ? 'fail' : 'unknown';
-        return onlyAdvisories(report.issues) ? 'pass' : 'unknown';
+        if (!report || report.sourceSha256 !== result.xmlSha256 || report.profileId !== enId
+            || report.syntax !== syntax) return 'unknown';
+        return checkedStatus(report, rulePin(result, undefined, true));
     }
 
     function xmlIssues(result) {
         const report = result.xmlValidation;
-        if (!result.en16931Assessment) return report?.issues || [];
+        const local = Array.isArray(report?.issues) ? report.issues.filter(i => typeof i?.severity === 'string') : [];
+        if (!result.en16931Assessment) return local;
         const eu = report.versions || report.release ? report.en16931 : report;
         const issues = Array.isArray(eu?.issues) && eu.sourceSha256 === result.xmlSha256
             ? eu.issues.filter(i => typeof i?.severity === 'string').map(i => ({ ...i, cenVersion: eu.cenVersion })) : [];
-        if (report.versions) return [...issues, ...report.issues];
-        if (report.release) return [...issues, ...report.issues.map(i => ({ ...i, release: report.release }))];
+        if (report.versions) return [...issues, ...local];
+        if (report.release) return [...issues, ...local.map(i => ({ ...i, release: report.release }))];
         return issues;
     }
 
@@ -432,8 +535,8 @@ const InvoiceValidation = (() => {
         lines.push('Die Profilkennung legt die ZUGFeRD-Unterversion nicht fest.');
         for (const { release, status } of outcomes) {
             const part = report.versions[release];
-            const checks = part.xsd.status === 'invalid' ? 'XSD-Fehler, Schematron entfällt'
-                : status === 'unknown' ? 'Prüfung offen'
+            const checks = status === 'unknown' ? 'Prüfung offen'
+                : part.xsd?.status === 'invalid' ? 'XSD-Fehler, Schematron entfällt'
                 : `XSD bestanden, ${part.schematron.fired} Schematron-Regeln ausgeführt`;
             const verdict = status === 'fail' ? 'Fehler · ' : status === 'pass' ? 'Bestanden · ' : '';
             lines.push(`ZUGFeRD ${release} · ${verdict}${checks}`);
@@ -473,15 +576,15 @@ const InvoiceValidation = (() => {
             showEuropeanCheck(result, comparison);
         } else {
             const xr = xrProfile(result.profileId, result.syntax);
-            const edition = xrEdition(result, report, xr);
-            const status = xmlStatus(result, report, xr, edition);
+            const status = xmlStatus(result, report);
+            const edition = xr && status !== 'unknown' ? rulePin(result)?.fields : null;
             const detail = status === 'pass' ? `${result.profile}-Profilregeln bestanden · XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln.`
                 + (!edition && report.ruleset ? ' ' + report.ruleset + '.' : '')
                 : report.status === 'unsupported' ? 'Dieses Profil wird angezeigt, aber von der JS-Prüfung noch nicht unterstützt.'
                 : status === 'fail' ? 'Die XML-Prüfung meldet Fehler. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
                 : 'Die XML-Prüfung wurde nicht vollständig abgeschlossen. Siehe Detailmeldungen.';
             const title = xr?.historical ? 'Historische XML-Prüfung mit XSD und Schematron' : 'XSD und Schematron (JavaScript)';
-            const heading = edition ? `XRechnung ${edition.release}${xr.suffix} · KoSIT ${edition.date}\n` : '';
+            const heading = edition ? `XRechnung ${edition.xrechnungRelease}${xr.suffix} · KoSIT ${edition.configurationDate}\n` : '';
             result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, title, heading + detail) : c);
         }
         result.issues = [...(result.pdfValidation?.issues || []), ...xmlIssues(result)];
@@ -522,25 +625,9 @@ const InvoiceValidation = (() => {
             || report.sourceSha256 !== result.xmlSha256) return open('Ausgabe, Profil oder XML-Prüfsumme stimmt nicht überein.');
         if (!Array.isArray(report.issues) || report.issues.some(i => !['error', 'warning', 'info'].includes(i?.severity))) return open('Befunde unvollständig.');
         if (['not-checked', 'unsupported'].includes(report.status)) return report;
-        if (release === '2.0.1' && result.profileId.includes('urn:factur-x.eu:1p0:')) {
-            return open('Die Factur-X-Profilkennung passt nicht zum Regelstand 2.0.1.');
+        if (report.syntax !== undefined || checkedStatus(report, rulePin(result, release)) === 'unknown') {
+            return open('Regelstand, Befunde oder erforderliche Prüfstufen fehlen oder widersprechen dem Ergebnis.');
         }
-        if (['2.2', '2.3'].includes(release) && result.profileId.includes('urn:zugferd.de:2p0:')) {
-            return open('Die ZUGFeRD-2.0-Profilkennung passt nicht zum gewählten Regelstand.');
-        }
-        if (report.xsd?.status === 'invalid' && report.status === 'invalid') return report;
-
-        const expected = result.profile === 'EN 16931' && separateCenReleases.includes(release) ? ['ferd', 'cen'] : ['ferd'];
-        const sch = report.schematron;
-        const stages = sch?.stages;
-        const incomplete = () => open('XSD oder erforderliche Schematron-Stufen fehlen oder widersprechen dem Ergebnis.');
-        if (report.xsd?.status !== 'valid' || !Array.isArray(stages) || stages.length !== expected.length
-            || !expected.every(key => stages.some(s => s?.key === key && ['valid', 'invalid'].includes(s.status)
-                && Number.isSafeInteger(s.fired) && s.fired > 0))
-            || sch.fired !== stages.reduce((total, stage) => total + stage.fired, 0)) return incomplete();
-        const failed = stages.some(s => s.status === 'invalid');
-        if (sch.status !== (failed ? 'invalid' : 'valid') || report.status !== sch.status
-            || failed !== report.issues.some(i => i.severity === 'error')) return incomplete();
         return report;
     }
 
@@ -563,7 +650,11 @@ const InvoiceValidation = (() => {
         if (!supportsHistoricalXml(result.xmlValidation)) return result;
         const history = checkedHistory(result, reports, releases);
         if (Object.keys(history).length) result.historicalXml = history;
-        if (result.xmlReleases) updateXmlCheck(result);
+        if (result.xmlReleases) {
+            const outcomes = currentOutcomes(result, result.xmlValidation);
+            if (outcomes.some((o, index) => !sameFields(o, result.xmlReleases[index]))) result.xmlReleases = outcomes;
+            updateXmlCheck(result);
+        }
         if (!result.historicalXml) return result;
         const labels = { valid: 'bestanden', invalid: 'Fehler', 'not-checked': 'offen', unsupported: 'nicht unterstützt' };
         const lines = ['Ein bestandener Vergleich belegt weder die ursprüngliche Version noch die damalige PDF-Einbettung.'];
@@ -757,7 +848,7 @@ const InvoiceValidation = (() => {
         const value = await crypto.subtle.digest('SHA-256', bytes);
         return [...new Uint8Array(value)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
-    return { decode, parse, profile, preflight, invoiceChecks, applyPdfReport, applyXmlReport, applyReferenceComparison, finishReference, applyReport, summary, hash,
+    return { decode, parse, profile, preflight, acceptSplitIdentifier, assertionRule, assertionSeverity, invoiceChecks, applyPdfReport, applyXmlReport, applyReferenceComparison, finishReference, applyReport, summary, hash,
         historicalReleases, installedHistoricalReleases, supportsHistoricalXml, applyHistoricalXmlReports, assessXmlReleases };
 })();
 
