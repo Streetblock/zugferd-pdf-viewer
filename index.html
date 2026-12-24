@@ -29,7 +29,7 @@
             <div class="validation-intro">
                 <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
-                <label><input type="checkbox" id="german-application"> Deutsche Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
+                <label><input type="checkbox" id="german-application"> Deutsche Umsatzsteuerangaben, Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
                 <div class="historical-controls">
                     <div class="historical-choice" hidden>
                         <label hidden><input type="checkbox" id="historical-xml" disabled autocomplete="off"> XML zusätzlich mit älteren ZUGFeRD-Regeln vergleichen</label>
@@ -76,7 +76,7 @@
                     <details id="validation-details">
                     <summary class="validation-toggle">
                         <span class="validation-heading">
-                            <span id="validation-title">Konformitätsprüfung</span>
+                            <span id="validation-title">Technische Konformitätsprüfung</span>
                             <span id="validation-summary" role="status" aria-live="polite"></span>
                             <span id="validation-releases" aria-live="polite"></span>
                             <span id="validation-hybrid" aria-live="polite"></span>
@@ -96,6 +96,18 @@
                         <a id="open-pdf" hidden target="_blank" rel="noopener noreferrer" class="viewer-button">Original-PDF zum Vergleich öffnen</a>
                     </div>
                 </section>
+                <details id="german-vat" class="validation-panel">
+                    <summary class="validation-toggle">
+                        <span class="validation-heading">
+                            <span id="german-vat-title">Umsatzsteuer · Deutschland</span>
+                            <span id="german-vat-summary" role="status" aria-live="polite"></span>
+                            <span class="vat-note">Fachliche Prüfung erforderlich. Diese Auswertung ist kein Nachweis für den Vorsteuerabzug.</span>
+                        </span>
+                        <span class="validation-toggle-label" aria-hidden="true">Details</span>
+                    </summary>
+                    <p id="german-vat-scope" class="validation-caption"></p>
+                    <div id="german-vat-checks"></div>
+                </details>
                 <div class="grid highlights">
                     <div class="card number">
                         <p class="card-title">Rechnungsnummer</p>

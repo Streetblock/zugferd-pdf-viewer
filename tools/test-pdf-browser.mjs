@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
 import { cenAsset, historicalArchives, planAsset } from '../src/xml-validator/historical-profiles.mjs';
-import { assertCleared, readViewerReport, testFrenchXRechnung, testHistoricalXml, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerReport, testFrenchXRechnung, testGermanVat, testHistoricalXml, testHybridApplication, testHybridCompatibility, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { testAttachments } from '../tests/attachment-browser-cases.mjs';
 import { makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from '../tests/pdf-fixtures.mjs';
@@ -328,6 +328,7 @@ try {
     await testSelectionChanges(page, xml);
     const xr = await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8');
     await testReleaseComparison(page, xml, xr);
+    await testGermanVat(page, xml);
     const catalogUrl = base + '/rules/historical/manifest.json';
     assert.ok(urls.some(request => request.url === catalogUrl && request.method === 'GET'));
     const historicalRequests = () => new Set(urls.filter(r => r.url.startsWith(base + '/rules/historical/') &&

@@ -37,7 +37,8 @@ export async function assertCleared(page, state) {
         const get = id => document.getElementById(id);
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
-            '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues');
+            '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues, '
+            + '#german-vat-summary, #german-vat-scope, #german-vat-checks');
         return {
             invoice: visible('invoice-view'), loading: visible('loader'), drop: visible('drop-zone'),
             error: visible('error-box') && !!get('error-text').textContent,
@@ -45,13 +46,14 @@ export async function assertCleared(page, state) {
             filled: [...fields].filter(el => el.textContent).map(el => el.id),
             disabled: get('download-report').disabled && get('download-xml').disabled,
             pdfRemoved: get('open-pdf').hidden && !get('open-pdf').hasAttribute('href'),
-            details: get('validation-details').open,
+            details: get('validation-details').open, vatDetails: get('german-vat').open,
+            vatStatus: get('german-vat-summary').dataset.status ?? null,
         };
     });
     assert.deepEqual(actual, {
         invoice: false, loading: state === 'loading', drop: state !== 'loading',
         error: state === 'error', status: { error: 'fail', loading: 'unknown' }[state] ?? null, summary: null,
-        filled: [], disabled: true, pdfRemoved: true, details: false,
+        filled: [], disabled: true, pdfRemoved: true, details: false, vatDetails: false, vatStatus: null,
     }, state);
 }
 
@@ -85,6 +87,7 @@ export async function testSelectionChanges(page, xml) {
 
     await page.evaluate(() => {
         document.querySelector('#validation-details').open = true;
+        document.querySelector('#german-vat').open = true;
         for (const sheet of document.styleSheets) sheet.disabled = true;
     });
     await upload('<bad', 'broken.xml');
@@ -208,6 +211,89 @@ function uploadPdf(page, bytes, name) {
     }, [Buffer.from(bytes).toString('base64'), name]);
 }
 
+export async function testGermanVat(page, xml) {
+    const { assessGermanVat } = await import('../src/xml-validator/node.mjs');
+    const hash = data => createHash('sha256').update(data).digest('hex');
+    const read = async (input, scope, source = input) => {
+        await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
+            && !document.querySelector('#download-report').disabled, {}, hash(source));
+        const report = await readViewerReport(page);
+        const vat = report.germanVat;
+        assert.equal(report.sourceSha256, hash(source));
+        assert.equal(vat.sourceSha256, hash(input));
+        assert.equal(vat.sourceSha256, report.xmlSha256);
+        assert.equal(vat.scope, scope);
+        const expected = await assessGermanVat(Buffer.from(input), { germanApplication: scope === 'selected' });
+        assert.equal(vat.status, expected.status);
+        assert.deepEqual(vat.checks, JSON.parse(JSON.stringify(expected.checks)));
+        const shown = await page.evaluate(() => ({
+            visible: document.querySelector('#german-vat-summary').checkVisibility(),
+            status: document.querySelector('#german-vat-summary').dataset.status,
+            scope: document.querySelector('#german-vat-scope').textContent,
+            rows: [...document.querySelectorAll('#german-vat-checks > [data-check-id]')].map(row =>
+                ({ id: row.dataset.checkId, status: row.dataset.status, text: row.textContent })),
+        }));
+        assert.ok(shown.visible, 'VAT assessment remains visible with technical details collapsed');
+        assert.equal(shown.status, vat.status);
+        assert.ok(shown.scope.includes(vat.scopeDetail));
+        assert.equal(shown.rows.length, vat.checks.length);
+        for (const check of vat.checks) {
+            const row = shown.rows.find(row => row.id === check.id);
+            assert.equal(row?.status, check.status, check.id);
+            for (const text of [check.title, check.fields, check.legalBasis, check.detail]) {
+                if (text) assert.ok(row.text.includes(text), check.id + ' / ' + text);
+            }
+        }
+        return report;
+    };
+    await uploadXml(page, xml, 'vat.xml');
+    const original = await read(xml, 'domestic');
+    assert.equal(original.germanVat.status, 'review');
+    assert.equal(original.summary.status, 'pass');
+    // A public-sector routing requirement can fail independently of VAT.
+    await page.click('#b2g-context');
+    const b2g = await read(xml, 'domestic');
+    assert.equal(b2g.summary.status, 'fail');
+    assert.equal(b2g.checks.find(c => c.id === 'reference').status, 'fail');
+    assert.deepEqual(b2g.germanVat.checks, original.germanVat.checks);
+    await page.click('#b2g-context');
+    assert.equal((await read(xml, 'domestic')).summary.status, 'pass');
+
+    // Keep BG-13 for the older XSD but omit the optional event. Gross is
+    // EUR 1190, above the possible small-invoice threshold.
+    const missing = xml.replaceAll('>100.00<', '>1000.00<').replaceAll('>19.00<', '>190.00<')
+        .replaceAll('>119.00<', '>1190.00<')
+        .replace(/<ram:ActualDeliverySupplyChainEvent>.*?<\/ram:ActualDeliverySupplyChainEvent>/s, '');
+    await uploadXml(page, missing, 'missing-supply-date.xml');
+    const standalone = await read(missing, 'domestic');
+    assert.equal(standalone.xmlValidation.status, 'valid');
+    assert.equal(standalone.summary.status, 'pass');
+    assert.equal(standalone.germanVat.status, 'missing');
+    assert.equal(standalone.germanVat.checks.find(c => c.id === 'supply-date').status, 'missing');
+    await page.click('#german-vat > summary');
+    assert.ok(await page.$eval('#german-vat-checks > [data-check-id="supply-date"]', row => row.checkVisibility()));
+    assert.equal(await page.$eval('#validation-details', el => el.open), false);
+    const pdf = makeHybridPdf(missing);
+    await uploadPdf(page, pdf, 'missing-supply-date.pdf');
+    const embedded = await read(missing, 'domestic', pdf);
+    assert.equal(await page.$eval('#german-vat', el => el.open), false);
+    assert.deepEqual(embedded.germanVat.checks, standalone.germanVat.checks);
+    assert.notEqual(embedded.germanVat.sourceSha256, embedded.sourceSha256);
+
+    // Replacing a file or changing country selection must remove stale findings.
+    const foreign = xml.replace('<ram:CountryID>DE<', '<ram:CountryID>AT<');
+    await uploadXml(page, foreign, 'vat-austria.xml');
+    const auto = await read(foreign, 'undetermined');
+    assert.equal(auto.germanVat.status, 'not-assessed');
+    await page.click('#german-application');
+    const selected = await read(foreign, 'selected');
+    assert.ok(selected.germanVat.checks.length > 0);
+    assert.deepEqual(selected.summary, auto.summary);
+    await page.click('#german-application');
+    assert.deepEqual((await read(foreign, 'undetermined')).germanVat.checks, auto.germanVat.checks);
+    console.log('PASS German VAT assessment, XML/PDF binding, independent technical and B2G results, scope and reset.');
+}
+
 export async function testHistoricalXml(page, xml, xrechnung, releases) {
     // The test runner checks the actual network requests against this set of
     // input identifiers and the profiles supported by each installed archive.
@@ -296,6 +382,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const comparison = await check(classified, true);
     assert.deepEqual(comparison.summary, current.summary);
     assert.deepEqual(comparison.xmlReleases, current.xmlReleases);
+    assert.deepEqual(comparison.germanVat, current.germanVat);
     await page.click(selector);
     assert.deepEqual((await check(classified, false)).summary, current.summary);
 
@@ -306,6 +393,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     await page.click(selector);
     const hybrid = await check(pdf, true);
     assert.deepEqual(hybrid.summary, original.summary);
+    assert.deepEqual(hybrid.germanVat, current.germanVat);
     assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
     // HRK was removed between 2.3 and 2.3.2. A partial installation may
     // contain only newer archives, in which case both rejections still stand.

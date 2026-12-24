@@ -87,9 +87,9 @@ Für den deutschen B2B-Einsatz sind MINIMUM und BASIC-WL vom E-Rechnungsstatus
 ausgenommen. Bei einem Hybridbeleg ist der strukturierte Teil für die
 Umsatzsteuer maßgeblich. Technische Abweichungen des Containers, ein
 Geschäftsregelfehler im XML und ein Fehler bei umsatzsteuerlichen Pflichtangaben
-haben unterschiedliche Folgen. Der Viewer gibt den technischen Befund aus.
-Die UStG-Pflichtangaben werden bei technischen Vollständigkeitsprüfungen anhand
-der KoSIT-/FeRD-Zuordnung berücksichtigt. Tatsächlicher Umsatz, zutreffende
+haben unterschiedliche Folgen. Der Viewer zeigt ausgewählte
+[Umsatzsteuerangaben](german-vat.md) anhand der KoSIT-/FeRD-Zuordnung
+gesondert an. Sie ändern das technische Ergebnis nicht. Tatsächlicher Umsatz, zutreffende
 Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 
 [FeRD-FAQ](https://www.ferd-net.de/standards/zugferd-faq) ·

@@ -1,5 +1,6 @@
 import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
+import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
@@ -19,6 +20,33 @@ const content = (node, xpath) => node.get(xpath, NS)?.content?.trim() || '';
 export async function sha256(bytes) {
     const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function xmlSnapshot(input) {
+    const source = typeof input === 'string' ? encoder.encode(input)
+        : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
+    if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
+        throw new Error('XML muss zwischen 1 Byte und 5 MB groß sein.');
+    }
+    // Hash and parse the same snapshot, even if the caller reuses a Buffer
+    // during the first await. Buffer.slice() would still share its memory.
+    return typeof input === 'string' ? source : new Uint8Array(source);
+}
+
+/** Independent evidence from the original CII bytes. No technical rule pack or invoice URLs needed. */
+export async function assessGermanVat(input, { germanApplication = false } = {}) {
+    const bytes = xmlSnapshot(input);
+    const sourceSha256 = await sha256(bytes);
+    let doc;
+    try {
+        try {
+            doc = XmlDocument.fromBuffer(bytes, OPTIONS);
+            if (doc.dtd) throw new Error('DTD');
+        } catch {
+            return { sourceSha256, ...unassessedVat('Das XML ist nicht lesbar oder enthält eine DTD.') };
+        }
+        return { sourceSha256, ...assessVatDocument(doc, germanApplication === true) };
+    } finally { doc?.dispose(); }
 }
 
 function compileSchema(pack, schemas, manifest) {
@@ -169,14 +197,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             }
             if (disposed) throw new Error('Validator wurde geschlossen.');
             if (busy) throw new Error('Diese Validator-Instanz prüft bereits eine Datei.');
-            const source = typeof input === 'string' ? encoder.encode(input)
-                : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-            if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
-                throw new Error('XML muss zwischen 1 Byte und 5 MB groß sein.');
-            }
-            // Hash and parse the same snapshot, even if the caller reuses a Buffer
-            // during the first await. Buffer.slice() would still share its memory.
-            const bytes = typeof input === 'string' ? source : new Uint8Array(source);
+            const bytes = xmlSnapshot(input);
             busy = true;
             let doc;
             const result = {

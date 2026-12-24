@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
-import { createValidator } from '../src/xml-validator/node.mjs';
+import { assessGermanVat, createValidator } from '../src/xml-validator/node.mjs';
 
 // Run every original FeRD PDF in both modes. Keep both rule lists identical
 // apart from the two explicitly allowed changes to the 2.6.0 assessment.
@@ -171,6 +171,27 @@ function assertInvoiceDisplay(doc, data) {
         assert.equal(data.paymentTerms[i].description, text(term, 'Description'));
         assert.equal(data.paymentTerms[i].amount, text(term, 'PartialPaymentAmount'));
     }
+}
+
+// Pinned DE sample families share the same special cases in 2.5.2 and 2.6.0.
+// These are expectations about XML evidence, not tax decisions by the publishers.
+export async function assertVatSample({ name, bytes, profile }) {
+    const report = await assessGermanVat(bytes);
+    assert.equal(report.sourceSha256, await sha256(bytes));
+    const file = name.split('/').pop();
+    if (profile === 'MINIMUM' || /^(E12|X09|X15)_01_/.test(file)) {
+        assert.equal(report.status, 'not-assessed');
+        const selected = await assessGermanVat(bytes, { germanApplication: true });
+        assert.equal(selected.scope, 'selected');
+        if (profile === 'MINIMUM') assert.equal(checkStatus(selected, 'restricted-profile'), 'review');
+        else assert.equal(checkStatus(selected, 'eu-vat-ids'), 'present');
+        return;
+    }
+    assert.equal(report.scope, 'domestic');
+    assert.equal(report.status, profile === 'BASIC-WL' ? 'missing' : 'review');
+    assert.equal(checkStatus(report, 'supply'), profile === 'BASIC-WL' ? 'missing' : 'present');
+    if (/^(E13|X10)_01_/.test(file)) assert.equal(checkStatus(report, 'small-business'), 'review');
+    if (/^(X01|E25|X03)_01_/.test(file)) assert.equal(checkStatus(report, 'supply-date'), 'review');
 }
 
 export function assertValidXml(report, profile) {

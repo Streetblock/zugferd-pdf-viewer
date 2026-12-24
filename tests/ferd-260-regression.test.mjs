@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd260Samples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertNationalRules, assertValidXml, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertNationalRules, assertValidXml, assertVatSample, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_260_ZIP
     ? resolve(process.env.FERD_SAMPLES_260_ZIP)
@@ -44,7 +44,10 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
     assert.equal(pdfs.length, 65);
 
     for (const { name, bytes, profile } of xmls) {
-        await t.test(name, () => checkXml(harness, bytes, profile));
+        await t.test(name, async () => {
+            await checkXml(harness, bytes, profile);
+            await assertVatSample({ name, bytes, profile });
+        });
     }
     for (const { name, bytes, profile } of pdfs) {
         await t.test(name, async () => {

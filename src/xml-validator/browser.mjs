@@ -1,6 +1,6 @@
 import { createValidator as createCore } from './core.mjs';
 import { readHistoricalAsset } from './historical-browser.mjs';
-export { PROFILE_ID, SUPPORTED_PROFILES, MAX_XML_BYTES } from './core.mjs';
+export { assessGermanVat, PROFILE_ID, SUPPORTED_PROFILES, MAX_XML_BYTES } from './core.mjs';
 export function createValidator({ assetBaseUrl = new URL('../rules/', import.meta.url), historicalFiles, SaxonJS = globalThis.SaxonJS } = {}) {
     const files = historicalFiles && new Map(historicalFiles);
     return createCore({ SaxonJS, loadAsset: async name => {

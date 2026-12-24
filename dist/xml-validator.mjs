@@ -4885,9 +4885,9 @@ var ContextStorage = class {
     this.storage = /* @__PURE__ */ new Map();
     this.index = 0;
   }
-  allocate(value) {
+  allocate(value2) {
     this.index += 1;
-    this.storage.set(this.index, value);
+    this.storage.set(this.index, value2);
     return this.index;
   }
   free(index) {
@@ -5053,8 +5053,8 @@ function xmlXPathRegisterNs(ctx, prefix, uri) {
 function xmlHasNsProp(node, name, namespace) {
   return withStrings((bufName, bufNamespace) => libxml2._xmlHasNsProp(node, bufName, bufNamespace), name, namespace);
 }
-function xmlSetNsProp(node, namespace, name, value) {
-  return withStrings((bufName, bufValue) => libxml2._xmlSetNsProp(node, namespace, bufName, bufValue), name, value);
+function xmlSetNsProp(node, namespace, name, value2) {
+  return withStrings((bufName, bufValue) => libxml2._xmlSetNsProp(node, namespace, bufName, bufValue), name, value2);
 }
 function xmlNodeGetContent(node) {
   return moveUtf8ToString(libxml2._xmlNodeGetContent(node));
@@ -5219,8 +5219,8 @@ function xmlNewCDataBlock(doc, content2) {
 function xmlNewDocComment(doc, content2) {
   return withStringUTF8(content2, (buf) => libxml2._xmlNewDocComment(doc, buf));
 }
-function xmlNewDocNode(doc, ns, name) {
-  return withStrings((buf) => libxml2._xmlNewDocNode(doc, ns, buf, 0), name);
+function xmlNewDocNode(doc, ns2, name) {
+  return withStrings((buf) => libxml2._xmlNewDocNode(doc, ns2, buf, 0), name);
 }
 function xmlNewDocText(doc, content2) {
   return withStringUTF8(content2, (buf, len) => libxml2._xmlNewDocTextLen(doc, buf, len));
@@ -5414,12 +5414,12 @@ var __esDecorate = function(ctor, descriptorIn, decorators, contextIn, initializ
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers = function(thisArg, initializers, value) {
+var __runInitializers = function(thisArg, initializers, value2) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
   }
-  return useValue ? value : void 0;
+  return useValue ? value2 : void 0;
 };
 var __setFunctionName = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -5628,12 +5628,12 @@ var __esDecorate2 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers2 = function(thisArg, initializers, value) {
+var __runInitializers2 = function(thisArg, initializers, value2) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
   }
-  return useValue ? value : void 0;
+  return useValue ? value2 : void 0;
 };
 var __setFunctionName2 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -5728,12 +5728,12 @@ var __esDecorate3 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers3 = function(thisArg, initializers, value) {
+var __runInitializers3 = function(thisArg, initializers, value2) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
   }
-  return useValue ? value : void 0;
+  return useValue ? value2 : void 0;
 };
 var __setFunctionName3 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -5960,8 +5960,8 @@ var XmlDocument = (() => {
      * If the node is from another document,
      * it and its subtree will be removed from the previous document.
      */
-    set root(value) {
-      const old = xmlDocSetRootElement(this._ptr, value._nodePtr);
+    set root(value2) {
+      const old = xmlDocSetRootElement(this._ptr, value2._nodePtr);
       if (old) {
         xmlFreeNode(old);
       }
@@ -6071,12 +6071,12 @@ var __esDecorate4 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers4 = function(thisArg, initializers, value) {
+var __runInitializers4 = function(thisArg, initializers, value2) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
   }
-  return useValue ? value : void 0;
+  return useValue ? value2 : void 0;
 };
 var __setFunctionName4 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -6132,15 +6132,15 @@ function addNode(nodePtr, content2, create, process2) {
   return newNode;
 }
 function findNamespace(nodePtr, prefix) {
-  const ns = xmlSearchNs(XmlNodeStruct.doc(nodePtr), nodePtr, prefix ?? null);
-  if (!ns && prefix) {
+  const ns2 = xmlSearchNs(XmlNodeStruct.doc(nodePtr), nodePtr, prefix ?? null);
+  if (!ns2 && prefix) {
     throw new XmlError(`Namespace prefix "${prefix}" not found`);
   }
-  return ns;
+  return ns2;
 }
 function addElement(nodePtr, name, prefix) {
-  const ns = findNamespace(nodePtr, prefix);
-  return xmlNewDocNode(XmlNodeStruct.doc(nodePtr), ns, name);
+  const ns2 = findNamespace(nodePtr, prefix);
+  return xmlNewDocNode(XmlNodeStruct.doc(nodePtr), ns2, name);
 }
 var XmlNode = class {
   /** @internal */
@@ -6548,8 +6548,8 @@ function namedNode(target, _context_) {
     },
     namespaceForPrefix: {
       value(prefix) {
-        const ns = xmlSearchNs(XmlNodeStruct.doc(this._nodePtr), this._nodePtr, prefix);
-        return ns ? XmlNsStruct.href(ns) : null;
+        const ns2 = xmlSearchNs(XmlNodeStruct.doc(this._nodePtr), this._nodePtr, prefix);
+        return ns2 ? XmlNsStruct.href(ns2) : null;
       }
     },
     name: {
@@ -6583,8 +6583,8 @@ function namedNode(target, _context_) {
         return "";
       },
       set(prefix) {
-        const ns = findNamespace(this._nodePtr, prefix);
-        xmlSetNs(this._nodePtr, ns);
+        const ns2 = findNamespace(this._nodePtr, prefix);
+        xmlSetNs(this._nodePtr, ns2);
       }
     }
   });
@@ -6633,8 +6633,8 @@ var XmlElement = (() => {
      */
     get attrs() {
       const attrs = [];
-      for (let attr = XmlNodeStruct.properties(this._nodePtr); attr; attr = XmlNodeStruct.next(attr)) {
-        attrs.push(new XmlAttribute(attr));
+      for (let attr2 = XmlNodeStruct.properties(this._nodePtr); attr2; attr2 = XmlNodeStruct.next(attr2)) {
+        attrs.push(new XmlAttribute(attr2));
       }
       return attrs;
     }
@@ -6646,8 +6646,8 @@ var XmlElement = (() => {
      */
     get nsDeclarations() {
       const namespaces = {};
-      for (let ns = XmlNodeStruct.nsDef(this._nodePtr); ns; ns = XmlNsStruct.next(ns)) {
-        namespaces[XmlNsStruct.prefix(ns)] = XmlNsStruct.href(ns);
+      for (let ns2 = XmlNodeStruct.nsDef(this._nodePtr); ns2; ns2 = XmlNsStruct.next(ns2)) {
+        namespaces[XmlNsStruct.prefix(ns2)] = XmlNsStruct.href(ns2);
       }
       return namespaces;
     }
@@ -6697,9 +6697,9 @@ var XmlElement = (() => {
      * @param value The value of the attribute
      * @param prefix The namespace prefix to the attribute.
      */
-    setAttr(name, value, prefix) {
-      const ns = findNamespace(this._nodePtr, prefix);
-      return new XmlAttribute(xmlSetNsProp(this._nodePtr, ns, name, value));
+    setAttr(name, value2, prefix) {
+      const ns2 = findNamespace(this._nodePtr, prefix);
+      return new XmlAttribute(xmlSetNsProp(this._nodePtr, ns2, name, value2));
     }
     /**
      * Add a child comment node to the end of the children list.
@@ -6833,8 +6833,8 @@ var XmlAttribute = (() => {
     /**
      * Set the value of this attribute.
      */
-    set value(value) {
-      xmlNodeSetContent(this._nodePtr, value);
+    set value(value2) {
+      xmlNodeSetContent(this._nodePtr, value2);
     }
     /**
      * Alias of {@link value}.
@@ -6842,8 +6842,8 @@ var XmlAttribute = (() => {
     get content() {
       return this.value;
     }
-    set content(value) {
-      this.value = value;
+    set content(value2) {
+      this.value = value2;
     }
   };
   __setFunctionName4(_classThis, "XmlAttribute");
@@ -6864,8 +6864,8 @@ var XmlSimpleNode = class extends XmlTreeNode {
    * Set the content of the node.
    * @param value the new content
    */
-  set content(value) {
-    xmlNodeSetContent(this._nodePtr, value);
+  set content(value2) {
+    xmlNodeSetContent(this._nodePtr, value2);
   }
 };
 var XmlCData = (() => {
@@ -6980,12 +6980,12 @@ var __esDecorate5 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers5 = function(thisArg, initializers, value) {
+var __runInitializers5 = function(thisArg, initializers, value2) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
   }
-  return useValue ? value : void 0;
+  return useValue ? value2 : void 0;
 };
 var __setFunctionName5 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -7339,6 +7339,401 @@ var assetHashes = Object.freeze({
   "historical/BASIC-WL-2.2.json": "429fe63ac8493082a2aef54cab74656307a0e4c4c8931f5ae7f57207ad77755d"
 });
 
+// src/xml-validator/german-vat.mjs
+var rulesAsOf = "2026-12-24";
+var ns = {
+  rsm: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
+  ram: "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
+  udt: "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"
+};
+var all = (node, path) => node?.find(path, ns) ?? [];
+function one(node, path) {
+  const matches = all(node, path);
+  return matches.length === 1 ? matches[0] : null;
+}
+var leaf = (node) => node && !node.get("*") ? node.content.trim() : "";
+var value = (node, path) => leaf(one(node, path));
+var attr = (node, name) => node?.get("@" + name)?.content.trim() || "";
+var decimal = (s) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
+var nonzero = (s) => decimal(s) && /[1-9]/.test(s);
+var fieldStatus = (found) => found ? "present" : "missing";
+var para = (n) => "\xA7 14 Abs. 4 Nr. " + n + " UStG";
+function calendarDate(node) {
+  const date = leaf(node);
+  if (attr(node, "format") !== "102" || !/^\d{8}$/.test(date) || date.startsWith("0000")) return "";
+  const iso = date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6);
+  const parsed = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? date : "";
+}
+function period(parent) {
+  const range = one(parent, "ram:BillingSpecifiedPeriod");
+  const start = calendarDate(one(range, "ram:StartDateTime/udt:DateTimeString"));
+  const end = calendarDate(one(range, "ram:EndDateTime/udt:DateTimeString"));
+  if (start && end && start <= end) return "present";
+  if (start && !range.get("ram:EndDateTime", ns) || end && !range.get("ram:StartDateTime", ns)) return "review";
+  return "missing";
+}
+function billedLines(lines) {
+  const groups = /* @__PURE__ */ new Map();
+  const rows = lines.map((node, i) => {
+    const document = one(node, "ram:AssociatedDocumentLineDocument");
+    const id = value(document, "ram:LineID");
+    const kind = value(document, "ram:LineStatusReasonCode");
+    const row = { node, index: i + 1, kind, parent: value(document, "ram:ParentLineID") };
+    if (id) groups.set(id, groups.has(id) || kind !== "GROUP" ? null : row);
+    return row;
+  });
+  const headings = /* @__PURE__ */ new Set();
+  const cyclic = /* @__PURE__ */ new Set();
+  for (const row of rows) {
+    if (row.kind !== "DETAIL") continue;
+    const path = /* @__PURE__ */ new Set();
+    let parent = groups.get(row.parent);
+    while (parent && !headings.has(parent) && !cyclic.has(parent) && !path.has(parent)) {
+      path.add(parent);
+      parent = groups.get(parent.parent);
+    }
+    const target = cyclic.has(parent) || path.has(parent) ? cyclic : headings;
+    for (const item of path) target.add(item);
+  }
+  return rows.filter((row) => !headings.has(row));
+}
+function withinLimit(gross) {
+  if (!decimal(gross) || gross.startsWith("-")) return false;
+  const [integer, fraction = ""] = gross.replace(/^\+?0*/, "").split(".");
+  return integer.length < 3 || integer.length === 3 && (integer < "250" || integer === "250" && !/[1-9]/.test(fraction));
+}
+function partyInfo(party) {
+  const address = one(party, "ram:PostalTradeAddress");
+  const country = value(address, "ram:CountryID");
+  const line = ["LineOne", "LineTwo", "LineThree"].some((k) => value(address, "ram:" + k));
+  const city = value(address, "ram:CityName");
+  const postcode = value(address, "ram:PostcodeCode");
+  const name = value(party, "ram:Name");
+  const alias = value(party, "ram:SpecifiedLegalOrganization/ram:TradingBusinessName");
+  const full = name && line && city && postcode && /^[A-Z]{2}$/.test(country);
+  return {
+    country,
+    addressStatus: full ? "present" : (name || alias) && (line || city || postcode) ? "review" : "missing",
+    vatId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
+    taxId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="FC"]')
+  };
+}
+function unassessedVat(scopeDetail) {
+  return { rulesAsOf, status: "not-assessed", scope: "undetermined", scopeDetail, checks: [] };
+}
+function assessVatDocument(doc, selected) {
+  const root = one(doc, "/rsm:CrossIndustryInvoice");
+  const header = one(root, "rsm:ExchangedDocument");
+  const transaction = one(root, "rsm:SupplyChainTradeTransaction");
+  const agreement = one(transaction, "ram:ApplicableHeaderTradeAgreement");
+  const settlement = one(transaction, "ram:ApplicableHeaderTradeSettlement");
+  if (!header || !agreement || !settlement || ["Seller", "Buyer"].some((role) => all(agreement, "ram:" + role + "TradeParty").length > 1)) {
+    return unassessedVat("F\xFCr die Pr\xFCfung wird eine eindeutige CII-Rechnung mit Kopf, Vereinbarung und Abrechnung ben\xF6tigt.");
+  }
+  const seller = partyInfo(one(agreement, "ram:SellerTradeParty"));
+  const buyer = partyInfo(one(agreement, "ram:BuyerTradeParty"));
+  if (!selected && (seller.country !== "DE" || buyer.country !== "DE")) {
+    return unassessedVat("BT-40 und BT-55 ergeben kein eindeutiges L\xE4nderpaar DE/DE. Bei deutscher Anwendung die Pr\xFCfung oben einschalten.");
+  }
+  const lines = all(transaction, "ram:IncludedSupplyChainTradeLineItem");
+  const groups = all(settlement, "ram:ApplicableTradeTax");
+  if (lines.length > 5e3 || groups.length > 256) {
+    return unassessedVat("Das Pr\xFCflimit von 5.000 Positionen oder 256 Steuergruppen ist \xFCberschritten.");
+  }
+  const totals = one(settlement, "ram:SpecifiedTradeSettlementHeaderMonetarySummation");
+  const currency = value(settlement, "ram:InvoiceCurrencyCode");
+  const gross = value(totals, "ram:GrandTotalAmount");
+  const type = value(header, "ram:TypeCode");
+  const notes = all(header, "ram:IncludedNote/ram:Content").map(leaf).filter(Boolean);
+  const taxes = groups.map((group) => ({
+    category: value(group, "ram:TypeCode") === "VAT" ? value(group, "ram:CategoryCode") : "",
+    basis: value(group, "ram:BasisAmount"),
+    rate: value(group, "ram:RateApplicablePercent"),
+    amount: value(group, "ram:CalculatedAmount"),
+    reason: value(group, "ram:ExemptionReason"),
+    code: value(group, "ram:ExemptionReasonCode")
+  }));
+  const has = (category) => taxes.some((t) => t.category === category);
+  const small = currency === "EUR" && withinLimit(gross) && !has("AE") && !has("K");
+  const sums = all(totals, "ram:TaxTotalAmount").filter((n) => currency && attr(n, "currencyID") === currency);
+  const zeroTax = (t) => !nonzero(t.rate) && !nonzero(t.amount);
+  const taxShown = sums.some((n) => nonzero(leaf(n)));
+  const entrepreneur = [...notes, ...taxes.map((t) => t.reason)].some((s) => /Kleinunternehmer|§\s*19\b.{0,30}\bUStG\b/i.test(s) && !/\b(?:kein\w*\s+Kleinunternehmer|Verzicht|verzichtet|nicht\s+anwendbar)\b/i.test(s));
+  const possibleExemption = entrepreneur && !taxShown && taxes.length > 0 && taxes.every((t) => t.category === "E" && zeroTax(t));
+  const checks = [];
+  function add(id, title, status, fields, legalBasis, detail, relief = "") {
+    if (status === "missing" && relief) {
+      status = "review";
+      detail += " Angabe f\xFCr die Regelrechnung fehlt. M\xF6gliche Erleichterung nach " + relief + " pr\xFCfen.";
+    }
+    checks.push({ id, title, status, fields, legalBasis, detail });
+  }
+  const minor = small ? "\xA7 33 UStDV" : "";
+  const simplified = [minor, possibleExemption ? "\xA7 34a UStDV" : ""].filter(Boolean).join(" oder ");
+  if (small) add(
+    "small-invoice",
+    "M\xF6gliche Kleinbetragsrechnung",
+    "review",
+    "BT-5, BT-112",
+    "\xA7 33 UStDV",
+    "Gesamtbetrag bis einschlie\xDFlich 250 EUR. Die Erleichterung gilt nicht bei Ums\xE4tzen nach \xA7\xA7 3c, 6a oder 13b UStG. Anwendbarkeit kl\xE4ren."
+  );
+  if (entrepreneur) add(
+    "small-business",
+    "Hinweis auf Kleinunternehmerregelung",
+    "review",
+    "BT-22, BT-120",
+    "\xA7 19 UStG, \xA7 34a UStDV",
+    "Steuerbefreiung, erforderlichen Hinweis und zul\xE4ssige Identifikationsnummer pr\xFCfen. Ein gesonderter Steuerausweis kann problematisch sein."
+  );
+  const profile = value(root, "rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID");
+  if (historicalProfiles.MINIMUM.includes(profile) || historicalProfiles["BASIC-WL"].includes(profile)) {
+    add(
+      "restricted-profile",
+      "Eingeschr\xE4nktes Profil",
+      "review",
+      "BT-24",
+      "\xA7 14 Abs. 1 UStG, UStAE 14.1",
+      "MINIMUM und BASIC-WL erf\xFCllen die deutsche E-Rechnungspflicht nicht. Zul\xE4ssigkeit einer sonstigen Rechnung gesondert kl\xE4ren."
+    );
+  }
+  const addressDetail = "Name und Anschrift auf Vollst\xE4ndigkeit und eindeutige Zuordnung pr\xFCfen. Abweichende Anschriften k\xF6nnen ausreichen.";
+  add("seller", "Leistender Unternehmer", seller.addressStatus, "BT-27, BG-5", para(1), addressDetail);
+  add("buyer", "Leistungsempf\xE4nger", buyer.addressStatus, "BT-44, BG-8", para(1), addressDetail, minor);
+  add(
+    "seller-tax-id",
+    "Steuernummer oder USt-IdNr. des Leistenden",
+    fieldStatus(seller.taxId || seller.vatId),
+    "BT-31, BT-32",
+    para(2),
+    "Zuordnung und G\xFCltigkeit der Nummer pr\xFCfen.",
+    minor || (possibleExemption ? "\xA7 34a UStDV (ggf. Kleinunternehmer-Identifikationsnummer)" : "")
+  );
+  add(
+    "issue-date",
+    "Ausstellungsdatum",
+    fieldStatus(calendarDate(one(header, "ram:IssueDateTime/udt:DateTimeString"))),
+    "BT-2",
+    para(3),
+    "Erwartet wird ein eindeutiges Kalenderdatum."
+  );
+  add(
+    "invoice-number",
+    "Rechnungsnummer",
+    fieldStatus(value(header, "ram:ID")),
+    "BT-1",
+    para(4),
+    "Die einmalige Vergabe im Nummernkreis l\xE4sst sich nur anhand weiterer Unterlagen pr\xFCfen.",
+    simplified
+  );
+  const incomplete = [];
+  const billed = billedLines(lines);
+  billed.forEach(({ node: line, index, kind }) => {
+    const product = one(line, "ram:SpecifiedTradeProduct");
+    const quantity = one(line, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
+    if (kind === "GROUP" || !(value(product, "ram:Name") || value(product, "ram:Description")) || !decimal(leaf(quantity)) || !attr(quantity, "unitCode")) incomplete.push(index);
+  });
+  const details = !billed.length ? "Keine Rechnungsposition gefunden." : incomplete.length ? "L\xFCcken bei Position " + incomplete.slice(0, 8).join(", ") + (incomplete.length > 8 ? " \u2026" : ".") : "Bezeichnung oder Beschreibung sowie Menge und Einheit je Position gefunden.";
+  add(
+    "supply",
+    "Art und Umfang der Leistung",
+    fieldStatus(billed.length && !incomplete.length),
+    "BT-129, BT-130, BT-153, BT-154",
+    para(5),
+    details + " Aussagekraft und zul\xE4ssige Verweise auf Anlagen im Einzelfall pr\xFCfen."
+  );
+  const delivery = one(transaction, "ram:ApplicableHeaderTradeDelivery");
+  const date = calendarDate(one(delivery, "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString"));
+  const advance = ["386", "500", "875"].includes(type);
+  if (advance) {
+    const point = groups.some((g) => calendarDate(one(g, "ram:TaxPointDate/udt:DateString")));
+    add(
+      "supply-date",
+      "Vereinnahmung bei Vorauszahlung",
+      "review",
+      "BT-3, BT-7",
+      "\xA7 14 Abs. 4 Nr. 6 und Abs. 5 UStG",
+      (point ? "Steuerdatum vorhanden." : "Kein eindeutiges Steuerdatum gefunden.") + " Einen feststehenden, vom Ausstellungsdatum abweichenden Zahlungseingang pr\xFCfen."
+    );
+  } else {
+    const range = period(settlement);
+    const periods = date || range === "present" ? [] : billed.map((l) => period(one(l.node, "ram:SpecifiedLineTradeSettlement")));
+    const evidence = date ? "Liefer- oder Leistungsdatum" : range === "present" ? "Abrechnungszeitraum" : periods.length && periods.every((status) => status === "present") ? "Zeitraum je Position" : "";
+    const open = range === "review" || periods.length && periods.every((status) => status !== "missing");
+    add(
+      "supply-date",
+      "Liefer- oder Leistungszeitpunkt",
+      evidence ? "present" : open ? "review" : "missing",
+      "BT-72, BT-73/74, BT-134/135",
+      "\xA7 14 Abs. 4 Nr. 6 UStG, \xA7 31 Abs. 4 UStDV",
+      evidence ? evidence + " im XML gefunden." : open ? "Der Zeitraum hat eine offene Grenze. Aussagekraft f\xFCr die abgerechnete Leistung kl\xE4ren." : "Datum oder vollst\xE4ndigen Zeitraum pr\xFCfen. Ausstellungsdatum und Freitext allein belegen den Leistungszeitpunkt im XML nicht.",
+      simplified
+    );
+  }
+  if (["876", "877"].includes(type) || nonzero(value(totals, "ram:TotalPrepaidAmount"))) {
+    add(
+      "prepayments",
+      "Bereits vereinnahmte Betr\xE4ge",
+      "review",
+      "BT-3, BT-22, BT-113, BT-115, BG-24",
+      "\xA7 14 Abs. 5 UStG",
+      "Bei Endrechnungen Teilentgelte und darauf entfallende Steuer mit den Anzahlungsrechnungen und ggf. der referenzierten Anlage abgleichen."
+    );
+  }
+  add(
+    "gross",
+    "Gesamtbetrag und W\xE4hrung",
+    fieldStatus(decimal(gross) && /^[A-Z]{3}$/.test(currency)),
+    "BT-5, BT-112",
+    "\xA7 14 Abs. 4 Nr. 7 und 8 UStG, \xA7\xA7 33, 34a UStDV",
+    "Bei Fremdw\xE4hrungen Umrechnung und m\xF6gliche Betragsgrenzen gesondert pr\xFCfen."
+  );
+  const split = decimal(value(totals, "ram:TaxBasisTotalAmount")) && taxes.length && taxes.every((t) => t.category && decimal(t.basis));
+  add(
+    "tax-base",
+    "Entgelt je Steuerkategorie",
+    fieldStatus(split),
+    "BT-109, BT-116, BT-118",
+    para(7),
+    "Nettosumme und Bemessungsgrundlagen mit den Ums\xE4tzen abgleichen.",
+    simplified
+  );
+  add(
+    "reductions",
+    "Vereinbarte Entgeltminderungen",
+    "review",
+    "BT-20, BT-22, BG-20, BG-27",
+    para(7),
+    "Mit dem Vertrag abgleichen, ob Rabatte, Boni oder Skonti bereits ber\xFCcksichtigt oder erforderliche Hinweise enthalten sind."
+  );
+  const charged = taxes.filter((t) => ["S", "Z"].includes(t.category));
+  const other = taxes.filter((t) => !["S", "Z", "AE", "K", "G", "E", "O"].includes(t.category));
+  if (charged.length) {
+    const rates = charged.every((t) => decimal(t.rate));
+    const plausible = charged.every((t) => t.category === "Z" ? !nonzero(t.rate) : nonzero(t.rate) && !t.rate.startsWith("-"));
+    add(
+      "tax-rates",
+      "Steuers\xE4tze",
+      rates && !plausible ? "review" : fieldStatus(rates),
+      "BT-118, BT-119",
+      para(8),
+      "Anwendbarkeit des Steuersatzes f\xFCr jede Leistung pr\xFCfen. Ein Nullsteuersatz ist keine Steuerbefreiung."
+    );
+    const amounts = sums.length === 1 && decimal(leaf(sums[0])) && charged.every((t) => decimal(t.amount));
+    add(
+      "tax-amount",
+      "Steuerbetrag in Rechnungsw\xE4hrung",
+      fieldStatus(amounts),
+      "BT-110, BT-117",
+      para(8),
+      "Steuer je Gruppe und Steuersumme in Rechnungsw\xE4hrung pr\xFCfen.",
+      simplified
+    );
+  }
+  if (!taxes.length || other.length || has("O")) {
+    add(
+      "tax-treatment",
+      "Steuerliche Einordnung",
+      "review",
+      "BT-118, BT-120, BT-121",
+      para(8),
+      "Bei fehlender, besonderer oder nicht steuerbarer Kategorie Steuerbarkeit, Betrag und Hinweispflichten gesondert kl\xE4ren."
+    );
+  }
+  const exempt = taxes.filter((t) => ["E", "K", "G"].includes(t.category));
+  if (exempt.length) {
+    const reasons = exempt.every((t) => t.reason || t.code);
+    add(
+      "exemption",
+      "Hinweis auf Steuerbefreiung",
+      reasons ? "present" : notes.length ? "review" : "missing",
+      "BT-120, BT-121, BT-22",
+      para(8),
+      "Befreiungsgrund, Geltungsbereich und ggf. Hinweise im Rechnungstext pr\xFCfen."
+    );
+  }
+  if (has("AE")) {
+    const reverse = taxes.filter((t) => t.category === "AE");
+    const wording = (text) => /^(?:Steuerschuldnerschaft\s+des\s+Leistungsempfängers|reverse\s+charge)\.?$/i.test(text);
+    const explicit = reverse.every((t) => wording(t.reason)) || notes.some(wording);
+    const possible = notes.length || reverse.every((t) => t.reason || t.code);
+    add(
+      "reverse-charge",
+      "Steuerschuldnerschaft des Leistungsempf\xE4ngers",
+      explicit ? "present" : possible ? "review" : "missing",
+      "BT-120, BT-121, BT-22",
+      "\xA7 14a Abs. 1 und 5 UStG",
+      "Vorgeschriebene Formulierung, ggf. in anderer Amtssprache, sowie die tats\xE4chliche Steuerschuld pr\xFCfen. Ein Code allein bleibt offen."
+    );
+  }
+  const foreign = buyer.country && seller.country && buyer.country !== seller.country;
+  if (has("K") || foreign && (has("AE") || has("E"))) {
+    const both = seller.vatId && buyer.vatId;
+    add(
+      "eu-vat-ids",
+      "USt-IdNr. beider Parteien",
+      both ? "present" : has("K") ? "missing" : "review",
+      "BT-31, BT-48",
+      "\xA7 14a Abs. 1 und 3 UStG",
+      "Innergemeinschaftlichen Sachverhalt, G\xFCltigkeit beider Nummern und Ausnahmen bei neuen Fahrzeugen pr\xFCfen."
+    );
+  }
+  const uncharged = taxes.filter((t) => ["E", "K", "G", "AE", "O", "Z"].includes(t.category));
+  if (uncharged.some((t) => !zeroTax(t)) || uncharged.length && uncharged.length === taxes.length && taxShown) {
+    add(
+      "tax-conflict",
+      "Abweichender Steuerausweis",
+      "review",
+      "BT-110, BT-117, BT-118, BT-119",
+      "\xA7\xA7 14, 14a, 14c UStG",
+      "Steuersatz oder Steuerbetrag weicht von null ab. Vereinbarkeit mit der angegebenen Steuerkategorie pr\xFCfen."
+    );
+  }
+  const selfBilling = ["261", "389", "471", "473", "500", "501", "502", "527"].includes(type);
+  add(
+    "self-billing",
+    "Abrechnung durch den Leistungsempf\xE4nger",
+    selfBilling ? "present" : "review",
+    "BT-3, BT-22",
+    "\xA7 14 Abs. 4 Nr. 10 UStG, UStAE 14.5 Abs. 24",
+    selfBilling ? "Gutschriftverfahren per Typcode gekennzeichnet. Vereinbarung und Rollen der Beteiligten pr\xFCfen." : "Falls der Empf\xE4nger abrechnet, Kennzeichnung und Vereinbarung pr\xFCfen. Eine kaufm\xE4nnische Gutschrift allein belegt das Verfahren nicht."
+  );
+  if (["381", "384", "471", "472", "473"].includes(type)) {
+    add(
+      "correction",
+      "Berichtigung oder Gutschrift",
+      "review",
+      "BT-3, BG-3",
+      "\xA7 31 Abs. 5 UStDV",
+      "Bei einer Berichtigung den eindeutigen Bezug und die Pflichtangaben gemeinsam mit der urspr\xFCnglichen Rechnung pr\xFCfen."
+    );
+  }
+  add(
+    "special-cases",
+    "Weitere Hinweispflichten",
+    "review",
+    "BT-22, BG-23",
+    "\xA7 14 Abs. 4 Nr. 9 und \xA7 14a UStG",
+    "Je nach Vorgang z. B. Aufbewahrungshinweis bei Grundst\xFCcksleistungen, Reiseleistungen, Differenzbesteuerung und Dreiecksgesch\xE4fte pr\xFCfen."
+  );
+  add(
+    "facts",
+    "Gesch\xE4ftsvorgang und Vorsteuerabzug",
+    "review",
+    "",
+    "\xA7\xA7 14, 15 UStG",
+    "Identit\xE4t, Leistung, Leistungsort, Besteuerung, Echtheit und Unversehrtheit anhand der Gesch\xE4ftsunterlagen pr\xFCfen. Ein Vorsteuerabzug l\xE4sst sich aus dem XML allein nicht best\xE4tigen."
+  );
+  return {
+    rulesAsOf,
+    scope: selected ? "selected" : "domestic",
+    scopeDetail: (selected ? "Deutsche Pr\xFCfung ausdr\xFCcklich gew\xE4hlt." : "Automatische Auswahl anhand von BT-40 und BT-55 (DE/DE).") + " Die Anschriften belegen weder Ans\xE4ssigkeit noch Leistungsort. Gepr\xFCft werden ausgew\xE4hlte Angaben der Regelrechnung im XML. Stand 24.12.2026.",
+    status: checks.some((c) => c.status === "missing") ? "missing" : "review",
+    checks
+  };
+}
+
 // src/xml-validator/historical.mjs
 function historicalPack(release, id) {
   const { profiles } = historicalArchives[release];
@@ -7447,14 +7842,14 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
     }
     for (const [position, node] of nodes.entries()) {
       for (const [index, check] of checks.entries()) {
-        const { kind, test, list, value, message } = check;
+        const { kind, test, list, value: value2, message } = check;
         evaluated++;
         let matches;
         if (check.xpath2) {
           matches = outcomes.get(check)[position];
         } else if (list) {
           lookups++;
-          const source = value === "." ? node : node.get(value);
+          const source = value2 === "." ? node : node.get(value2);
           matches = source !== null && codes[list].has(source.content);
         } else {
           matches = node.eval("boolean(" + test + ")", namespaces);
@@ -7478,7 +7873,7 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
           message,
           ...discount ? { note: "Das Schematron beanstandet das Kennzeichen f\xFCr einen Preisabschlag. Der technische Anhang erlaubt es auf S. 35. Der Viewer wertet den Befund als Warnung." } : {},
           ...rounding ? { note: "Die Nettosumme stimmt bei exakter Dezimalrechnung. Die Originalregel vergleicht Gleitkommazahlen in XPath 1.0 und meldet eine Abweichung." } : {},
-          ...list ? { codeList: list, selector: value } : {}
+          ...list ? { codeList: list, selector: value2 } : {}
         });
       }
     }
@@ -7561,6 +7956,29 @@ var content = (node, xpath) => node.get(xpath, NS)?.content?.trim() || "";
 async function sha256(bytes) {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function xmlSnapshot(input) {
+  const source = typeof input === "string" ? encoder.encode(input) : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
+  if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
+    throw new Error("XML muss zwischen 1 Byte und 5 MB gro\xDF sein.");
+  }
+  return typeof input === "string" ? source : new Uint8Array(source);
+}
+async function assessGermanVat(input, { germanApplication = false } = {}) {
+  const bytes = xmlSnapshot(input);
+  const sourceSha256 = await sha256(bytes);
+  let doc;
+  try {
+    try {
+      doc = XmlDocument.fromBuffer(bytes, OPTIONS);
+      if (doc.dtd) throw new Error("DTD");
+    } catch {
+      return { sourceSha256, ...unassessedVat("Das XML ist nicht lesbar oder enth\xE4lt eine DTD.") };
+    }
+    return { sourceSha256, ...assessVatDocument(doc, germanApplication === true) };
+  } finally {
+    doc?.dispose();
+  }
 }
 function compileSchema(pack, schemas, manifest) {
   const base = `https://zugferd-rules.invalid/${manifest.files["schemas.json"]}/`;
@@ -7736,11 +8154,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
       if (disposed) throw new Error("Validator wurde geschlossen.");
       if (busy) throw new Error("Diese Validator-Instanz pr\xFCft bereits eine Datei.");
-      const source = typeof input === "string" ? encoder.encode(input) : input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-      if (!(source instanceof Uint8Array) || !source.length || source.length > MAX_XML_BYTES) {
-        throw new Error("XML muss zwischen 1 Byte und 5 MB gro\xDF sein.");
-      }
-      const bytes = typeof input === "string" ? source : new Uint8Array(source);
+      const bytes = xmlSnapshot(input);
       busy = true;
       let doc;
       const result = {
@@ -7830,11 +8244,11 @@ async function boundedText(response, limit) {
   let text = "", size = 0;
   try {
     for (; ; ) {
-      const { done, value } = await reader.read();
+      const { done, value: value2 } = await reader.read();
       if (done) return text + decoder.decode();
-      size += value.byteLength;
+      size += value2.byteLength;
       if (size > limit) throw new Error("Regeldatei zu gro\xDF.");
-      text += decoder.decode(value, { stream: true });
+      text += decoder.decode(value2, { stream: true });
     }
   } finally {
     await reader.cancel().catch(() => {
@@ -7869,5 +8283,6 @@ export {
   MAX_XML_BYTES,
   PROFILE_ID,
   SUPPORTED_PROFILES,
+  assessGermanVat,
   createValidator2 as createValidator
 };

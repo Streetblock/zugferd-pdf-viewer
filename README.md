@@ -39,6 +39,20 @@ Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
 Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
 Links im Fußbereich öffnen sich erst nach einem Klick.
 
+## Umsatzsteuer · Deutschland
+
+Der eigene Abschnitt unter der technischen Prüfung zeigt, welche
+[umsatzsteuerlichen Angaben](docs/german-vat.md) im Rechnungs-XML
+vorhanden sind, fehlen oder fachlich geprüft werden müssen. Bei DE/DE
+startet die Auswertung automatisch. Bei unklaren Ländern oder Auslandsbezug
+lässt sie sich über die deutsche Anwendung einschalten. Eine technisch
+bestandene Rechnung kann beispielsweise einen Hinweis auf einen fehlenden
+Leistungszeitpunkt haben.
+
+Der JSON-Bericht enthält die Befunde separat unter `germanVat`. Die
+Auswertung bestätigt keinen Vorsteuerabzug. In Node steht dafür
+`assessGermanVat(xmlBytes)` aus `src/xml-validator/node.mjs` bereit.
+
 ## Historische XML-Prüfung
 
 ### Vergleich im Browser

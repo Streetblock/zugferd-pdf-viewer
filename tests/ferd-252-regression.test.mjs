@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertNationalRules, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertNationalRules, assertVatSample, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -66,6 +66,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
         await t.test(sample.name, async () => {
             const report = await harness.validateXml(sample.bytes, { release: 'both' });
             assertXmlResult(report, sample);
+            await assertVatSample(sample);
             assert.equal(report.sourceSha256, await sha256(sample.bytes));
         });
     }

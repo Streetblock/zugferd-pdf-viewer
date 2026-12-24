@@ -131,6 +131,12 @@ document.addEventListener("DOMContentLoaded", () => {
             this.statusBadge.textContent = '';
             delete this.statusBadge.dataset.status;
             document.getElementById('validation-details').open = false;
+            document.getElementById('german-vat').open = false;
+            const vatSummary = document.getElementById('german-vat-summary');
+            vatSummary.textContent = '';
+            delete vatSummary.dataset.status;
+            document.getElementById('german-vat-scope').textContent = '';
+            document.getElementById('german-vat-checks').replaceChildren();
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
@@ -382,6 +388,37 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        renderGermanVat(report) {
+            const summary = document.getElementById('german-vat-summary');
+            const container = document.getElementById('german-vat-checks');
+            const labels = { missing: 'im XML nicht eindeutig belegt', review: 'manuell prüfen', present: 'im XML vorhanden' };
+            const counts = [];
+            container.replaceChildren();
+            // Prioritise findings without reordering the exported report.
+            for (const [status, label] of Object.entries(labels)) {
+                const group = report.checks.filter(check => check.status === status);
+                if (!group.length) continue;
+                counts.push(group.length + ' ' + label);
+                for (const check of group) {
+                    const row = document.createElement('div');
+                    row.className = 'vat-check';
+                    row.dataset.checkId = check.id;
+                    row.dataset.status = status;
+                    const title = document.createElement('strong');
+                    title.textContent = check.title + ' · ' + label;
+                    const detail = document.createElement('p');
+                    detail.textContent = check.detail;
+                    const basis = document.createElement('small');
+                    basis.textContent = [check.fields, check.legalBasis].filter(Boolean).join(' · ');
+                    row.append(title, detail, basis);
+                    container.append(row);
+                }
+            }
+            summary.dataset.status = report.status;
+            summary.textContent = report.status === 'not-assessed' || !counts.length ? 'Bewertung offen' : counts.join(' · ');
+            document.getElementById('german-vat-scope').textContent = report.scopeDetail;
+        }
+
         renderValidation(result, pending = false) {
             const summary = window.InvoiceValidation.summary(result);
             const element = document.getElementById('validation-summary');
@@ -470,8 +507,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const V = window.InvoiceValidation;
                 const originalBytes = new Uint8Array(await file.arrayBuffer());
                 if (selection !== this.selectionId) return;
+                const germanApplication = document.getElementById('german-application').checked;
                 const xmlData = isPdf ? await new PDFAttachmentExtractor().extractXML(originalBytes, {
-                    germanApplication: document.getElementById('german-application').checked,
+                    germanApplication,
                     compatibilityMode: document.getElementById('hybrid-compatibility').checked,
                 })
                     : { filename: file.name, bytes: originalBytes, content: V.decode(originalBytes) };
@@ -489,13 +527,31 @@ document.addEventListener("DOMContentLoaded", () => {
                 const releases = !historical.disabled && historical.checked
                     ? this.historicalReleases.filter(release => !edition || release === edition) : [];
                 let sourceText, xmlReport, historicalXml, engineError;
+                let germanVat = {
+                    sourceSha256: xmlSha256, status: 'not-assessed', scope: 'undetermined', checks: [],
+                    scopeDetail: 'Die Umsatzsteuerangaben konnten nicht ausgewertet werden. Bitte prüfen Sie das Original-XML.',
+                };
                 try {
                     // Serialize use of the shared WASM instance. An older file must never
                     // paint its result over a newer selection.
                     const previous = this.xmlJob || Promise.resolve();
                     const job = previous.catch(() => {}).then(async () => {
                         if (selection !== this.selectionId) return;
-                        const { createValidator } = await import('./dist/xml-validator.mjs');
+                        const { createValidator, assessGermanVat } = await import('./dist/xml-validator.mjs');
+                        if (selection !== this.selectionId) return;
+                        // Assess the original XML once, independently of profile support
+                        // and of the number of technical editions being compared.
+                        try {
+                            const vat = await assessGermanVat(xmlData.bytes, { germanApplication });
+                            if (vat?.sourceSha256 === xmlSha256 && ['review', 'missing', 'not-assessed'].includes(vat.status)
+                                && Array.isArray(vat.checks) && vat.checks.every(check =>
+                                    ['missing', 'review', 'present'].includes(check?.status))) {
+                                germanVat = vat;
+                            }
+                        } catch {
+                            // Leave VAT open and continue technical validation.
+                        }
+                        if (selection !== this.selectionId) return;
                         this.xmlValidator ||= await createValidator();
                         if (selection !== this.selectionId) return;
                         const report = await this.xmlValidator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
@@ -524,7 +580,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 // If both current schemas reject the XML, onSourceText never runs.
                 const result = sourceText || historicalXml
                     ? V.preflight(sourceText ?? xmlData.content, { ...context, compareHistory: !!historicalXml }) : preliminary;
-                Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256 });
+                Object.assign(result, { sourceFilename: file.name, xmlFilename: xmlData.filename, sourceSha256, xmlSha256, germanVat });
                 if (isPdf) V.applyPdfReport(result, xmlData.pdfReport);
                 if (xmlReport) V.applyXmlReport(result, xmlReport);
                 if (historicalXml) V.applyHistoricalXmlReports(result, historicalXml, releases);
@@ -556,6 +612,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     this.pdfLink.hidden = false;
                 }
                 this.renderValidation(result);
+                this.renderGermanVat(result.germanVat);
                 const localValidator = await this.detectValidator();
                 if (selection !== this.selectionId) return;
                 if (localValidator) {
