@@ -950,21 +950,39 @@ bei einem Rechner-/Prozessabsturz können Kopien im Temp-Verzeichnis verbleiben.
 
 ## KoSIT als zusätzliche XRechnung-Entwicklungsreferenz
 
-Für einen Vergleich mit exakt derselben XRechnung-Konfiguration wird optional
-KoSIT Validator 1.6.3 verwendet. Er ist ausschließlich ein Testwerkzeug; der
-Viewer lädt und startet ihn nicht. Mustang bleibt für die bisherigen Profile erhalten.
+Der [KoSIT-Validator](https://github.com/itplr-kosit/validator) 1.6.3
+läuft ausschließlich im lokalen Entwicklungstest mit der
+[XRechnung-Konfiguration](https://github.com/itplr-kosit/validator-configuration-xrechnung)
+vom 31.08.2026. Der Viewer benötigt weder Java noch einen API-Schlüssel.
+Die Dateien werden nicht an einen Dienst übertragen.
 
-```powershell
-./tools/install-kosit.ps1
+Mit dem offiziellen Bundle geht die Einrichtung auf allen Plattformen offline.
+Der Standardpfad ist `../Referenzen/KoSIT/xrechnung-3.0.2-bundle-2026-08-31.zip`.
+Zum Ausführen der Referenz wird ein JDK ab Version 17 benötigt.
+
+```sh
+npm run setup:kosit
 npm run test:kosit
 ```
 
-Installation und Test benötigen Netz zum Download bzw. JDK 17+ zur Ausführung.
-JAR und entpackte Konfiguration bleiben unter ignorierten Pfaden. Downloads und
-verwendete Referenzdateien werden per SHA-256 geprüft. 20 synthetische Fälle
-vergleichen Annahmeentscheidung und XSD-Ergebnis; bei schemafähigen Dokumenten
-zusätzlich sämtliche Regelkennungen, angewendeten Fehlerstufen und XPath-Fundstellen.
-Darunter sind gültige und ungültige IBANs mit Leerzeichen, Buchstaben und langen
+Alternativ nimmt `npm run setup:kosit -- /pfad/zum/Bundle.zip` den
+Archivpfad entgegen. Für den Test an einem abweichenden Ort setzt man
+`KOSIT_TESTSUITE_ZIP` auf das Bundle oder die darin enthaltene originale
+`xrechnung-3.0.2-testsuite-2026-08-31.zip`. Die vorhandene
+`./tools/install-kosit.ps1` lädt bei Bedarf nur JAR und Konfiguration.
+Das Skript prüft die SHA-256-Werte. Die Dateien stehen außerhalb der
+ausgelieferten Anwendung und bleiben von Git ausgeschlossen.
+
+Der Vergleich umfasst 20 eigene Fälle und 39 Originale für CII CIUS
+(33 Geschäftsbeispiele und 6 technische Fälle). Fehlt das optionale
+Standardarchiv, wird die Originalserie als übersprungen gemeldet. Bei einem
+falschen oder explizit angegebenen fehlenden Archiv schlägt der Test fehl.
+Die Prüfung vergleicht Eingabe-Hash, Szenario, Annahmeentscheidung und
+XSD-Ergebnis. Bei bestandenem XSD vergleicht sie außerdem beide
+Schematron-Stufen, die Regelkennungen, Fehlerstufen und XPath-Fundstellen.
+Die neun abweichenden Fehlerstufen stammen aus dem KoSIT-Szenario im
+Originalbericht. Der Prozessstatus muss zur Zahl der Ablehnungen passen.
+Zu den eigenen Tests gehören gültige und ungültige IBANs mit Leerzeichen, Buchstaben und langen
 Kontonummern. Die normalen Tests prüfen zusätzlich nicht unterstützte Varianten,
 fehlende/beschädigte Regelstufen und unvollständige Berichte. Im Browser wurden
 die gültige Beispieldatei und der absichtliche BT-10-Negativfall geprüft.
