@@ -33,12 +33,22 @@ export const historicalArchives = {
         hash: 'f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be' },
     '2.2': { cen: cen22, profiles: profiles22, file: 'ZF22_DE.zip', base: '', ext: 'sch',
         hash: 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f' },
+    // The 1.07.3 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
+    '2.3.3': { profiles: historicalProfiles, file: 'ZF233_DE.zip', base: '', facturX: '1.07.3',
+        hash: 'c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446' },
 };
 
 export const cenAsset = release => historicalArchives[release].cen?.file;
 
 export function profileFiles(release, label) {
-    const { base, ext } = historicalArchives[release];
+    const { base, ext, facturX } = historicalArchives[release];
+    if (facturX) {
+        const index = ['MINIMUM', 'BASIC-WL', 'BASIC', 'EN16931', 'EXTENDED'].indexOf(label);
+        const stem = 'Factur-X_' + facturX + '_' + label.replace('-', '');
+        const prefix = base + 'Schema/' + index + '. ' + stem + '/';
+        return { group: label, prefix, schema: stem + '.xsd', folder: prefix + '_XSLT_' + label + '/',
+            ruleFile: 'FACTUR-X_' + label + '.xslt', codeFile: 'FACTUR-X_' + label + '_codedb.xml' };
+    }
     const legacy = release === '2.0.1';
     const group = legacy ? groups201[label] : label;
     const prefix = base + 'Schema/' + (group === 'BASICWL_MINIMUM' ? 'BASICWL und MINIMUM' : group) + '/';
@@ -61,11 +71,22 @@ export function historicalAssets(release) {
 
 // xslt3 records the compilation time and a related export checksum.
 // Pin the complete executable content independently of both.
-export function cenContent(sef) {
+function executable(sef) {
     const { buildDateTime, 'Σ': checksum, ...compiled } = sef;
-    return JSON.stringify(compiled);
+    return compiled;
+}
+export function cenContent(sef) {
+    return JSON.stringify(executable(sef));
+}
+export function planContent(plan) {
+    return JSON.stringify({ ...plan, sef: executable(plan.sef) });
 }
 export const assetHashes = Object.freeze({
+    'historical/BASIC-2.3.3.json': '73b7dfe51a53722743c02c75994dd9d0e1f58fafccaf116fc47f4deccc36d5c2',
+    'historical/EN16931-2.3.3.json': '2babb37344357e7cbf9febae78cd72301fa01357203bc4da30c9eae821feff9d',
+    'historical/EXTENDED-2.3.3.json': '25e1f06cce5b5117c4116495d6d7017cc78c1608679333fa3fa1f265690e767a',
+    'historical/MINIMUM-2.3.3.json': '9bd4944ea26376f7ca31c73e7aa96134184bfa111e1704029c76db42bd72ccd0',
+    'historical/BASIC-WL-2.3.3.json': '42fc0c910da2b1dc49074f7b9ec1e6151bdda57c08382b048c29695978fbb9ec',
     'historical/EN16931-2.0.1.json': '0039d83d9359becd587ddf3d099cb27cb88aaba89709bcb0eedd5cc3309db867',
     'historical/EXTENDED-2.0.1.json': '5185c2242cc460a6e5b14d00451ffde81bf51c1b8a88ee49d86bb3cadb4c3230',
     'historical/BASICWL_MINIMUM-2.0.1.json': 'd1afb08167954960583bbd89051520186ec197a7d091d26f4198c17761941136',

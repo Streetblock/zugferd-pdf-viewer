@@ -1,5 +1,5 @@
 import { assetHashes, cenAsset, cenContent, historicalArchives,
-    planAsset, profileFiles } from './historical-profiles.mjs';
+    planAsset, planContent, profileFiles } from './historical-profiles.mjs';
 
 export function historicalPack(release, id) {
     const { profiles } = historicalArchives[release];
@@ -9,12 +9,27 @@ export function historicalPack(release, id) {
         schema: profileFiles(release, label).schema, scope: 'ZUGFeRD ' + release + ' · ' + label + ' XML' };
 }
 
-export async function loadHistorical(pack, loadAsset, hash) {
+export async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
     const { release, label } = pack;
     const name = planAsset(release, label);
     const raw = await loadAsset(name);
-    if (await hash(raw) !== assetHashes[name]) throw new Error('Historisches Regelpaket beschädigt: ' + name);
-    const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
+    const xslt = historicalArchives[release].facturX;
+    const plan = JSON.parse(raw);
+    if (await hash(xslt ? planContent(plan) : raw) !== assetHashes[name]) {
+        throw new Error('Historisches Regelpaket beschädigt: ' + name);
+    }
+    const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = plan;
+    const manifest = { ruleset: pack.scope, sourceArchiveSha256: historicalArchives[release].hash,
+        codeListSha256, files: { 'schemas.json': await hash(JSON.stringify(schemas)) },
+        compilerInputAdaptations: plan.adaptations || ['FeRD XPath 1.0 with local lookup of the original profile code lists.'] };
+    if (xslt) {
+        const { ruleFile, codeFile } = profileFiles(release, label);
+        const baseURI = 'https://zugferd-rules.invalid/' + manifest.files['schemas.json'] + '/' + codeFile;
+        const codes = await SaxonJS.getResource({ text: plan.codeList, type: 'xml', baseURI });
+        const stage = { key: 'ferd', sef: plan.sef, sefName: ruleFile, sha256: plan.xsltSha256,
+            documentPool: { [baseURI]: codes } };
+        return { schemas, stages: [stage], manifest };
+    }
     const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
     const stages = [{ key: 'ferd', release, label, patterns, namespaces, codes, sha256: schematronSha256 }];
     const asset = label === 'EN16931' && cenAsset(release);
@@ -23,9 +38,6 @@ export async function loadHistorical(pack, loadAsset, hash) {
         if (await hash(cenContent(sef)) !== assetHashes[asset]) throw new Error('Historische CEN-Prüfung beschädigt.');
         stages.push({ key: 'cen', sef, sefName: asset.split('/').pop(), documentPool: {}, sha256: historicalArchives[release].cen.hash });
     }
-    const manifest = { ruleset: pack.scope, sourceArchiveSha256: historicalArchives[release].hash,
-        codeListSha256, files: { 'schemas.json': await hash(JSON.stringify(schemas)) },
-        compilerInputAdaptations: ['FeRD XPath 1.0 with local lookup of the original profile code lists.'] };
     if (release === '2.2' && label === 'EXTENDED') {
         manifest.compilerInputAdaptations.push('FeRD P2-6 and P36-6 use XPath 2.0. SaxonJS evaluates the original expressions with the standard xs namespace.');
     }

@@ -41,7 +41,7 @@ export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profil
             name: 'listed classification scheme, numeric product code',
             edit: classify('TST', '12345678'),
             expected: { '2.0.1': [{ kind: 'assert', message: /Wert von 'ram:ClassCode' ist unzulässig/ }],
-                '2.1': [classCode], '2.1.1': [], '2.2': [classCode] },
+                '2.1': [classCode], '2.1.1': [], '2.2': [classCode], '2.3.3': [] },
         },
         {
             name: 'unlisted classification scheme, product code equal to a listed scheme',

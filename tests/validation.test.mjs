@@ -34,8 +34,10 @@ test('BT-24 is always visible without inferring an exact release from a shared i
     }
 });
 
+const historicalEditions = ['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3'];
 function historicalPart(release, id = profile) {
-    const stages = (id === profile && release !== '2.0.1' ? ['ferd', 'cen'] : ['ferd']).map(key => ({ key, status: 'valid', fired: 10 }));
+    const keys = id === profile && !['2.0.1', '2.3.3'].includes(release) ? ['ferd', 'cen'] : ['ferd'];
+    const stages = keys.map(key => ({ key, status: 'valid', fired: 10 }));
     return { release, profileId: id, status: 'valid', sourceSha256: 'xml-hash', issues: [], xsd: { status: 'valid' },
         schematron: { status: 'valid', fired: stages.length * 10, stages } };
 }
@@ -52,8 +54,8 @@ test('Historical selection accepts complete local editions only, including singl
     assert.deepEqual(installed({ historicalXml: true, historicalReleases: '2.2' }), []);
     assert.deepEqual(installed({ historicalXml: true, historicalReleases: [] }), []);
     assert.deepEqual(installed({ historicalXml: true }), ['2.1', '2.1.1']);
-    const reports = Object.fromEntries(['2.0.1', '2.1', '2.1.1', '2.2'].map(release => [release, historicalPart(release)]));
-    for (const releases of [['2.0.1'], ['2.0.1', '2.2'], ['2.1', '2.1.1'], ['2.2'], ['2.1', '2.2']]) {
+    const reports = Object.fromEntries(historicalEditions.map(release => [release, historicalPart(release)]));
+    for (const releases of [['2.0.1'], ['2.0.1', '2.2'], ['2.1', '2.1.1'], ['2.2'], ['2.1', '2.2'], ['2.3.3'], ['2.2', '2.3.3']]) {
         const selected = installed({ historicalXml: true, historicalReleases: [...releases, '2.6.0', 'unknown', releases[0]].reverse() });
         assert.deepEqual(selected, releases);
         const result = modernResult();
@@ -71,14 +73,14 @@ test('Historical selection accepts complete local editions only, including singl
 test('A standalone historical report cannot replace the main XML assessment', () => {
     const result = modernResult(profile, 'invalid');
     const original = result.xmlValidation;
-    for (const release of ['2.0.1', '2.1', '2.1.1', '2.2']) {
+    for (const release of historicalEditions) {
         assert.throws(() => V.applyXmlReport(result, historicalPart(release)), /Historische XML-Berichte/);
         assert.equal(result.xmlValidation, original);
         assert.equal(V.summary(result).status, 'fail');
     }
 });
 
-test('EN 16931 in 2.0.1 requires precisely the FeRD stage and discloses the missing CEN package', () => {
+test('EN 16931 requires a separate CEN stage only in historical releases that supplied one', () => {
     const onlyFerd = historicalPart('2.0.1');
     const withCen = historicalPart('2.1');
     const result = modernResult();
@@ -94,6 +96,12 @@ test('EN 16931 in 2.0.1 requires precisely the FeRD stage and discloses the miss
     assert.equal(compare('2.0.1', { ...withCen, release: '2.0.1' }), 'not-checked');
     const cenOnly = { ...onlyFerd, schematron: { ...onlyFerd.schematron, stages: [withCen.schematron.stages[1]] } };
     assert.equal(compare('2.0.1', cenOnly), 'not-checked');
+    assert.equal(compare('2.3.3', historicalPart('2.3.3')), 'valid');
+    const xslt = result.checks.find(c => c.id === 'historical-xml').detail;
+    assert.match(xslt, /ZUGFeRD 2\.3\.3 · bestanden · XSD bestanden · FeRD bestanden .*FeRD-XSLT ohne separate CEN-Stufe/);
+    assert.doesNotMatch(xslt, /CEN bestanden/);
+    assert.equal(compare('2.3.3', { ...withCen, release: '2.3.3' }), 'not-checked');
+    assert.equal(compare('2.3.3', { ...cenOnly, release: '2.3.3' }), 'not-checked');
     for (const release of ['2.1', '2.1.1', '2.2']) {
         assert.equal(compare(release, { ...onlyFerd, release }), 'not-checked');
     }
@@ -121,10 +129,25 @@ test('2.0.1 distinguishes the original ZUGFeRD identifiers from later Factur-X p
     }
 });
 
+test('2.3.3 accepts both identifier families without upgrading restricted profiles', () => {
+    for (const [prefix, suffix] of [[profile + '#compliant#', 'basic'], [profile + '#conformant#', 'extended'],
+        ['', 'minimum'], ['', 'basicwl']]) {
+        for (const family of ['urn:zugferd.de:2p0:', 'urn:factur-x.eu:1p0:']) {
+            const id = prefix + family + suffix;
+            const result = modernResult(id, prefix ? 'valid' : 'unsupported');
+            const current = V.summary(result);
+            V.applyHistoricalXmlReports(result, { '2.3.3': historicalPart('2.3.3', id) }, ['2.3.3']);
+            assert.equal(result.historicalXml['2.3.3'].status, 'valid');
+            assert.deepEqual(V.summary(result), current);
+            if (!prefix) assert.equal(current.status, 'fail');
+        }
+    }
+});
+
 test('Historical comparisons preserve current failures, badges and issues even when all earlier releases pass', () => {
     const result = modernResult(profile, 'invalid');
     const releases = result.xmlReleases;
-    const reports = Object.fromEntries(['2.0.1', '2.1', '2.1.1', '2.2'].map(release => [release, historicalPart(release)]));
+    const reports = Object.fromEntries(historicalEditions.map(release => [release, historicalPart(release)]));
     V.applyHistoricalXmlReports(result, reports);
     assert.equal(result.xmlReleases, releases);
     assert.equal(result.xmlValidation.status, 'invalid');
@@ -137,6 +160,7 @@ test('Historical comparisons preserve current failures, badges and issues even w
     assert.match(detail, /ZUGFeRD 2\.1 · bestanden · XSD bestanden · FeRD bestanden .* CEN bestanden/);
     assert.match(detail, /ZUGFeRD 2\.1\.1 · bestanden/);
     assert.match(detail, /ZUGFeRD 2\.2 · bestanden/);
+    assert.match(detail, /ZUGFeRD 2\.3\.3 · bestanden/);
     assert.doesNotMatch(result.checks.find(c => c.id === 'profile').detail, /Ältere Regelstände .* offen/);
 });
 

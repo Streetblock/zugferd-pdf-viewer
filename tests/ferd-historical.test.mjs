@@ -73,7 +73,9 @@ function compareCurrent(report, name) {
 
 test('Historical embedded CII: original profile XSD and separate results for both current releases', async t => {
     const harness = await createHarness(t);
-    for (const [release, { file, base, hash }] of Object.entries(historicalArchives)) {
+    // The later packages supply PDF and detached XML pairs, compared in their own suite.
+    for (const [release, { file, base, hash, facturX }] of Object.entries(historicalArchives)) {
+        if (facturX) continue;
         const files = await readPinnedZip(await readFile(join(directory, file)), hash,
             name => name.startsWith(base) && /^(Schema|Beispiele)\/(BASIC|EN16931|EXTENDED)\/[^/]+\.(xsd|pdf)$/.test(name.slice(base.length)));
         const enCount = { '2.0.1': 20, '2.1': 26, '2.1.1': 22, '2.2': 22 };

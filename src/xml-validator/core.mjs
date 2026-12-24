@@ -33,7 +33,7 @@ function compileSchema(pack, schemas, manifest) {
 /** Pure JS/WASM validation. loadAsset reads only the shipped rules, never invoice URLs. */
 async function loadRules(pack, SaxonJS, loadAsset) {
     if (pack.historical) {
-        const { schemas, stages, manifest } = await loadHistorical(pack, loadAsset, text => sha256(encoder.encode(text)));
+        const { schemas, stages, manifest } = await loadHistorical(pack, loadAsset, text => sha256(encoder.encode(text)), SaxonJS);
         return { ...compileSchema(pack, schemas, manifest), stages, manifest };
     }
     const asset = name => loadAsset(pack.key + '/' + name);
@@ -102,7 +102,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.schematron.stages = [];
             result.customLevels = pack.customLevels || {};
             for (const stage of stages) {
-                if (stage.key === 'ferd') {
+                if (stage.patterns) {
                     const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
                     result.schematron.fired += outcome.fired;
                     result.schematron.stages.push(outcome);
@@ -141,6 +141,12 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             result.status = result.schematron.status;
             return result;
         } catch (error) {
+            // SaxonJS checks a compiled stylesheet's checksum on first use.
+            // Reload the affected package on retry after the file was repaired.
+            if (error.code === 'SXJS0006' && loaded.has(pack.key)) {
+                loaded.get(pack.key).schema.dispose();
+                loaded.delete(pack.key);
+            }
             result.status = 'not-checked';
             result.issues.push({ severity: 'warning', stage: 'engine', rule: 'ENGINE-ERROR', message: error.message });
             return result;

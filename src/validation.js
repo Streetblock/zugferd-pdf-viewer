@@ -266,7 +266,8 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2']);
+    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3']);
+    const separateCenReleases = ['2.1', '2.1.1', '2.2'];
 
     function installedHistoricalReleases(health) {
         if (health?.historicalXml !== true) return [];
@@ -300,7 +301,7 @@ window.InvoiceValidation = (() => {
         }
         if (report.xsd?.status === 'invalid' && report.status === 'invalid') return report;
 
-        const expected = result.profile === 'EN 16931' && release !== '2.0.1' ? ['ferd', 'cen'] : ['ferd'];
+        const expected = result.profile === 'EN 16931' && separateCenReleases.includes(release) ? ['ferd', 'cen'] : ['ferd'];
         const sch = report.schematron;
         const stages = sch?.stages;
         const incomplete = () => open('XSD oder erforderliche Schematron-Stufen fehlen oder widersprechen dem Ergebnis.');
@@ -339,8 +340,8 @@ window.InvoiceValidation = (() => {
                     details.push(`${stage.key === 'ferd' ? 'FeRD' : 'CEN'} ${labels[stage.status]} (${stage.fired} Regeln)`);
                 }
             } else details.push('Schematron offen');
-            if (release === '2.0.1' && result.profile === 'EN 16931') {
-                details.push('Originalpaket ohne zusätzliche CEN-Prüfung');
+            if (result.profile === 'EN 16931' && !separateCenReleases.includes(release)) {
+                details.push(release === '2.3.3' ? 'FeRD-XSLT ohne separate CEN-Stufe' : 'Originalpaket ohne zusätzliche CEN-Prüfung');
             }
             lines.push(details.join(' · '));
             const issues = [...part.issues].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));

@@ -217,6 +217,11 @@ test('Historical XSD gates subsequent checks, including independent EN arithmeti
         assert.equal(malformed.schematron.fired, 0);
         const wrong = await h.validateXml(fixture.replace('119.00', '99999.12'), { release });
         assert.equal(wrong.xsd.status, 'valid');
+        if (release === '2.3.3') {
+            assert.deepEqual(wrong.schematron.stages.map(s => [s.key, s.status]), [['ferd', 'invalid']]);
+            assert.deepEqual(wrong.issues.map(i => i.rule), ['FX-SCH-A-000122']);
+            continue;
+        }
         if (release === '2.0.1') {
             assert.deepEqual(wrong.schematron.stages.map(s => [s.key, s.status]), [['ferd', 'invalid']]);
             assert.deepEqual(wrong.issues.map(i => i.rule), ['FeRD-P36-8', 'FeRD-P36-9']);

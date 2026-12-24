@@ -250,8 +250,9 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
             assert.equal(part.status, status);
             assert.equal(part.xsd.status, 'valid');
             const stages = [['ferd', status]];
-            if (release !== '2.0.1') stages.push(['cen', 'valid']);
-            else assert.match(details, /ZUGFeRD 2\.0\.1 · .*Originalpaket ohne zusätzliche CEN-Prüfung/);
+            if (release === '2.0.1') assert.match(details, /ZUGFeRD 2\.0\.1 · .*Originalpaket ohne zusätzliche CEN-Prüfung/);
+            else if (release === '2.3.3') assert.match(details, /ZUGFeRD 2\.3\.3 · .*FeRD-XSLT ohne separate CEN-Stufe/);
+            else stages.push(['cen', 'valid']);
             assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), stages);
             if (status === 'invalid') {
                 const [issue] = part.issues;
@@ -298,19 +299,21 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
             if (unit === '43') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P1251-1'));
         }
     }
-    if (releases.includes('2.2') || releases.includes('2.0.1')) {
-        // The 2.2 EXTENDED totals rule uses xs:decimal. Exercise it inside
-        // the browser with the original fixture and a single changed line.
+    if (releases.some(release => ['2.0.1', '2.2', '2.3.3'].includes(release))) {
+        // Compare the 2.2 XPath totals rule with the 2.3.3 XSLT and exercise
+        // both identifier families supported by 2.3.3.
         const extended = xml.replace('urn:cen.eu:en16931:2017', '$&#conformant#urn:factur-x.eu:1p0:extended');
         const mismatch = extended.replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>103.00');
         assert.notEqual(extended, mismatch);
         const inputs = [[extended, 'valid']];
-        if (releases.includes('2.2')) inputs.push([mismatch, 'invalid']);
+        if (releases.includes('2.2') || releases.includes('2.3.3')) inputs.push([mismatch, 'invalid']);
+        if (releases.includes('2.3.3')) inputs.push([extended.replace('factur-x.eu:1p0', 'zugferd.de:2p0'), 'valid']);
         for (const [input, status] of inputs) {
             await uploadXml(page, input, 'extended-amount.xml');
             const report = await reportFor(input);
             assert.deepEqual(Object.keys(report.historicalXml), releases);
-            if (releases.includes('2.0.1')) {
+            const facturX = report.profileId.includes('urn:factur-x.eu:1p0:');
+            if (releases.includes('2.0.1') && facturX) {
                 // This Factur-X identifier postdates 2.0.1. Do not fetch its EXTENDED rules.
                 const old = report.historicalXml['2.0.1'];
                 assert.equal(old.profileId, report.profileId);
@@ -318,15 +321,36 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
                 assert.equal(old.schematron.fired, 0);
                 assert.equal(old.xsd.status, 'not-checked');
             }
-            if (!releases.includes('2.2')) continue;
-            const part = report.historicalXml['2.2'];
-            assert.equal(part.sourceSha256, hash(input));
-            assert.equal(part.profile, 'EXTENDED');
-            assert.equal(part.xsd.status, 'valid');
-            assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status]]);
-            assert.equal(part.status, status);
-            if (status === 'invalid') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P36-6'));
+            for (const release of ['2.2', '2.3.3']) {
+                if (!releases.includes(release)) continue;
+                const part = report.historicalXml[release];
+                assert.equal(part.sourceSha256, hash(input));
+                assert.equal(part.profileId, report.profileId);
+                if (release === '2.2' && !facturX) {
+                    assert.equal(part.status, 'unsupported');
+                    assert.equal(part.schematron.fired, 0);
+                    continue;
+                }
+                assert.equal(part.profile, 'EXTENDED');
+                assert.equal(part.xsd.status, 'valid');
+                assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status]]);
+                assert.equal(part.status, status);
+                if (status === 'invalid' && release === '2.2') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P36-6'));
+                if (status === 'invalid' && release === '2.3.3') {
+                    assert.ok(part.issues.some(issue => /BR-FXEXT-CO-10.*BT-106.*BT-131/.test(issue.message)));
+                }
+            }
         }
+    }
+    if (releases.includes('2.3.3')) {
+        // BT-131 differs by one cent, exactly the inclusive EXTENDED tolerance for one line.
+        const edge = xml.replace('urn:cen.eu:en16931:2017', 'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended')
+            .replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>100.01');
+        await uploadXml(page, edge, 'extended-tolerance.xml');
+        const { historicalXml } = await reportFor(edge);
+        assert.equal(historicalXml['2.3.3'].status, 'valid');
+        assert.equal(historicalXml['2.3.3'].sourceSha256, hash(edge));
+        if (releases.includes('2.2')) assert.equal(historicalXml['2.2'].status, 'invalid');
     }
     await uploadXml(page, xrechnung, 'historical-isolation.xml');
     const xr = await check(xrechnung, false);

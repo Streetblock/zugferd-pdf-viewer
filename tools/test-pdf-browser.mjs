@@ -332,11 +332,12 @@ try {
     assert.equal(historicalRequests().size, 0, 'Historical assets require explicit opt-in');
     assert.equal(health.historicalXml, health.historicalReleases.length > 0);
     await testHistoricalXml(page, xml, xr, health.historicalReleases);
-    const checkExtended = health.historicalReleases.some(release => ['2.0.1', '2.2'].includes(release));
+    const checkExtended = health.historicalReleases.some(release => ['2.0.1', '2.2', '2.3.3'].includes(release));
+    const checkLegacyId = health.historicalReleases.includes('2.3.3');
     const expectedAssets = new Set(health.historicalReleases.flatMap(release => {
         const files = [planAsset(release, 'EN16931')];
         if (cenAsset(release)) files.push(cenAsset(release));
-        if (checkExtended && release !== '2.0.1') files.push(planAsset(release, 'EXTENDED'));
+        if (checkExtended && (release !== '2.0.1' || checkLegacyId)) files.push(planAsset(release, 'EXTENDED'));
         return files.map(name => base + '/rules/' + name);
     }));
     assert.deepEqual(historicalRequests(), expectedAssets, 'Only installed rules for the selected profiles were requested');

@@ -8,6 +8,9 @@ export function compilerInput(source, pack, schemaHash) {
         output = output.replace(/<xsl:when test="([^"]*)"/g, (tag, expression) => {
             const count = expression.split('xs:decimal(100)').length - 1;
             if (!count) return tag;
+            // 1.07.3 also casts the factor in BR-FXEXT-S-09, where
+            // both inputs are already decimal. Leave that test untouched.
+            if (pack.release === '2.3.3' && count === 1 && expression.includes('$BT116 * $BT118')) return tag;
             expressions++; literals += count;
             // Integer 100 promotes to the same numeric type during multiplication
             // and division. Keep rounding, tolerance and final xs:decimal casts.

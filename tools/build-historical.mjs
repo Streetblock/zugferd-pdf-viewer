@@ -7,9 +7,10 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
+import { compilerInput } from './compiler-input.mjs';
 import { readPinnedZip, sha256 } from './pinned-zip.mjs';
 import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets,
-    planAsset, profileFiles } from '../src/xml-validator/historical-profiles.mjs';
+    planAsset, planContent, profileFiles } from '../src/xml-validator/historical-profiles.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const directory = process.env.FERD_HISTORICAL_DIR ?? join(root, '..', 'Referenzen', 'FeRD');
@@ -102,12 +103,10 @@ function readSchematron(xml, codeFile, lists) {
     return { namespaces, patterns };
 }
 
-async function compileCen(bytes) {
-    const dir = await mkdtemp(join(tmpdir(), 'ferd-cen-'));
+async function compileStylesheet(fileName, source) {
+    const dir = await mkdtemp(join(tmpdir(), 'ferd-xslt-'));
     try {
-        const file = join(dir, 'EN16931-CII-validation.xslt');
-        const source = decoder.decode(bytes).replace('<xsl:stylesheet ',
-            '<xsl:stylesheet xml:base="https://zugferd-rules.invalid/historical/" ');
+        const file = join(dir, fileName);
         await writeFile(file, source);
         await promisify(execFile)(process.execPath, [join(root, 'node_modules/xslt3/xslt3.js'), '-xsl:' + file,
             '-export:' + file + '.json', '-nogo', '-relocate:on']);
@@ -132,6 +131,18 @@ for (const release of releases) {
         assert.ok(schemas[schema]);
         const source = files.get(folder + ruleFile);
         const codes = files.get(folder + codeFile);
+        if (historicalArchives[release].facturX) {
+            // Use the publisher's executable Schematron and the code file it actually resolves.
+            const xslt = decoder.decode(source);
+            const codeList = decoder.decode(codes);
+            const dependencies = [...xslt.matchAll(/document\('([^']+)'\)/g)].map(match => match[1]);
+            assert.deepEqual([...new Set(dependencies)], [codeFile]);
+            const prepared = compilerInput(xslt, { release, stem: 'FACTUR-X_' + label }, sha256(JSON.stringify(schemas)));
+            const sef = JSON.parse(await compileStylesheet(ruleFile, prepared.output));
+            assets.set(name, JSON.stringify({ label, schemas, sef, codeList, xsltSha256: sha256(source),
+                codeListSha256: sha256(codes), adaptations: prepared.adaptations }));
+            continue;
+        }
         const lists = readXml(codes, listsFrom);
         const { namespaces, patterns } = readXml(source, xml => readSchematron(xml, codeFile, lists));
         const xpath2 = patterns.flatMap(({ checks }, i) => checks.flatMap((check, j) =>
@@ -145,14 +156,19 @@ for (const release of releases) {
             const cen = files.get(folder + 'EN16931-CII-validation.xslt');
             assert.equal(sha256(cen), cenSource.hash);
             const target = cenAsset(release);
-            if (!assets.has(target)) assets.set(target, await compileCen(cen));
+            if (!assets.has(target)) {
+                const xslt = decoder.decode(cen).replace('<xsl:stylesheet ',
+                    '<xsl:stylesheet xml:base="https://zugferd-rules.invalid/historical/" ');
+                assets.set(target, await compileStylesheet('EN16931-CII-validation.xslt', xslt));
+            }
         }
     }
 }
 
 assert.deepEqual([...assets.keys()].sort(), [...new Set(releases.flatMap(historicalAssets))].sort());
 for (const [name, text] of assets) {
-    const hash = sha256(name.endsWith('.sef.json') ? cenContent(JSON.parse(text)) : text);
+    const asset = JSON.parse(text);
+    const hash = sha256(name.endsWith('.sef.json') ? cenContent(asset) : asset.sef ? planContent(asset) : text);
     assert.equal(hash, assetHashes[name], name + ' differs from the reviewed build');
     console.log(name, hash);
 }

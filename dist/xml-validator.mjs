@@ -7173,11 +7173,32 @@ var historicalArchives = {
     base: "",
     ext: "sch",
     hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f"
+  },
+  // The 1.07.3 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
+  "2.3.3": {
+    profiles: historicalProfiles,
+    file: "ZF233_DE.zip",
+    base: "",
+    facturX: "1.07.3",
+    hash: "c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446"
   }
 };
 var cenAsset = (release) => historicalArchives[release].cen?.file;
 function profileFiles(release, label) {
-  const { base, ext } = historicalArchives[release];
+  const { base, ext, facturX: facturX2 } = historicalArchives[release];
+  if (facturX2) {
+    const index = ["MINIMUM", "BASIC-WL", "BASIC", "EN16931", "EXTENDED"].indexOf(label);
+    const stem2 = "Factur-X_" + facturX2 + "_" + label.replace("-", "");
+    const prefix2 = base + "Schema/" + index + ". " + stem2 + "/";
+    return {
+      group: label,
+      prefix: prefix2,
+      schema: stem2 + ".xsd",
+      folder: prefix2 + "_XSLT_" + label + "/",
+      ruleFile: "FACTUR-X_" + label + ".xslt",
+      codeFile: "FACTUR-X_" + label + "_codedb.xml"
+    };
+  }
   const legacy = release === "2.0.1";
   const group = legacy ? groups201[label] : label;
   const prefix = base + "Schema/" + (group === "BASICWL_MINIMUM" ? "BASICWL und MINIMUM" : group) + "/";
@@ -7195,11 +7216,22 @@ function planAsset(release, label) {
   const shared = ["2.1", "2.1.1"].includes(release) && ["BASIC", "BASIC-WL", "MINIMUM"].includes(label);
   return "historical/" + profileFiles(release, label).group + (shared ? "" : "-" + release) + ".json";
 }
-function cenContent(sef) {
+function executable(sef) {
   const { buildDateTime, "\u03A3": checksum, ...compiled } = sef;
-  return JSON.stringify(compiled);
+  return compiled;
+}
+function cenContent(sef) {
+  return JSON.stringify(executable(sef));
+}
+function planContent(plan) {
+  return JSON.stringify({ ...plan, sef: executable(plan.sef) });
 }
 var assetHashes = Object.freeze({
+  "historical/BASIC-2.3.3.json": "73b7dfe51a53722743c02c75994dd9d0e1f58fafccaf116fc47f4deccc36d5c2",
+  "historical/EN16931-2.3.3.json": "2babb37344357e7cbf9febae78cd72301fa01357203bc4da30c9eae821feff9d",
+  "historical/EXTENDED-2.3.3.json": "25e1f06cce5b5117c4116495d6d7017cc78c1608679333fa3fa1f265690e767a",
+  "historical/MINIMUM-2.3.3.json": "9bd4944ea26376f7ca31c73e7aa96134184bfa111e1704029c76db42bd72ccd0",
+  "historical/BASIC-WL-2.3.3.json": "42fc0c910da2b1dc49074f7b9ec1e6151bdda57c08382b048c29695978fbb9ec",
   "historical/EN16931-2.0.1.json": "0039d83d9359becd587ddf3d099cb27cb88aaba89709bcb0eedd5cc3309db867",
   "historical/EXTENDED-2.0.1.json": "5185c2242cc460a6e5b14d00451ffde81bf51c1b8a88ee49d86bb3cadb4c3230",
   "historical/BASICWL_MINIMUM-2.0.1.json": "d1afb08167954960583bbd89051520186ec197a7d091d26f4198c17761941136",
@@ -7233,12 +7265,36 @@ function historicalPack(release, id) {
     scope: "ZUGFeRD " + release + " \xB7 " + label + " XML"
   };
 }
-async function loadHistorical(pack, loadAsset, hash) {
+async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
   const { release, label } = pack;
   const name = planAsset(release, label);
   const raw = await loadAsset(name);
-  if (await hash(raw) !== assetHashes[name]) throw new Error("Historisches Regelpaket besch\xE4digt: " + name);
-  const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = JSON.parse(raw);
+  const xslt = historicalArchives[release].facturX;
+  const plan = JSON.parse(raw);
+  if (await hash(xslt ? planContent(plan) : raw) !== assetHashes[name]) {
+    throw new Error("Historisches Regelpaket besch\xE4digt: " + name);
+  }
+  const { schemas, patterns, namespaces, lists, schematronSha256, codeListSha256 } = plan;
+  const manifest = {
+    ruleset: pack.scope,
+    sourceArchiveSha256: historicalArchives[release].hash,
+    codeListSha256,
+    files: { "schemas.json": await hash(JSON.stringify(schemas)) },
+    compilerInputAdaptations: plan.adaptations || ["FeRD XPath 1.0 with local lookup of the original profile code lists."]
+  };
+  if (xslt) {
+    const { ruleFile, codeFile } = profileFiles(release, label);
+    const baseURI = "https://zugferd-rules.invalid/" + manifest.files["schemas.json"] + "/" + codeFile;
+    const codes2 = await SaxonJS.getResource({ text: plan.codeList, type: "xml", baseURI });
+    const stage = {
+      key: "ferd",
+      sef: plan.sef,
+      sefName: ruleFile,
+      sha256: plan.xsltSha256,
+      documentPool: { [baseURI]: codes2 }
+    };
+    return { schemas, stages: [stage], manifest };
+  }
   const codes = Object.fromEntries(Object.entries(lists).map(([id, values]) => [id, new Set(values)]));
   const stages = [{ key: "ferd", release, label, patterns, namespaces, codes, sha256: schematronSha256 }];
   const asset = label === "EN16931" && cenAsset(release);
@@ -7247,13 +7303,6 @@ async function loadHistorical(pack, loadAsset, hash) {
     if (await hash(cenContent(sef)) !== assetHashes[asset]) throw new Error("Historische CEN-Pr\xFCfung besch\xE4digt.");
     stages.push({ key: "cen", sef, sefName: asset.split("/").pop(), documentPool: {}, sha256: historicalArchives[release].cen.hash });
   }
-  const manifest = {
-    ruleset: pack.scope,
-    sourceArchiveSha256: historicalArchives[release].hash,
-    codeListSha256,
-    files: { "schemas.json": await hash(JSON.stringify(schemas)) },
-    compilerInputAdaptations: ["FeRD XPath 1.0 with local lookup of the original profile code lists."]
-  };
   if (release === "2.2" && label === "EXTENDED") {
     manifest.compilerInputAdaptations.push("FeRD P2-6 and P36-6 use XPath 2.0. SaxonJS evaluates the original expressions with the standard xs namespace.");
   }
@@ -7425,7 +7474,7 @@ function compileSchema(pack, schemas, manifest) {
 }
 async function loadRules(pack, SaxonJS, loadAsset) {
   if (pack.historical) {
-    const { schemas, stages: stages2, manifest: manifest2 } = await loadHistorical(pack, loadAsset, (text) => sha256(encoder.encode(text)));
+    const { schemas, stages: stages2, manifest: manifest2 } = await loadHistorical(pack, loadAsset, (text) => sha256(encoder.encode(text)), SaxonJS);
     return { ...compileSchema(pack, schemas, manifest2), stages: stages2, manifest: manifest2 };
   }
   const asset = (name) => loadAsset(pack.key + "/" + name);
@@ -7504,7 +7553,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.schematron.stages = [];
       result.customLevels = pack.customLevels || {};
       for (const stage of stages) {
-        if (stage.key === "ferd") {
+        if (stage.patterns) {
           const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
           result.schematron.fired += outcome.fired;
           result.schematron.stages.push(outcome);
@@ -7557,6 +7606,10 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.status = result.schematron.status;
       return result;
     } catch (error2) {
+      if (error2.code === "SXJS0006" && loaded.has(pack.key)) {
+        loaded.get(pack.key).schema.dispose();
+        loaded.delete(pack.key);
+      }
       result.status = "not-checked";
       result.issues.push({ severity: "warning", stage: "engine", rule: "ENGINE-ERROR", message: error2.message });
       return result;

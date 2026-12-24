@@ -1510,7 +1510,8 @@ Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 ### Historische XML-Prüfung
 
 Die [lokale Einrichtung](../README.md#historische-xml-prüfung) verwendet
-die deutschen FeRD-Originalarchive für 2.0.1, 2.1, 2.1.1 und 2.2 (Factur-X 1.0.06).
+die deutschen FeRD-Originalarchive für 2.0.1, 2.1, 2.1.1, 2.2 und
+[2.3.3 (Factur-X 1.07.3)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-233-deutsch).
 [Der Build](../tools/build-historical.mjs) prüft vor dem Entpacken die SHA-256
 jedes gewählten Archivs und vor der Installation die erzeugten Dateien. Die
 [festgelegten Prüfsummen](../src/xml-validator/historical-profiles.mjs)
@@ -1519,13 +1520,15 @@ Regeldaten bleiben lokal. Bei fehlenden oder beschädigten Dateien liefert
 die angeforderte Prüfung `not-checked`. Ein fremdes Profil bleibt `unsupported`.
 
 Die Spezifikationen behandeln die Validierung in 2.0.1 § 4.3.4, 2.1 § 5.3.4,
-2.1.1 § 5.3.5 und 2.2 § 6.6. Für die Profilwahl gilt BT-24. Der technische
+2.1.1 § 5.3.5 sowie 2.2 und 2.3.3 jeweils in § 6.6. Für die Profilwahl gilt BT-24. Der technische
 Anhang zu 2.0.1 nennt auf Seite 23 die ZUGFeRD-Kennungen mit `2p0` und
 `urn:cen.eu:en16931:2017` für EN16931. Die späteren Factur-X-Kennungen
 lösen keine Prüfung gegen 2.0.1 aus. Der technische Anhang
 zu 2.2 nennt auf Seite 29 nur die fünf Factur-X-Kennungen. Die zusätzlichen
 ZUGFeRD-2.0-Kennungen aus den älteren Tabellen bleiben bei 2.2 deshalb
-`unsupported`. Eine Profilkennung belegt keine genaue Unterversion.
+`unsupported`. In 2.3.3 führen die Codelisten und Profilanhänge beide
+Kennungen wieder auf. Die `2p0`-Kennungen sind als veraltet markiert
+(z. B. BASIC, Seite 9). Eine Profilkennung belegt keine genaue Unterversion.
 Der Vergleich prüft dieselben XML-Bytes gegen jede installierte Ausgabe und
 verknüpft die Ergebnisse mit ihrer SHA-256. Er läuft unabhängig
 von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettung.
@@ -1534,8 +1537,8 @@ von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettun
    verwenden BASIC und EN16931 gemeinsam den Regelsatz EN16931, MINIMUM
    und BASIC-WL gemeinsam den Regelsatz BASICWL_MINIMUM. EXTENDED hat
    eigene Dateien. Bei einem Schemafehler endet die Prüfung für diese Ausgabe.
-2. Der [JS-Prüfer](../src/xml-validator/historical.mjs) wertet die originalen
-   Schematron-Muster aus `.scmt` bzw. `.sch` mit XPath 1.0 aus. Er löst
+2. Bis einschließlich 2.2 wertet der [JS-Prüfer](../src/xml-validator/historical.mjs)
+   die originalen Schematron-Muster aus `.scmt` bzw. `.sch` mit XPath 1.0 aus. Er löst
    Codelistenverweise ausschließlich über die zum Profil gehörige
    `*_codedb.xml` auf. In 2.0.1 nennt § 4.3.4 auf Seite 20 eine gemeinsame
    Datei `zugferd_2p0.sch`. Das Originalarchiv enthält stattdessen drei
@@ -1546,15 +1549,25 @@ von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettun
    (`FeRD-P2-6`) und die Summe der Positionsnettobeträge (`FeRD-P36-6`)
    aus. Unvollständige Ergebnisse lassen die Prüfung offen.
 3. Das Paket 2.0.1 enthält keine zusätzliche CEN-Prüfung. Das zeigt der Viewer
-   bei EN16931 an. Ab 2.1 verlangt er für EN16931 zusätzlich das Bestehen
+   bei EN16931 an. In 2.1, 2.1.1 und 2.2 verlangt er zusätzlich das Bestehen
    der jeweiligen `EN16931-CII-validation.xslt`. 2.1 und 2.1.1 verwenden dieselbe Datei.
    In 2.2 trägt sie die Kennzeichnung `1.3.7-DRAFT` vom 27.09.2021. Die
    CEN-Ergebnisse stehen getrennt von den FeRD-Befunden im Bericht.
-   Die Laufzeit braucht weder Java noch einen externen Dienst.
+4. In 2.3.3 führt SaxonJS nach dem Profil-XSD das offizielle FeRD-XSLT
+   aus. Es gibt keine separate CEN-Stufe. Der Build bindet die jeweils
+   zum XSLT gehörige Codeliste lokal ein. Ein Abgleich der fünf Profile
+   ergab dieselben 2.835 Prüfbedingungen wie in den `.sch`-Dateien nach
+   Angleichung der Codelistennamen. Die Codelisten beider Ablagen
+   unterscheiden sich nur bei den Zeilenumbrüchen. Der Bericht weist
+   die SHA-256 der tatsächlich verwendeten XSLT- und Codelistendateien aus.
+   Eine beschädigte Prüfsumme führt zu `not-checked`. Nach Reparatur wird
+   das betroffene Paket beim nächsten Versuch neu geladen.
 
-Die Regressionstests für [2.0.1](../tests/historical-201.test.mjs) und
-[2.1 bis 2.2](../tests/historical-schematron.test.mjs) umfassen
-142 PDFs und zwei einzelne XML-Dateien. Identische Beispiele in verschiedenen
+Die Laufzeit braucht weder Java noch einen externen Dienst.
+Die Regressionstests für [2.0.1](../tests/historical-201.test.mjs),
+[2.1 bis 2.2](../tests/historical-schematron.test.mjs) und
+[2.3.3](../tests/historical-233.test.mjs) umfassen
+181 PDFs und 41 einzelne XML-Dateien. Identische Beispiele in verschiedenen
 Archiven zählen je Ausgabe. Die ersten vier Ergebnisspalten schließen
 einander aus. Regelausführungen zählen auch Wiederholungen über mehrere
 Rechnungspositionen.
@@ -1565,14 +1578,45 @@ Rechnungspositionen.
 | 2.1 | 32 | 3 | 0 | 5 | 2.904 | 621 | 2.377 |
 | 2.1.1 | 31 | 3 | 0 | 4 | 2.871 | 610 | 2.281 |
 | 2.2 | 31 | 0 | 2 | 4 | 2.467 | 590 | 2.524 |
+| 2.3.3, PDF-Anhang | 35 | 0 | 0 | 4 | 4.176 | im XSLT | — |
+| 2.3.3, separate XML | 35 | 0 | 0 | 4 | 4.176 | im XSLT | — |
 
-Die FeRD-Ausführungen und Befunde wurden mit einer unabhängigen
-ISO-Schematron-Auswertung verglichen. Die CEN-Ergebnisse wurden für alle
-67 EN16931-Muster ab 2.1 mit Saxon-HE gegengeprüft. In 2.1.1 deklarieren die
+Bis einschließlich 2.2 wurden die FeRD-Ausführungen und Befunde mit einer
+unabhängigen ISO-Schematron-Auswertung verglichen. Die CEN-Ergebnisse wurden für
+alle 67 EN16931-Muster aus 2.1 bis 2.2 mit Saxon-HE gegengeprüft. In 2.1.1 deklarieren die
 beiden PDFs aus dem Ordner BASIC WL das Profil BASIC. Für BASIC-WL
 prüft der Test deshalb zusätzlich ein korrekt gekennzeichnetes Muster aus
 2.1 mit den Regelständen 2.1 und 2.1.1. Die XRechnungen aus diesen beiden
 Archiven tragen die Kennung 1.2, die vier im 2.2-Archiv die Kennung 2.1.
+
+**Originalmuster in 2.3.3.** Die XSD-Prüfung mit libxml2 und die originale
+XSLT-Ausführung mit Saxon-HE 12.9 bestätigen die Ergebnisse für alle 70
+FeRD-XMLs. Bei `EXTENDED_Projektabschlussrechnung` und `XRECHNUNG_Einfach`
+unterscheiden sich die XML-Bytes der beiden Lieferformen durch Zeilenumbrüche
+bzw. den Leerraum im öffnenden Tag des Wurzelelements. Die vier XRechnungen (einmal 2.1,
+dreimal 3.0) bleiben in diesem historischen Vergleich ohne Profilprüfung.
+Das entspricht dem Umfang von § 6.6, Seiten 35–37. Das heutige KoSIT-Szenario
+für XRechnung 3.0 bleibt davon unabhängig.
+
+**Rundung und Warnungen in 2.3.3.** Seite 208 im mitgelieferten technischen
+Anhang EXTENDED nennt für `BR-FXEXT-CO-10` und `BR-FXEXT-CO-13` inklusive
+Toleranzgrenzen. Die Seite trägt noch die Kopfzeile 2.3.2. Die ausführbaren
+1.07.3-Regeln bestätigen das Kleiner-gleich-Zeichen. Die
+[Compileranpassung](../tools/compiler-input.mjs) vermeidet den SaxonJS-Typfehler
+`XPTY0004` bei den beiden Summen. Sie ersetzt in der Compilerkopie vier
+Faktoren `xs:decimal(100)` durch `100`. Der Steuervergleich bleibt unverändert.
+
+48 von 52 EXTENDED-Gegenproben liefern dieselben Befunde wie Saxon-HE.
+Die übrigen vier ändern bei einer Position BT-131 von 100,00 auf 99,99
+oder 100,01, jeweils mit und ohne zusätzliche Attributwarnung. Der Viewer
+akzeptiert die erlaubte Differenz von genau einem Cent. Bei Saxon-HE 12.9
+wird die Gleitkommasumme erst nach der Rundung in eine Dezimalzahl konvertiert.
+Dort liegt der Abstand minimal über 0,01 und beide Summenregeln schlagen an.
+Zwei Cent führen in beiden Laufzeiten zu Fehlern. Ein unbekannter Attributcode
+bleibt als `FX-SCH-A-000345` (`BR-FXEXT-04`) eine Warnung, auch zusammen
+mit Fehlern. Die Tests prüfen außerdem unter anderem die historischen
+Währungscodes SLE, HRK, BGN und XCG sowie beide Vorkommen einer falschen
+elektronischen Adresskennung.
 
 **Originalmuster in 2.0.1.** Alle 29 PDFs des [Oktober-Pakets](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-201)
 sind bytegleich mit den Mustern vom März 2019. Die korrigierten Regeln
@@ -1633,13 +1677,13 @@ Produktcode mit `listID="TST"` führt dadurch in 2.0.1, 2.1 und 2.2 zu diesem Be
 Die [Gegenproben](../tests/historical-vectors.mjs) prüfen auch den
 umgekehrten Fall, unbekannte Einheiten und unzulässige Attribute.
 
-#### Separater XSD-Vergleich bis 2.2
+#### Vergleich mit beiden heutigen Regelständen
 
 `npm run test:ferd:historical` führt zusätzlich den
 [XSD-Vergleich mit heutigen Regelständen](../tests/ferd-historical.test.mjs)
-aus. Er erwartet die vier oben genannten Archive unter `../Referenzen/FeRD/`
-oder im Verzeichnis aus `FERD_HISTORICAL_DIR`. Dieser Vergleich umfasst nur eingebettete XMLs aus
-den Ordnern BASIC, EN16931 und EXTENDED.
+für 2.0.1 bis 2.2 aus. Der [Test für 2.3.3](../tests/historical-233.test.mjs)
+prüft zusätzlich beide Lieferformen gegen beide heutigen Ausgaben. Die
+Tabelle zählt nur die eingebetteten XMLs aus BASIC, EN16931 und EXTENDED.
 
 | Archiv | Damaliges Profil-XSD bestanden | Heute beide bestanden | Heute beide mit Fehler | Nur 2.6.0 bestanden | Alte XRechnung ohne heutiges Prüfpaket |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -1647,6 +1691,7 @@ den Ordnern BASIC, EN16931 und EXTENDED.
 | 2.1 | 34 | 26 | 5 | 0 | 3 |
 | 2.1.1 | 30 | 26 | 4 | 0 | 0 |
 | 2.2 | 30 | 26 | 4 | 0 | 0 |
+| 2.3.3 | 31 | 31 | 0 | 0 | 0 |
 
 In der Betriebskostenabrechnung aus 2.0.1 löst `ReferenceTypeCode`
 in 2.5.2 einen Fehler und in 2.6.0 die Warnung `FX-SCH-R-001782` aus.
@@ -1658,8 +1703,7 @@ Basisschema. Für ihre zusätzlichen Profilregeln ist das kein Nachweis.
 Zu den 22 Ablehnungen durch beide heutigen Regelstände gehören unzulässige
 `schemeID`-Werte und `ReasonCode`-Werte.
 
-Für 2.3.3 und 2.4 sind die
-[Originalpakete im FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
+Für 2.4 ist das [Originalpaket aus dem FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 noch zu ergänzen.
 Mehrere Ausgaben verwenden dieselbe Kennung in BT-24. Für jede Ausgabe
 muss der Bericht den tatsächlich ausgeführten Regelstand ausweisen.
