@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
+import { UBL_ASSETS, UBL_PACKS } from '../src/xml-validator/ubl-profiles.mjs';
+import { uploadUbl } from '../tests/ubl-browser-cases.mjs';
 import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
 import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
 import { cenCodeCases } from '../tests/cen-code-cases.mjs';
@@ -19,6 +21,7 @@ const base = 'https://viewer.invalid/invoices/viewer/';
 const catalog = 'rules/historical/manifest.json';
 const releases = Object.keys(historicalArchives);
 const rules = new Set([
+    ...ruleAssets(UBL_PACKS[0]).map(name => 'rules/' + UBL_ASSETS + '/' + name),
     ...Object.keys(assetHashes).map(name => 'rules/' + name),
     ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name => 'rules/' + pack.key + '/' + name)),
 ]);
@@ -151,6 +154,21 @@ try {
         return readViewerReport(page);
     };
 
+    await load();
+    const credit = await readFile(new URL('tests/fixtures/creditnote-xrechnung-ubl.xml', root));
+    missing = 'rules/xrechnung-ubl/xrechnung.sef.json';
+    await page.click('#historical-xml');
+    const unavailable = await uploadUbl(page, credit);
+    assert.equal(unavailable.summary.status, 'unknown');
+    assert.equal(unavailable.xmlValidation.status, 'not-checked');
+    assert.equal(unavailable.germanVat.status, 'review');
+    missing = undefined;
+    const retried = await uploadUbl(page, credit);
+    assert.equal(retried.summary.status, 'pass');
+    assert.deepEqual(retried.germanVat, unavailable.germanVat);
+    assert.equal(plans().size, 0, 'No historical rule loads for UBL');
+    assert.equal(requests.filter(name => name === 'rules/xrechnung-ubl/xrechnung.sef.json').length, 2);
+    console.log('PASS UBL under static HTTPS, missing KoSIT stage, isolated VAT assessment and retry.');
     await load();
     assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
     await page.select('#historical-release', '2.1');

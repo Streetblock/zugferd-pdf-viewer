@@ -1191,19 +1191,30 @@ Archivpfad entgegen. Für den Test an einem abweichenden Ort setzt man
 Das Skript prüft die SHA-256-Werte. Die Dateien stehen außerhalb der
 ausgelieferten Anwendung und bleiben von Git ausgeschlossen.
 
-Der Vergleich umfasst 20 eigene Fälle und 39 Originale für CII CIUS
-(33 Geschäftsbeispiele und 6 technische Fälle). Fehlt das optionale
+Der vollständige Vergleich umfasst 117 Dokumente. Die offizielle
+CIUS-Testsuite liefert 39 CII-Rechnungen und 39 UBL-Rechnungen mit je
+33 Geschäftsbeispielen und sechs technischen Fällen. Hinzu kommen 20
+eigene CII-Fälle, zehn UBL-Rechnungen und neun UBL-Gutschriften.
+Das verwendete CIUS-Paket enthält keine UBL-Gutschriften. Dafür verwenden
+wir [eigene Gegenproben](tests/kosit-ubl-cases.mjs). Fehlt das optionale
 Standardarchiv, wird die Originalserie als übersprungen gemeldet. Bei einem
 falschen oder explizit angegebenen fehlenden Archiv schlägt der Test fehl.
-Die Prüfung vergleicht Eingabe-Hash, Szenario, Annahmeentscheidung und
-XSD-Ergebnis. Bei bestandenem XSD vergleicht sie außerdem beide
-Schematron-Stufen, die Regelkennungen, Fehlerstufen und XPath-Fundstellen.
-Die neun abweichenden Fehlerstufen stammen aus dem KoSIT-Szenario im
-Originalbericht. Der Prozessstatus muss zur Zahl der Ablehnungen passen.
-Zu den eigenen Tests gehören gültige und ungültige IBANs mit Leerzeichen, Buchstaben und langen
-Kontonummern. Die normalen Tests prüfen zusätzlich nicht unterstützte Varianten,
-fehlende/beschädigte Regelstufen und unvollständige Berichte. Im Browser wurden
-die gültige Beispieldatei und der absichtliche BT-10-Negativfall geprüft.
+
+Der Test vergleicht Eingabe-Hash, Szenario, Annahmeentscheidung und
+XSD-Ergebnis. Bei bestandenem XSD vergleicht er außerdem beide
+Schematron-Stufen, Regelkennungen, ursprüngliche und wirksame Fehlerstufen
+sowie XPath-Fundstellen. Die Einstufungen stammen aus dem jeweiligen
+KoSIT-Szenario im Originalbericht. Der Prozessstatus muss zur Zahl der
+Ablehnungen passen. Im Referenzlauf haben beide Validatoren alle 78
+Originale akzeptiert und dieselben 23 gezielt fehlerhaften Dateien abgelehnt.
+
+Ein separater Test vergleicht die deutschen Umsatzsteuerhinweise des Viewers
+für alle 39 CII-/UBL-Paare. KoSIT bewertet diese Hinweise nicht.
+Der Browsertest vergleicht die Berichte für die 19 eigenen UBL-Fälle und
+bei vorhandenem Archiv für die 39 UBL-Originale mit den Node-Ergebnissen.
+Weitere Tests prüfen unter anderem IBANs mit Leerzeichen, Buchstaben und
+langen Kontonummern, fehlende oder beschädigte Regelstufen, unvollständige
+Berichte und das erneute Laden der Regeln nach einem Fehler.
 
 ## ELSTER als Referenz für die Rechnungsanzeige
 
@@ -1228,7 +1239,8 @@ und Herkunftsnachweis je Profil vor.
 | [ZUGFeRD 2.6.0 / Factur-X 1.10.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch) | [BASIC](rules/basic-260/PROVENANCE.md) | [EN16931](rules/en16931-260/PROVENANCE.md) | [EXTENDED](rules/extended-260/PROVENANCE.md) |
 
 Siehe auch die [Nutzungsbedingungen von FeRD](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte),
-die Regelherkunft für [XRechnung](rules/xrechnung/PROVENANCE.md) und die
+die Regelherkunft für [XRechnung CII](rules/xrechnung/PROVENANCE.md) und
+[XRechnung UBL](rules/xrechnung-ubl/PROVENANCE.md) sowie die
 [Drittanbieter-Hinweise](vendor/NOTICE.txt). SaxonJS ist kostenlos nutzbar,
 aber **nicht Open Source**. Die Browserdatei bleibt unverändert; ihre Bedingungen
 gelten auch bei einer späteren eigenständigen Bibliotheksauslieferung.

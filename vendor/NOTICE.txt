@@ -22,7 +22,9 @@ den Zusatz -260. Herkunft und Ableitungen sind je Profil in PROVENANCE.md
 dokumentiert. Die Apache-Lizenz liegt unter ../rules/en16931-260/Apache-2.0.txt.
 EXTENDED enthält eine numerische Anpassung in der Compilerkopie.
 Alle Originale bleiben unverändert. UN/CEFACT-Bedingungen stehen in den XSDs.
-XRechnung enthält eigene KoSIT-/CEN-Lizenztexte unter ../rules/xrechnung/.
+Die KoSIT-/CEN-Lizenztexte für XRechnung liegen unter ../rules/xrechnung/.
+Die UBL-Schemata in ../rules/xrechnung-ubl/schemas.json enthalten die
+ursprünglichen OASIS-Hinweise. Details stehen in ../rules/xrechnung-ubl/PROVENANCE.md.
 
 Mustangproject selbst wird nicht mit der Anwendung ausgeliefert. Es dient
 ausschließlich als optionale Entwicklungsreferenz.

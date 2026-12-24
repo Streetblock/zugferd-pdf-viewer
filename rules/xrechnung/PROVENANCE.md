@@ -4,8 +4,9 @@ Source: [KoSIT validator configuration v2026-08-31](https://github.com/itplr-kos
 Archive: `xrechnung-3.0.2-validator-configuration-2026-08-31.zip`, published September 2, 2026.
 SHA-256: `2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8` (GitHub release asset digest).
 
-Only the CIUS CII scenario is implemented. The original `scenarios.xml` is retained
-as evidence; its other scenarios are not enabled. CII schema D16B, CEN Schematron
+This package implements the CIUS CII scenario. The original `scenarios.xml` is retained
+as evidence. The [UBL package](../xrechnung-ubl/PROVENANCE.md) implements the two
+CIUS UBL scenarios separately. CII schema D16B, CEN Schematron
 1.3.16, XRechnung Schematron 2.6.0 for specification 3.0.2. Identifier suffix 3.0
 is the official identifier; 3.0.2 is not a separate identifier.
 
