@@ -73,6 +73,7 @@ const InvoiceValidation = (() => {
         return doc;
     }
 
+    const xrechnungId = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
     function profile(id) {
         if (id === 'urn:cen.eu:en16931:2017') return 'EN 16931';
         if (/^urn:(factur-x\.eu:1p0|zugferd\.de:2p0):(minimum|basicwl|basic)$/.test(id)) {
@@ -80,30 +81,55 @@ const InvoiceValidation = (() => {
         }
         if (/^urn:cen\.eu:en16931:2017#conformant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):extended$/.test(id)) return 'EXTENDED';
         if (/^urn:cen\.eu:en16931:2017#compliant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):basic$/.test(id)) return 'BASIC';
-        if (id === 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0') return 'XRechnung 3.0 (CII)';
+        if (id === xrechnungId) return 'XRechnung 3.0 (CII)';
         if (/^urn:cen\.eu:en16931:2017#compliant#urn:xeinkauf\.de:kosit:xrechnung_[0-9]+\.[0-9]+$/.test(id)) return 'XRECHNUNG';
         if (id.startsWith('urn:ferd:CrossIndustryDocument:invoice:1p0:')) return 'ZUGFeRD 1 (veraltet)';
         return 'Unbekannt';
     }
 
-    function preflight(xml, { isPdf = false, b2g = false, compareHistory = false } = {}) {
-        const doc = parse(xml), root = doc.documentElement;
-        if (root.localName !== 'CrossIndustryInvoice' || root.namespaceURI !== CII) {
-            throw new Error('Unterstützt wird CII (ZUGFeRD 2.x / Factur-X und XRechnung 3.0). Dieses XML hat eine andere Rechnungs-Syntax; UBL wird noch nicht unterstützt.');
-        }
+    const UBL = 'urn:oasis:names:specification:ubl:schema:xsd:';
+    const CAC = UBL + 'CommonAggregateComponents-2', CBC = UBL + 'CommonBasicComponents-2';
+    function ublFields(root) {
+        const one = (parent, name, ns) => {
+            const nodes = [...(parent?.children || [])].filter(n => n.localName === name && n.namespaceURI === ns);
+            return nodes.length === 1 ? nodes[0] : null;
+        };
+        const scalar = (parent, name) => {
+            const node = one(parent, name, CBC);
+            return node && !node.childElementCount ? node.textContent : '';
+        };
+        const id = scalar(root, 'CustomizationID');
+        const country = ['AccountingCustomerParty', 'Party', 'PostalAddress', 'Country']
+            .reduce((parent, name) => one(parent, name, CAC), root);
+        return {
+            id, name: id === xrechnungId ? 'XRechnung 3.0 (UBL)' : 'Unbekannt',
+            syntax: 'ubl-' + root.localName.toLowerCase(), reference: scalar(root, 'BuyerReference').trim(),
+            buyerCountry: scalar(country, 'IdentificationCode').trim()
+        };
+    }
+
+    function ciiFields(root) {
         const context = child(root, 'ExchangedDocumentContext', CII);
         const guideline = child(context, 'GuidelineSpecifiedDocumentContextParameter', RAM);
         const id = text(child(guideline, 'ID', RAM));
-        const name = profile(id);
         const transaction = child(root, 'SupplyChainTradeTransaction', CII);
         const agreement = child(transaction, 'ApplicableHeaderTradeAgreement', RAM);
-        const reference = text(child(agreement, 'BuyerReference', RAM));
-        const buyerCountry = text(at(agreement, 'BuyerTradeParty', 'PostalTradeAddress', 'CountryID'));
+        return { id, name: profile(id), reference: text(child(agreement, 'BuyerReference', RAM)),
+            buyerCountry: text(at(agreement, 'BuyerTradeParty', 'PostalTradeAddress', 'CountryID')) };
+    }
+
+    function preflight(xml, { isPdf = false, b2g = false, compareHistory = false } = {}) {
+        const root = parse(xml).documentElement;
+        const ubl = !isPdf && ['Invoice', 'CreditNote'].includes(root.localName) && root.namespaceURI === UBL + root.localName + '-2';
+        if (!ubl && (root.localName !== 'CrossIndustryInvoice' || root.namespaceURI !== CII)) {
+            throw new Error('Unterstützt werden CII-Rechnungen sowie eigenständige UBL-Rechnungen und Gutschriften. Für ZUGFeRD wird die eingebettete CII-Rechnung benötigt.');
+        }
+        const { id, name, reference, buyerCountry, syntax } = ubl ? ublFields(root) : ciiFields(root);
         // For hybrid invoices, evaluate the national scope per release using
         // the unambiguous fields from the actual embedded document.
         const excluded = name === 'ZUGFeRD 1 (veraltet)' || (!isPdf && ['MINIMUM', 'BASIC-WL'].includes(name));
         const checks = [
-            check('syntax', 'pass', 'XML lesbar', 'CII-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
+            check('syntax', 'pass', 'XML lesbar', (ubl ? 'UBL ' + root.localName : 'CII') + '-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
                 `BT-24 · ${id || 'Profilkennung fehlt.'}\n` + (excluded
                     ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
@@ -113,7 +139,7 @@ const InvoiceValidation = (() => {
                                 : 'Ältere Regelstände und die steuerliche Zulässigkeit bleiben offen.')
                         : 'Das XML-Ergebnis steht separat unter XSD und Schematron.'))),
             check('reference', b2g && !reference ? 'fail' : 'info', 'Käuferreferenz / Leitweg-ID',
-                name === 'XRechnung 3.0 (CII)' ? `${reference ? 'Vorhanden: ' + reference + '.' : 'BuyerReference fehlt.'} Die XRechnung-Regeln prüfen BT-10 unabhängig vom B2G-Schalter. Empfängerzuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.`
+                ['XRechnung 3.0 (CII)', 'XRechnung 3.0 (UBL)'].includes(name) ? `${reference ? 'Vorhanden: ' + reference + '.' : 'BuyerReference fehlt.'} Die XRechnung-Regeln prüfen BT-10 unabhängig vom B2G-Schalter. Empfängerzuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.`
                 : b2g ? (reference ? `Vorhanden: ${reference}. Der Schalter prüft nur das Vorhandensein; Zuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.` : 'Für den gewählten B2G-Kontext fehlt BuyerReference (BT-10).')
                     : (reference ? `Vorhanden: ${reference}.` : 'Im allgemeinen B2B-Kontext nicht pauschal verpflichtend.')),
             check('xml', 'unknown', 'XSD und Schematron', 'JavaScript-Prüfung noch nicht abgeschlossen.'),
@@ -123,7 +149,7 @@ const InvoiceValidation = (() => {
             check('authority', 'info', 'XML ist die Datenquelle', 'Alle angezeigten Rechnungswerte stammen aus dem XML.'),
             check('archive', 'info', 'Original aufbewahren', 'Originaldatei bzw. ursprüngliches XML unversehrt aufbewahren. Download und SHA-256-Prüfsumme sind kein revisionssicheres Archiv; GoBD-Prozesse werden hier nicht geprüft.')
         ];
-        return { profile: name, profileId: id, buyerCountry, isPdf, b2g, checks, issues: [] };
+        return { profile: name, profileId: id, ...(ubl ? { syntax } : {}), buyerCountry, isPdf, b2g, checks, issues: [] };
     }
 
     function applyPdfReport(result, report) {
@@ -207,8 +233,17 @@ const InvoiceValidation = (() => {
     function xmlStatus(result, report) {
         if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
         const stages = report.schematron?.stages || [];
-        const complete = result.profile !== 'XRechnung 3.0 (CII)' || (stages.length === 2
-            && ['cen', 'xrechnung'].every(key => stages.some(s => s.key === key && s.status === 'valid' && s.fired > 0)));
+        const xr = result.profile === 'XRechnung 3.0 (CII)' || result.profile === 'XRechnung 3.0 (UBL)';
+        const complete = !xr || (Array.isArray(stages) && stages.length === 2
+            && ['cen', 'xrechnung'].every((key, index) => {
+                const stage = stages[index];
+                return stage?.key === key && stage.status === 'valid' && Number.isSafeInteger(stage.fired) && stage.fired > 0;
+            }) && stages[0].fired + stages[1].fired === report.schematron.fired && onlyAdvisories(report.issues));
+        // The same BT-24 is used by CII and both UBL scenarios. Never
+        // accept a success for a different syntax, even with a matching ID.
+        if (result.syntax !== report.syntax || (result.syntax && (!xr || report.profile !== result.profile))) {
+            return report.status === 'invalid' ? 'fail' : 'unknown';
+        }
         const passed = report.status === 'valid' && report.profileId === result.profileId
             && report.xsd.status === 'valid' && report.schematron.status === 'valid' && report.schematron.fired > 0 && complete;
         return passed ? 'pass' : report.status === 'invalid' ? 'fail' : 'unknown';
@@ -327,7 +362,7 @@ const InvoiceValidation = (() => {
         'urn:zugferd.de:2p0:minimum', 'urn:zugferd.de:2p0:basicwl'];
 
     function supportsHistoricalXml(report) {
-        if (typeof report?.profileId !== 'string') return false;
+        if (report?.syntax || typeof report?.profileId !== 'string') return false;
         return restrictedIds.includes(report.profileId)
             || (!!report.versions && ['BASIC', 'EN 16931', 'EXTENDED'].includes(profile(report.profileId)));
     }

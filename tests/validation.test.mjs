@@ -494,7 +494,7 @@ test('XRechnung success requires both layers; buyer reference is checked indepen
     assert.equal(missing.b2g, false);
     assert.match(missing.checks.find(c => c.id === 'reference').detail, /unabhängig vom B2G-Schalter/);
 });
-test('Malformed XML, DTD, wrong namespaces and unsupported UBL are rejected', () => {
+test('Malformed XML, DTD, wrong namespaces and unqualified Invoice roots are rejected', () => {
     for (const value of ['<broken>', '<!DOCTYPE x><x/>', xml.replaceAll('CrossIndustryInvoice:100', 'fake:100'), '<Invoice/>']) {
         assert.throws(() => V.preflight(value));
     }

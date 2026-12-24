@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZUGFeRD Viewer · EN 16931 prüfen</title>
-    <meta name="description" content="Browserbasierter ZUGFeRD-Viewer zum Auslesen von PDF/A-3-Rechnungen direkt aus dem eingebetteten XML-Anhang.">
+    <title>ZUGFeRD und XRechnung · EN 16931 prüfen</title>
+    <meta name="description" content="ZUGFeRD-PDFs und XRechnung 3.0 in CII oder UBL lokal im Browser anzeigen und prüfen.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Cpath d='M18 14h18l10 10v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23ffffff'/%3E%3Cpath d='M36 14v10h10' fill='none' stroke='%231e293b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 31h16M24 39h16M24 47h12' stroke='%231e293b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
     <script src="src/validation.js" defer></script>
@@ -20,7 +20,7 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/></svg>
                     ZUGFeRD Viewer
                 </h1>
-                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII) prüfen</p>
+                <p>XML anzeigen · BASIC, EN16931, EXTENDED und XRechnung 3.0 (CII und UBL) prüfen</p>
             </div>
             <div id="status-badge" hidden></div>
         </div>
@@ -56,7 +56,7 @@
                 <input type="file" id="file-input" hidden accept=".pdf,.xml,application/pdf,application/xml,text/xml">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18H6a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 9a4.5 4.5 0 0 1-.5 9H17 M12 21V10 M8 14l4-4 4 4"/></svg>
                 <h3>PDF oder Rechnungs-XML hier ablegen</h3>
-                <p class="muted">oder klicken, um eine ZUGFeRD-Rechnung auszuwählen</p>
+                <p class="muted">oder klicken, um eine Rechnung oder Gutschrift auszuwählen</p>
             </div>
 
             <div id="loader" hidden role="status">
@@ -210,8 +210,8 @@
                     <div class="card bank">
                         <p class="card-title">Bankdaten</p>
                         <div class="values">
-                            <p><span class="field-label">IBAN:</span> <span id="val-iban">-</span></p>
-                            <p><span class="field-label">BIC:</span> <span id="val-bic">-</span></p>
+                            <p><span class="field-label">Konto / IBAN</span> <span id="val-iban">-</span></p>
+                            <p><span class="field-label">Bankkennung / BIC</span> <span id="val-bic">-</span></p>
                         </div>
                     </div>
                 </div>

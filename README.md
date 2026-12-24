@@ -2,8 +2,9 @@
 
 Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 **ZUGFeRD 2.5.2 und 2.6.0 parallel im Browser**. Für BASIC, EN16931 und
-EXTENDED zeigt er beide XML-Ergebnisse an. XRechnung 3.0 CIUS (CII)
-folgt der eigenen KoSIT-Prüfung. Derselbe
+EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung 3.0 CIUS** prüft
+er als CII sowie als eigenständige UBL-Rechnung oder UBL-Gutschrift
+mit den passenden KoSIT-Regeln. Derselbe
 Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
 Vergleichswerkzeuge in der Entwicklung.
@@ -205,7 +206,9 @@ Dateiendungen `.bin` und entfernt Pfadbestandteile. Die Rechnungs-XML bleibt
 über ihren eigenen Download erreichbar.
 
 Die Liste enthält zusätzliche Dateien aus der PDF und eingebettete Belege aus
-der CII-XML (BG-24, BT-125, Typ 916). Bei gleichem SHA-256 erscheint die Datei
+der XML-Datei (BG-24, BT-125). Bei CII gilt Typ 916, bei UBL werden
+eingebettete Dateien aus `AdditionalDocumentReference` ohne Typcode
+ausgewertet. Bei gleichem SHA-256 erscheint die Datei
 einmal. **Herkunft** zeigt die einzelnen Verweise, alternative Downloadnamen
 und die Prüfsumme. Gleichnamige Dateien mit anderen Inhalten bleiben getrennt.
 Der Viewer ruft keine extern verlinkten Belege ab. Die Anlagenbytes bleiben
@@ -223,7 +226,8 @@ oder die Sicherheit der Datei aus. Die Prüfregeln gelten für jeden Verweis.
 ## Prüfumfang und Grenzen
 
 - CII `CrossIndustryInvoice:100`, Profile BASIC, EN16931 und EXTENDED.
-- XRechnung 3.0 CIUS in CII: Original-UN/CEFACT-D16B-XSD plus beide vollständigen
+- XRechnung 3.0 CIUS in CII (UN/CEFACT D16B) und UBL 2.1 (`Invoice`
+  und `CreditNote`) mit eigenem Einstiegsschema und beiden vollständigen
   Schematron-Stufen (CEN EN16931 und KoSIT XRechnung). Gepinnt auf XRechnung 3.0.2,
   KoSIT-Konfiguration `2026-08-31`, CEN `1.3.16`, XRechnung-Schematron `2.6.0`.
 - Automatische Auswahl anhand exakter Profilkennungen. BASIC und EXTENDED
@@ -361,8 +365,17 @@ deshalb nicht über ältere Regelstände oder den Vorsteuerabzug.
 
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
-Ältere XRechnung-Versionen, XRechnung Extension, CVD sowie UBL Invoice/CreditNote
-haben noch keine eigene XML-Prüfung. Bei der PDF-Einbettung kann der Viewer auch
+Bei UBL ist die `CustomizationID` (BT-24) maßgeblich. Die `ProfileID`
+bezeichnet den Geschäftsprozess. Rechnung und Gutschrift teilen die
+Profilkennung, haben aber unterschiedliche Einstiegsschemata, Positionsfelder
+und Fehlerstufen. Der JSON-Bericht nennt die Syntax und das verwendete
+Einstiegsschema. Der Browser lädt die [UBL-Regeln](rules/xrechnung-ubl/PROVENANCE.md)
+erst bei Bedarf. Das Paket ist im Repository enthalten und lässt sich mit
+`npm run build:ubl` separat aus dem offiziellen KoSIT-Bundle erzeugen.
+
+Ältere XRechnung-Versionen, andere UBL-Profile, XRechnung Extension und CVD
+haben noch keine eigene XML-Prüfung. Die ZUGFeRD-Hauptrechnung bleibt CII.
+Bei der PDF-Einbettung kann der Viewer auch
 ältere XRechnung-Kennungen erkennen und etwa `xrechnung.xml` verlangen.
 Ein Ergebnis gilt ausschließlich für den angegebenen
 Regelstand und die erkannte Syntax.

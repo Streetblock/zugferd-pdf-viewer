@@ -1502,8 +1502,10 @@ auch bei abweichenden Ergebnissen einsehbar.
 - Ältere in Deutschland gebräuchliche ZUGFeRD-Ausgaben ab 2.0.1 mit
   belastbaren Referenzen erfassen. Das Hybrid-Referenzprofil XRECHNUNG
   separat abnehmen. Den Umfang je offizieller Ausgabe und Profil ausweisen.
-- Die bestehende XRechnung-Prüfung in CII in den Regressionstests
-  abdecken. UBL als eigenen Ausbau nach den ZUGFeRD-Profilen bearbeiten.
+- XRechnung 3.0 CIUS ist für CII und eigenständige
+  [UBL-Rechnungen und Gutschriften](../rules/xrechnung-ubl/PROVENANCE.md)
+  umgesetzt. Eine ergänzende UBL-Darstellung im ZUGFeRD-PDF bleibt
+  Gegenstand der Hybridregeln. Sie ersetzt die eingebettete CII nicht.
 
 **Ältere XML-Regelstände.** [Das BMF nennt in Frage 7](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
 ZUGFeRD ab 2.0.1 mit Ausnahme von MINIMUM und BASIC-WL. Das beschreibt die

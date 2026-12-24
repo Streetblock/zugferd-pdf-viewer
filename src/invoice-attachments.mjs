@@ -2,6 +2,9 @@ import { sha256 } from './pdfa-validation.mjs';
 
 const CII = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 const RAM = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
+const UBL = 'urn:oasis:names:specification:ubl:schema:xsd:';
+const CAC = UBL + 'CommonAggregateComponents-2';
+const CBC = UBL + 'CommonBasicComponents-2';
 const MAX_XML_ATTACHMENTS = 512;
 const MAX_ENCODED_CHARS = 20 * 1024 * 1024;
 
@@ -38,18 +41,36 @@ function* children(parent, ns, name) {
     }
 }
 
-function scalar(node, name) {
+function scalar(node, name, ns = RAM) {
     let value;
-    for (const element of children(node, RAM, name)) {
+    for (const element of children(node, ns, name)) {
         if (element.firstElementChild || value !== undefined) return '';
         value = element.textContent.trim();
     }
     return value || '';
 }
 
-// CII BG-24, BT-125 only. A BT-124 URI is never a request to fetch a file.
+// Only BG-24, BT-125. A BT-124 URI is never a request to fetch a file.
+function attachment(binary, description, reference) {
+    return { binary, source: { kind: 'xml', filename: binary.getAttribute('filename') || '',
+        mime: binary.getAttribute('mimeCode') || '', description, reference } };
+}
+
 function* embeddedDocuments(doc) {
     const root = doc?.documentElement;
+    if (['Invoice', 'CreditNote'].includes(root?.localName) && root.namespaceURI === UBL + root.localName + '-2') {
+        for (const ref of children(root, CAC, 'AdditionalDocumentReference')) {
+            // Typed references (e.g. 130 for an invoiced object) are not supporting documents.
+            if (!children(ref, CBC, 'DocumentTypeCode').next().done) continue;
+            const description = scalar(ref, 'DocumentDescription', CBC), reference = scalar(ref, 'ID', CBC);
+            for (const container of children(ref, CAC, 'Attachment')) {
+                for (const binary of children(container, CBC, 'EmbeddedDocumentBinaryObject')) {
+                    yield attachment(binary, description, reference);
+                }
+            }
+        }
+        return;
+    }
     if (root?.namespaceURI !== CII || root.localName !== 'CrossIndustryInvoice') return;
     for (const trade of children(root, CII, 'SupplyChainTradeTransaction')) {
         for (const agreement of children(trade, RAM, 'ApplicableHeaderTradeAgreement')) {
@@ -57,8 +78,7 @@ function* embeddedDocuments(doc) {
                 if (scalar(ref, 'TypeCode') !== '916') continue;
                 const description = scalar(ref, 'Name'), reference = scalar(ref, 'IssuerAssignedID');
                 for (const binary of children(ref, RAM, 'AttachmentBinaryObject')) {
-                    yield { binary, source: { kind: 'xml', filename: binary.getAttribute('filename') || '',
-                        mime: binary.getAttribute('mimeCode') || '', description, reference } };
+                    yield attachment(binary, description, reference);
                 }
             }
         }

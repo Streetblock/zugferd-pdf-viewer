@@ -74,27 +74,36 @@ const invoiceTypeLabels = new Map([
     ["935", "Zollrechnung"],
 ]);
 
+function invoiceType(code) {
+    const label = invoiceTypeLabels.get(code);
+    return {
+        invoiceTypeCode: code || "Unbekannt",
+        invoiceTypeLabel: label ?? "Unbekannt",
+        invoiceTypeDisplay: label ? `${label} (${code})` : code ? `Code ${code}` : "Unbekannt",
+    };
+}
+
 const ramNamespace = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
 const udtNamespace = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
 
-function ciiChildren(node, name, namespace = ramNamespace) {
+function directChildren(node, name, namespace = ramNamespace) {
     return Array.from(node?.children ?? []).filter(child => child.localName === name && child.namespaceURI === namespace);
 }
 
-function ciiChild(node, name, namespace) {
-    const matches = ciiChildren(node, name, namespace);
+function onlyChild(node, name, namespace) {
+    const matches = directChildren(node, name, namespace);
     return matches.length === 1 ? matches[0] : null;
 }
 
-function ciiText(node, name, namespace) {
-    const child = ciiChild(node, name, namespace);
+function childText(node, name, namespace) {
+    const child = onlyChild(node, name, namespace);
     return child && !child.childElementCount ? child.textContent.trim() || null : null;
 }
 
 // null means absent. An empty string is present but unusable, and must be
 // shown as such even when the XML validator cannot complete its checks.
 function ciiAmount(parent, name, currency) {
-    const nodes = ciiChildren(parent, name);
+    const nodes = directChildren(parent, name);
     if (!nodes.length) return null;
     // Only TaxTotalAmount may also carry a separate accounting currency (BT-111).
     const candidates = name === "TaxTotalAmount" && nodes.length > 1
@@ -107,12 +116,16 @@ function ciiAmount(parent, name, currency) {
 }
 
 function paymentDate(parent, name) {
-    if (!ciiChildren(parent, name).length) return null;
-    const date = ciiChild(ciiChild(parent, name), "DateTimeString", udtNamespace);
+    if (!directChildren(parent, name).length) return null;
+    const date = onlyChild(onlyChild(parent, name), "DateTimeString", udtNamespace);
     const value = date?.textContent.trim();
     if (date?.getAttribute("format") !== "102" || date.childElementCount || !/^\d{8}$/.test(value)) return "";
-    const year = value.slice(0, 4), month = value.slice(4, 6), day = value.slice(6);
-    const iso = `${year}-${month}-${day}`;
+    return displayDate(value.slice(0, 4) + "-" + value.slice(4, 6) + "-" + value.slice(6));
+}
+
+function displayDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+    const [year, month, day] = iso.split("-");
     const parsed = new Date(iso + "T00:00:00Z");
     // A pattern check alone misses impossible dates such as 30 February.
     if (year === "0000" || isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(iso)) return "";
@@ -120,15 +133,113 @@ function paymentDate(parent, name) {
 }
 
 function paymentAdjustment(term, kind, currency) {
-    const node = ciiChild(term, `ApplicableTradePayment${kind}Terms`);
+    const node = onlyChild(term, `ApplicableTradePayment${kind}Terms`);
     if (!node) return null;
     return {
-        percent: ciiText(node, "CalculationPercent"),
+        percent: childText(node, "CalculationPercent"),
         amount: ciiAmount(node, `Actual${kind}Amount`, currency),
         basis: ciiAmount(node, "BasisAmount", currency),
         date: paymentDate(node, "BasisDateTime"),
-        period: ciiText(node, "BasisPeriodMeasure"),
-        unit: ciiChild(node, "BasisPeriodMeasure")?.getAttribute("unitCode"),
+        period: childText(node, "BasisPeriodMeasure"),
+        unit: onlyChild(node, "BasisPeriodMeasure")?.getAttribute("unitCode"),
+    };
+}
+
+const ublNamespace = "urn:oasis:names:specification:ubl:schema:xsd:";
+const cacNamespace = ublNamespace + "CommonAggregateComponents-2";
+const cbcNamespace = ublNamespace + "CommonBasicComponents-2";
+const aggregate = (node, name) => onlyChild(node, name, cacNamespace);
+const basicText = (node, name) => childText(node, name, cbcNamespace);
+
+function ublParty(root, role) {
+    const party = aggregate(aggregate(root, role), "Party");
+    const address = aggregate(party, "PostalAddress");
+    const locality = [basicText(address, "PostalZone"), basicText(address, "CityName")].filter(Boolean).join(" ");
+    const addressLines = [
+        basicText(address, "StreetName"), basicText(address, "AdditionalStreetName"),
+        basicText(aggregate(address, "AddressLine"), "Line"), locality, basicText(address, "CountrySubentity"),
+        basicText(aggregate(address, "Country"), "IdentificationCode"),
+    ];
+    // UBL-SR-12/13 split BT-31 and BT-32 by the VAT scheme, not by order.
+    const registrations = directChildren(party, "PartyTaxScheme", cacNamespace);
+    const registration = vat => {
+        const matches = registrations.filter(entry => {
+            const scheme = basicText(aggregate(entry, "TaxScheme"), "ID");
+            return scheme && (scheme.toUpperCase() === "VAT") === vat;
+        });
+        return matches.length === 1 && basicText(matches[0], "CompanyID") || "Unbekannt";
+    };
+    return {
+        name: basicText(aggregate(party, "PartyLegalEntity"), "RegistrationName") || "Unbekannt",
+        address: addressLines.filter(Boolean).join("\n") || "Unbekannt",
+        contact: aggregate(party, "Contact"),
+        endpoint: basicText(party, "EndpointID") || "Unbekannt",
+        vatId: registration(true), taxReference: registration(false),
+    };
+}
+
+function ublAmount(nodes, currency) {
+    if (!nodes.length) return null;
+    const [node] = nodes;
+    if (nodes.length !== 1 || node.childElementCount || !currency || node.getAttribute("currencyID")?.trim() !== currency) return "";
+    return node.textContent.trim();
+}
+
+function ublPayments(root, credit) {
+    const means = directChildren(root, "PaymentMeans", cacNamespace);
+    const codes = new Set(means.map(m => basicText(m, "PaymentMeansCode")));
+    const accounts = means.map(m => aggregate(m, "PayeeFinancialAccount")).filter(Boolean);
+    // Keep parallel account and bank identifiers aligned even if an optional BIC is missing.
+    const identifiers = values => values.some(Boolean) ? values.map(v => v || "–").join(" · ") : "Unbekannt";
+    const dates = credit ? means.flatMap(m => directChildren(m, "PaymentDueDate", cbcNamespace))
+        : directChildren(root, "DueDate", cbcNamespace);
+    const terms = directChildren(root, "PaymentTerms", cacNamespace).map(term => ({
+        dueDate: null, description: basicText(term, "Note"), amount: null, discount: null, penalty: null,
+    }));
+    if (dates.length) {
+        const dueDate = dates.length === 1 && !dates[0].childElementCount ? displayDate(dates[0].textContent.trim()) : "";
+        if (terms.length === 1) terms[0].dueDate = dueDate;
+        else terms.unshift({ dueDate, description: null, amount: null, discount: null, penalty: null });
+    }
+    return {
+        paymentMeans: codes.size === 1 ? basicText(means[0], "PaymentMeansCode") || "" : "",
+        iban: identifiers(accounts.map(a => basicText(a, "ID"))),
+        bic: identifiers(accounts.map(a => basicText(aggregate(a, "FinancialInstitutionBranch"), "ID"))),
+        paymentTerms: terms,
+    };
+}
+
+function parseUbl(root) {
+    const seller = ublParty(root, "AccountingSupplierParty");
+    const buyer = ublParty(root, "AccountingCustomerParty");
+    const currency = basicText(root, "DocumentCurrencyCode");
+    const totals = directChildren(root, "LegalMonetaryTotal", cacNamespace);
+    const amount = name => totals.length > 1 ? "" : ublAmount(directChildren(totals[0], name, cbcNamespace), currency);
+    const taxes = directChildren(root, "TaxTotal", cacNamespace).flatMap(t => directChildren(t, "TaxAmount", cbcNamespace));
+    // BT-111 in the accounting currency is never a substitute for BT-110.
+    const inCurrency = taxes.filter(t => t.getAttribute("currencyID")?.trim() === currency);
+    const credit = root.localName === "CreditNote";
+    return {
+        invoiceNumber: basicText(root, "ID") || "Unbekannt",
+        ...invoiceType(basicText(root, root.localName + "TypeCode")),
+        issueDate: displayDate(basicText(root, "IssueDate")) || "Unbekannt",
+        currency,
+        netAmount: amount("TaxExclusiveAmount"),
+        taxAmount: taxes.length && !inCurrency.length ? "" : ublAmount(inCurrency, currency),
+        grandTotalAmount: amount("TaxInclusiveAmount"),
+        totalPrepaidAmount: amount("PrepaidAmount"),
+        roundingAmount: amount("PayableRoundingAmount"),
+        duePayableAmount: amount("PayableAmount"),
+        ...ublPayments(root, credit),
+        sellerName: seller.name, buyerName: buyer.name,
+        sellerAddress: seller.address, buyerAddress: buyer.address,
+        sellerContactPerson: basicText(seller.contact, "Name") || "Unbekannt",
+        sellerPhone: basicText(seller.contact, "Telephone") || "Unbekannt",
+        sellerEmail: basicText(seller.contact, "ElectronicMail") || "Unbekannt",
+        sellerCommunicationId: seller.endpoint,
+        sellerVatId: seller.vatId, sellerTaxReference: seller.taxReference, buyerVatId: buyer.vatId,
+        buyerReference: basicText(root, "BuyerReference") || "Unbekannt",
+        lineItemCount: String(directChildren(root, root.localName + "Line", cacNamespace).length),
     };
 }
 
@@ -268,13 +379,13 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
     }
 
     _readSettlement(settlement) {
-        const currency = ciiText(settlement, "InvoiceCurrencyCode");
-        const totals = ciiChild(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
+        const currency = childText(settlement, "InvoiceCurrencyCode");
+        const totals = onlyChild(settlement, "SpecifiedTradeSettlementHeaderMonetarySummation");
         // A dated term can follow an undated discount. Keep the date, amount and
         // text of each term together, including repeated dates for different terms.
-        const paymentTerms = ciiChildren(settlement, "SpecifiedTradePaymentTerms").map(term => ({
+        const paymentTerms = directChildren(settlement, "SpecifiedTradePaymentTerms").map(term => ({
             dueDate: paymentDate(term, "DueDateDateTime"),
-            description: ciiText(term, "Description"),
+            description: childText(term, "Description"),
             amount: ciiAmount(term, "PartialPaymentAmount", currency),
             discount: paymentAdjustment(term, "Discount", currency),
             penalty: paymentAdjustment(term, "Penalty", currency),
@@ -296,14 +407,18 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
 
     parse() {
         const invoiceRoot = this.xmlDoc.documentElement;
-        const invoiceNode = ciiChild(invoiceRoot, "ExchangedDocument", invoiceRoot.namespaceURI);
-        const transaction = ciiChild(invoiceRoot, "SupplyChainTradeTransaction", invoiceRoot.namespaceURI);
-        const settlementNode = ciiChild(transaction, "ApplicableHeaderTradeSettlement");
+        if (invoiceRoot.localName === "Invoice" || invoiceRoot.localName === "CreditNote") {
+            if (invoiceRoot.namespaceURI !== ublNamespace + invoiceRoot.localName + "-2") {
+                throw new Error("Unbekannter UBL-Namensraum.");
+            }
+            return parseUbl(invoiceRoot);
+        }
+        const invoiceNode = onlyChild(invoiceRoot, "ExchangedDocument", invoiceRoot.namespaceURI);
+        const transaction = onlyChild(invoiceRoot, "SupplyChainTradeTransaction", invoiceRoot.namespaceURI);
+        const settlementNode = onlyChild(transaction, "ApplicableHeaderTradeSettlement");
         const data = {
             invoiceNumber: "Unbekannt",
-            invoiceTypeCode: "Unbekannt",
-            invoiceTypeLabel: "Unbekannt",
-            invoiceTypeDisplay: "Unbekannt",
+            ...invoiceType(childText(invoiceNode, "TypeCode")),
             issueDate: "Unbekannt",
             ...this._readSettlement(settlementNode),
             sellerName: "Unbekannt",
@@ -329,14 +444,6 @@ window.InvoiceXMLParser = class InvoiceXMLParser {
                 this._getPathText(invoiceNode, ["ID"]) ||
                 this._getPathText(invoiceNode, ["ExchangedDocumentNumber"]);
             if (invoiceNumber) data.invoiceNumber = invoiceNumber;
-
-            const invoiceTypeCode = ciiText(invoiceNode, "TypeCode");
-            if (invoiceTypeCode) {
-                const label = invoiceTypeLabels.get(invoiceTypeCode);
-                data.invoiceTypeCode = invoiceTypeCode;
-                data.invoiceTypeLabel = label ?? "Unbekannt";
-                data.invoiceTypeDisplay = label ? `${label} (${invoiceTypeCode})` : `Code ${invoiceTypeCode}`;
-            }
 
             const issueDate =
                 this._getPathText(invoiceNode, ["IssueDate"]) ||
