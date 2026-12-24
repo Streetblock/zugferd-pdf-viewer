@@ -1,3 +1,4 @@
+import { XR_VARIANTS } from './xrechnung-variants.mjs';
 import { XR_ARCHIVES } from './xrechnung-archives.mjs';
 
 // Exact identifiers from the pinned profiles' code lists. Never route by substring.
@@ -31,7 +32,8 @@ export const PROFILE_PACKS = Object.freeze([
             'CII-SR-475': 'info', 'CII-SR-476': 'info' }
     }
 ].map(p => Object.freeze({ ...p, ids: Object.freeze(p.ids) })));
-export const SUPPORTED_PROFILES = Object.freeze([...new Set([...PROFILE_PACKS.flatMap(p => p.ids), ...Object.values(XR_ARCHIVES).flatMap(a => a.ids)])]);
+export const SUPPORTED_PROFILES = Object.freeze([...new Set([...PROFILE_PACKS.flatMap(p => p.ids),
+    ...Object.values(XR_ARCHIVES).flatMap(a => a.ids), ...XR_VARIANTS.map(v => v.profileId)])]);
 
 export const ruleStages = pack => pack.stages || [{ key: pack.key, source: pack.stem + '.xslt',
     sef: pack.key + '.sef.json', codes: pack.stem + '_codedb.xml' }];

@@ -1505,7 +1505,9 @@ auch bei abweichenden Ergebnissen einsehbar.
 - XRechnung 3.0 CIUS sowie die [historischen Stände 1.1, 1.2 und 2.0 bis 2.3](../rules/xrechnung-historical/PROVENANCE.md)
   sind für CII und eigenständige
   [UBL-Rechnungen und Gutschriften](../rules/xrechnung-ubl/PROVENANCE.md)
-  umgesetzt. Eine ergänzende UBL-Darstellung im ZUGFeRD-PDF bleibt
+  umgesetzt. [XRechnung Extension](../README.md#xrechnung-extension) wird
+  für UBL Invoice ab 2.0 und im KoSIT-Umfang für CII ab 2.2 geprüft.
+  Eine ergänzende UBL-Darstellung im ZUGFeRD-PDF bleibt
   Gegenstand der Hybridregeln. Sie ersetzt die eingebettete CII nicht.
 
 **Ältere XML-Regelstände.** [Das BMF nennt in Frage 7](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)

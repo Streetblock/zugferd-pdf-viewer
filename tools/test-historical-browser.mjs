@@ -6,8 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
-import { XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
+import { XR_ARCHIVES, XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
 import { UBL_ASSETS, UBL_PACKS, UBL_PROFILE } from '../src/xml-validator/ubl-profiles.mjs';
+import { sublineControls } from '../tests/kosit-variant-samples.mjs';
 import { uploadXRechnung } from '../tests/ubl-browser-cases.mjs';
 import { PROFILE_PACKS, RELEASES, ruleAssets } from '../src/xml-validator/profiles.mjs';
 import { cenAmountCases } from '../tests/cen-amount-cases.mjs';
@@ -42,6 +43,54 @@ try {
 // and processor-specific serialized SVRL are not part of this comparison.
 function comparable(report) {
     return JSON.parse(JSON.stringify(report, (key, value) => ['checkedAt', 'svrl'].includes(key) ? undefined : value));
+}
+
+async function compareXr(page, validator, xml, status, historical = false) {
+    const report = await uploadXRechnung(page, xml);
+    const reference = await validator.validateXml(xml, { release: 'both' });
+    assert.deepEqual(comparable(report.xmlValidation), comparable(reference), reference.profileId);
+    assert.equal(report.xmlValidation.status, status, reference.profileId);
+    const verdict = { valid: 'pass', invalid: 'fail', unsupported: 'unknown' }[status];
+    assert.equal(report.summary.status, historical && status === 'valid' ? 'unknown' : verdict, reference.profileId);
+    if (status !== 'unsupported') {
+        assert.equal(report.checks.find(c => c.id === 'xml').status, verdict);
+        assert.ok(report.summary.label.includes(reference.profile), report.summary.label);
+    }
+    return report.xmlValidation;
+}
+
+async function compareExtension(page, validator, fixtures) {
+    const current = UBL_PROFILE + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0';
+    for (const version of ['2.0', '2.1', '2.2', '2.3', '3.0']) {
+        const historical = version !== '3.0';
+        const id = historical ? XR_ARCHIVES[version].profileId + '#conformant#urn:xoev-de:kosit:extension:xrechnung_' + version : current;
+        for (const [syntax, fixture] of Object.entries(fixtures)) {
+            const xml = fixture.replace(UBL_PROFILE, id);
+            if (syntax === 'ubl-creditnote' || (syntax === 'cii' && ['2.0', '2.1'].includes(version))) {
+                await compareXr(page, validator, xml, 'unsupported');
+                continue;
+            }
+            const result = await compareXr(page, validator, xml, 'valid', historical);
+            assert.equal(result.xrechnungVariant, 'extension');
+            assert.equal(result.xrechnungVersion, version);
+            assert.ok(result.profile.includes('Extension'));
+            const broken = xml.replace(/<(ram|cbc):BuyerReference>[^<]+<\/\1:BuyerReference>/, '');
+            const failed = await compareXr(page, validator, broken, 'invalid', historical);
+            assert.ok(failed.issues.some(i => i.rule === 'BR-DE-15' && i.severity === 'error'));
+        }
+    }
+    // Switch scenarios while sharing the same UBL stylesheets. A tax category
+    // on the subline satisfies BR-DEX-03 only in the second Extension case.
+    const invoice = fixtures['ubl-invoice'];
+    const { subline, taxed } = sublineControls(invoice);
+    const broken = await compareXr(page, validator, subline.replace(UBL_PROFILE, current), 'invalid');
+    assert.ok(broken.issues.some(i => i.rule === 'BR-DEX-03' && i.severity === 'error'));
+    for (const extension of [false, true, false]) {
+        const result = await compareXr(page, validator, extension ? taxed.replace(UBL_PROFILE, current) : taxed,
+            extension ? 'valid' : 'invalid');
+        assert.equal(result.issues.find(i => i.rule === 'UBL-CR-646').severity, extension ? 'info' : 'error');
+    }
+    console.log('PASS XRechnung Extension, 8 scenarios, unsupported combinations, BR-DEX-03 and CIUS severity isolation.');
 }
 
 // This function runs unchanged in both engines. Project each result before
@@ -185,16 +234,10 @@ try {
         for (const pack of XR_PACKS) {
             const original = fixtures[pack.syntax].replace(UBL_PROFILE, pack.archive.profileId);
             const broken = original.replace(/<(ram|cbc):BuyerReference>[^<]+<\/\1:BuyerReference>/, '');
-            for (const [xml, valid] of [[original, true], [broken, false]]) {
-                const report = await uploadXRechnung(page, xml);
-                const reference = await xr.validateXml(xml, { release: 'both' });
-                assert.deepEqual(comparable(report.xmlValidation), comparable(reference), pack.key);
-                assert.equal(report.summary.status, valid ? 'unknown' : 'fail');
-                assert.equal(report.xmlValidation.status, valid ? 'valid' : 'invalid');
-                assert.equal(report.checks.find(c => c.id === 'xml').status, valid ? 'pass' : 'fail');
-                assert.ok(report.summary.label.includes(pack.label));
-            }
+            await compareXr(page, xr, original, 'valid', true);
+            await compareXr(page, xr, broken, 'invalid', true);
         }
+        await compareExtension(page, xr, fixtures);
         assert.deepEqual(new Set(archived()), new Set(XR_ASSET_PATHS.map(n => 'rules/' + n)));
         assert.equal(plans().size, 0);
         const first = XR_PACKS[0];

@@ -80,9 +80,27 @@ const InvoiceValidation = (() => {
         if (/^urn:cen?\.eu:en16931:2017:xoev-de:kosit:standard:xrechnung_1\.1$/.test(id)) return '1.1';
         return /^urn:cen\.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_(1\.[12]|2\.[0-3])$/.exec(id)?.[1];
     }
-    function xrProfile(id, syntax) {
-        const version = id === xrechnungId ? '3.0' : historicalXrVersion(id);
-        return version ? `XRechnung ${version} (${syntax})` : null;
+    function xrProfile(id, syntax = 'cii') {
+        // BT-24 is shared across syntaxes, but not every root has a KoSIT
+        // scenario. A mismatched suffix must never fall back to the CIUS.
+        if (typeof id !== 'string') return null;
+        const split = id.indexOf('#conformant#');
+        const base = split < 0 ? id : id.slice(0, split);
+        const version = base === xrechnungId ? '3.0' : historicalXrVersion(base);
+        if (!version) return null;
+        let variant, scenario;
+        let suffix = '';
+        if (split >= 0) {
+            const domain = version === '3.0' ? 'xeinkauf.de' : 'xoev-de';
+            if (id.slice(split) !== `#conformant#urn:${domain}:kosit:extension:xrechnung_${version}`
+                || version.startsWith('1.') || syntax === 'ubl-creditnote'
+                || (syntax === 'cii' && ['2.0', '2.1'].includes(version))) return null;
+            variant = 'extension';
+            suffix = ' Extension';
+            scenario = 'EN16931 XRechnung Extension (' + (syntax === 'cii' ? 'CII' : 'UBL Invoice') + ')';
+        }
+        const label = `XRechnung ${version}${suffix} (${syntax === 'cii' ? 'CII' : 'UBL'})`;
+        return { version, label, variant, scenario, suffix, historical: version !== '3.0' };
     }
     function profile(id) {
         if (id === 'urn:cen.eu:en16931:2017') return 'EN 16931';
@@ -91,8 +109,8 @@ const InvoiceValidation = (() => {
         }
         if (/^urn:cen\.eu:en16931:2017#conformant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):extended$/.test(id)) return 'EXTENDED';
         if (/^urn:cen\.eu:en16931:2017#compliant#urn:(factur-x\.eu:1p0|zugferd\.de:2p0):basic$/.test(id)) return 'BASIC';
-        const xr = xrProfile(id, 'CII');
-        if (xr) return xr;
+        const xr = xrProfile(id);
+        if (xr) return xr.label;
         if (/^urn:cen\.eu:en16931:2017#compliant#urn:xeinkauf\.de:kosit:xrechnung_[0-9]+\.[0-9]+$/.test(id)) return 'XRECHNUNG';
         if (id.startsWith('urn:ferd:CrossIndustryDocument:invoice:1p0:')) return 'ZUGFeRD 1 (veraltet)';
         return 'Unbekannt';
@@ -110,11 +128,12 @@ const InvoiceValidation = (() => {
     }
     function ublFields(root) {
         const id = scalar(root, 'CustomizationID');
+        const syntax = 'ubl-' + root.localName.toLowerCase();
         const country = ['AccountingCustomerParty', 'Party', 'PostalAddress', 'Country']
             .reduce((parent, name) => one(parent, name, CAC), root);
         return {
-            id, name: xrProfile(id, 'UBL') || 'Unbekannt',
-            syntax: 'ubl-' + root.localName.toLowerCase(), reference: scalar(root, 'BuyerReference').trim(),
+            id, name: xrProfile(id, syntax)?.label || 'Unbekannt',
+            syntax, reference: scalar(root, 'BuyerReference').trim(),
             buyerCountry: scalar(country, 'IdentificationCode').trim()
         };
     }
@@ -137,7 +156,7 @@ const InvoiceValidation = (() => {
             throw new Error('Unterstützt werden CII-Rechnungen sowie eigenständige UBL-Rechnungen und Gutschriften. Für ZUGFeRD wird die eingebettete CII-Rechnung benötigt.');
         }
         const { id, name, reference, buyerCountry, syntax } = ubl ? ublFields(root) : ciiFields(root);
-        const historicalXr = historicalXrVersion(id);
+        const xr = xrProfile(id, syntax);
         // For hybrid invoices, evaluate the national scope per release using
         // the unambiguous fields from the actual embedded document.
         const excluded = name === 'ZUGFeRD 1 (veraltet)' || (!isPdf && ['MINIMUM', 'BASIC-WL'].includes(name));
@@ -146,14 +165,14 @@ const InvoiceValidation = (() => {
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
                 `BT-24 · ${id || 'Profilkennung fehlt.'}\n` + (excluded
                     ? 'Dieses Profil genügt nicht als vollständige deutsche B2B-E-Rechnung.'
-                    : historicalXr ? 'Historisches Profil. BT-24 nennt keine genaue Korrekturfassung. Die Prüfung belegt keine Eignung für eine heutige Einreichung.'
+                    : xr?.historical ? 'Historisches Profil. BT-24 nennt keine genaue Korrekturfassung. Die Prüfung belegt keine Eignung für eine heutige Einreichung.'
                     : 'Die Profilkennung allein ist kein Konformitätsnachweis. ' + (['BASIC', 'EN 16931', 'EXTENDED'].includes(name)
                         ? 'Geprüft werden die Regelstände 2.5.2 und 2.6.0. BT-24 belegt keine genaue Unterversion. '
                             + (compareHistory ? 'Der Vergleich berücksichtigt auch die gewählten älteren Regelstände. Die steuerliche Zulässigkeit bleibt offen.'
                                 : 'Ältere Regelstände und die steuerliche Zulässigkeit bleiben offen.')
                         : 'Das XML-Ergebnis steht separat unter XSD und Schematron.'))),
             check('reference', b2g && !reference ? 'fail' : 'info', 'Käuferreferenz / Leitweg-ID',
-                id === xrechnungId || historicalXr ? `${reference ? 'Vorhanden: ' + reference + '.' : 'BuyerReference fehlt.'} Die XRechnung-Regeln prüfen BT-10 unabhängig vom B2G-Schalter. Empfängerzuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.`
+                xr ? `${reference ? 'Vorhanden: ' + reference + '.' : 'BuyerReference fehlt.'} Die XRechnung-Regeln prüfen BT-10 unabhängig vom B2G-Schalter. Empfängerzuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.`
                 : b2g ? (reference ? `Vorhanden: ${reference}. Der Schalter prüft nur das Vorhandensein; Zuordnung und Leitweg-ID-Prüfziffer werden nicht geprüft.` : 'Für den gewählten B2G-Kontext fehlt BuyerReference (BT-10).')
                     : (reference ? `Vorhanden: ${reference}.` : 'Im allgemeinen B2B-Kontext nicht pauschal verpflichtend.')),
             check('xml', 'unknown', 'XSD und Schematron', 'JavaScript-Prüfung noch nicht abgeschlossen.'),
@@ -244,11 +263,14 @@ const InvoiceValidation = (() => {
         return result;
     }
 
-    function historicalXrEdition(result, report, version) {
+    function xrEdition(result, report, xr) {
         // Check the binding to the document and the release family. The
         // validator verifies the exact configuration and pinned archive.
+        if (!xr?.historical && !xr?.variant) return null;
+        const { version, variant, scenario } = xr;
         const release = report.xrechnungRelease;
-        if (!version || report.historical !== true || report.xrechnungVersion !== version
+        if ((xr.historical ? report.historical !== true : report.historical) || report.xrechnungVersion !== version
+            || report.xrechnungVariant !== variant || (variant && report.scenario !== scenario)
             || !result.xmlSha256 || report.profile !== result.profile || report.profileId !== result.profileId
             || result.syntax !== report.syntax || typeof release !== 'string'
             || !/^\d+\.\d+(?:\.\d+)?$/.test(release) || (release !== version && !release.startsWith(version + '.'))
@@ -256,12 +278,11 @@ const InvoiceValidation = (() => {
         return { release, date: report.configurationDate };
     }
 
-    function xmlStatus(result, report, edition) {
+    function xmlStatus(result, report, xr, edition) {
         if (report.sourceSha256 !== result.xmlSha256) throw new Error('XML-Prüfsumme stimmt nicht mit dem JS-Bericht überein.');
         const stages = report.schematron?.stages || [];
-        const version = historicalXrVersion(result.profileId);
-        const xr = version || result.profileId === xrechnungId;
-        if ((version && !edition) || (!version && report.historical) || result.profile === 'XRECHNUNG') return 'unknown';
+        if (((xr?.historical || xr?.variant) && !edition) || (!xr?.historical && report.historical)
+            || report.xrechnungVariant !== xr?.variant || result.profile === 'XRECHNUNG') return 'unknown';
         const complete = !xr || (Array.isArray(stages) && stages.length === 2
             && ['cen', 'xrechnung'].every((key, index) => {
                 const stage = stages[index];
@@ -361,16 +382,16 @@ const InvoiceValidation = (() => {
         } else {
             delete result.xmlReleases;
             delete result.xmlAssessment;
-            const historical = historicalXrVersion(result.profileId);
-            const edition = historicalXrEdition(result, report, historical);
-            const status = xmlStatus(result, report, edition);
+            const xr = xrProfile(result.profileId, result.syntax);
+            const edition = xrEdition(result, report, xr);
+            const status = xmlStatus(result, report, xr, edition);
             const detail = status === 'pass' ? `${result.profile}-Profilregeln bestanden · XSD und ${report.schematron.fired} ausgeführte Schematron-Regeln.`
-                + (!historical && report.ruleset ? ' ' + report.ruleset + '.' : '')
+                + (!edition && report.ruleset ? ' ' + report.ruleset + '.' : '')
                 : report.status === 'unsupported' ? 'Dieses Profil wird angezeigt, aber von der JS-Prüfung noch nicht unterstützt.'
                 : status === 'fail' ? 'Die XML-Prüfung meldet Fehler. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
                 : 'Die XML-Prüfung wurde nicht vollständig abgeschlossen. Siehe Detailmeldungen.';
-            const title = historical ? 'Historische XML-Prüfung mit XSD und Schematron' : 'XSD und Schematron (JavaScript)';
-            const heading = edition ? `XRechnung ${edition.release} · KoSIT ${edition.date}\n` : '';
+            const title = xr?.historical ? 'Historische XML-Prüfung mit XSD und Schematron' : 'XSD und Schematron (JavaScript)';
+            const heading = edition ? `XRechnung ${edition.release}${xr.suffix} · KoSIT ${edition.date}\n` : '';
             result.checks = result.checks.map(c => c.id === 'xml' ? check('xml', status, title, heading + detail) : c);
         }
         result.issues = [...(result.pdfValidation?.issues || []), ...(report.issues || [])];
@@ -564,7 +585,7 @@ const InvoiceValidation = (() => {
 
     function baseSummary(result) {
         const xml = result.checks.find(c => c.id === 'xml')?.status;
-        const historicalXr = historicalXrVersion(result.profileId);
+        const historicalXr = xrProfile(result.profileId, result.syntax)?.historical;
         if (xml === 'fail') {
             if (historicalXr) return { label: 'Historische XML-Prüfung fehlgeschlagen · ' + result.profile, status: 'fail' };
             const editions = result.xmlReleases ? ' 2.5.2 und 2.6.0' : '';

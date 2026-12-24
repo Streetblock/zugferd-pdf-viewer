@@ -4,6 +4,7 @@ import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
 import { UBL_BASIC, UBL_CONFIG_HASH, UBL_PACKS, UBL_PROFILE } from './ubl-profiles.mjs';
+import { XR_VARIANTS } from './xrechnung-variants.mjs';
 import { XR_PACKS } from './xrechnung-archives.mjs';
 import { loadArchivedXr } from './xrechnung-historical.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
@@ -113,7 +114,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
     let disposed = false;
     let busy = false;
 
-    async function validatePack(pack, doc, getSourceText, common) {
+    async function validatePack(pack, doc, getSourceText, common, variant) {
         // Keep a complete per-release report even when another package fails to load.
         const result = { ...common, xsd: { status: 'not-checked' },
             schematron: { status: 'not-checked', fired: 0 }, issues: [] };
@@ -128,6 +129,15 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             }
             if (pack.release) result.release = pack.release;
             result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
+            if (variant) {
+                result.xrechnungVariant = variant.variant;
+                result.xrechnungVersion = variant.version;
+                result.xrechnungRelease = variant.release;
+                result.configurationDate = variant.date;
+                result.scenario = variant.scenario;
+                result.profile = 'XRechnung ' + variant.version + ' ' + variant.label + (common.syntax ? ' (UBL)' : ' (CII)');
+                result.scope = pack.scope.replace(' CIUS ', ' ' + variant.label + ' ');
+            }
             let rules = loaded.get(pack.key);
             if (!rules) {
                 // Both UBL scenarios use the same schema pool and SEFs, but
@@ -147,8 +157,21 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             }
             const { schema, stages, base, manifest } = rules;
             result.ruleset = manifest.ruleset;
-            if (pack.syntax) {
-                result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
+            if (variant) {
+                // A scenario owns its severity policy. Only the schema and the
+                // two byte-identical stylesheets are shared with the CIUS.
+                const source = pack.archive ? manifest.scenariosSha256 : pack.syntax
+                    ? manifest.sourceFiles?.['scenarios.xml'] : manifest.files['source/scenarios.xml'];
+                if (source !== variant.scenariosSha256 || (pack.archive || pack.syntax)
+                    && manifest.sourceArchiveSha256 !== variant.sourceArchiveSha256) {
+                    const error = new Error('Das KoSIT-Szenario passt nicht zum geladenen Regelstand.');
+                    error.code = 'XR-SCENARIO';
+                    throw error;
+                }
+                result.ruleset = manifest.ruleset.replace(' CIUS', ' ' + variant.label);
+            }
+            if (pack.syntax || variant) {
+                result.sourceArchiveSha256 = variant?.sourceArchiveSha256 || manifest.sourceArchiveSha256;
                 result.schemaEntry = pack.schema;
             }
             if (pack.release) {
@@ -171,7 +194,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
             const sourceText = getSourceText();
             result.schematron.stages = [];
             // Do not expose mutable, cached scenario settings to a caller.
-            result.customLevels = { ...(rules.customLevels || pack.customLevels) };
+            result.customLevels = { ...(variant?.customLevels || rules.customLevels || pack.customLevels) };
             for (const stage of stages) {
                 if (stage.patterns) {
                     const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
@@ -217,7 +240,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
         } catch (error) {
             // SaxonJS checks a compiled stylesheet's checksum on first use.
             // Reload the affected package on retry after the file was repaired.
-            if (error.code === 'SXJS0006' && loaded.has(pack.key)) {
+            if (['SXJS0006', 'XR-SCENARIO'].includes(error.code) && loaded.has(pack.key)) {
                 const keys = !pack.archive && pack.syntax ? UBL_PACKS.map(p => p.key) : [pack.key];
                 for (const key of keys) {
                     loaded.get(key)?.schema.dispose();
@@ -263,7 +286,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     return result;
                 }
                 const ubl = UBL_PACKS.find(p => doc.get('/u:' + p.root, { u: p.namespace }));
-                let pack;
+                let pack, variant;
                 if (ubl) {
                     result.syntax = ubl.syntax;
                     result.scope = 'UBL ' + ubl.root + ' XML';
@@ -301,14 +324,21 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                 // Earlier CIUS names share neither the current prefix nor a
                 // ZUGFeRD release. Select by exact BT-24 and document root.
                 if (!pack && !historical) {
-                    pack = XR_PACKS.find(p => p.syntax === (result.syntax || 'cii') && p.archive.ids.includes(result.profileId));
+                    const syntax = result.syntax || 'cii';
+                    variant = XR_VARIANTS.find(v => v.syntax === syntax && v.profileId === result.profileId);
+                    if (variant?.version === '3.0') {
+                        pack = ubl || PROFILE_PACKS.find(p => p.key === 'xrechnung');
+                    } else {
+                        pack = XR_PACKS.find(p => p.syntax === syntax && (variant
+                            ? p.archive.version === variant.version : p.archive.ids.includes(result.profileId)));
+                    }
                 }
                 if (!pack) {
                     result.status = result.profileId ? 'unsupported' : 'invalid';
                     result.issues.push({ severity: result.profileId ? 'warning' : 'error', stage: 'profile', rule: result.profileId ? 'PROFILE-UNSUPPORTED' : 'PROFILE-MISSING', message: historical
                             ? 'Für diese Profilkennung ist keine historische Prüfung nach ZUGFeRD ' + release + ' verfügbar.'
-                            : ubl ? 'Für UBL wird die genaue CustomizationID einer unterstützten XRechnung CIUS benötigt.'
-                            : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung CIUS (CII) mit den festgelegten Profilkennungen.' });
+                            : ubl ? 'Für UBL wird die genaue CustomizationID eines unterstützten XRechnung-Szenarios benötigt.'
+                            : 'Die Profilkennung fehlt oder wird noch nicht unterstützt. Unterstützt: BASIC, EN16931, EXTENDED und XRechnung (CII) mit den festgelegten Profilkennungen.' });
                     return result;
                 }
                 // Profile IDs identify a profile, never a particular Factur-X release.
@@ -322,7 +352,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     }
                     return sourceText;
                 };
-                const run = selected => validatePack(selected, doc, getSourceText, result);
+                const run = selected => validatePack(selected, doc, getSourceText, result, variant);
                 if (historical || !pack.release) return await run(pack); // Explicit archive or KoSIT scenario.
                 const byRelease = version => PROFILE_PACKS.find(p =>
                     p.release === version && p.ids.includes(result.profileId));

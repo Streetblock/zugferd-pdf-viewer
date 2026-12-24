@@ -53,7 +53,7 @@ test('UBL routing rejects unknown, ambiguous, misplaced or foreign BT-24 without
     t.after(() => v.dispose());
     const element = '<cbc:CustomizationID>' + UBL_PROFILE + '</cbc:CustomizationID>';
     for (const value of ['urn:cen.eu:en16931:2017', 'urn:factur-x.eu:1p0:minimum', UBL_PROFILE + ' ',
-        UBL_PROFILE + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0',
+        UBL_PROFILE + '#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0 ',
         UBL_PROFILE + '#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9', UBL_PROFILE.replace('3.0', '2.3')]) {
         const r = await v.validateXml(invoice.replace(UBL_PROFILE, value));
         assert.equal(r.status, 'unsupported');

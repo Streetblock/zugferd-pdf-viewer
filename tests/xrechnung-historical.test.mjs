@@ -55,14 +55,14 @@ test('Retired XRechnung manifests, two executable stages, original schemas and I
     });
 });
 
-test('Reject ambiguous, modified, extended and undocumented BT-24 without loading any rules', async t => {
+test('Reject ambiguous, modified, mismatched and undocumented BT-24 without loading any rules', async t => {
     const requested = [];
     const v = await createCore({ SaxonJS, loadAsset: name => requested.push(name) });
     t.after(() => v.dispose());
     for (const [syntax, xml] of Object.entries(originals)) {
         const tag = syntax === 'cii' ? 'ram:ID' : 'cbc:CustomizationID';
         for (const { profileId: id } of Object.values(XR_ARCHIVES)) {
-            for (const value of [' ' + id, id + ' ', id + '.1', id + '#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3']) {
+            for (const value of [' ' + id, id + ' ', id + '.1', id + '#conformant#urn:xoev-de:kosit:extension:xrechnung_2.4']) {
                 assert.equal((await v.validateXml(xml.replace(XR_ID, value))).status, 'unsupported');
             }
             for (const value of [id + '</' + tag + '><' + tag + '>' + id, '<' + tag + '>' + id + '</' + tag + '>']) {

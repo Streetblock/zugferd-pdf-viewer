@@ -1,25 +1,19 @@
 // Offline development oracle. Run only on pinned archives and project fixtures.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { XmlDocument } from 'libxml2-wasm';
 import { createValidator } from '../src/xml-validator/node.mjs';
 import { XR_ARCHIVES } from '../src/xml-validator/xrechnung-archives.mjs';
-import { readPinnedZip, sha256 } from '../tools/pinned-zip.mjs';
+import { sha256 } from '../tools/pinned-zip.mjs';
 import { loadHistoricalSamples, loadLegacyEnSamples } from './kosit-historical-samples.mjs';
 import { loadFerdXRechnungen } from './kosit-ferd-samples.mjs';
 import { XR_ID } from './xrechnung-cases.mjs';
+import { inspectReport, jar, runKosit, severity, syntaxNames } from './kosit-oracle.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const archives = process.env.KOSIT_HISTORICAL_DIR ?? join(root, '../Referenzen/KoSIT');
-const jar = 'tools/kosit-validator-1.6.3.jar';
-const ns = { r: 'http://www.xoev.de/de/validator/varl/1', s: 'http://www.xoev.de/de/validator/framework/1/scenarios' };
-const syntaxNames = { cii: 'CII', 'ubl-invoice': 'UBL Invoice', 'ubl-creditnote': 'UBL CreditNote' };
-const severity = level => ({ information: 'info', fatal: 'error' })[level] ?? level;
 
 async function controls({ version, profileId }) {
     const cases = [];
@@ -47,65 +41,6 @@ async function controls({ version, profileId }) {
     }
     assert.equal(new Set(cases.map(c => sha256(c.bytes))).size, cases.length, 'Unchanged control');
     return cases;
-}
-
-async function runKosit(dir, archive, cases) {
-    // The pinned ZIP supplies the original, unmodified report and validation XSLTs.
-    const files = await readPinnedZip(await readFile(join(archives, archive.file)), archive.sha256,
-        name => name === 'scenarios.xml' || name.startsWith('resources/'));
-    for (const [name, data] of files) {
-        assert.ok(name.split('/').every(part => /^[\w.-]+$/.test(part) && !['.', '..'].includes(part)));
-        await mkdir(dirname(join(dir, name)), { recursive: true });
-        await writeFile(join(dir, name), data, { flag: 'wx' });
-    }
-    const inputs = [];
-    for (const [n, { bytes }] of cases.entries()) {
-        const file = join(dir, n + '.xml');
-        await writeFile(file, bytes, { flag: 'wx' });
-        inputs.push(file);
-    }
-    try {
-        await promisify(execFile)('java', ['-Xmx512m', '-jar', join(root, jar), '-s', join(dir, 'scenarios.xml'),
-            '-r', dir, '-o', dir, ...inputs], { cwd: dir, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
-        return 0;
-    } catch (error) {
-        if (!Number.isInteger(error.code) || error.code < 1 || error.code > cases.length) throw error;
-        return error.code;
-    }
-}
-
-function inspectReport(doc, sample, archive) {
-    const hash = doc.get('/r:report/r:documentIdentification/r:documentHash', ns);
-    assert.equal(hash.get('r:hashAlgorithm', ns).content, 'SHA-256');
-    assert.equal(hash.get('r:hashValue', ns).content, Buffer.from(sha256(sample.bytes), 'hex').toString('base64'));
-    const matches = doc.find('/r:report/r:scenarioMatched/s:scenario', ns);
-    assert.equal(matches.length, 1);
-    const scenario = matches[0];
-    const legacy = archive.version.startsWith('1.');
-    assert.equal(scenario.get('s:name', ns).content,
-        (legacy ? 'EN16931 CIUS' : 'EN16931') + ' XRechnung (' + syntaxNames[sample.syntax] + ')');
-    const decision = doc.find('/r:report/r:assessment/r:accept | /r:report/r:assessment/r:reject', ns);
-    assert.equal(decision.length, 1);
-    const accepted = !!doc.get('/r:report/r:assessment/r:accept', ns);
-    // In 1.1 and 1.2 there is no acceptMatch. KoSIT CLI counts the raw
-    // report validity (including warnings) even when the XML assessment
-    // accepts the invoice. Preserve and test both independent signals.
-    const raw = doc.get('/r:report/@valid', ns).content;
-    assert.ok(['true', 'false'].includes(raw));
-    assert.equal(scenario.get('s:acceptMatch', ns)?.content, legacy ? undefined : '/rep:report/rep:assessment[1]/rep:accept[1]');
-    const levels = Object.fromEntries(scenario.find('s:createReport/s:customLevel', ns)
-        .map(n => [n.content, severity(n.get('@level').content)]));
-    const steps = doc.find('/r:report/r:scenarioMatched/r:validationStepResult', ns);
-    const xsd = steps.find(s => s.get('@id').content === 'val-xsd').get('@valid').content;
-    assert.ok(['true', 'false'].includes(xsd));
-    const stages = steps.filter(s => s.get('@id').content.startsWith('val-sch.'));
-    assert.deepEqual(stages.map(s => s.get('@id').content), xsd === 'true' ? ['val-sch.1', 'val-sch.2'] : []);
-    const findings = stages.flatMap((stage, i) => stage.find('r:message', ns).map(m => {
-        const rule = m.get('@code').content;
-        const level = severity(m.get('@level').content);
-        return [i ? 'xrechnung' : 'cen', rule, level, levels[rule] ?? level, m.get('@xpathLocation').content];
-    })).sort();
-    return { accepted, cliAccepted: legacy ? raw === 'true' : accepted, xsd, levels, findings };
 }
 
 test('Historical XRechnung CIUS vs. original KoSIT XML reports', { timeout: 900000 }, async t => {

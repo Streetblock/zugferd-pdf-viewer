@@ -84,7 +84,7 @@ test('Do not infer a historical CIUS from other EN profiles, similar spellings o
         for (const other of [
             'urn:cen.eu:en16931:2017', 'urn:ce.eu:en16931:2017', ' ' + id, id + ' ', id + '.1',
             id.replace('2.3', '2.4'), id.replace('xoev-de:kosit:standard', 'xeinkauf.de:kosit'),
-            id + '#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3',
+            id + '#conformant#urn:xoev-de:kosit:extension:xrechnung_2.2',
             id + '</' + tag + '><' + tag + '>' + id, '<' + tag + '>' + id + '</' + tag + '>'
         ]) {
             const result = preflight(xml.replace(UBL_PROFILE, other));
@@ -103,4 +103,72 @@ test('Historical CII XML cannot override independent PDF failures or turn a hybr
     result.pdfValidation = { pdfA: { status: 'invalid' } };
     assert.equal(v.summary(result).status, 'fail');
     assert.throws(() => preflight(fixtures['ubl-invoice'].replace(UBL_PROFILE, pack.archive.profileId), true), /CII/);
+});
+
+function extensionId(version) {
+    const current = version === '3.0';
+    const base = current ? UBL_PROFILE : XR_ARCHIVES[version].profileId;
+    return base + '#conformant#urn:' + (current ? 'xeinkauf.de' : 'xoev-de') + ':kosit:extension:xrechnung_' + version;
+}
+
+for (const version of ['2.0', '2.1', '2.2', '2.3', '3.0']) {
+    test('XRechnung ' + version + ' Extension requires a matching KoSIT scenario and complete report', async () => {
+        const profileId = extensionId(version);
+        const historical = version !== '3.0';
+        for (const [syntax, fixture] of Object.entries(fixtures)) {
+            const xml = fixture.replace(UBL_PROFILE, profileId);
+            const cii = syntax === 'cii';
+            const pre = preflight(xml);
+            if (syntax === 'ubl-creditnote' || (cii && ['2.0', '2.1'].includes(version))) {
+                assert.equal(pre.profile, 'Unbekannt');
+                assert.equal(check(pre, 'profile').status, 'unknown');
+                assert.equal(v.summary(v.applyXmlReport(pre, await validate(xml))).status, 'unknown');
+                continue;
+            }
+            const label = 'XRechnung ' + version + ' Extension (' + (cii ? 'CII' : 'UBL') + ')';
+            const report = await validate(xml);
+            const result = v.applyXmlReport(pre, report);
+            assert.equal(result.profile, label);
+            assert.equal(result.profileId, profileId);
+            assert.equal(check(result, 'profile').detail.includes('heutige Einreichung'), historical);
+            assert.match(check(result, 'reference').detail, /BT-10 unabhängig/);
+            assert.equal(check(result, 'xml').status, 'pass');
+            assert.ok(check(result, 'xml').detail.includes(report.xrechnungRelease + ' Extension · KoSIT ' + report.configurationDate));
+            assert.equal(v.summary(result).label, (historical ? 'Historische XML-Prüfung bestanden · ' : 'XML-Prüfung bestanden · Profil ') + label);
+            assert.equal(v.summary(result).status, historical ? 'unknown' : 'pass');
+            assert.equal(v.supportsHistoricalXml(report), false);
+            const { schematron } = report;
+            for (const change of [
+                { historical: !historical }, { profileId: profileId.split('#conformant#')[0] },
+                { profile: label.replace(' Extension', '') }, { xrechnungVariant: undefined },
+                { scenario: report.scenario.replace(' Extension', '') }, { xrechnungVersion: '1.2' },
+                { xrechnungRelease: '1.2.2' }, { configurationDate: '' }, { syntax: 'ubl-creditnote' },
+                { schematron: { ...schematron, stages: [...schematron.stages].reverse() } },
+                { schematron: { ...schematron, stages: schematron.stages.slice(0, 1) } },
+                { schematron: { ...schematron, fired: schematron.fired + 1 } }, { issues: [{ severity: 'error' }] }
+            ]) {
+                const mismatched = v.applyXmlReport({ ...pre }, { ...report, ...change });
+                assert.equal(check(mismatched, 'xml').status, 'unknown', JSON.stringify(Object.keys(change)));
+                assert.equal(v.summary(mismatched).status, 'unknown');
+            }
+            const missing = xml.replace(/<(ram|cbc):BuyerReference>[^<]+<\/\1:BuyerReference>/, '');
+            const failed = v.applyXmlReport(preflight(missing), await validate(missing));
+            assert.equal(v.summary(failed).status, 'fail');
+            assert.match(v.summary(failed).label, /Extension/);
+        }
+    });
+}
+
+test('Extension cannot replace a CIUS report or identify another version or variant by substring', async () => {
+    for (const fixture of [fixtures.cii, fixtures['ubl-invoice']]) {
+        const id = extensionId('3.0');
+        const report = await validate(fixture.replace(UBL_PROFILE, id));
+        const pre = preflight(fixture);
+        const swapped = v.applyXmlReport(pre, { ...report, sourceSha256: pre.xmlSha256, profileId: pre.profileId, profile: pre.profile });
+        assert.equal(check(swapped, 'xml').status, 'unknown');
+        for (const other of [id + ' ', ' ' + id, id + '.1', id.replace('extension:xrechnung_3.0', 'extension:xrechnung_2.3'),
+            id.replace('xeinkauf.de:kosit:extension', 'xoev-de:kosit:extension'), extensionId('1.2')]) {
+            assert.equal(preflight(fixture.replace(UBL_PROFILE, other)).profile, 'Unbekannt');
+        }
+    }
 });

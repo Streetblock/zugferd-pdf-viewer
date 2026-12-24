@@ -8,8 +8,8 @@ const suiteHash = '7af6425617fffde28e2f479f332224350c270570c23a11e2d0d4ca8621a14
 
 // Keep the original ZIPs outside git. Verify the pinned archive before
 // opening it and never use ZIP entry names as local paths or CLI arguments.
-async function loadCiusSamples(include, syntax) {
-    const explicit = process.env.KOSIT_TESTSUITE_ZIP;
+export async function loadCurrentFiles(include) {
+    const explicit = process.env.KOSIT_TESTSUITE_ZIP ?? process.env.KOSIT_BUNDLE_ZIP;
     let bytes;
     try {
         bytes = await readFile(explicit ?? defaultBundle);
@@ -21,7 +21,12 @@ async function loadCiusSamples(include, syntax) {
         const outer = await readPinnedZip(bytes, bundleHash, name => name === suiteName);
         bytes = outer.get(suiteName);
     }
-    const samples = await readPinnedZip(bytes, suiteHash, include);
+    return readPinnedZip(bytes, suiteHash, include);
+}
+
+async function loadCiusSamples(include, syntax) {
+    const samples = await loadCurrentFiles(include);
+    if (!samples) return null;
     assert.equal(samples.size, 39, 'Expected 33 business and 6 technical ' + syntax + ' CIUS samples');
     return [...samples].map(([name, bytes]) => ({ name, bytes }));
 }

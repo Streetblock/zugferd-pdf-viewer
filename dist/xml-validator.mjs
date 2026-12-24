@@ -8070,6 +8070,184 @@ var UBL_PACKS = Object.freeze(["Invoice", "CreditNote"].map((root) => {
   });
 }));
 
+// src/xml-validator/xrechnung-variants.mjs
+var XR_VARIANTS = Object.freeze([
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.0",
+    "release": "2.0.1",
+    "date": "2020-12-31",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.0#conformant#urn:xoev-de:kosit:extension:xrechnung_2.0",
+    "scenario": "EN16931 XRechnung Extension (UBL Invoice)",
+    "sourceArchiveSha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415",
+    "scenariosSha256": "2f5125a28216ddfd0ae50c126c8b5fed007bb3de8c8decb917514f287f078ea2",
+    "customLevels": {
+      "BR-CL-01": "info",
+      "BR-CL-21": "warning",
+      "BR-CL-23": "warning",
+      "BR-CL-24": "warning"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.1",
+    "release": "2.1.1",
+    "date": "2021-11-15",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1#conformant#urn:xoev-de:kosit:extension:xrechnung_2.1",
+    "scenario": "EN16931 XRechnung Extension (UBL Invoice)",
+    "sourceArchiveSha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799",
+    "scenariosSha256": "42cdbd06ebea7ba1816cbcc09df72ba667cc5a8d2208dcef2afdecb83d3327aa",
+    "customLevels": {
+      "BR-CL-01": "info",
+      "BR-CL-21": "warning",
+      "BR-CL-23": "warning",
+      "BR-CL-24": "warning"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.2",
+    "release": "2.2.0",
+    "date": "2022-11-15",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2#conformant#urn:xoev-de:kosit:extension:xrechnung_2.2",
+    "scenario": "EN16931 XRechnung Extension (UBL Invoice)",
+    "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b",
+    "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b",
+    "customLevels": {
+      "BR-CL-01": "info",
+      "BR-CL-21": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-24": "warning",
+      "BR-CL-10": "info",
+      "BR-CL-11": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.2",
+    "release": "2.2.0",
+    "date": "2022-11-15",
+    "syntax": "cii",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.2#conformant#urn:xoev-de:kosit:extension:xrechnung_2.2",
+    "scenario": "EN16931 XRechnung Extension (CII)",
+    "sourceArchiveSha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b",
+    "scenariosSha256": "90033a0fbb14aa7c959ee11002bd391142c8d0ca2c9d370ef08bf1acfa226d2b",
+    "customLevels": {
+      "BR-CL-01": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-21": "info",
+      "BR-CL-11": "info",
+      "BR-CL-10": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.3",
+    "release": "2.3.1",
+    "date": "2023-05-12",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3",
+    "scenario": "EN16931 XRechnung Extension (UBL Invoice)",
+    "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a",
+    "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981",
+    "customLevels": {
+      "BR-CL-21": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-24": "warning",
+      "BR-CL-10": "info",
+      "BR-CL-11": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info",
+      "BR-CO-16": "info",
+      "UBL-CR-470": "info"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "2.3",
+    "release": "2.3.1",
+    "date": "2023-05-12",
+    "syntax": "cii",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3#conformant#urn:xoev-de:kosit:extension:xrechnung_2.3",
+    "scenario": "EN16931 XRechnung Extension (CII)",
+    "sourceArchiveSha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a",
+    "scenariosSha256": "fa6f6593bd69256382c51acffbb55a920f430528600f890940c676353175f981",
+    "customLevels": {
+      "BR-CL-23": "warning",
+      "BR-CL-21": "info",
+      "BR-CL-11": "info",
+      "BR-CL-10": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "3.0",
+    "release": "3.0.2",
+    "date": "2026-08-31",
+    "syntax": "ubl-invoice",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0",
+    "scenario": "EN16931 XRechnung Extension (UBL Invoice)",
+    "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+    "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+    "customLevels": {
+      "BR-CL-21": "info",
+      "BR-CL-23": "warning",
+      "BR-CL-24": "info",
+      "BR-CL-10": "info",
+      "BR-CL-11": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info",
+      "BR-CO-16": "info",
+      "UBL-CR-470": "info",
+      "UBL-CR-646": "info"
+    }
+  },
+  {
+    "variant": "extension",
+    "label": "Extension",
+    "version": "3.0",
+    "release": "3.0.2",
+    "date": "2026-08-31",
+    "syntax": "cii",
+    "profileId": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0",
+    "scenario": "EN16931 XRechnung Extension (CII)",
+    "sourceArchiveSha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+    "scenariosSha256": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+    "customLevels": {
+      "BR-CL-23": "warning",
+      "BR-CL-21": "info",
+      "BR-CL-11": "info",
+      "BR-CL-10": "info",
+      "BR-CL-24": "info",
+      "BR-CL-25": "info",
+      "BR-CL-26": "info",
+      "CII-SR-452": "error",
+      "CII-SR-453": "error",
+      "CII-SR-454": "error",
+      "CII-SR-465": "error",
+      "CII-SR-466": "error",
+      "CII-SR-475": "info",
+      "CII-SR-476": "info"
+    }
+  }
+].map((v) => Object.freeze({ ...v, customLevels: Object.freeze(v.customLevels) })));
+
 // src/xml-validator/xrechnung-archives.mjs
 var editions = [
   ["1.1", "2018-08-31", "44fc4d1cbba21498dd33cb3c22d5e5f6480329b8cff65e822ee86500c0e35d08"],
@@ -8212,7 +8390,11 @@ var PROFILE_PACKS = Object.freeze([
     }
   }
 ].map((p) => Object.freeze({ ...p, ids: Object.freeze(p.ids) })));
-var SUPPORTED_PROFILES = Object.freeze([.../* @__PURE__ */ new Set([...PROFILE_PACKS.flatMap((p) => p.ids), ...Object.values(XR_ARCHIVES).flatMap((a) => a.ids)])]);
+var SUPPORTED_PROFILES = Object.freeze([.../* @__PURE__ */ new Set([
+  ...PROFILE_PACKS.flatMap((p) => p.ids),
+  ...Object.values(XR_ARCHIVES).flatMap((a) => a.ids),
+  ...XR_VARIANTS.map((v) => v.profileId)
+])]);
 var ruleStages = (pack) => pack.stages || [{
   key: pack.key,
   source: pack.stem + ".xslt",
@@ -8322,7 +8504,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
   const loaded = /* @__PURE__ */ new Map();
   let disposed = false;
   let busy = false;
-  async function validatePack(pack, doc, getSourceText, common) {
+  async function validatePack(pack, doc, getSourceText, common, variant) {
     const result = {
       ...common,
       xsd: { status: "not-checked" },
@@ -8340,6 +8522,15 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
       if (pack.release) result.release = pack.release;
       result.scope = pack.scope || `ZUGFeRD/Factur-X ${pack.label} XML`;
+      if (variant) {
+        result.xrechnungVariant = variant.variant;
+        result.xrechnungVersion = variant.version;
+        result.xrechnungRelease = variant.release;
+        result.configurationDate = variant.date;
+        result.scenario = variant.scenario;
+        result.profile = "XRechnung " + variant.version + " " + variant.label + (common.syntax ? " (UBL)" : " (CII)");
+        result.scope = pack.scope.replace(" CIUS ", " " + variant.label + " ");
+      }
       let rules = loaded.get(pack.key);
       if (!rules) {
         if (pack.archive) {
@@ -8355,8 +8546,17 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
       const { schema, stages: stages2, base, manifest } = rules;
       result.ruleset = manifest.ruleset;
-      if (pack.syntax) {
-        result.sourceArchiveSha256 = manifest.sourceArchiveSha256;
+      if (variant) {
+        const source = pack.archive ? manifest.scenariosSha256 : pack.syntax ? manifest.sourceFiles?.["scenarios.xml"] : manifest.files["source/scenarios.xml"];
+        if (source !== variant.scenariosSha256 || (pack.archive || pack.syntax) && manifest.sourceArchiveSha256 !== variant.sourceArchiveSha256) {
+          const error2 = new Error("Das KoSIT-Szenario passt nicht zum geladenen Regelstand.");
+          error2.code = "XR-SCENARIO";
+          throw error2;
+        }
+        result.ruleset = manifest.ruleset.replace(" CIUS", " " + variant.label);
+      }
+      if (pack.syntax || variant) {
+        result.sourceArchiveSha256 = variant?.sourceArchiveSha256 || manifest.sourceArchiveSha256;
         result.schemaEntry = pack.schema;
       }
       if (pack.release) {
@@ -8380,7 +8580,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       }
       const sourceText = getSourceText();
       result.schematron.stages = [];
-      result.customLevels = { ...rules.customLevels || pack.customLevels };
+      result.customLevels = { ...variant?.customLevels || rules.customLevels || pack.customLevels };
       for (const stage of stages2) {
         if (stage.patterns) {
           const outcome = await runHistoricalSchematron(doc, stage, result.issues, SaxonJS, sourceText);
@@ -8436,7 +8636,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
       result.status = result.schematron.status;
       return result;
     } catch (error2) {
-      if (error2.code === "SXJS0006" && loaded.has(pack.key)) {
+      if (["SXJS0006", "XR-SCENARIO"].includes(error2.code) && loaded.has(pack.key)) {
         const keys = !pack.archive && pack.syntax ? UBL_PACKS.map((p) => p.key) : [pack.key];
         for (const key of keys) {
           loaded.get(key)?.schema.dispose();
@@ -8496,7 +8696,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
           return result;
         }
         const ubl = UBL_PACKS.find((p) => doc.get("/u:" + p.root, { u: p.namespace }));
-        let pack;
+        let pack, variant;
         if (ubl) {
           result.syntax = ubl.syntax;
           result.scope = "UBL " + ubl.root + " XML";
@@ -8541,11 +8741,17 @@ async function createValidator({ SaxonJS, loadAsset }) {
           return result;
         }
         if (!pack && !historical) {
-          pack = XR_PACKS.find((p) => p.syntax === (result.syntax || "cii") && p.archive.ids.includes(result.profileId));
+          const syntax = result.syntax || "cii";
+          variant = XR_VARIANTS.find((v) => v.syntax === syntax && v.profileId === result.profileId);
+          if (variant?.version === "3.0") {
+            pack = ubl || PROFILE_PACKS.find((p) => p.key === "xrechnung");
+          } else {
+            pack = XR_PACKS.find((p) => p.syntax === syntax && (variant ? p.archive.version === variant.version : p.archive.ids.includes(result.profileId)));
+          }
         }
         if (!pack) {
           result.status = result.profileId ? "unsupported" : "invalid";
-          result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : ubl ? "F\xFCr UBL wird die genaue CustomizationID einer unterst\xFCtzten XRechnung CIUS ben\xF6tigt." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung CIUS (CII) mit den festgelegten Profilkennungen." });
+          result.issues.push({ severity: result.profileId ? "warning" : "error", stage: "profile", rule: result.profileId ? "PROFILE-UNSUPPORTED" : "PROFILE-MISSING", message: historical ? "F\xFCr diese Profilkennung ist keine historische Pr\xFCfung nach ZUGFeRD " + release + " verf\xFCgbar." : ubl ? "F\xFCr UBL wird die genaue CustomizationID eines unterst\xFCtzten XRechnung-Szenarios ben\xF6tigt." : "Die Profilkennung fehlt oder wird noch nicht unterst\xFCtzt. Unterst\xFCtzt: BASIC, EN16931, EXTENDED und XRechnung (CII) mit den festgelegten Profilkennungen." });
           return result;
         }
         let sourceText;
@@ -8557,7 +8763,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
           }
           return sourceText;
         };
-        const run = (selected) => validatePack(selected, doc, getSourceText, result);
+        const run = (selected) => validatePack(selected, doc, getSourceText, result, variant);
         if (historical || !pack.release) return await run(pack);
         const byRelease = (version) => PROFILE_PACKS.find((p) => p.release === version && p.ids.includes(result.profileId));
         if (release !== "both") return await run(byRelease(release));

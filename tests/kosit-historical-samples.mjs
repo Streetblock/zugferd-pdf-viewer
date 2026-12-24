@@ -31,7 +31,7 @@ export const historicalSampleSources = Object.freeze({
         'instances/standard/', 32, 32),
 });
 
-async function loadFiles(source, include) {
+export async function loadHistoricalFiles(source, include) {
     const explicit = process.env.KOSIT_HISTORICAL_SAMPLES_DIR;
     let bytes;
     try {
@@ -48,7 +48,7 @@ export async function loadHistoricalSamples(release) {
     const source = Object.hasOwn(historicalSampleSources, release) ? historicalSampleSources[release]
         : Object.values(historicalSampleSources).find(s => s.version === release);
     assert.ok(source, 'Unknown XRechnung test suite: ' + release);
-    const files = await loadFiles(source, name => name.startsWith(source.directory)
+    const files = await loadHistoricalFiles(source, name => name.startsWith(source.directory)
         && /^[^/]+_(?:uncefact|ubl)\.xml$/.test(name.slice(source.directory.length)));
     if (!files) return null;
     const cases = [...files].map(([name, bytes]) => ({
@@ -70,7 +70,7 @@ export const legacyEnSource = Object.freeze({
 
 export async function loadLegacyEnSamples() {
     const dir = 'validator-configuration-xrechnung-release-2018-08-31/src/test/instances/';
-    const files = await loadFiles(legacyEnSource, name => name.startsWith(dir)
+    const files = await loadHistoricalFiles(legacyEnSource, name => name.startsWith(dir)
         && /^(?:cii001|ubl00[1-58])\.xml$/.test(name.slice(dir.length)));
     if (!files) return null;
     assert.equal(files.size, 7);

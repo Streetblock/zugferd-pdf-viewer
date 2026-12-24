@@ -4,8 +4,9 @@ Der Viewer liest Rechnungs-XML aus PDF-Anhängen oder XML-Dateien und prüft
 **ZUGFeRD 2.5.2 und 2.6.0 parallel im Browser**. Für BASIC, EN16931 und
 EXTENDED zeigt er beide XML-Ergebnisse an. **XRechnung CIUS** prüft er
 in den Versionen **1.1, 1.2, 2.0, 2.1, 2.2, 2.3 und 3.0** als CII sowie als
-eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln. Derselbe
-Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
+eigenständige UBL-Rechnung oder UBL-Gutschrift mit den passenden KoSIT-Regeln.
+Für **XRechnung Extension** gibt es [eigene Szenarien je Syntax und Version](#xrechnung-extension).
+Derselbe Prüfkern funktioniert in Node. Die Laufzeit benötigt **kein Java und keinen
 Validierungsserver**. KoSIT, Mustangproject und veraPDF dienen als optionale
 Vergleichswerkzeuge in der Entwicklung.
 
@@ -92,6 +93,32 @@ In Node genügt `validator.validateXml(bytes)`. Der Bericht nennt
 `configurationDate` und die Prüfsummen der verwendeten Quellen.
 Ein expliziter historischer Parameter wie `{ release: '2.3' }` wählt
 ausschließlich ZUGFeRD 2.3 aus.
+
+### XRechnung Extension
+
+Die genaue Kennung in BT-24 und das Wurzelelement bestimmen das Szenario.
+Der Viewer verwendet für jede Reihe die oben genannte KoSIT-Ausgabe, für
+3.0 die Konfiguration vom 31.08.2026 zu XRechnung 3.0.2.
+
+| BT-24-Reihe | UBL Invoice | UBL CreditNote | CII |
+| --- | --- | --- | --- |
+| 2.0 und 2.1 | ja | kein Szenario | kein Szenario |
+| 2.2, 2.3 und 3.0 | ja | kein Szenario | ja, eingeschränkt |
+
+Das CII-Szenario prüft den von KoSIT vorgesehenen Teil der Extension.
+Die [Spezifikation 3.0.2, S. 112](https://xeinkauf.de/app/uploads/2024/07/XRechnung-v3.0.2.pdf#page=112)
+beschränkt CII auf BR-DEX-01 und erweiterte Codelisten. Für Unterpositionen
+ist UBL Invoice vorgesehen. Ohne passendes Szenario bleibt die Prüfung
+bei `unsupported`. Bei historischen Ausgaben bleibt die Gesamtbewertung offen.
+
+Die [Szenariotabelle](src/xml-validator/xrechnung-variants.mjs) enthält die
+vollständigen Kennungen und die je Szenario wirksamen Fehlerstufen. KoSIT
+verwendet dieselben Schemata und Stylesheets wie bei der CIUS der jeweiligen
+Syntax. Die XML-Kennung steuert zusätzliche Regeln im Stylesheet. So meldet
+UBL Invoice 3.0 bei Unterpositionen `UBL-CR-646` in der CIUS als Fehler und
+in der Extension als Information. Fehlt dort die Steuerkategorie, greift
+`BR-DEX-03` als Fehler. Der JSON-Bericht nennt `xrechnungVariant`,
+`scenario`, die KoSIT-Ausgabe, den Konfigurationsstand und `customLevels`.
 
 ### Ältere ZUGFeRD-Regeln im Browser vergleichen
 
@@ -402,7 +429,7 @@ häufig mehrere ZUGFeRD-Ausgaben. Ein Ergebnis für 2.5.2 und 2.6.0 entscheidet
 deshalb nicht über ältere Regelstände oder den Vorsteuerabzug.
 [Umfang und Ausbau der XML-Prüfung](docs/zugferd-vollpruefung.md#6-den-prüfumfang-ausbauen)
 
-Die Prüfung nach XRechnung 3.0 startet automatisch bei der exakten Kennung
+Die Prüfung nach XRechnung 3.0 CIUS startet automatisch bei der exakten Kennung
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
 Bei UBL ist die `CustomizationID` (BT-24) maßgeblich. Die `ProfileID`
 bezeichnet den Geschäftsprozess. Rechnung und Gutschrift teilen die
@@ -412,8 +439,7 @@ Einstiegsschema. Der Browser lädt die [UBL-Regeln](rules/xrechnung-ubl/PROVENAN
 erst bei Bedarf. Das Paket ist im Repository enthalten und lässt sich mit
 `npm run build:ubl` separat aus dem offiziellen KoSIT-Bundle erzeugen.
 
-XRechnung 1.0, andere UBL-Profile, XRechnung Extension und CVD
-haben noch keine eigene XML-Prüfung. Die ZUGFeRD-Hauptrechnung bleibt CII.
+XRechnung 1.0, CVD und weitere UBL-Profile haben noch keine eigene XML-Prüfung. Die ZUGFeRD-Hauptrechnung bleibt CII.
 Bei der PDF-Einbettung kann der Viewer auch
 ältere XRechnung-Kennungen erkennen und etwa `xrechnung.xml` verlangen.
 Ein Ergebnis gilt ausschließlich für den angegebenen
@@ -1258,6 +1284,18 @@ bei vorhandenem Archiv für die 39 UBL-Originale mit den Node-Ergebnissen.
 Weitere Tests prüfen unter anderem IBANs mit Leerzeichen, Buchstaben und
 langen Kontonummern, fehlende oder beschädigte Regelstufen, unvollständige
 Berichte und das erneute Laden der Regeln nach einem Fehler.
+
+### KoSIT-Abgleich der zusätzlichen Szenarien
+
+`npm run build:xrechnung:variants` liest die Szenarien der per SHA-256
+festgelegten [Archivpakete](rules/xrechnung-historical/PROVENANCE.md) ab 2.0
+und des aktuellen Bundles. Vor der Wiederverwendung einer CIUS-Regeldatei
+vergleicht der Build BT-24, XPath, Namensräume, Schema und beide Stylesheet-Pfade.
+`npm run test:kosit:variants` verifiziert die erzeugte Tabelle und vergleicht
+für Extension 24 Originalbeispiele und 50 Gegenproben mit den Java-Berichten.
+Dazu werden die Konfigurationen und Testsuiten der vier historischen
+2.x-Reihen sowie das vollständige 3.0.2-Bundle benötigt. Den Pfad des Bundles
+kann `KOSIT_BUNDLE_ZIP` vorgeben. Die Originalpakete bleiben außerhalb des Repositories.
 
 ### Historischer KoSIT-Abgleich
 
