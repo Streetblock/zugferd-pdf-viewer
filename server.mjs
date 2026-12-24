@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { historicalManifest } from './tools/historical-manifest.mjs';
 import { assetHashes, historicalArchives, historicalAssets } from './src/xml-validator/historical-profiles.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,8 @@ const assets = new Map([
     ['/app.js', ['app.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
     ['/src/lib.js', ['src/lib.js', 'text/javascript']],
     ['/src/validation.js', ['src/validation.js', 'text/javascript']],
+    ['/src/xml-validator/historical-browser.mjs', ['src/xml-validator/historical-browser.mjs', 'text/javascript']],
+    ['/src/xml-validator/historical-profiles.mjs', ['src/xml-validator/historical-profiles.mjs', 'text/javascript']],
     ['/src/pdf-validation.mjs', ['src/pdf-validation.mjs', 'text/javascript']],
     ['/src/hybrid-validation.mjs', ['src/hybrid-validation.mjs', 'text/javascript']],
     ['/src/hybrid-text.mjs', ['src/hybrid-text.mjs', 'text/javascript']],
@@ -69,9 +71,17 @@ export function createServer({ ready = false, runner = null, engine = 'Browsermo
         if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== `http://${host}`)) {
             reply(403, { error: 'Nur lokaler Zugriff über 127.0.0.1 erlaubt.' }); return;
         }
-        if (req.method === 'GET' && req.url === '/api/health') {
+        if (req.method === 'GET' && ['/api/health', '/rules/historical/manifest.json'].includes(req.url)) {
+            let manifest;
+            try { manifest = historicalManifest(path.join(root, 'rules/historical')); }
+            catch {
+                if (req.url !== '/api/health') { reply(503, { error: 'Historische Regeldateien nicht lesbar.' }); return; }
+                manifest = { assets: [] };
+            }
+            if (req.url === '/rules/historical/manifest.json') { reply(200, manifest); return; }
+            const installed = new Set(manifest.assets);
             const historicalReleases = Object.keys(historicalArchives).filter(release =>
-                historicalAssets(release).every(name => existsSync(path.join(root, 'rules', name))));
+                historicalAssets(release).every(name => installed.has(name)));
             reply(200, { available: ready, engine, historicalXml: historicalReleases.length > 0, historicalReleases }); return;
         }
         if (req.method === 'POST' && req.url === '/api/validate') {

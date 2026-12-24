@@ -328,7 +328,10 @@ try {
     await testSelectionChanges(page, xml);
     const xr = await readFile(new URL('tests/fixtures/invoice-xrechnung.xml', root), 'utf8');
     await testReleaseComparison(page, xml, xr);
-    const historicalRequests = () => new Set(urls.filter(r => r.url.startsWith(base + '/rules/historical/')).map(r => r.url));
+    const catalogUrl = base + '/rules/historical/manifest.json';
+    assert.ok(urls.some(request => request.url === catalogUrl && request.method === 'GET'));
+    const historicalRequests = () => new Set(urls.filter(r => r.url.startsWith(base + '/rules/historical/') &&
+        r.url !== catalogUrl).map(r => r.url));
     assert.equal(historicalRequests().size, 0, 'Historical assets require explicit opt-in');
     assert.equal(health.historicalXml, health.historicalReleases.length > 0);
     const testedIds = await testHistoricalXml(page, xml, xr, health.historicalReleases);

@@ -17,25 +17,66 @@ Projektumfangs.
 
 ## Starten
 
-Dieser Integrationsbranch benötigt Node >=22.22.3 (getestet mit 24.14).
+Der Viewer läuft auf einer statischen HTTPS-Seite auch in einem Unterverzeichnis.
+Für den lokalen Entwicklungsserver, die Regelaufbereitung und die Tests
+benötigt man Node >=22.22.3.
 
 ```powershell
 npm ci
 npm start
 ```
 
-Dann http://127.0.0.1:8765 öffnen. Alternativ den Projektordner statisch über
-HTTPS bereitstellen. `file://` wird für die Prüfung nicht unterstützt.
-`dist/`, `rules/` und `vendor/` gehören zur ausgelieferten Anwendung.
+Dann http://127.0.0.1:8765 öffnen. Für eine statische Bereitstellung gehören
+`index.html`, `app.js`, `style.css`, die Browsermodule in `src/`, `dist/`,
+die mitgelieferten `rules/` und `vendor/` zur Anwendung. Die optionalen
+historischen Regeldaten sind separat zu behandeln. `file://` wird für die
+Prüfung nicht unterstützt.
 
 Die Dateiauswahl liest Rechnungen lokal. Der normale Server liefert nur Dateien;
-`/api/validate` ist deaktiviert. Die XML-Engine lädt ausschließlich mitgelieferte
+`/api/validate` ist deaktiviert. Die XML-Engine verwendet die mitgelieferten oder lokal ausgewählten
 Regeln und Codelisten. PDF.js und sein Worker werden lokal mitgeliefert.
 Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
 Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
 Links im Fußbereich öffnen sich erst nach einem Klick.
 
 ## Historische XML-Prüfung
+
+### Vergleich im Browser
+
+Für den Vergleich gibt es zwei Wege. Beide funktionieren ohne Prüfserver
+für einzelne XML-Dateien und für das aus PDFs extrahierte Rechnungs-XML.
+
+- **Dateien lokal auswählen.** Unter **Historische XML-Regeln einrichten**
+  alle vorbereiteten JSON-Dateien der gewünschten Ausgaben aus
+  `rules/historical/` gemeinsam auswählen. Das funktioniert auch auf einer
+  Seite ohne historische Regeldaten. Die Auswahl ersetzt für diesen Tab
+  die bereitgestellten historischen Regeln bis zum Entfernen oder Neuladen.
+  Der Browser lädt die ausgewählten Dateien nicht hoch.
+- **Regeln mit dem Viewer bereitstellen.** Bei entsprechender Berechtigung
+  den vorbereiteten Ordner `rules/historical/` einschließlich `manifest.json`
+  unter derselben Herkunft wie den Viewer einrichten. Für ein bereits
+  vorhandenes Verzeichnis erzeugt `npm run setup:ferd:historical -- --manifest-only`
+  nur den Katalog. Der lokale Entwicklungsserver erstellt ihn bei jeder
+  Anfrage aus den vorhandenen Dateien.
+
+Der Schalter **XML zusätzlich mit älteren ZUGFeRD-Regeln vergleichen** ist
+anfangs aus. Er erscheint, sobald die Dateien für mindestens eine vollständige
+Ausgabe vorliegen. Eine einzelne Ausgabe oder alle verfügbaren Ausgaben wählen
+und den Vergleich einschalten. Das Ergebnis steht in der Ansicht und im
+JSON-Bericht unter `historicalXml`. Bei einem Wechsel prüft der Viewer die
+geöffnete Rechnung erneut.
+
+Beim Start lädt die Seite nur das kleine Verzeichnis der historischen Dateien.
+Erst beim Vergleich liest sie die für Profil und Ausgabe benötigten Regeln.
+Dateinamen und SHA-256-Prüfsummen sind im Viewer festgelegt. Eine fehlende
+oder beschädigte Regel bleibt für den betreffenden Stand offen (`not-checked`).
+Der Viewer mischt lokal ausgewählte und bereitgestellte historische Dateien
+nicht. Die aktuellen Prüfungen laufen unabhängig davon.
+
+### Regeldateien einmalig vorbereiten
+
+Die Original-ZIPs werden mit Node für den Browser aufbereitet. Wer die
+vorbereiteten JSON-Dateien bereits hat, kann sie direkt im Viewer verwenden.
 
 Die deutschen Originalarchive [`ZUGFeRD201.zip`](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-201),
 `ZUGFeRD21_DE.zip`, `ZUGFeRD211_DE.zip`, `ZF22_DE.zip`,
@@ -59,22 +100,17 @@ Vergleich gelten folgende lokale Dateinamen.
 | 2.5 | [10.06.2026, Factur-X 1.09](https://github.com/phax/phive-rules/blob/977639738d3751b043e44450cbaaa36cc54aab62/phive-rules-zugferd/docs/2.5/ZF25_DE.zip) | `ZF25_DE.zip` |
 | 2.5.1 | [11.06.2026, Corrigendum 1, Factur-X 1.09.1](https://github.com/phax/phive-rules/blob/53e0f3c94fc369f89986429ff45ef313adc862b3/phive-rules-zugferd/docs/2.5/ZF25_DE.zip) | `ZF25_DE_Corrigendum_1.zip` |
 
-Nach `npm ci` folgen diese beiden Befehle.
+Nach `npm ci` erzeugt der folgende Befehl die zehn Ausgaben und den Katalog.
 
 ```sh
 npm run setup:ferd:historical
-npm start
 ```
 
 Für eine einzelne Ausgabe genügt ihr Archiv. Mit
 `npm run setup:ferd:historical -- 2.5 2.5.1` lassen sich beide Juni-Stände installieren.
 Bereits installierte Ausgaben bleiben erhalten.
 
-Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
-**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1, 2.2, 2.3, 2.3.2, 2.3.3, 2.4, 2.5 und 2.5.1 vergleichen**. Er nennt
-nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
-einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
-im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
+### Einordnung der Ergebnisse
 
 **Wenn beide aktuellen Ausgaben das XML ablehnen**, bleibt das XML-Urteil
 **offen**, sobald das XML die vollständige Prüfung einer älteren Ausgabe
@@ -109,7 +145,12 @@ Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'`, `'2.2
 Ohne lokale Regeldaten bleibt die angeforderte Prüfung offen. Die Archive
 und die lokal erzeugten Dateien in `rules/historical/` sind vom Git-Repository
 ausgenommen. Der vollständige Test `npm run test:ferd:historical` benötigt alle
-zehn Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
+zehn Archive. Anschließend prüft
+`npm run test:historical-browser -- <PDF.js-Checkout> <Chromium-Pfad>`
+die statische Bereitstellung unter einem HTTPS-Unterpfad, den lokalen Import
+und die Übereinstimmung mit Node. Chromium erhält die Dateien im Test aus
+dem Arbeitsverzeichnis. Externe Anfragen und Uploads führen zum Testfehler.
+[Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
 ## Anlagen ansehen und herunterladen
 
@@ -399,7 +440,30 @@ Browser, auf HTTP-Loopback oder HTTPS:
 </script>
 ```
 
-Der Viewer setzt `release: 'both'`. Für einen einzelnen Regelstand akzeptiert
+Bei statischer Bereitstellung liest der Validator die angeforderte historische
+Ausgabe aus `rules/historical/`. Für manuell ausgewählte Regeldateien lässt
+sich der Browser-API eine eigene Auswahl übergeben.
+
+```js
+import { createValidator } from './dist/xml-validator.mjs';
+import { selectHistoricalFiles } from './src/xml-validator/historical-browser.mjs';
+
+async function compareSelected(bytes, fileList) {
+    const { files, releases } = selectHistoricalFiles(fileList);
+    const validator = await createValidator({ historicalFiles: files });
+    try {
+        const reports = {};
+        for (const release of releases) {
+            reports[release] = await validator.validateXml(bytes, { release });
+        }
+        return reports;
+    } finally {
+        validator.dispose();
+    }
+}
+```
+
+Der Viewer setzt für die aktuellen Versionen `release: 'both'`. Für einen einzelnen aktuellen Regelstand akzeptiert
 die API `'2.5.2'` oder `'2.6.0'` (auch `'2.6'`). Ohne Option bleibt der
 Einzelbericht für 2.5.2 erhalten. Unbekannte Werte werden abgewiesen.
 Im Vergleich stehen die beiden vollständigen Einzelberichte unter

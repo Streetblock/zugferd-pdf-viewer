@@ -1,0 +1,175 @@
+// Exercise a static HTTPS deployment under a subpath. Chromium gets only
+// in-memory responses from this checkout, with no server or external traffic.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { createValidator } from '../src/xml-validator/node.mjs';
+import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
+import { PROFILE_PACKS, ruleAssets } from '../src/xml-validator/profiles.mjs';
+import { readViewerReport } from '../tests/viewer-browser-cases.mjs';
+import { launchTestBrowser } from './launch-test-browser.mjs';
+
+const [fork, executablePath = process.env.PDFJS_TEST_BROWSER] = process.argv.slice(2);
+if (!fork || !executablePath) throw new Error('Usage: node tools/test-historical-browser.mjs PDFJS_CHECKOUT CHROME_EXECUTABLE');
+const root = new URL('../', import.meta.url);
+const base = 'https://viewer.invalid/invoices/viewer/';
+const catalog = 'rules/historical/manifest.json';
+const releases = Object.keys(historicalArchives);
+const rules = new Set([
+    ...Object.keys(assetHashes).map(name => 'rules/' + name),
+    ...PROFILE_PACKS.flatMap(pack => ruleAssets(pack).map(name => 'rules/' + pack.key + '/' + name)),
+]);
+const xml = (await readFile(new URL('tests/fixtures/invoice.xml', root), 'utf8')).replaceAll('EUR', 'HRK');
+const validator = await createValidator();
+const expected = {};
+try {
+    for (const release of releases) {
+        expected[release] = await validator.validateXml(xml, { release });
+        assert.ok(['valid', 'invalid'].includes(expected[release].status), 'Build historical rules for ' + release + ' first');
+    }
+} finally { validator.dispose(); }
+
+// Compare all findings, stages, counters and fingerprints. The execution time
+// and processor-specific serialized SVRL are not part of this comparison.
+function comparable(report) {
+    return JSON.parse(JSON.stringify(report, (key, value) => ['checkedAt', 'svrl'].includes(key) ? undefined : value));
+}
+
+const browser = await launchTestBrowser(fork, executablePath);
+try {
+    const page = await browser.newPage();
+    const errors = [], requests = [];
+    let hosted = true, missing;
+    const plans = () => new Set(requests.filter(name => name.startsWith('rules/historical/') && name !== catalog));
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setRequestInterception(true);
+    page.on('request', async request => {
+        const url = request.url();
+        if (url.startsWith('blob:' + new URL(base).origin + '/')) return request.continue();
+        const name = url.slice(base.length) || 'index.html';
+        if (request.method() !== 'GET' || !url.startsWith(base) || !(
+            ['index.html', 'app.js', 'style.css', 'vendor/SaxonJS2.rt.js', 'dist/xml-validator.mjs', catalog].includes(name)
+            || /^src\/(?:xml-validator\/)?[a-z-]+\.m?js$/.test(name) || rules.has(name))) {
+            errors.push(request.method() + ' ' + url);
+            return request.abort();
+        }
+        requests.push(name);
+        if ((!hosted && name === catalog) || name === missing) return request.respond({ status: 404 });
+        const contentType = { html: 'text/html', css: 'text/css', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()] || 'text/javascript';
+        try {
+            await request.respond({ contentType, body: await readFile(new URL(name, root)) });
+        } catch (error) {
+            errors.push(error.message);
+            if (!request.isInterceptResolutionHandled()) await request.abort();
+        }
+    });
+    await page.evaluateOnNewDocument(() => {
+        HTMLAnchorElement.prototype.click = function () {
+            if (this.hasAttribute('download')) window.testDownload = fetch(this.href).then(response => response.blob());
+        };
+    });
+    const load = async () => {
+        requests.length = 0;
+        await page.goto(base, { waitUntil: 'networkidle0' });
+        assert.deepEqual(errors, []);
+        assert.ok(requests.includes(catalog));
+        assert.equal(plans().size, 0, 'Discovery downloaded historical rules before opt-in');
+        assert.equal(await page.$eval('#historical-xml', input => input.checked), false);
+    };
+    const invoice = () => page.$eval('#file-input', (input, content) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([content], 'currency-hrk.xml', { type: 'application/xml' }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, xml);
+    const report = async () => {
+        // The invoice stays the same on source switches. Wait for a fresh
+        // render instead of mistaking the previous report for the new one.
+        await page.waitForFunction(() => {
+            const node = document.querySelector('#validation-hash').firstChild;
+            return node && node !== window.lastHash && !document.querySelector('#download-report').disabled;
+        }, { timeout: 90000 });
+        await page.evaluate(() => { window.lastHash = document.querySelector('#validation-hash').firstChild; });
+        assert.deepEqual(errors, []);
+        return readViewerReport(page);
+    };
+
+    await load();
+    assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
+    await page.select('#historical-release', '2.1');
+    await invoice();
+    assert.equal((await report()).historicalXml, undefined);
+    assert.equal(plans().size, 0);
+    await page.click('#historical-xml');
+    assert.deepEqual(comparable((await report()).historicalXml), comparable({ '2.1': expected['2.1'] }));
+    const required = selected => new Set(selected.flatMap(key => [planAsset(key, 'EN16931'), cenAsset(key)].filter(Boolean)).map(name => 'rules/' + name));
+    assert.deepEqual(plans(), required(['2.1']));
+    await page.select('#historical-release', '');
+    const all = await report();
+    assert.deepEqual(comparable(all.historicalXml), comparable(expected));
+    assert.deepEqual(all.xmlAssessment.historicalPasses, ['2.0.1', '2.1', '2.1.1', '2.2', '2.3']);
+    assert.deepEqual(plans(), required(releases));
+    console.log('PASS static HTTPS subpath, opt-in and on-demand selection, browser/Node parity for ' + releases.length + ' releases.');
+
+    // A catalogue can be newer than the files on a static host. Fail only
+    // the affected edition and retry the missing CEN stage on the next run.
+    missing = 'rules/' + cenAsset('2.2');
+    await load();
+    await page.click('#historical-xml');
+    await invoice();
+    const partial = await report();
+    assert.equal(partial.historicalXml['2.2'].status, 'not-checked');
+    assert.deepEqual(partial.xmlAssessment.historicalPasses, ['2.0.1', '2.1', '2.1.1', '2.3']);
+    for (const release of releases.filter(key => key !== '2.2')) {
+        assert.deepEqual(comparable(partial.historicalXml[release]), comparable(expected[release]));
+    }
+    missing = undefined;
+    await page.select('#historical-release', '2.2');
+    assert.deepEqual(comparable((await report()).historicalXml), comparable({ '2.2': expected['2.2'] }));
+    assert.equal(requests.filter(name => name === 'rules/' + cenAsset('2.2')).length, 2);
+    console.log('PASS stale catalogue, isolated missing CEN stage and successful retry without reloading.');
+
+    hosted = false;
+    await load();
+    assert.equal(await page.$eval('#historical-xml', el => el.disabled), true);
+    await page.click('#historical-setup > summary');
+    const files = await page.$('#historical-files');
+    await files.evaluate(input => input.addEventListener('change', () => {
+        window.selectedFiles = [...input.files];
+    }, { capture: true, once: true }));
+    await files.uploadFile(...historicalAssets('2.1').map(name => fileURLToPath(new URL('rules/' + name, root))));
+    await page.waitForSelector('#historical-xml:enabled', { visible: true });
+    assert.equal(await page.$eval('#historical-xml', input => input.checked), false);
+    await page.click('#historical-xml');
+    await invoice();
+    assert.deepEqual(comparable((await report()).historicalXml), comparable({ '2.1': expected['2.1'] }));
+    const currentRequests = () => requests.filter(name => name.startsWith('rules/') && !name.startsWith('rules/historical/'));
+    const loadedCurrent = currentRequests();
+    assert.ok(loadedCurrent.length > 0);
+    // A changed but syntactically valid package must not reuse a trusted
+    // earlier result, nor silently download a replacement from the host.
+    await files.evaluate(async input => {
+        const transfer = new DataTransfer();
+        for (const file of window.selectedFiles) {
+            if (file.name !== 'EN16931-2.1.json') transfer.items.add(file);
+            else {
+                const plan = JSON.parse(await file.text());
+                plan.patterns = [];
+                transfer.items.add(new File([JSON.stringify(plan)], file.name, { type: 'application/json' }));
+            }
+        }
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const corrupt = await report();
+    assert.equal(corrupt.historicalXml['2.1'].status, 'not-checked');
+    assert.deepEqual(corrupt.xmlAssessment.historicalPasses, []);
+    assert.equal(corrupt.xmlValidation.status, 'invalid');
+    await page.click('#historical-clear');
+    assert.equal((await report()).historicalXml, undefined);
+    assert.deepEqual(await page.$eval('#historical-xml', el => [el.checked, el.disabled]), [false, true]);
+    assert.equal(plans().size, 0, 'Manual imports must not fetch historical rules');
+    assert.deepEqual(currentRequests(), loadedCurrent, 'Historical source changes must preserve the current rules cache');
+    assert.deepEqual(errors, []);
+    console.log('PASS missing catalog, manual import, hash mismatch after source change, reset, no API requests or uploads.');
+} finally { await browser.close(); }

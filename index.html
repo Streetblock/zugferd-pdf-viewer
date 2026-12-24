@@ -30,7 +30,22 @@
                 <p id="validator-status" role="status">Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.</p>
                 <label><input type="checkbox" id="b2g-context"> Rechnung an öffentliche Verwaltung: Käuferreferenz auf Vorhandensein prüfen</label>
                 <label><input type="checkbox" id="german-application"> Deutsche Einbettungs- und Profilregeln auch bei unklarem Land oder Auslandsbezug prüfen</label>
-                <label hidden><input type="checkbox" id="historical-xml" disabled autocomplete="off"><span>XML zusätzlich mit ZUGFeRD <span id="historical-releases"></span> vergleichen</span></label>
+                <div class="historical-controls">
+                    <div class="historical-choice" hidden>
+                        <label hidden><input type="checkbox" id="historical-xml" disabled autocomplete="off"> XML zusätzlich mit älteren ZUGFeRD-Regeln vergleichen</label>
+                        <select id="historical-release" aria-label="Historische ZUGFeRD-Ausgabe" autocomplete="off"></select>
+                    </div>
+                    <details id="historical-setup">
+                        <summary>Historische XML-Regeln einrichten</summary>
+                        <p id="historical-source" role="status"><span id="historical-origin">Suche vorbereitete Regeldateien …</span> <span id="historical-releases"></span></p>
+                        <p id="historical-help">Alle JSON-Dateien der gewünschten Ausgaben aus <code>rules/historical/</code> zusammen auswählen. Die Dateien bleiben im Browser und gelten bis zum Neuladen.</p>
+                        <div class="historical-choice">
+                            <input type="file" id="historical-files" multiple accept=".json,application/json" aria-label="Lokale Regeldateien auswählen" aria-describedby="historical-help" disabled>
+                            <button id="historical-clear" type="button" class="viewer-button" hidden>Lokale Auswahl entfernen</button>
+                        </div>
+                        <p id="historical-error" role="alert"></p>
+                    </details>
+                </div>
                 <div class="compatibility-option">
                     <label><input type="checkbox" id="hybrid-compatibility" autocomplete="off" aria-describedby="compatibility-help"> Kompatibilitätsmodus für PDF-Rechnungen</label>
                     <p id="compatibility-help">Bei deutscher Anwendung unter ZUGFeRD 2.6.0 werden korrekt deklarierte PNG-Anhänge als Warnung gewertet. Das gilt auch für <code>/Data</code> in den Profilen BASIC, EN 16931 und EXTENDED. Das strenge Prüfergebnis bleibt sichtbar.</p>

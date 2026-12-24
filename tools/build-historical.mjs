@@ -5,10 +5,11 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 import { facturXStylesheet } from './compile-facturx-schematron.mjs';
 import { compilerInput } from './compiler-input.mjs';
+import { historicalManifest } from './historical-manifest.mjs';
 import { readPinnedZip, sha256 } from './pinned-zip.mjs';
 import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets,
     planAsset, planContent, profileFiles } from '../src/xml-validator/historical-profiles.mjs';
@@ -116,7 +117,8 @@ async function compileStylesheet(fileName, source) {
 }
 
 const selected = process.argv.slice(2);
-const releases = selected.length ? [...new Set(selected)] : Object.keys(historicalArchives);
+const manifestOnly = selected.length === 1 && selected[0] === '--manifest-only';
+const releases = manifestOnly ? [] : selected.length ? [...new Set(selected)] : Object.keys(historicalArchives);
 for (const release of releases) assert.ok(Object.hasOwn(historicalArchives, release), 'Unknown release: ' + release);
 const assets = new Map();
 for (const release of releases) {
@@ -189,4 +191,14 @@ try {
         await writeFile(path, text);
         await rename(path, join(root, 'rules', name));
     }
+    // Include previous installations. If two partial builds overlap, a
+    // writer with a stale snapshot refreshes it after publishing.
+    const path = join(staging, 'manifest.json');
+    let snapshot;
+    do {
+        snapshot = historicalManifest(target);
+        await writeFile(path, JSON.stringify(snapshot) + '\n');
+        await rename(path, join(target, 'manifest.json'));
+    } while (!isDeepStrictEqual(snapshot, historicalManifest(target)));
+    console.log('historical/manifest.json', snapshot.assets.length, 'assets');
 } finally { await rm(staging, { recursive: true, force: true }); }

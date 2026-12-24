@@ -9,7 +9,7 @@ im Profil EN16931.
 
 | Prüfbereich | Implementiert | Lücke für eine Bestätigung |
 | --- | --- | --- |
-| Erkennung und XML | Der Viewer prüft BASIC, EN16931 und EXTENDED nach 2.5.2 und 2.6.0. Optional vergleicht er dieselben XML-Bytes mit zehn älteren Regelständen ab 2.0.1. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Ein bestandener Vergleich belegt keine genaue Unterversion. Der historische Vergleich erfordert lokal installierte Regeln. |
+| Erkennung und XML | Der Viewer prüft BASIC, EN16931 und EXTENDED nach 2.5.2 und 2.6.0. Optional vergleicht er dieselben XML-Bytes mit zehn älteren Regelständen ab 2.0.1. | Mehrere Ausgaben teilen XML- und XMP-Kennungen. Ein bestandener Vergleich belegt keine genaue Unterversion. Für ältere Ausgaben werden die vorbereiteten Regeldateien benötigt. |
 | Hybrid-Einbettung | Der Viewer prüft Dokumentzuordnung, Namensbaum, MIME-Typ, XMP, Dateinamen und `AFRelationship` je Ausgabe. Er unterscheidet die primäre CII-Rechnung, weitere Darstellungen und Begleitdateien anhand ihres Inhalts. | Offen bleiben u. a. mehrdeutige Formate, nationale Zusatzvorgaben außerhalb der deutschen Anwendung, die inhaltliche Zuordnung, Einbettungen im Seiteninhalt und ältere Metadatenkonventionen. |
 | PDF/A | Der PDF-Zweig prüft zahlreiche Datei-, Objekt-, Schrift-, Farb- und Transparenzregeln. | Der Bericht liefert `partial` oder `invalid`. Die vollständige PDF/A-Prüfung für die jeweilige Konformitätsstufe fehlt. |
 | Sichtkontrolle | Der Viewer zeigt ausgewählte XML-Felder, Prüfergebnis und XML-Download. | Für den manuellen Vergleich sind das Original-PDF und mehr Rechnungsdetails unmittelbar zugänglich zu machen. |
@@ -1528,9 +1528,21 @@ Für 2.4 dient die [deutsche Archivkopie bei PHIVE](https://github.com/phax/phiv
 [Der Build](../tools/build-historical.mjs) prüft vor dem Entpacken die SHA-256
 jedes gewählten Archivs und vor der Installation die erzeugten Dateien. Die
 [festgelegten Prüfsummen](../src/xml-validator/historical-profiles.mjs)
-sind im Repository enthalten. Die Originale und die daraus erzeugten
-Regeldaten bleiben lokal. Bei fehlenden oder beschädigten Dateien liefert
-die angeforderte Prüfung `not-checked`. Ein fremdes Profil bleibt `unsupported`.
+sind im Repository enthalten. Die Archive, abgeleitete Regeldaten und
+`rules/historical/manifest.json` bleiben außerhalb von Git.
+
+Der [Browser](../src/xml-validator/historical-browser.mjs) ermittelt die
+vollständigen Ausgaben aus dem statischen Katalog oder einer lokalen
+Dateiauswahl. Der Katalog liefert ausschließlich Dateinamen. Die Zuordnung
+zu Profil und Version sowie die geprüften Hashwerte stammen aus dem Viewer.
+Er liest erst nach Aktivierung die ausgewählten Profilregeln und bei Bedarf
+die separate CEN-Stufe. Beim Wechsel der Quelle verwirft er die historischen
+Schemata nach Abschluss der laufenden Prüfung. Die aktuellen Regeln bleiben
+im Speicher. Bei fehlenden oder beschädigten Dateien liefert die angeforderte
+Prüfung `not-checked`. Ein fremdes Profil bleibt `unsupported`.
+Der [Chromium-Test](../tools/test-historical-browser.mjs) vergleicht die
+Berichte zur HRK-Gegenprobe für alle zehn Ausgaben mit Node. Er lässt nur
+Zeitstempel und die prozessorspezifische SVRL-Serialisierung beim Vergleich aus.
 
 Die Spezifikationen behandeln die Validierung in 2.0.1 § 4.3.4, 2.1 § 5.3.4,
 2.1.1 § 5.3.5 sowie 2.2, 2.3, 2.3.2, 2.3.3, 2.4 und 2.5 jeweils in § 6.6. Für die Profilwahl gilt BT-24. Der technische
@@ -1543,7 +1555,7 @@ von 2.3. Bei beiden Ausgaben bleiben sie `unsupported`. Ab 2.3.2 führen die Cod
 Kennungen wieder auf. Die `2p0`-Kennungen sind als veraltet markiert
 (z. B. 2.3.3, BASIC, Seite 9).
 Eine Profilkennung belegt keine genaue Unterversion.
-Der Vergleich prüft dieselben XML-Bytes gegen jede installierte Ausgabe und
+Der Vergleich prüft dieselben XML-Bytes gegen jede ausgewählte Ausgabe und
 verknüpft die Ergebnisse mit ihrer SHA-256. Er macht keine Aussage zur
 damaligen PDF-Einbettung. Die [versionsübergreifende Bewertung](../src/validation.js)
 nutzt nur vollständige historische Prüfungen mit passender Ausgabe,

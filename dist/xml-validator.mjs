@@ -7821,9 +7821,45 @@ async function createValidator({ SaxonJS, loadAsset }) {
   };
 }
 
+// src/xml-validator/historical-browser.mjs
+var maxRuleBytes = 32 * 1024 * 1024;
+async function boundedText(response, limit) {
+  if (!response.ok || !response.body) throw new Error("Regeldatei nicht verf\xFCgbar.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "", size = 0;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      size += value.byteLength;
+      if (size > limit) throw new Error("Regeldatei zu gro\xDF.");
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => {
+    });
+  }
+}
+async function readHistoricalAsset(name, files, baseUrl) {
+  if (!Object.hasOwn(assetHashes, name)) throw new Error("Unbekannte historische Regeldatei.");
+  if (files) {
+    const file = files.get(name);
+    if (!file || !file.size || file.size > maxRuleBytes) throw new Error("Lokale Regeldatei nicht verf\xFCgbar.");
+    return boundedText(new Response(file), maxRuleBytes);
+  }
+  return boundedText(await fetch(new URL(name, baseUrl), {
+    mode: "same-origin",
+    redirect: "error",
+    signal: AbortSignal.timeout(15e3)
+  }), maxRuleBytes);
+}
+
 // src/xml-validator/browser.mjs
-function createValidator2({ assetBaseUrl = new URL("../rules/", import.meta.url), SaxonJS = globalThis.SaxonJS } = {}) {
+function createValidator2({ assetBaseUrl = new URL("../rules/", import.meta.url), historicalFiles, SaxonJS = globalThis.SaxonJS } = {}) {
+  const files = historicalFiles && new Map(historicalFiles);
   return createValidator({ SaxonJS, loadAsset: async (name) => {
+    if (name.startsWith("historical/")) return readHistoricalAsset(name, files, assetBaseUrl);
     const response = await fetch(new URL(name, assetBaseUrl), { signal: AbortSignal.timeout(15e3) });
     if (!response.ok) throw new Error("Regeldateien konnten nicht geladen werden.");
     return response.text();

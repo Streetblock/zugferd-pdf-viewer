@@ -68,6 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
             this.resetSelection();
             this.bindEvents();
             this.detectValidator();
+            this.setupHistoricalRules();
         }
 
         bindEvents() {
@@ -295,28 +296,87 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
+        async setupHistoricalRules() {
+            const checkbox = document.getElementById('historical-xml');
+            const select = document.getElementById('historical-release');
+            const input = document.getElementById('historical-files');
+            const clear = document.getElementById('historical-clear');
+            const origin = document.getElementById('historical-origin');
+            const error = document.getElementById('historical-error');
+            let hosted = [], catalogError = '';
+            const setSource = (releases, files) => {
+                const wasEnabled = checkbox.checked;
+                const previous = select.value;
+                if (files !== this.historicalFiles) {
+                    // Retire only the historical cache, after any active WASM job.
+                    // Current rules stay usable even if connectivity has since changed.
+                    this.xmlJob = (this.xmlJob || Promise.resolve()).then(() => {
+                        this.historicalValidator?.dispose();
+                        this.historicalValidator = null;
+                    });
+                    this.historicalFiles = files;
+                }
+                this.historicalReleases = releases;
+                select.replaceChildren(...releases.map(release => new Option('ZUGFeRD ' + release, release)));
+                if (releases.length > 1) select.prepend(new Option('Alle verfügbaren Ausgaben (' + releases.length + ')', ''));
+                select.value = releases.includes(previous) ? previous : '';
+                if (releases.length === 1) select.value = releases[0];
+                checkbox.disabled = checkbox.parentElement.hidden = select.parentElement.hidden = !releases.length;
+                if (checkbox.disabled) checkbox.checked = false;
+                clear.hidden = !files;
+                origin.textContent = files ? 'Lokal ausgewählt · ZUGFeRD' : releases.length
+                    ? 'Mit dem Viewer bereitgestellt · ZUGFeRD' : 'Keine historischen Regeln bereitgestellt.';
+                document.getElementById('historical-releases').textContent = new Intl.ListFormat('de').format(releases);
+                error.textContent = files ? '' : catalogError;
+                if (wasEnabled && this.currentFile) this.handleFiles([this.currentFile]);
+            };
+
+            let rules;
+            try {
+                rules = await import('./src/xml-validator/historical-browser.mjs');
+            } catch {
+                origin.textContent = 'Historische XML-Prüfung konnte nicht geladen werden.';
+                return;
+            }
+            select.addEventListener('change', () => {
+                if (checkbox.checked && this.currentFile) this.handleFiles([this.currentFile]);
+            });
+            input.addEventListener('change', () => {
+                if (!input.files.length) return;
+                try {
+                    const { releases, files } = rules.selectHistoricalFiles(input.files);
+                    setSource(releases, files);
+                } catch (reason) {
+                    error.textContent = reason.message + ' Die bisherige Auswahl bleibt unverändert.';
+                } finally {
+                    input.value = '';
+                }
+            });
+            clear.addEventListener('click', () => setSource(hosted));
+            input.disabled = false;
+            try {
+                hosted = await rules.discoverHistoricalReleases(new URL('./rules/', document.baseURI));
+            } catch (reason) {
+                catalogError = reason.message;
+            }
+            // The local picker works even while a slow manifest is pending.
+            if (!this.historicalFiles) setSource(hosted);
+        }
+
         async detectValidator() {
             if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1') return false;
             const selection = this.selectionId;
-            const historical = document.getElementById('historical-xml');
             try {
                 const response = await fetch('/api/health', { signal: AbortSignal.timeout(3000) });
                 if (!response.ok) throw new Error('Lokaler Prüfstatus nicht verfügbar.');
                 const health = await response.json();
                 if (selection !== this.selectionId) return false;
-                this.historicalReleases = window.InvoiceValidation.installedHistoricalReleases(health);
-                document.getElementById('historical-releases').textContent = new Intl.ListFormat('de').format(this.historicalReleases);
-                historical.disabled = historical.parentElement.hidden = !this.historicalReleases.length;
-                if (historical.disabled) historical.checked = false;
                 document.getElementById('validator-status').textContent = health.available
                     ? `XML-Prüfung im Browser. Zusätzlich ${health.engine} als Entwicklungsreferenz aktiv: Originaldateien werden zur Vergleichsprüfung an diesen lokalen Server gesendet.`
                     : 'Der Browser prüft das XML nach ZUGFeRD 2.5.2 und 2.6.0 oder den passenden XRechnung-Regeln. Die lokale PDF/A-Prüfung deckt ausgewählte Regeln ab.';
                 return Boolean(health.available);
             } catch {
                 if (selection !== this.selectionId) return false;
-                this.historicalReleases = [];
-                historical.disabled = historical.parentElement.hidden = true;
-                historical.checked = false;
                 document.getElementById('validator-status').textContent = 'XML-Prüfung im Browser. Keine zusätzliche Mustang-Entwicklungsreferenz erreichbar.';
                 return false;
             }
@@ -425,7 +485,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selection !== this.selectionId) return;
                 this.updateStatus("XML-Prüfung läuft …", "unknown");
                 const historical = document.getElementById('historical-xml');
-                const releases = !historical.disabled && historical.checked ? this.historicalReleases : [];
+                const edition = document.getElementById('historical-release').value;
+                const releases = !historical.disabled && historical.checked
+                    ? this.historicalReleases.filter(release => !edition || release === edition) : [];
                 let sourceText, xmlReport, historicalXml, engineError;
                 try {
                     // Serialize use of the shared WASM instance. An older file must never
@@ -433,18 +495,17 @@ document.addEventListener("DOMContentLoaded", () => {
                     const previous = this.xmlJob || Promise.resolve();
                     const job = previous.catch(() => {}).then(async () => {
                         if (selection !== this.selectionId) return;
-                        this.xmlValidatorPromise ||= import('./dist/xml-validator.mjs').then(m => m.createValidator()).catch(error => {
-                            this.xmlValidatorPromise = null; throw error;
-                        });
-                        const validator = await this.xmlValidatorPromise;
+                        const { createValidator } = await import('./dist/xml-validator.mjs');
+                        this.xmlValidator ||= await createValidator();
                         if (selection !== this.selectionId) return;
-                        const report = await validator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
+                        const report = await this.xmlValidator.validateXml(xmlData.bytes, { release: 'both', onSourceText: text => { sourceText = text; } });
                         if (releases.length && V.supportsHistoricalXml(report)) {
                             historicalXml = {};
                             for (const release of releases) {
                                 if (selection !== this.selectionId) return;
                                 try {
-                                    historicalXml[release] = await validator.validateXml(xmlData.bytes, { release });
+                                    this.historicalValidator ||= await createValidator({ historicalFiles: this.historicalFiles });
+                                    historicalXml[release] = await this.historicalValidator.validateXml(xmlData.bytes, { release });
                                 } catch {
                                     // An unavailable archive must not discard the current verdict or the other edition.
                                     historicalXml[release] = null;
