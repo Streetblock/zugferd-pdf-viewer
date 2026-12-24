@@ -219,8 +219,9 @@ test('Historical XSD gates subsequent checks, including independent EN arithmeti
         assert.equal(wrong.xsd.status, 'valid');
         if (historicalArchives[release].facturX) {
             assert.deepEqual(wrong.schematron.stages.map(s => [s.key, s.status]), [['ferd', 'invalid']]);
-            assert.deepEqual(wrong.issues.map(i => i.rule), historicalArchives[release].schematron
-                ? ['BR-CO-15', 'BR-CO-16'] : ['FX-SCH-A-000122']);
+            const expectedRules = historicalArchives[release].schematron ? ['BR-CO-15', 'BR-CO-16']
+                : release === '2.3' ? ['BR-CO-16'] : ['FX-SCH-A-000122'];
+            assert.deepEqual(wrong.issues.map(i => i.rule), expectedRules);
             continue;
         }
         if (release === '2.0.1') {

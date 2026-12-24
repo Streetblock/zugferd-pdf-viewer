@@ -14,6 +14,13 @@ function classify(list, value) {
     return xml => xml.replace('</ram:SpecifiedTradeProduct>', classification + '$&');
 }
 
+// The first 2.3 EXTENDED rules reject omitted optional totals for zero
+// charges and allowances. Supply them when testing a different rule.
+export function withZeroTotals(xml) {
+    return xml.replace('<ram:TaxBasisTotalAmount>', '<ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount>'
+        + '<ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>');
+}
+
 // The same 100.00 appears in the parent and its one priced child. Only
 // the DETAIL line contributes to taxable turnover in the corrected edition.
 export function groupedInvoice(extended) {
@@ -53,7 +60,8 @@ export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profil
             name: 'listed classification scheme, numeric product code',
             edit: classify('TST', '12345678'),
             expected: { '2.0.1': [{ kind: 'assert', message: /Wert von 'ram:ClassCode' ist unzulässig/ }],
-                '2.1': [classCode], '2.1.1': [], '2.2': [classCode], '2.3.3': [], '2.4': [], '2.5': [], '2.5.1': [] },
+                '2.1': [classCode], '2.1.1': [], '2.2': [classCode],
+                '2.3': [], '2.3.2': [], '2.3.3': [], '2.4': [], '2.5': [], '2.5.1': [] },
         },
         {
             name: 'unlisted classification scheme, product code equal to a listed scheme',

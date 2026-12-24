@@ -266,7 +266,9 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4', '2.5', '2.5.1']);
+    const historicalReleases = Object.freeze([
+        '2.0.1', '2.1', '2.1.1', '2.2', '2.3', '2.3.2', '2.3.3', '2.4', '2.5', '2.5.1',
+    ]);
     const separateCenReleases = ['2.1', '2.1.1', '2.2'];
 
     function installedHistoricalReleases(health) {

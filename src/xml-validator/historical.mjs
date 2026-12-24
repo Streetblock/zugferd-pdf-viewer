@@ -23,8 +23,8 @@ export async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
         codeListSha256, files: { 'schemas.json': await hash(JSON.stringify(schemas)) },
         compilerInputAdaptations: plan.adaptations || ['FeRD XPath 1.0 with local lookup of the original profile code lists.'] };
     if (xslt) {
-        const { ruleFile, codeFile } = profileFiles(release, label);
-        const baseURI = 'https://zugferd-rules.invalid/' + manifest.files['schemas.json'] + '/' + codeFile;
+        const { ruleFile, codeFile, codeUri = codeFile } = profileFiles(release, label);
+        const baseURI = 'https://zugferd-rules.invalid/' + manifest.files['schemas.json'] + '/' + codeUri;
         const codes = await SaxonJS.getResource({ text: plan.codeList, type: 'xml', baseURI });
         const stage = { key: 'ferd', sef: plan.sef, sefName: ruleFile,
             sha256: historicalArchives[release].schematron ? plan.schematronSha256 : plan.xsltSha256,
@@ -44,6 +44,25 @@ export async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
     }
     if (asset) manifest.compilerInputAdaptations.push('Virtual xml:base for the additional CEN stylesheet.');
     return { schemas, stages, manifest };
+}
+
+// In 2.3 the for-expression binds the optional amount before testing its
+// absence. With an empty binding it never reaches that exception. Explain
+// only the unambiguous case, preserving the original SVRL and severity.
+export function explainHistoricalFindings(pack, doc, namespaces, issues) {
+    if (pack.release !== '2.3' || pack.label !== 'EXTENDED' || !issues.length) return;
+    const totals = doc.get('/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement'
+        + '[not(ram:SpecifiedTradeAllowanceCharge or ram:SpecifiedLogisticsServiceCharge)]'
+        + '/ram:SpecifiedTradeSettlementHeaderMonetarySummation', namespaces);
+    if (!totals) return;
+    for (const issue of issues) {
+        if (issue.rule === 'FX-SCH-A-000304' && !totals.get('ram:AllowanceTotalAmount', namespaces)) {
+            issue.note = 'Ohne Abschläge darf BT-107 fehlen. Die EXTENDED-Regel von 2.3 meldet dann fälschlich einen Fehler. Ab 2.3.2 ist sie korrigiert.';
+        }
+        if (issue.rule === 'FX-SCH-A-000305' && !totals.get('ram:ChargeTotalAmount', namespaces)) {
+            issue.note = 'Ohne Zuschläge darf BT-108 fehlen. Die EXTENDED-Regel von 2.3 meldet dann fälschlich einen Fehler. Ab 2.3.2 ist sie korrigiert.';
+        }
+    }
 }
 
 // P36-7 in all three 2.0.1 rule sets compares XPath 1.0 numbers directly.

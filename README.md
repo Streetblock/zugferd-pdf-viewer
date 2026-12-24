@@ -45,12 +45,17 @@ aus dem [FeRD-Archiv](https://www.ferd-net.de/standards/zugferd-versionsarchiv)
 gehören in `../Referenzen/FeRD/` oder in das Verzeichnis aus
 `FERD_HISTORICAL_DIR`. Für 2.4 ist die Prüfsumme der deutschen
 [Archivkopie bei PHIVE](https://github.com/phax/phive-rules/blob/119795c22bccc1e2e764bfd9a2c6b9af394cf065/phive-rules-zugferd/docs/2.4/ZF24_DE.zip) hinterlegt.
+Für [2.3](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-23-deutsch) und [2.3.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-232-deutsch) sind die deutschen ZIPs bei PHIVE archiviert.
+[FeRD erklärt den Sprung auf 2.3.2](https://www.ferd-net.de/aktuelles-veranstaltungen/aktuelles/news/neue-zugferd-version-232-veroeffentlicht) mit der Angleichung an Factur-X 1.07.2.
+Für 2.3.1 ist kein eigener Regelstand belegt. Der Viewer bietet diese Nummer daher nicht an.
 Die [Ausgabe 2.5](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-25-deutsch) und ihre Korrektur
 erschienen beide unter dem Namen `ZF25_DE.zip`. Für den historischen
 Vergleich gelten folgende lokale Dateinamen.
 
 | Auswahl | Deutsches Originalpaket bei PHIVE | Lokaler Dateiname |
 | --- | --- | --- |
+| 2.3 | [18.09.2024, Factur-X 1.0.07](https://github.com/phax/phive-rules/blob/f2a45738546871b97dc1fd3fbb3077a9f7735602/phive-rules-zugferd/docs/2.3/ZF23_DE.zip) | `ZF23_DE.zip` |
+| 2.3.2 | [13.11.2024, Factur-X 1.07.2](https://github.com/phax/phive-rules/blob/f2a45738546871b97dc1fd3fbb3077a9f7735602/phive-rules-zugferd/docs/2.3.2/ZF232_DE.zip) | `ZF232_DE.zip` |
 | 2.5 | [10.06.2026, Factur-X 1.09](https://github.com/phax/phive-rules/blob/977639738d3751b043e44450cbaaa36cc54aab62/phive-rules-zugferd/docs/2.5/ZF25_DE.zip) | `ZF25_DE.zip` |
 | 2.5.1 | [11.06.2026, Corrigendum 1, Factur-X 1.09.1](https://github.com/phax/phive-rules/blob/53e0f3c94fc369f89986429ff45ef313adc862b3/phive-rules-zugferd/docs/2.5/ZF25_DE.zip) | `ZF25_DE_Corrigendum_1.zip` |
 
@@ -66,7 +71,7 @@ Für eine einzelne Ausgabe genügt ihr Archiv. Mit
 Bereits installierte Ausgaben bleiben erhalten.
 
 Auf http://127.0.0.1:8765 erscheint nach dem Neuladen der Schalter
-**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1, 2.2, 2.3.3, 2.4, 2.5 und 2.5.1 vergleichen**. Er nennt
+**XML zusätzlich mit ZUGFeRD 2.0.1, 2.1, 2.1.1, 2.2, 2.3, 2.3.2, 2.3.3, 2.4, 2.5 und 2.5.1 vergleichen**. Er nennt
 nur vollständig installierte Ausgaben und ist anfangs aus. Er gilt für
 einzelne XML-Dateien und die Rechnungs-XML aus PDFs. Die Ergebnisse stehen
 im historischen Vergleich und im JSON-Bericht unter `historicalXml`.
@@ -76,7 +81,7 @@ Der Vergleich umfasst die damaligen XSD, Schematron-Regeln und Codelisten
 für BASIC, EN16931, EXTENDED, MINIMUM und BASIC-WL. In 2.0.1 teilen sich
 BASIC und EN16931 sowie MINIMUM und BASIC-WL jeweils einen Regelsatz.
 Bei EN16931 enthalten 2.1, 2.1.1 und 2.2 eine separate CEN-Prüfung.
-2.3.3 und 2.4 verwenden für jedes Profil das zugehörige Schematron in der von FeRD
+2.3, 2.3.2, 2.3.3 und 2.4 verwenden für jedes Profil das zugehörige Schematron in der von FeRD
 ausgelieferten XSLT-Fassung mit seiner eigenen Codeliste. Für 2.5 und
 2.5.1 kompiliert der Build direkt die Schematron-Quellen mit den zugehörigen
 Codelisten. Nur die EXTENDED-Quelle enthält die Korrektur zur Behandlung
@@ -85,11 +90,11 @@ identisch. Ein technisch bestandenes MINIMUM- oder BASIC-WL-Profil genügt nicht
 Historische XRechnungen benötigen eigene KoSIT-Regeln.
 
 In Node wählt `validator.validateXml(bytes, { release: '2.5.1' })` die
-Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'`, `'2.2'`, `'2.3.3'`, `'2.4'` und `'2.5'`.
+Ausgabe aus. Weitere historische Werte sind `'2.0.1'`, `'2.1'`, `'2.1.1'`, `'2.2'`, `'2.3'`, `'2.3.2'`, `'2.3.3'`, `'2.4'` und `'2.5'`.
 Ohne lokale Regeldaten bleibt die angeforderte Prüfung offen. Die Archive
 und die lokal erzeugten Dateien in `rules/historical/` sind vom Git-Repository
 ausgenommen. Der vollständige Test `npm run test:ferd:historical` benötigt alle
-acht Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
+zehn Archive. [Testergebnisse und Abweichungen in den Originalmustern](docs/zugferd-vollpruefung.md#historische-xml-prüfung)
 
 ## Anlagen ansehen und herunterladen
 

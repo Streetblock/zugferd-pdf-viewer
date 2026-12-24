@@ -1511,9 +1511,16 @@ Voraussetzungen des Vorsteuerabzugs sind gesondert zu beurteilen.
 
 Die [lokale Einrichtung](../README.md#historische-xml-prüfung) verwendet
 die deutschen FeRD-Originalarchive für 2.0.1, 2.1, 2.1.1, 2.2,
+[2.3 (Factur-X 1.0.07)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-23-deutsch),
+[2.3.2 (Factur-X 1.07.2)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-232-deutsch),
 [2.3.3 (Factur-X 1.07.3)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-233-deutsch),
 [2.4 (Factur-X 1.08)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-24-deutsch) sowie
 [2.5 (Factur-X 1.09)](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-25-deutsch) mit und ohne Corrigendum 1.
+Die ZIPs für [2.3](https://github.com/phax/phive-rules/blob/f2a45738546871b97dc1fd3fbb3077a9f7735602/phive-rules-zugferd/docs/2.3/ZF23_DE.zip) und [2.3.2](https://github.com/phax/phive-rules/blob/f2a45738546871b97dc1fd3fbb3077a9f7735602/phive-rules-zugferd/docs/2.3.2/ZF232_DE.zip) stammen aus dem Archiv von PHIVE.
+[FeRD wählte die Nummer 2.3.2](https://www.ferd-net.de/aktuelles-veranstaltungen/aktuelles/news/neue-zugferd-version-232-veroeffentlicht) zur Angleichung an Factur-X 1.07.2.
+Die Spezifikation 2.3.2 nennt auf Seite 35 die Nummer 1.07.1 als Beispiel und
+1.07.2 als zweite Fassung der Prüfartefakte für 1.07. Für ZUGFeRD 2.3.1 ist
+kein eigenständiges Paket belegt. Ein Aufruf mit dieser Nummer wird abgewiesen.
 Für 2.4 dient die [deutsche Archivkopie bei PHIVE](https://github.com/phax/phive-rules/blob/119795c22bccc1e2e764bfd9a2c6b9af394cf065/phive-rules-zugferd/docs/2.4/ZF24_DE.zip) als Quelle.
 [Der Build](../tools/build-historical.mjs) prüft vor dem Entpacken die SHA-256
 jedes gewählten Archivs und vor der Installation die erzeugten Dateien. Die
@@ -1523,15 +1530,15 @@ Regeldaten bleiben lokal. Bei fehlenden oder beschädigten Dateien liefert
 die angeforderte Prüfung `not-checked`. Ein fremdes Profil bleibt `unsupported`.
 
 Die Spezifikationen behandeln die Validierung in 2.0.1 § 4.3.4, 2.1 § 5.3.4,
-2.1.1 § 5.3.5 sowie 2.2, 2.3.3, 2.4 und 2.5 jeweils in § 6.6. Für die Profilwahl gilt BT-24. Der technische
+2.1.1 § 5.3.5 sowie 2.2, 2.3, 2.3.2, 2.3.3, 2.4 und 2.5 jeweils in § 6.6. Für die Profilwahl gilt BT-24. Der technische
 Anhang zu 2.0.1 nennt auf Seite 23 die ZUGFeRD-Kennungen mit `2p0` und
 `urn:cen.eu:en16931:2017` für EN16931. Die späteren Factur-X-Kennungen
 lösen keine Prüfung gegen 2.0.1 aus. Der technische Anhang
 zu 2.2 nennt auf Seite 29 nur die fünf Factur-X-Kennungen. Die zusätzlichen
-ZUGFeRD-2.0-Kennungen aus den älteren Tabellen bleiben bei 2.2 deshalb
-`unsupported`. In 2.3.3 und 2.4 führen die Codelisten und Profilanhänge beide
+ZUGFeRD-2.0-Kennungen aus den älteren Tabellen fehlen auch in den Codelisten
+von 2.3. Bei beiden Ausgaben bleiben sie `unsupported`. Ab 2.3.2 führen die Codelisten beide
 Kennungen wieder auf. Die `2p0`-Kennungen sind als veraltet markiert
-(z. B. BASIC, Seite 9). Auch beide 2.5-Pakete führen beide Kennungen.
+(z. B. 2.3.3, BASIC, Seite 9).
 Eine Profilkennung belegt keine genaue Unterversion.
 Der Vergleich prüft dieselben XML-Bytes gegen jede installierte Ausgabe und
 verknüpft die Ergebnisse mit ihrer SHA-256. Er läuft unabhängig
@@ -1557,12 +1564,18 @@ von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettun
    der jeweiligen `EN16931-CII-validation.xslt`. 2.1 und 2.1.1 verwenden dieselbe Datei.
    In 2.2 trägt sie die Kennzeichnung `1.3.7-DRAFT` vom 27.09.2021. Die
    CEN-Ergebnisse stehen getrennt von den FeRD-Befunden im Bericht.
-4. In 2.3.3 und 2.4 führt SaxonJS nach dem Profil-XSD das offizielle FeRD-XSLT
+4. In 2.3, 2.3.2, 2.3.3 und 2.4 führt SaxonJS nach dem Profil-XSD das offizielle FeRD-XSLT
    aus. Es gibt keine separate CEN-Stufe. Der Build bindet die jeweils
    zum XSLT gehörige Codeliste lokal ein. Ein Abgleich der fünf Profile
-   ergab für 2.3.3 dieselben 2.835 Prüfbedingungen wie in den `.sch`-Dateien nach
-   Angleichung der Codelistennamen. Die Codelisten beider Ablagen
-   unterscheiden sich nur bei den Zeilenumbrüchen. In 2.4 stimmen alle
+   ergab in 2.3 dieselben 2.833 Prüfbedingungen wie in den `.sch`-Dateien,
+   in 2.3.2 und 2.3.3 jeweils 2.835. Dafür wurden die Dateinamen der
+   Codelisten und der Leerraum in den Ausdrücken vereinheitlicht.
+   In 2.3 fehlen in den fünf XSLT-Verweisen die Versionsnummern der
+   Dateien im ZIP. Der lokale Dokumentenspeicher ordnet beispielsweise
+   `FACTUR-X_BASIC_codedb.xml` der geprüften `FACTUR-X_1.0.07_BASIC_codedb.xml`
+   zu. Die insgesamt 130 profillokalen Listen sind in beiden Ablagen
+   bytegleich. In 2.3.2 sind es 131 Listen. Hier und bei 2.3.3 unterscheiden
+   sich die Dateien beider Ablagen nur bei den Zeilenumbrüchen. In 2.4 stimmen alle
    2.908 Prüfbedingungen der beiden Varianten überein. Die fünf
    Codelistenpaare sind bytegleich und enthalten zusammen 135 profillokale
    Listen mit 20.962 Einträgen. Der Bericht weist
@@ -1584,9 +1597,9 @@ von den aktuellen XML-Regeln und macht keine Aussage zur damaligen PDF-Einbettun
 Die Laufzeit braucht weder Java noch einen externen Dienst.
 Die Regressionstests für [2.0.1](../tests/historical-201.test.mjs),
 [2.1 bis 2.2](../tests/historical-schematron.test.mjs),
-[2.3.3 und 2.4](../tests/historical-facturx.test.mjs) sowie
+[2.3 bis 2.4](../tests/historical-facturx.test.mjs) sowie
 [2.5 und 2.5.1](../tests/historical-25-samples.test.mjs) umfassen
-354 Rechnungs-PDFs und 218 einzelne XML-Dateien. Identische Beispiele in verschiedenen
+415 Rechnungs-PDFs und 279 einzelne XML-Dateien. Identische Beispiele in verschiedenen
 Archiven zählen je Ausgabe. Die ersten vier Ergebnisspalten schließen
 einander aus. Regelausführungen zählen auch Wiederholungen über mehrere
 Rechnungspositionen.
@@ -1597,6 +1610,10 @@ Rechnungspositionen.
 | 2.1 | 32 | 3 | 0 | 5 | 2.904 | 621 | 2.377 |
 | 2.1.1 | 31 | 3 | 0 | 4 | 2.871 | 610 | 2.281 |
 | 2.2 | 31 | 0 | 2 | 4 | 2.467 | 590 | 2.524 |
+| 2.3, PDF-Anhang | 17 | 0 | 2 | 4 | 1.963 | im XSLT | — |
+| 2.3, separate XML | 17 | 0 | 2 | 4 | 1.963 | im XSLT | — |
+| 2.3.2, PDF-Anhang | 34 | 0 | 0 | 4 | 3.480 | im XSLT | — |
+| 2.3.2, separate XML | 34 | 0 | 0 | 4 | 3.480 | im XSLT | — |
 | 2.3.3, PDF-Anhang | 35 | 0 | 0 | 4 | 4.176 | im XSLT | — |
 | 2.3.3, separate XML | 35 | 0 | 0 | 4 | 4.176 | im XSLT | — |
 | 2.4, PDF-Anhang | 49 | 1 | 1 | 4 | 7.766 | im XSLT | — |
@@ -1613,6 +1630,30 @@ beiden PDFs aus dem Ordner BASIC WL das Profil BASIC. Für BASIC-WL
 prüft der Test deshalb zusätzlich ein korrekt gekennzeichnetes Muster aus
 2.1 mit den Regelständen 2.1 und 2.1.1. Die XRechnungen aus diesen beiden
 Archiven tragen die Kennung 1.2, die vier im 2.2-Archiv die Kennung 2.1.
+
+**Originalmuster in 2.3 und 2.3.2.** Bei allen 23 bzw. 38 Paaren stimmen
+die separaten und die aus den PDFs extrahierten XML-Dateien bytegenau
+überein. Darunter sind je vier XRechnungen 3.0. Bei allen 106 XML-Dateien
+der fünf FeRD-Profile bestätigen libxml2 und Saxon-HE 12.9 die Ergebnisse.
+
+- In 2.3 scheitern `EXTENDED_InnergemeinschLieferungMehrereBestellungen`
+  und `EXTENDED_Projektabschlussrechnung` an `BR-FXEXT-CO-11` und
+  `BR-FXEXT-CO-12`. Ohne Zu- und Abschläge dürfen BT-107 und BT-108
+  fehlen (Anhang EXTENDED, Seiten 31, 179 und 201). Das Schematron
+  bindet die optionale Summe in einer `for`-Schleife. Fehlt sie, wird die
+  Ausnahme im `return` nie ausgewertet. Ab 2.3.2 steht sie vor der Schleife.
+  Der Viewer behält beide historischen Fehler bei und erklärt die Ursache
+  im Bericht, wenn keine Zuschläge, Abschläge oder Logistikkosten vorliegen.
+  Eine ausdrücklich falsche Summe erhält diesen Hinweis nicht.
+- Bei BT-131 übersieht 2.3 die dritte Nachkommastelle in `100.000`.
+  Ab 2.3.2 erreicht `BR-DEC-23` die Positionssumme und meldet den Fehler.
+  Ein unbekannter Artikelmerkmalscode wie `FREEFORM` ergibt in 2.3
+  einen Fehler, in 2.3.2 eine Warnung nach `BR-FXEXT-04`.
+- Die Währungslisten unterscheiden die Ausgaben unabhängig von BT-24.
+  HRK entfällt mit 2.3.2, ZWG kommt hinzu. CUC entfällt mit 2.3.3.
+  In 2.3 enthält nur EXTENDED technische IDs für die Assertionen.
+  Ohne ID verwendet der Viewer den Regelcode in eckigen Klammern
+  oder `SCHEMATRON` zusammen mit Originalmeldung und Fundstelle.
 
 **Originalmuster in 2.3.3.** Die XSD-Prüfung mit libxml2 und die originale
 XSLT-Ausführung mit Saxon-HE 12.9 bestätigen die Ergebnisse für alle 70
@@ -1693,8 +1734,11 @@ weiterhin über `BR-FXEXT-08`.
   in beiden Juni-Ausgaben `BR-FXEXT-CO-13`. Der Viewer akzeptiert die
   inklusive Grenze nach dem technischen Anhang EXTENDED auf S. 220.
 
-**Rundung und Warnungen in 2.3.3 und 2.4.** Seite 208 im technischen
-Anhang EXTENDED zu 2.3.3 nennt für `BR-FXEXT-CO-10` und `BR-FXEXT-CO-13` inklusive
+**Rundung und Warnungen in 2.3 bis 2.4.** Für 2.3 und 2.3.2 gilt im
+technischen Anhang EXTENDED auf Seite 201 eine inklusive Toleranz.
+Die Rundungsproben für 2.3 setzen BT-107 und BT-108 ausdrücklich auf null,
+damit die Regeln für fehlende Summen das Ergebnis nicht beeinflussen.
+Seite 208 im technischen Anhang EXTENDED zu 2.3.3 nennt für `BR-FXEXT-CO-10` und `BR-FXEXT-CO-13` inklusive
 Toleranzgrenzen. Die Seite trägt noch die Kopfzeile 2.3.2. Die ausführbaren
 1.07.3-Regeln bestätigen das Kleiner-gleich-Zeichen. Für 2.4 steht dieselbe
 inklusive Grenze auf S. 219 des Anhangs EXTENDED. Die
@@ -1704,12 +1748,12 @@ Faktoren `xs:decimal(100)` durch `100`. Der Steuervergleich bleibt unverändert.
 
 Je Ausgabe liefern 48 von 52 EXTENDED-Gegenproben dieselben Befunde wie Saxon-HE.
 Die übrigen vier ändern bei einer Position BT-131 von 100,00 auf 99,99
-oder 100,01, jeweils mit und ohne zusätzliche Attributwarnung. Der Viewer
+oder 100,01, jeweils mit und ohne ungültigen Artikelmerkmalscode. Der Viewer
 akzeptiert die erlaubte Differenz von genau einem Cent. Bei Saxon-HE 12.9
 wird die Gleitkommasumme erst nach der Rundung in eine Dezimalzahl konvertiert.
 Dort liegt der Abstand minimal über 0,01 und beide Summenregeln schlagen an.
-Zwei Cent führen in beiden Laufzeiten zu Fehlern. Ein unbekannter Attributcode
-bleibt als `FX-SCH-A-000345` (`BR-FXEXT-04`) eine Warnung, auch zusammen
+Zwei Cent führen in beiden Laufzeiten zu Fehlern. Ab 2.3.2 bleibt ein unbekannter Attributcode
+als `FX-SCH-A-000345` (`BR-FXEXT-04`) eine Warnung, auch zusammen
 mit Fehlern. Die Tests prüfen außerdem unter anderem die historischen
 Währungscodes SLE, HRK, BGN und XCG sowie beide Vorkommen einer falschen
 elektronischen Adresskennung.
@@ -1777,7 +1821,7 @@ umgekehrten Fall, unbekannte Einheiten und unzulässige Attribute.
 
 `npm run test:ferd:historical` führt zusätzlich den
 [XSD-Vergleich mit heutigen Regelständen](../tests/ferd-historical.test.mjs)
-für 2.0.1 bis 2.2 aus. Der [Test für 2.3.3 und 2.4](../tests/historical-facturx.test.mjs)
+für 2.0.1 bis 2.2 aus. Der [Test für 2.3 bis 2.4](../tests/historical-facturx.test.mjs)
 prüft zusätzlich beide Lieferformen gegen beide heutigen Ausgaben. Bei
 2.5 und 2.5.1 teilen sich die Archive den unveränderten Beispielsatz.
 Für BASIC, EN16931 und EXTENDED sind die eingebetteten und separaten XMLs
@@ -1789,6 +1833,8 @@ bytegleich. Die Tabelle zählt nur die eingebetteten XMLs dieser drei Profile.
 | 2.1 | 34 | 26 | 5 | 0 | 3 |
 | 2.1.1 | 30 | 26 | 4 | 0 | 0 |
 | 2.2 | 30 | 26 | 4 | 0 | 0 |
+| 2.3 | 16 | 16 | 0 | 0 | 0 |
+| 2.3.2 | 31 | 31 | 0 | 0 | 0 |
 | 2.3.3 | 31 | 31 | 0 | 0 | 0 |
 | 2.4 | 47 | 46 | 1 | 0 | 0 |
 | 2.5 | 51 | 51 | 0 | 0 | 0 |
@@ -1803,6 +1849,10 @@ Drei in 2.1 unter EN16931 abgelegte XRechnungen bestehen das dortige
 Basisschema. Für ihre zusätzlichen Profilregeln ist das kein Nachweis.
 Zu den 22 Ablehnungen durch beide heutigen Regelstände gehören unzulässige
 `schemeID`-Werte und `ReasonCode`-Werte.
+
+Die beiden in 2.3 abgelehnten EXTENDED-Muster bestehen heute beide Prüfungen.
+Bei sechs EN16931-Mustern aus 2.3.2 warnen beide aktuellen Regelstände
+wegen leerer Elemente (`PEPPOL-EN16931-R008`).
 
 Das Kaffee-Bundle aus 2.4 scheitert auch in 2.5.2 und 2.6.0 jeweils zweimal an `BR-S-05`.
 Mehrere Ausgaben verwenden dieselbe Kennung in BT-24. Für jede Ausgabe

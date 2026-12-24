@@ -1,7 +1,7 @@
 import { XmlDocument, XsdValidator, ParseOption, XmlBufferInputProvider, xmlRegisterInputProvider } from 'libxml2-wasm';
 
 import { historicalArchives } from './historical-profiles.mjs';
-import { historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
+import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
 import { PROFILE_PACKS, RELEASES, ruleStages } from './profiles.mjs';
 export { PROFILE_ID, SUPPORTED_PROFILES } from './profiles.mjs';
 export const MAX_XML_BYTES = 5 * 1024 * 1024;
@@ -131,6 +131,7 @@ export async function createValidator({ SaxonJS, loadAsset }) {
                     stageIssues.push({ severity, originalFlag: flag, stage: 'schematron', layer: stage.key, rule,
                         location: content(assertion, '@location'), test: content(assertion, '@test'), message });
                 }
+                if (pack.historical) explainHistoricalFindings(pack, doc, NS, stageIssues);
                 result.issues.push(...stageIssues);
                 result.schematron.fired += fired;
                 result.schematron.stages.push({ key: stage.key, status: stageIssues.some(i => i.severity === 'error') ? 'invalid' : 'valid',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeHybridPdf } from './pdf-fixtures.mjs';
-import { groupedInvoice, historicalVectors } from './historical-vectors.mjs';
+import { groupedInvoice, historicalVectors, withZeroTotals } from './historical-vectors.mjs';
 import { cenAsset, historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 
 async function readViewerDownload(page, selector) {
@@ -248,6 +248,10 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
         assert.equal(report.xmlSha256, hash(classified));
         assert.deepEqual(Object.keys(report.xmlValidation.versions), ['2.5.2', '2.6.0']);
         assert.deepEqual(Object.keys(report.historicalXml), releases);
+        // Even when several 2.3.x packages share profile IDs and rule results,
+        // the viewer must show each installed release exactly once, in report order.
+        const rows = [...details.matchAll(/^ZUGFeRD ([\d.]+) · (?:bestanden|Fehler|offen|nicht unterstützt)/gm)];
+        assert.deepEqual(rows.map(match => match[1]), releases);
         for (const release of releases) {
             const expected = vector.expected[release];
             const status = expected.length ? 'invalid' : 'valid';
@@ -303,6 +307,20 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     const hybrid = await check(pdf, true);
     assert.deepEqual(hybrid.summary, original.summary);
     assert.deepEqual(hybrid.pdfValidation.hybrid.versions, original.pdfValidation.hybrid.versions);
+    if (releases.includes('2.3') || releases.includes('2.3.2')) {
+        // The invoice and tax currency lists dropped HRK between 2.3 and 2.3.2.
+        const kuna = xml.replaceAll('EUR', 'HRK');
+        await uploadXml(page, kuna, 'currency-hrk.xml');
+        const { historicalXml, xmlValidation } = await reportFor(kuna);
+        assert.equal(xmlValidation.status, 'invalid');
+        assert.equal(Object.hasOwn(historicalXml, '2.3.1'), false);
+        for (const release of releases.filter(key => ['2.3', '2.3.2', '2.3.3'].includes(key))) {
+            const part = historicalXml[release];
+            assert.equal(part.status, release === '2.3' ? 'valid' : 'invalid');
+            assert.deepEqual(part.issues.map(issue => issue.rule), release === '2.3'
+                ? [] : ['FX-SCH-A-000040', 'FX-SCH-A-000045']);
+        }
+    }
     if (releases.includes('2.0.1')) {
         for (const [unit, status] of [['C62', 'valid'], ['43', 'invalid'], ['X43', 'valid']]) {
             const input = xml.replace('unitCode="C62"', 'unitCode="' + unit + '"');
@@ -321,12 +339,13 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
         // Compare the 2.2 XPath totals rule with later Factur-X packages.
         const fxId = en + '#conformant#urn:factur-x.eu:1p0:extended';
         const legacyId = en + '#conformant#urn:zugferd.de:2p0:extended';
-        const extended = xml.replace(en, fxId);
+        // Keep the arithmetic probes independent of the missing-total findings in 2.3.
+        const extended = withZeroTotals(xml.replace(en, fxId));
         const mismatch = extended.replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>103.00');
         assert.notEqual(extended, mismatch);
         const inputs = [[extended, fxId, 'valid']];
         if (totalsReleases.length) inputs.push([mismatch, fxId, 'invalid']);
-        if (facturXReleases.length) inputs.push([xml.replace(en, legacyId), legacyId, 'valid']);
+        if (facturXReleases.length) inputs.push([extended.replace(fxId, legacyId), legacyId, 'valid']);
         for (const [input, id, status] of inputs) {
             testedIds.add(id);
             await uploadXml(page, input, 'extended-amount.xml');
@@ -354,6 +373,17 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
                     assert.ok(part.issues.some(issue => /BR-FXEXT-CO-10.*BT-106.*BT-131/.test(issue.message)));
                 }
             }
+        }
+        if (releases.includes('2.3')) {
+            const absent = xml.replace(en, fxId);
+            await uploadXml(page, absent, 'no-adjustments.xml');
+            const { historicalXml, xmlValidation } = await reportFor(absent);
+            assert.equal(xmlValidation.status, 'valid');
+            assert.equal(historicalXml['2.3'].status, 'invalid');
+            assert.deepEqual(historicalXml['2.3'].issues.map(i => i.rule), ['FX-SCH-A-000304', 'FX-SCH-A-000305']);
+            const details = await page.$eval('#validation-checks', el => el.textContent);
+            for (const issue of historicalXml['2.3'].issues) assert.ok(issue.note && details.includes(issue.note));
+            if (releases.includes('2.3.2')) assert.equal(historicalXml['2.3.2'].status, 'valid');
         }
         const june = facturXReleases.filter(release => historicalArchives[release].schematron);
         if (june.length) {

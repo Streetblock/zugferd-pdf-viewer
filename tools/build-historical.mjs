@@ -123,7 +123,7 @@ for (const release of releases) {
     const { file, base, hash, profiles, cen: cenSource, schematron } = historicalArchives[release];
     const files = await readPinnedZip(await readFile(join(directory, file)), hash, n => n.startsWith(base + 'Schema/'));
     for (const label of Object.keys(profiles)) {
-        const { group, prefix, schema, folder, ruleFile, codeFile } = profileFiles(release, label);
+        const { group, prefix, schema, folder, ruleFile, codeFile, codeUri = codeFile } = profileFiles(release, label);
         const name = planAsset(release, label);
         if (release === '2.0.1' && assets.has(name)) continue;
         const schemas = Object.fromEntries([...files].filter(([name]) => name.startsWith(prefix) && name.endsWith('.xsd'))
@@ -140,8 +140,9 @@ for (const release of releases) {
             const xslt = schematron ? readXml(source, facturXStylesheet) : decoder.decode(source);
             const codeList = decoder.decode(codes);
             const dependencies = [...xslt.matchAll(/document\('([^']+)'\)/g)].map(match => match[1]);
-            assert.deepEqual([...new Set(dependencies)], [codeFile]);
+            assert.deepEqual([...new Set(dependencies)], [codeUri]);
             const prepared = compilerInput(xslt, { release, stem: 'FACTUR-X_' + label }, sha256(JSON.stringify(schemas)));
+            if (codeUri !== codeFile) prepared.adaptations.push('Local document URI ' + codeUri + ' resolves to ' + codeFile + ' in the archive.');
             if (schematron) prepared.adaptations.unshift('Compiled original ISO Schematron (.sch) with its own code list. The bundled XSLT does not include the 11 June correction.');
             const sef = JSON.parse(await compileStylesheet(ruleFile, prepared.output));
             assets.set(name, JSON.stringify({ label, schemas, sef, codeList, ...sourceHash,

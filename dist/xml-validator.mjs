@@ -7141,7 +7141,7 @@ var groups201 = {
   MINIMUM: "BASICWL_MINIMUM",
   "BASIC-WL": "BASICWL_MINIMUM"
 };
-var profiles22 = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids[0]]]));
+var canonicalProfiles = Object.fromEntries(Object.entries(historicalProfiles).map(([label, ids]) => [label, [ids[0]]]));
 var historicalArchives = {
   "2.0.1": {
     profiles: profiles201,
@@ -7168,13 +7168,28 @@ var historicalArchives = {
   },
   "2.2": {
     cen: cen22,
-    profiles: profiles22,
+    profiles: canonicalProfiles,
     file: "ZF22_DE.zip",
     base: "",
     ext: "sch",
     hash: "fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f"
   },
-  // The 1.07.3, 1.08 and 1.09 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
+  "2.3": {
+    profiles: canonicalProfiles,
+    file: "ZF23_DE.zip",
+    base: "",
+    facturX: "1.07",
+    fileVersion: "1.0.07",
+    hash: "6b0b1a147c75dfc3f26fecf2bcb147b52a9867ba12ec1e6d3762ebe58b1150f6"
+  },
+  // FeRD went directly to 2.3.2 to align with Factur-X. Its code lists restore the older 2p0 identifiers.
+  "2.3.2": {
+    profiles: historicalProfiles,
+    file: "ZF232_DE.zip",
+    base: "",
+    facturX: "1.07.2",
+    hash: "9c2a1cbfe34a79e7f3b940e08df1dfb6a5a885484bf463100dabdbf981655755"
+  },
   "2.3.3": {
     profiles: historicalProfiles,
     file: "ZF233_DE.zip",
@@ -7215,8 +7230,20 @@ function profileFiles(release, label) {
   if (facturX2) {
     const index = ["MINIMUM", "BASIC-WL", "BASIC", "EN16931", "EXTENDED"].indexOf(label);
     const stem2 = "Factur-X_" + fileVersion + "_" + label.replace("-", "");
-    const legacyLayout = release === "2.3.3";
+    const legacyLayout = facturX2.startsWith("1.07");
     const prefix2 = base + "Schema/" + index + (legacyLayout ? ". " : "_") + stem2 + "/";
+    if (release === "2.3") {
+      const xslt = "FACTUR-X_" + fileVersion + "_" + label;
+      return {
+        group: label,
+        prefix: prefix2,
+        schema: stem2 + ".xsd",
+        folder: prefix2 + "_XSLT_" + label.replace("-", "") + "/",
+        ruleFile: xslt + ".xslt",
+        codeFile: xslt + "_codedb.xml",
+        codeUri: "FACTUR-X_" + label + "_codedb.xml"
+      };
+    }
     if (schematron) return {
       group: label,
       prefix: prefix2,
@@ -7278,6 +7305,16 @@ var assetHashes = Object.freeze({
   "historical/EXTENDED-2.4.json": "2417df5792aa7289f6fdb1fa520c307dd58ee71066842b95cc943b2734cd867f",
   "historical/MINIMUM-2.4.json": "5626242ee180a1f7720b2b4b01acbf4bcb76d70432a62f93169cb081b3702c60",
   "historical/BASIC-WL-2.4.json": "ebee2f5a27cd15785730aa8253f48bed88b8053fe8b626616be9f1cc41ab382f",
+  "historical/BASIC-2.3.json": "7cbf0b1716de024ccfca50eb17bd9d3ccbf65f1fa07aa81f1d364db40629c2c5",
+  "historical/EN16931-2.3.json": "db991dcd347418a4e04f2bf27c680f8067152f60eb11b7ace9828a23dc663b26",
+  "historical/EXTENDED-2.3.json": "4284ca784d7533135c47001fc00f24bdc68934869f16ae561431d7ea555e45fe",
+  "historical/MINIMUM-2.3.json": "758d2bdcf4b7ab9841818f0787c40b9b0644228eb478bb63e1a1acc9770da424",
+  "historical/BASIC-WL-2.3.json": "ef61533d1f1ba84de0e962860bc95046bbaadc318a1b405bddc45eeab5cc1089",
+  "historical/BASIC-2.3.2.json": "e2bcf92e0ca9e4d2b0cf85eed5b0f3e1397fe3b90ad9d5a29f6cc7e5bf4cd342",
+  "historical/EN16931-2.3.2.json": "b6e0e5c300a8857b60f6c006a0d297293fb097963a43a9351941cb42f3a84811",
+  "historical/EXTENDED-2.3.2.json": "cb7e412ad065b6cfba22b4c1b5b85f42eb74014dad5c857cbacf8c4ee6d4c172",
+  "historical/MINIMUM-2.3.2.json": "25ff95f9a8ed98c2caf33fa099c85152ac8b554189194e2b06c0468f019e41e6",
+  "historical/BASIC-WL-2.3.2.json": "8770fefdaa22019e0a2839f5df2b09aff5ef7053f4a80b8c9eedfd94bd6f714a",
   "historical/BASIC-2.3.3.json": "73b7dfe51a53722743c02c75994dd9d0e1f58fafccaf116fc47f4deccc36d5c2",
   "historical/EN16931-2.3.3.json": "2babb37344357e7cbf9febae78cd72301fa01357203bc4da30c9eae821feff9d",
   "historical/EXTENDED-2.3.3.json": "25e1f06cce5b5117c4116495d6d7017cc78c1608679333fa3fa1f265690e767a",
@@ -7334,8 +7371,8 @@ async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
     compilerInputAdaptations: plan.adaptations || ["FeRD XPath 1.0 with local lookup of the original profile code lists."]
   };
   if (xslt) {
-    const { ruleFile, codeFile } = profileFiles(release, label);
-    const baseURI = "https://zugferd-rules.invalid/" + manifest.files["schemas.json"] + "/" + codeFile;
+    const { ruleFile, codeFile, codeUri = codeFile } = profileFiles(release, label);
+    const baseURI = "https://zugferd-rules.invalid/" + manifest.files["schemas.json"] + "/" + codeUri;
     const codes2 = await SaxonJS.getResource({ text: plan.codeList, type: "xml", baseURI });
     const stage = {
       key: "ferd",
@@ -7359,6 +7396,19 @@ async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
   }
   if (asset) manifest.compilerInputAdaptations.push("Virtual xml:base for the additional CEN stylesheet.");
   return { schemas, stages, manifest };
+}
+function explainHistoricalFindings(pack, doc, namespaces, issues) {
+  if (pack.release !== "2.3" || pack.label !== "EXTENDED" || !issues.length) return;
+  const totals = doc.get("/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement[not(ram:SpecifiedTradeAllowanceCharge or ram:SpecifiedLogisticsServiceCharge)]/ram:SpecifiedTradeSettlementHeaderMonetarySummation", namespaces);
+  if (!totals) return;
+  for (const issue of issues) {
+    if (issue.rule === "FX-SCH-A-000304" && !totals.get("ram:AllowanceTotalAmount", namespaces)) {
+      issue.note = "Ohne Abschl\xE4ge darf BT-107 fehlen. Die EXTENDED-Regel von 2.3 meldet dann f\xE4lschlich einen Fehler. Ab 2.3.2 ist sie korrigiert.";
+    }
+    if (issue.rule === "FX-SCH-A-000305" && !totals.get("ram:ChargeTotalAmount", namespaces)) {
+      issue.note = "Ohne Zuschl\xE4ge darf BT-108 fehlen. Die EXTENDED-Regel von 2.3 meldet dann f\xE4lschlich einen Fehler. Ab 2.3.2 ist sie korrigiert.";
+    }
+  }
 }
 function exactHeaderTotal(node, namespaces) {
   function amount(name, optional = false) {
@@ -7641,6 +7691,7 @@ async function createValidator({ SaxonJS, loadAsset }) {
             message
           });
         }
+        if (pack.historical) explainHistoricalFindings(pack, doc, NS, stageIssues);
         result.issues.push(...stageIssues);
         result.schematron.fired += fired;
         result.schematron.stages.push({

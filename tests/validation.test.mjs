@@ -78,6 +78,25 @@ test('Historical selection accepts complete local editions only, including singl
     }
 });
 
+test('2.3 and its maintenance releases cannot substitute for one another in the comparison', () => {
+    const editions = ['2.3', '2.3.2', '2.3.3'];
+    const selected = V.installedHistoricalReleases({ historicalXml: true,
+        historicalReleases: ['2.3.0', '2.3.1', '2.3.10', '2.3.3', '2.3', '2.3.2'] });
+    assert.deepEqual(Array.from(selected), editions);
+    const result = modernResult();
+    const current = V.summary(result);
+    for (const [index, release] of editions.entries()) {
+        const reports = Object.fromEntries(editions.map(key => [key, historicalPart(key)]));
+        reports[release] = reports[editions[(index + 1) % editions.length]];
+        V.applyHistoricalXmlReports(result, reports, selected);
+        assert.deepEqual(Object.keys(result.historicalXml), editions);
+        for (const key of editions) {
+            assert.equal(result.historicalXml[key].status, key === release ? 'not-checked' : 'valid');
+        }
+        assert.deepEqual(V.summary(result), current);
+    }
+});
+
 test('A standalone historical report cannot replace the main XML assessment', () => {
     const result = modernResult(profile, 'invalid');
     const original = result.xmlValidation;
