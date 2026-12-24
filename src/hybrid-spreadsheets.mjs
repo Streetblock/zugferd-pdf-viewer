@@ -76,6 +76,44 @@ function zipDirectory(bytes) {
     return parts;
 }
 
+const asciiLower = value => value.replace(/[A-Z]/g, ch => ch.toLowerCase());
+
+// ECMA-376-2 §§7.2.3.2 and 7.2.3.5. Resolve the effective type of each
+// actual part. A workbook type may be the default for .xml while styles,
+// sheets and other XML parts have their own overrides.
+function workbookPart(types, parts) {
+    const defaults = new Map(), overrides = new Map();
+    for (const el of types.children) {
+        if (el.namespaceURI !== types.namespaceURI || !['Default', 'Override'].includes(el.localName)) continue;
+        const override = el.localName === 'Override';
+        const entries = override ? overrides : defaults;
+        const key = asciiLower(el.getAttribute(override ? 'PartName' : 'Extension') || '');
+        const type = asciiLower(el.getAttribute('ContentType') || '');
+        requireStructure(key && type && !entries.has(key) && (!override || key.startsWith('/')));
+        entries.set(key, type);
+    }
+    const workbooks = [];
+    const conflicts = type => /macroenabled|vbaproject|wordprocessingml.*\.main|presentationml.*\.main/.test(type);
+    const conflictingDefaults = new Set([...defaults.values()].filter(conflicts));
+    let conflicting = [...overrides.values()].some(conflicts);
+    for (const name of parts.keys()) {
+        if (name === '[Content_Types].xml' || name.endsWith('/')) continue;
+        const part = asciiLower('/' + name);
+        const extension = /\.([^./]+)$/.exec(part)?.[1];
+        const type = overrides.get(part) ?? defaults.get(extension);
+        if (type === xlsx) workbooks.push(name);
+        else if (conflictingDefaults.has(type)) conflicting = true;
+    }
+    // An override for an absent workbook must not prove a different package.
+    requireStructure(workbooks.length <= 1);
+    for (const [part, type] of overrides) {
+        if (type === xlsx) requireStructure(workbooks.length && asciiLower('/' + workbooks[0]) === part);
+    }
+    if (!workbooks.length) return null;
+    requireStructure(!conflicting);
+    return workbooks[0];
+}
+
 async function inspectZip(bytes, parseXml) {
     const parts = zipDirectory(bytes);
     async function read(name) {
@@ -116,21 +154,16 @@ async function inspectZip(bytes, parseXml) {
     }
     const types = await root('[Content_Types].xml');
     requireStructure(types.localName === 'Types' && types.namespaceURI === 'http://schemas.openxmlformats.org/package/2006/content-types');
-    const overrides = [...types.children].filter(el => el.namespaceURI === types.namespaceURI && el.localName === 'Override');
-    const workbooks = overrides.filter(el => el.getAttribute('ContentType') === xlsx);
-    if (!workbooks.length) return 'unsupported';
-    requireStructure(workbooks.length === 1);
-    requireStructure(!overrides.some(el => /macroEnabled|vbaProject|wordprocessingml.*\.main|presentationml.*\.main/i.test(el.getAttribute('ContentType'))));
-    const part = workbooks[0].getAttribute('PartName');
-    requireStructure(part.startsWith('/') && overrides.filter(el => el.getAttribute('PartName') === part).length === 1);
+    const part = workbookPart(types, parts);
+    if (!part) return 'unsupported';
     const rels = await root('_rels/.rels');
     requireStructure(rels.localName === 'Relationships' && rels.namespaceURI === 'http://schemas.openxmlformats.org/package/2006/relationships');
     const targets = [...rels.children].filter(el => el.namespaceURI === rels.namespaceURI && el.localName === 'Relationship'
         && ['http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument',
             'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument'].includes(el.getAttribute('Type')));
     requireStructure(targets.length === 1 && [null, 'Internal'].includes(targets[0].getAttribute('TargetMode'))
-        && [part, part.slice(1)].includes(targets[0].getAttribute('Target')));
-    const workbook = await root(part.slice(1));
+        && asciiLower((targets[0].getAttribute('Target') || '').replace(/^\//, '')) === asciiLower(part));
+    const workbook = await root(part);
     const ns = workbook.namespaceURI;
     requireStructure(workbook.localName === 'workbook' && ['http://schemas.openxmlformats.org/spreadsheetml/2006/main',
         'http://purl.oclc.org/ooxml/spreadsheetml/main'].includes(ns));

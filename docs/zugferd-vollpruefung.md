@@ -1227,7 +1227,12 @@ ein eigener Kapitelbefund ohne die neueren Regelnummern.
   [`application/EDIFACT`](https://www.rfc-editor.org/rfc/rfc1767.html).
 - Die [Tabellenprüfung](../src/hybrid-spreadsheets.mjs) erkennt XLS an
   Container und Arbeitsmappenstruktur, XLSX und ODS an den zentralen
-  Paketbestandteilen. Ein ZIP-Kopf genügt nicht. Die Prüfung liest
+  Paketbestandteilen. Für XLSX bestimmt sie den Typ der Arbeitsmappe
+  gemäß [ECMA-376 Teil 2, § 7.2.3.5](https://ecma-international.org/publications-and-standards/standards/ecma-376/).
+  Eine Zuordnung für den konkreten Paketbestandteil (`Override`) hat
+  Vorrang vor dem Standard für die Dateiendung (`Default`). Die einzige
+  Arbeitsmappe muss das interne Ziel der `officeDocument`-Beziehung sein.
+  Mehrdeutige Zuordnungen bleiben offen. Die Prüfung liest
   höchstens 4.096 ZIP-Einträge und bis zu 1 MiB pro benötigtem XML-Teil.
   Sie öffnet keine externen Verweise und führt keine Formeln aus.
   Bei verschlüsselten, beschädigten oder zu großen Strukturen kann

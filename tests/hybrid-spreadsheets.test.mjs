@@ -65,6 +65,28 @@ test('ZIP recognition checks compressed package XML and distinguishes XLSX, ODS 
     assert.equal(await inspect(Buffer.from('other text')), null);
 });
 
+test('XLSX uses the internal officeDocument target and resolves Override before Default (ECMA-376-2 §7.2.3.5)', async () => {
+    const main = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+    const byExtension = `<Default Extension="XML" ContentType="${main}"/>`;
+    const explicit = `<Override PartName="/XL/Workbook.xml" ContentType="${main}"/>`;
+    const sample = (entries, target = 'Target="/xl/workbook.xml"', extra = []) => zip([
+        [workbook[0][0], workbook[0][1].replace(/<Override .*?\/>/, entries)],
+        [workbook[1][0], workbook[1][1].replace('Target="xl/workbook.xml"', target)],
+        workbook[2], ...extra,
+    ]);
+    assert.equal(await inspect(sample(byExtension)), 'xlsx');
+    assert.equal(await inspect(sample(byExtension, 'Target="/XL/WORKBOOK.xml"')), 'xlsx');
+    assert.equal(await inspect(sample(explicit + byExtension.replace(main, 'application/xml'))), 'xlsx');
+    assert.equal(await inspect(sample(byExtension + explicit.replace(main, 'application/xml'))), 'unsupported');
+    assert.equal(await inspect(sample(byExtension + explicit.replace(main, 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'))), 'unsupported');
+    for (const bad of [sample(byExtension + byExtension.replace('XML', 'xml')),
+        sample(explicit + explicit.replace('XL', 'xl')), sample(byExtension, 'TargetMode="External" Target="/xl/workbook.xml"'),
+        sample(byExtension, 'Target="/missing.xml"'), sample(byExtension + explicit.replace('Workbook', 'Missing')),
+        sample(byExtension, undefined, [['xl/other.xml', workbook[2][1]]])]) {
+        assert.equal(await inspect(bad), 'unknown');
+    }
+});
+
 test('Spoofed, corrupt and oversized ZIP evidence stays unresolved', async () => {
     const badName = zip(workbook);
     badName[30] ^= 1;
