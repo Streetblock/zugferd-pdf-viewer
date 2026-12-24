@@ -805,6 +805,24 @@ immer die ursprünglichen Rechnungsbytes verwenden.
 
 ## Bauen und testen
 
+### XML-Freigabetests
+
+`npm run test:xml:release` prüft die installierten Regelstände,
+die Standardtests und die lokalen FeRD-, EN-, KoSIT- und Mustang-Referenzen.
+Der [Ablauf und die benötigten Originalarchive](docs/xml-release.md)
+sind dokumentiert. Alle Berichte bleiben unter `.test-artifacts/`.
+Eine ausgelassene Pflichtprüfung verhindert ein positives Gesamtergebnis.
+
+Für BASIC und EXTENDED vergleicht `npm run test:ferd:profiles` 1.187 Fälle
+aus zwölf Ausgaben mit den ursprünglichen XSD und separat ausgeführten
+Geschäftsregeln. `npm run test:mustang:profiles` vergleicht 59 Originale
+und 38 Gegenproben mit Mustang. Beide Befehle benötigen die lokalen
+Java-Werkzeuge nur für die Entwicklung.
+
+Ein [lokaler Bestand anonymisierter Herstellerrechnungen](docs/practice-corpus.md)
+kann mit `PRACTICE_XML_DIR` zugeschaltet werden.
+`npm run test:xml:release -- --require-practice` macht diesen Teil verpflichtend.
+
 ### FeRD-Regression mit Originalmustern
 
 Den Lauf aus dem Viewer-Repo mit Node.js 22.22.3 oder neuer starten.

@@ -2,7 +2,7 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { build } from 'esbuild';
+import { buildValidatorBundle } from './validator-bundle.mjs';
 import { fileURLToPath } from 'node:url';
 import { cenContent } from '../src/xml-validator/historical-profiles.mjs';
 import { PROFILE_PACKS, ruleStages } from '../src/xml-validator/profiles.mjs';
@@ -88,5 +88,5 @@ console.log(pack.label + ': Regelpaket gebaut.');
 }
 await import('./build-xml-rule-pins.mjs');
 await mkdir('dist', { recursive: true });
-await build({ absWorkingDir: fileURLToPath(root), entryPoints: ['./src/xml-validator/browser.mjs'], outfile: 'dist/xml-validator.mjs', tsconfigRaw: {}, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', external: ['node:module'], minify: false });
+await buildValidatorBundle({ write: true });
 console.log('XML-Validator gebaut; Original-Regeln unverändert.');
