@@ -104,7 +104,7 @@ Steuerbehandlung und Vorsteuerabzug erfordern eine fachliche Prüfung.
 | 1. Testgrundlage | Wiederholbare Läufe mit drei Archiven und gezielten Negativfällen | Erledigt |
 | 2. FeRD-Regelstand | Originalartefakte und XML-Prüfung für ZUGFeRD 2.5.2 und 2.6.0 | Erledigt. Die offenen Hybridregeln stehen in Schritt 4. |
 | 3. PDF/A | Vollständige Browserprüfung je PDF/A-Stufe mit dokumentierter Regelabdeckung | In Arbeit. Der Referenzlauf deckt unter anderem XMP-Kennung, Unicode-Zuordnungen und ausgewählte Katalog- und Seitenregeln ab. |
-| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Die Regeln `BR-HYBRID-03` bis `-16` und `-19` bis `-22` werden je nach Ausgabe und Anwendungsfall technisch geprüft. Für die inhaltliche Übereinstimmung, die Textdarstellung und die Zusatzanlagen gelten die unten beschriebenen Grenzen. |
+| 4. EN16931 | XML- und Hybridprüfung gegen die FeRD-Originalregeln | XML-Vergleich erfolgt. Der Bericht weist alle Hybridregeln je Ausgabe aus. Die PDF/A-Vollprüfung bleibt offen. `BR-HYBRID-17` und `-18` erfordern eine Sichtprüfung. |
 | 5. Freigabe im Viewer | Bestätigung, Prüfbericht und Sichtkontrolle für EN16931 | Nach 3 und 4 |
 | 6. Weitere Profile und Ausgaben | Eigene Abnahmen für BASIC, EXTENDED und ältere ZUGFeRD-Ausgaben | Nach 5 |
 
@@ -1072,6 +1072,56 @@ Abweichungen zwischen den Werkzeugen entscheidet die einschlägige Regel der
 FeRD-Ausgabe. [KoSIT-/FeRD-Zuordnung](https://xeinkauf.de/xrechnung/ustg/) ·
 [FeRD-FAQ zur Einbettung](https://www.ferd-net.de/standards/zugferd-faq)
 
+#### Gesamtbewertung der Hybridrechnung
+
+Nach eindeutiger Auswahl einer CII-Rechnung erfasst der Viewer alle 15
+nummerierten Hybridregeln aus [2.5.2, Anlage 3.d, S. 96–97](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+und alle 22 aus [2.6.0, Anhang 4.g, S. 110–113](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
+Dazu kommen je drei nationale Profilregeln. In 2.5.2 kann ein separater
+Befund zu § 6.4 hinzukommen. Bei mehreren möglichen Rechnungsquellen
+bricht der Viewer die Auswahl ab. Reine XML-Dateien erhalten kein Hybridurteil.
+
+- `BR-HYBRID-01` ist ein Hinweis. Der Viewer belegt die ausgelesene CII-XML
+  und beschreibt die erkannten Seiteninhalte. Die Lesbarkeit im Original
+  muss ein Mensch beurteilen. Auch ein Scan kann lesbar sein. Für die
+  Textdarstellung in 2.6.0 gilt zusätzlich `-21`.
+- `BR-HYBRID-02` ist in beiden Ausgaben verbindlich. Eine eindeutig
+  unzulässige Kennung oder ein nachgewiesener PDF/A-Fehler führt zu
+  `fail`. Die Regelnummern und Fundstellen bleiben in `pdfValidation.pdfA.rules`.
+  Ohne vollständigen Nachweis bleibt die Regel `unknown`. Das gilt
+  auch für eine fehlerfreie Teilprüfung von PDF/A-3 und für die zulässige,
+  derzeit ungeprüfte Variante PDF/A-4f. Fehler im XMP werden separat bewertet.
+- Für 2.5.2 beschreibt `BR-FX-DE-03` auf S. 97 eine deutsche Sonderbehandlung
+  technischer PDF/A-Fehler. Der Kommentar nennt ausdrücklich `-03`.
+  Die vollständige Prüfung aller deutschen Geschäftsregeln ist im Viewer
+  noch offen. Daher bleibt die technische Bewertung von `-02` und `-03`
+  streng. Die Liste der deutschen Ausnahmen in 2.6.0 enthält `-02` nicht.
+- `-17` und `-18` stehen in 2.6.0 auf `manual`. Zu vergleichen sind
+  fachliche XML-Daten und PDF-Darstellung, zusätzliche Angaben im PDF und
+  in Anlagen sowie Pflichtangaben, die im XML fehlen könnten. Die
+  automatisierte Textprüfung kann diesen Vergleich nicht abschließen.
+
+Der JSON-Bericht nennt für jede Regel die ursprüngliche Stufe (`severity`),
+die wirksame Stufe (`effectiveSeverity`) und den Befund (`status`).
+Ein Fehler hat Vorrang vor offenen und manuellen Prüfungen. Warnungen
+bleiben auch bei offenem Versionsurteil sichtbar. Hinweise und
+`not-applicable` beeinflussen es nicht. Das Gesamturteil in `summary`
+verknüpft XML und Hybridprüfung je Ausgabe. Bei einem Fehler in jeder
+Ausgabe scheitert die Rechnung auch dann, wenn die Ursachen unterschiedlich
+sind. Der [Browsertest](../tests/viewer-browser-cases.mjs) vergleicht den
+heruntergeladenen Bericht mit der Anzeige.
+
+Die [Regressionstests](../tests/ferd-test-harness.mjs) prüfen alle 183
+unterschiedlichen Muster-PDFs jeweils gegen **beide** Ausgaben. Bei
+allen bleibt `-02` offen (171 × PDF/A-3u und 12 × PDF/A-3b). Die Fehler
+in der Tabelle stammen aus anderen Hybridregeln. Die Zahlen beschreiben
+die Hybridprüfung, die XML-Ergebnisse stehen separat.
+
+| Prüfregeln | Fehler | Offen | Bestanden |
+| --- | ---: | ---: | ---: |
+| 2.5.2 | 57 | 126 | 0 |
+| 2.6.0 | 113 | 70 | 0 |
+
 #### Gemeinsame Prüfung für Deutschland und Frankreich
 
 Der Viewer liest Verkäuferland (BT-40) und Käuferland (BT-55) aus den
@@ -1089,8 +1139,8 @@ Die manuelle Wahl der deutschen Anwendung verändert die beiden
 Ländercodes nicht. Die [Gegenproben](../tests/hybrid-supplements.test.mjs)
 kombinieren falsche XMP-Dateinamen und PNG-Anlagen für alle vier DE/FR-Paare.
 Ein offener Befund bleibt offen. Die Schweregrade der XML- und PDF/A-Prüfung
-bleiben unverändert. Die Ausnahme für `-17` ist für die spätere Sichtprüfung
-vorgemerkt. Mit der Umstellung auf EN 16931:2026 entfällt die Lockerung
+bleiben unverändert. Bei `-17` weist der Bericht die wirksame Stufe
+für die Sichtprüfung aus. Mit der Umstellung auf EN 16931:2026 entfällt die Lockerung
 laut [Anhang 4.g, S. 113](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
 Sie darf nicht automatisch in einen neuen Regelstand übernommen werden.
 
@@ -1116,8 +1166,7 @@ für die Länderprüfung belegen, auch wenn die XML-Prüfung dafür fehlt.
 Die [Regressionstests](../tests/hybrid-validation.test.mjs) prüfen auch
 mehrdeutige Angaben, abweichendes XMP und die manuelle Länderwahl.
 
-**Nächster Ausbau.** Im Bericht die Herkunft der Auswahl, ursprüngliche Fehlerstufe, angewandte
-Ausnahme und wirksame Fehlerstufe zusammen anzeigen. Für Frankreich
+**Nächster Ausbau.** Für Frankreich
 Erzeugungsweg und Inhalt berücksichtigen, wo die Ländercodes allein nicht
 genügen. Die Sichtprüfung nach `-17` und `-18` bleibt ein eigener Schritt.
 

@@ -184,7 +184,10 @@ test('BR-HYBRID-22 warns on ambiguous roles and accepts useful names or descript
     for (const name of ['file-1.txt', 'Anlage_01.txt', '123.txt']) {
         const { pdfReport } = await check(make(name, plain, 'Note'), ['pass', 'pass', 'warning']);
         assert.equal(pdfReport.hybrid.versions['2.6.0'].status, 'unknown'); // Empty page, BR-HYBRID-21 open.
-        assert.equal(pdfReport.hybrid.versions['2.5.2'].status, 'pass');
+        const old = pdfReport.hybrid.versions['2.5.2'];
+        assert.equal(old.status, 'unknown');
+        assert.equal(old.rules.find(r => r.id === 'BR-HYBRID-02').status, 'unknown');
+        assert.equal(old.rules.find(r => r.id === '§ 6.4').status, 'pass');
         const { file } = await check(make(name, plain, 'Note', { extraDescription: 'Lieferschein Nr. 42' }), passed);
         assert.equal(file.description, 'Lieferschein Nr. 42');
     }

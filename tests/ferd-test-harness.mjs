@@ -161,6 +161,36 @@ export function assertBothReleases(report, profile) {
 
 export const checkStatus = (report, id) => report.checks.find(check => check.id === id)?.status;
 
+// All three archives still have outstanding PDF/A checks. Expected fatal
+// findings come from the individual samples, independently of the rule list.
+export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false }) {
+    const { domesticDE, versions } = report.hybrid;
+    assert.equal(report.pdfA.status, 'partial');
+    assert.equal(checkStatus(report, 'pdf'), 'unknown');
+    for (const release of ['2.5.2', '2.6.0']) {
+        const modern = release === '2.6.0';
+        const { status, rules } = versions[release];
+        const expected = Array.from({ length: modern ? 22 : 15 }, (_, i) => String(i + 1).padStart(2, '0'));
+        expected.push('DE-01', 'DE-02', 'FR-01');
+        assert.deepEqual(rules.map(r => r.id).filter(id => id.startsWith('BR-HYBRID-')).sort(),
+            expected.map(number => 'BR-HYBRID-' + number), release);
+        const rule = number => rules.find(r => r.id === 'BR-HYBRID-' + number);
+        assert.equal(rule('01').severity, 'info', release);
+        assert.equal(rule('02').severity, 'fatal', release);
+        assert.equal(rule('02').effectiveSeverity, 'fatal', release);
+        assert.equal(rule('02').exception, undefined, release);
+        assert.equal(rule('02').status, 'unknown', release);
+        if (modern) {
+            for (const number of ['17', '18']) {
+                assert.equal(rule(number).status, 'manual', number);
+                assert.equal(rule(number).severity, 'fatal', number);
+                assert.equal(rule(number).effectiveSeverity, domesticDE && number === '17' ? 'warning' : 'fatal', number);
+            }
+        }
+        assert.equal(status, rejectBoth || (modern && rejectModern) ? 'fail' : 'unknown', release);
+    }
+}
+
 // The German archives also include cross-border invoices and omit BT-55
 // in MINIMUM. The language of the package must not select the German rules.
 export function assertNationalRules(report, { name, profile }) {
@@ -170,8 +200,11 @@ export function assertNationalRules(report, { name, profile }) {
     const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
     assert.equal(report.hybrid.domesticDE, domestic);
     const excluded = profile === 'BASIC-WL';
-    const expected = profile === 'MINIMUM' ? [['BR-HYBRID-DE-01', 'unknown']]
-        : domestic ? [['BR-HYBRID-DE-01', 'pass'], ['BR-HYBRID-DE-02', excluded ? 'fail' : 'pass']] : [];
+    const expected = [
+        ['BR-HYBRID-DE-01', profile === 'MINIMUM' ? 'unknown' : domestic ? 'pass' : 'not-applicable'],
+        ['BR-HYBRID-DE-02', domestic ? (excluded ? 'fail' : 'pass') : 'not-applicable'],
+        ['BR-HYBRID-FR-01', 'not-applicable'],
+    ];
     for (const release of ['2.5.2', '2.6.0']) {
         const rules = versions[release].rules.filter(r => r.stage === 'national');
         assert.deepEqual(rules.map(r => [r.id, r.status]), expected, release);

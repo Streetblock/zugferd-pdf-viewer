@@ -33,6 +33,25 @@ test('JS reports bind exact XML bytes and keep incomplete stages open', () => {
     assert.equal(failed.xmlValidation.status, 'invalid');
     assert.equal(failed.referenceValidation.checks.find(c => c.id === 'xml').status, 'pass');
 });
+test('A successful XML and green basis checks cannot replace missing or incomplete hybrid results', () => {
+    const pdf = { ...V.preflight(xml, { isPdf: true }), xmlSha256: 'xml-hash' };
+    V.applyXmlReport(pdf, { sourceSha256: pdf.xmlSha256, profileId: profile, status: 'valid',
+        xsd: { status: 'valid' }, schematron: { status: 'valid', fired: 61 }, issues: [] });
+    for (const check of pdf.checks) if (['embedding', 'metadata', 'pdf'].includes(check.id)) check.status = 'pass';
+    assert.equal(V.summary(pdf).status, 'unknown');
+    const versions = { '2.5.2': { status: 'pass', rules: [] }, '2.6.0': { status: 'unknown', rules: [] } };
+    pdf.pdfValidation = { status: 'valid', pdfA: { status: 'valid' }, hybrid: { versions } };
+    assert.equal(V.summary(pdf).status, 'unknown');
+    delete versions['2.6.0'];
+    assert.equal(V.summary(pdf).status, 'unknown');
+    versions['2.6.0'] = { status: 'pass', rules: [] };
+    pdf.pdfValidation.pdfA.status = 'partial';
+    assert.equal(V.summary(pdf).status, 'unknown');
+    delete pdf.pdfValidation.pdfA;
+    assert.equal(V.summary(pdf).status, 'unknown');
+    pdf.pdfValidation.status = 'invalid';
+    assert.equal(V.summary(pdf).status, 'fail');
+});
 test('The viewer never certifies a partial or inconsistent XML comparison', async t => {
     const validator = await createValidator();
     t.after(() => validator.dispose());

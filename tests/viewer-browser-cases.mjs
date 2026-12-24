@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-export async function readViewerDownload(page, selector) {
+async function readViewerDownload(page, selector) {
     // A missed click must never reuse the previous report or XML.
     await page.evaluate(() => { delete window.testDownload; });
     await page.click(selector);
@@ -9,6 +9,21 @@ export async function readViewerDownload(page, selector) {
         if (!window.testDownload) throw new Error('Expected an in-memory viewer download');
         return (await window.testDownload).text();
     });
+}
+
+export async function readViewerReport(page) {
+    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+    const visible = await page.evaluate(() => {
+        const summary = document.getElementById('validation-summary');
+        return {
+            summary: { status: summary.dataset.status, label: summary.textContent },
+            hybrid: [...document.querySelectorAll('#validation-hybrid span')].map(badge => badge.dataset.status),
+        };
+    });
+    assert.deepEqual(report.summary, visible.summary, 'The downloaded verdict must match the displayed summary');
+    assert.deepEqual(Object.values(report.pdfValidation?.hybrid.versions || {}).map(v => v.status), visible.hybrid,
+        'The downloaded hybrid verdicts must match the displayed badges');
+    return report;
 }
 
 // No reliance on Tailwind or even the local CSS to hide a stale invoice.
@@ -59,7 +74,7 @@ export async function testSelectionChanges(page, xml) {
     await upload(prolog, 'comment.xml');
     await waitForPass();
     assert.equal(await page.$eval('#val-inv-number', el => el.innerText), 'RE-Müller');
-    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+    const report = await readViewerReport(page);
     assert.equal(report.xmlValidation.sourceSha256, createHash('sha256').update(prolog).digest('hex'));
     assert.equal(await readViewerDownload(page, '#download-xml'), prolog);
 
@@ -116,7 +131,7 @@ export async function testReleaseComparison(page, xml, xrechnung) {
         assert.deepEqual(badges.map(([, status]) => status), expected);
         assert.ok(badges.every(([, , visible]) => visible), 'Release verdicts visible with details collapsed');
         assert.equal(await page.$eval('#validation-summary', el => el.dataset.status), overall);
-        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        const report = await readViewerReport(page);
         if (expected.length) {
             assert.match(badges[0][0], /2\.5\.2/);
             assert.match(badges[1][0], /2\.6\.0/);
@@ -146,7 +161,7 @@ export async function testHybridApplication(page, pdf, hash) {
             return shown.join() === expected.join() && document.querySelector('#validation-hash').textContent.includes(hash)
                 && !document.querySelector('#download-report').disabled;
         }, {}, [hash, statuses]);
-        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        const report = await readViewerReport(page);
         const { hybrid } = report.pdfValidation;
         assert.equal(hybrid.domesticDE, false);
         assert.equal(hybrid.sellerCountry, 'AT');
@@ -155,12 +170,16 @@ export async function testHybridApplication(page, pdf, hash) {
         return hybrid;
     };
     const national = hybrid => Object.values(hybrid.versions).map(v =>
-        v.rules.filter(r => r.stage === 'national').map(r => [r.id, r.status]));
+        v.rules.filter(r => r.stage === 'national' && r.status !== 'not-applicable').map(r => [r.id, r.status]));
+    const relationship = hybrid => Object.values(hybrid.versions).map(v =>
+        v.rules.find(r => r.id === 'BR-HYBRID-11').status);
     const inferred = await read(['unknown', 'unknown']);
     assert.equal(inferred.application, null);
+    assert.deepEqual(relationship(inferred), ['unknown', 'unknown']);
     assert.deepEqual(national(inferred), [[], []]);
     await page.click('#german-application');
-    const explicit = await read(['warning', 'fail']);
+    const explicit = await read(['unknown', 'fail']);
+    assert.deepEqual(relationship(explicit), ['warning', 'fail']);
     assert.equal(explicit.application, 'DE');
     assert.equal(explicit.applicationSource, 'user');
     assert.deepEqual(national(explicit), [[], [['BR-HYBRID-DE-01', 'pass'], ['BR-HYBRID-DE-02', 'pass']]]);
@@ -168,6 +187,7 @@ export async function testHybridApplication(page, pdf, hash) {
     await page.click('#german-application');
     const reset = await read(['unknown', 'unknown']);
     assert.equal(reset.application, null);
+    assert.deepEqual(relationship(reset), ['unknown', 'unknown']);
     assert.deepEqual(national(reset), [[], []]);
     assert.doesNotMatch(await page.$eval('#validation-checks', el => el.textContent), /Nationale Profilregeln/);
     console.log('PASS cross-border relationship, explicit German application and reset.');
@@ -177,9 +197,12 @@ export async function testFrenchXRechnung(page, pdf, hash) {
     await (await page.$('#file-input')).uploadFile(pdf);
     await page.waitForFunction(hash => document.querySelector('#validation-hash').textContent.includes(hash)
         && !document.querySelector('#download-report').disabled, {}, hash);
-    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+    const report = await readViewerReport(page);
     assert.equal(report.xmlValidation.status, 'valid');
     assert.equal(report.pdfValidation.hybrid.application, 'FR');
+    for (const { rules } of Object.values(report.pdfValidation.hybrid.versions)) {
+        assert.equal(rules.find(r => r.id === 'BR-HYBRID-10').status, 'not-applicable');
+    }
     assert.deepEqual(report.issues.filter(i => i.stage === 'national').map(i => [i.release, i.rule, i.severity]),
         [['2.5.2', 'BR-HYBRID-FR-01', 'error'], ['2.6.0', 'BR-HYBRID-FR-01', 'error']]);
     assert.deepEqual(await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status)), ['fail', 'fail']);

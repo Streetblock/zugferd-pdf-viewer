@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { ferdNegativeCases } from './ferd-negative-cases.mjs';
 import { loadFerdSamples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_ZIP
     ? resolve(process.env.FERD_SAMPLES_ZIP)
@@ -52,13 +52,13 @@ test('FeRD/AWV corpus: original XML and hybrid PDFs', async t => {
             // 54 domestic invoices use /Data. The three cross-border cases lack
             // evidence for selecting the national application rules.
             const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
+            assertHybridRatings(pdfReport, { rejectModern: domestic });
             for (const [release, domesticStatus] of [['2.5.2', 'warning'], ['2.6.0', 'fail']]) {
                 const { rules } = versions[release];
                 assert.equal(rules.find(r => r.id === 'BR-HYBRID-11')?.status, domestic ? domesticStatus : 'unknown', release);
                 assert.equal(rules.find(r => r.id === 'BR-HYBRID-14')?.status, 'pass', release);
             }
             assert.equal(pdfReport.pdfA.profile, '3u');
-            assert.equal(pdfReport.pdfA.status, 'partial');
             const repertoire = pdfReport.pdfA.rules.find(rule => rule.id === 'PDF-FONT-REPERTOIRE');
             assert.equal(repertoire.status, 'unknown');
             assert.match(repertoire.evidence, /Adobe-Identity.*CID-based/);
@@ -114,7 +114,14 @@ test('Targeted XML, PDF/A and hybrid failures', async t => {
             }
 
             if (xmlRule) assert.ok(xmlReport.issues.some(issue => issue.rule === xmlRule && issue.severity === 'error'), xmlRule);
-            if (pdfRule) assert.ok(pdfReport.pdfA.rules.some(rule => rule.id === pdfRule && rule.status === 'fail'), pdfRule);
+            if (pdfRule) {
+                assert.ok(pdfReport.pdfA.rules.some(rule => rule.id === pdfRule && rule.status === 'fail'), pdfRule);
+                for (const release of ['2.5.2', '2.6.0']) {
+                    const { status, rules } = pdfReport.hybrid.versions[release];
+                    assert.equal(rules.find(r => r.id === 'BR-HYBRID-02')?.status, 'fail', release);
+                    assert.equal(status, 'fail', release);
+                }
+            }
             if (hybridRule) assert.ok(pdfReport.issues.some(issue => issue.rule === hybridRule && issue.severity === 'error'), hybridRule);
         });
     }

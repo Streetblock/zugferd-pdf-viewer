@@ -4,6 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { extractInvoice } from '../src/pdf-validation.mjs';
 import { createHarness } from './ferd-test-harness.mjs';
+import { makeTextPdf } from './hybrid-text-fixtures.mjs';
 import { appendPdfRevision, makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from './pdf-fixtures.mjs';
 
 const dom = new JSDOM('', { runScripts: 'outside-only' });
@@ -54,13 +55,95 @@ const frenchXR = (await readFile(new URL('fixtures/invoice-xrechnung.xml', impor
     .replaceAll(country, frenchCountry);
 
 function nationalRules(report, release) {
-    return report.hybrid.versions[release].rules.filter(r => r.stage === 'national');
+    return report.hybrid.versions[release].rules.filter(r => r.stage === 'national' && r.status !== 'not-applicable');
 }
 
 function display(source, report) {
     return V.applyPdfReport({ ...V.preflight(source, { isPdf: true }),
         sourceSha256: report.sourceSha256, xmlSha256: report.xmlSha256 }, report);
 }
+
+test('A readable, valid XML and visible invoice text cannot conceal an unembedded font in either edition', async t => {
+    const harness = await createHarness(t);
+    const { pdfReport, xmlReport, summary } = await harness.inspectPdf(makeTextPdf(xml, 'visible'), { release: 'both' });
+    assert.equal(xmlReport.status, 'valid');
+    assert.equal(pdfReport.hybrid.presentation.satisfied, true);
+    assert.equal(pdfReport.pdfA.status, 'invalid');
+    assert.ok(pdfReport.pdfA.rules.some(r => r.id === '6.2.11.4.1-1' && r.status === 'fail'));
+    assert.deepEqual(Object.values(pdfReport.hybrid.versions).map(v => v.status), ['fail', 'fail']);
+    expectRule(pdfReport, 'BR-HYBRID-02', 'fail', 'fail');
+    assert.match(pdfReport.hybrid.versions['2.5.2'].rules.find(r => r.id === 'BR-HYBRID-02').message,
+        /BR-FX-DE-03.*Nachweis fehlt/);
+    assert.deepEqual(pdfReport.issues.filter(i => i.rule === 'BR-HYBRID-02').map(i => [i.release, i.severity]),
+        [['2.5.2', 'error'], ['2.6.0', 'error']]);
+    assert.equal(summary.status, 'fail');
+    assert.match(summary.label, /PDF\/A/);
+});
+
+test('BR-HYBRID-02 distinguishes a declaration from conformity, missing evidence and a prohibited profile', async () => {
+    for (const [part, level, status] of [['3', 'A', 'unknown'], ['3', 'B', 'unknown'], ['3', 'U', 'unknown'],
+        ['4', 'F', 'unknown'], ['2', 'B', 'fail'], ['4', 'E', 'fail'], ['3', 'F', 'fail']]) {
+        const xmp = xmpFor().replace('part="3"', 'part="' + part + '"').replace('conformance="B"', 'conformance="' + level + '"');
+        const report = await inspect(makePdf(xml, { xmp }));
+        expectRule(report, 'BR-HYBRID-02', status, status);
+        assert.deepEqual(Object.values(report.hybrid.versions).map(v => v.status), [status, status], part + level);
+        if (part === '4' && level === 'F') assert.equal(report.pdfA.status, 'unsupported');
+        assert.equal(V.summary(display(xml, report)).status, status);
+        if (status === 'fail') assert.match(V.summary(display(xml, report)).label, /PDF\/A-Kennung/);
+    }
+    const ambiguous = xmpFor().replace('/></rdf:RDF>', '><pdfaid:part>2</pdfaid:part></rdf:Description></rdf:RDF>');
+    const duplicate = await inspect(makePdf(xml, { xmp: ambiguous }));
+    assert.equal(duplicate.metadata.part, '');
+    assert.ok(duplicate.pdfA.rules.some(r => r.id === '6.6.2.1-4' && r.status === 'fail'));
+    expectRule(duplicate, 'BR-HYBRID-02', 'fail', 'fail');
+
+    const missing = await inspect(makePdf(xml, { xmp: xmpFor().replace('pdfaid:part="3"', '') }));
+    assert.equal(missing.metadata.part, '');
+    assert.equal(missing.pdfA.status, 'partial');
+    expectRule(missing, 'BR-HYBRID-02', 'unknown', 'unknown');
+    assert.equal(missing.status, 'invalid'); // Independent metadata defect.
+});
+
+test('BR-HYBRID-01 describes the envelope without certifying legibility or comparing the contents', async () => {
+    for (const mode of ['visible', 'scan', 'blank']) {
+        const report = await inspect(makeTextPdf(xml, mode));
+        expectRule(report, 'BR-HYBRID-01', 'info', 'info');
+        assert.ok(!report.issues.some(i => i.rule === 'BR-HYBRID-01'));
+        const result = display(xml, report);
+        const detail = result.checks.find(c => c.id === 'hybrid').detail;
+        assert.match(detail, /BR-HYBRID-01.*Hinweis/);
+        assert.match(detail, /Lesbarkeit/);
+        assert.match(detail, /BR-HYBRID-17.*manuell/);
+        assert.doesNotMatch(detail, /undefined/);
+    }
+});
+
+test('Both rule inventories retain the original severity and distinguish manual and inapplicable rules', async () => {
+    for (const source of [xml, changeCountry('Buyer', frenchCountry)]) {
+        const report = await inspect(makePdf(source), { germanApplication: true });
+        for (const { release, rules } of Object.values(report.hybrid.versions)) {
+            const modern = release === '2.6.0';
+            const numbers = Array.from({ length: modern ? 22 : 15 }, (_, i) => String(i + 1).padStart(2, '0'));
+            assert.deepEqual(rules.map(r => r.id), [...numbers, 'DE-01', 'DE-02', 'FR-01'].map(n => 'BR-HYBRID-' + n));
+            const find = id => rules.find(r => r.id === 'BR-HYBRID-' + id);
+            assert.equal(find('01').severity, 'info');
+            assert.equal(find('02').severity, 'fatal');
+            assert.equal(find('02').effectiveSeverity, 'fatal');
+            assert.equal(find('11').severity, modern ? 'fatal' : 'warning');
+            assert.equal(find('FR-01').status, 'not-applicable');
+            if (!modern) continue;
+            for (const id of ['17', '18']) {
+                assert.equal(find(id).status, 'manual');
+                assert.equal(find(id).severity, 'fatal');
+                assert.equal(find(id).effectiveSeverity, source === xml && id === '17' ? 'warning' : 'fatal');
+            }
+        }
+    }
+    const xr = await inspect(makeXRechnungPdf(frenchXR));
+    expectRule(xr, 'BR-HYBRID-10', 'not-applicable', 'not-applicable');
+    const missing = await inspect(makePdf(xml, { missingXMP: true }));
+    expectRule(missing, 'BR-HYBRID-15', 'unknown', 'unknown');
+});
 
 test('National profile exclusions are fatal for DE/DE, independently of embedding, XML support and BT-3', async () => {
     for (const [id, profile, level] of [['DE-01', 'minimum', 'MINIMUM'], ['DE-02', 'basicwl', 'BASIC WL']]) {
@@ -121,7 +204,7 @@ test('An ambiguous BT-24, XMP alone or a partial country pair cannot prove a nat
     }
     for (const source of [frenchXR.replace(frenchCountry, country), frenchXR.replaceAll(frenchCountry, country)]) {
         const report = await inspect(makeXRechnungPdf(source));
-        assert.ok(Object.values(report.hybrid.versions).every(v => !v.rules.some(r => r.id === 'BR-HYBRID-FR-01')));
+        expectRule(report, 'BR-HYBRID-FR-01', 'not-applicable', 'not-applicable');
     }
     const french = xml.replaceAll(country, frenchCountry);
     const mismatched = await inspect(makeXRechnungPdf(french));
@@ -261,7 +344,8 @@ test('XML and embedding cannot be combined across different successful releases'
         assert.equal(xmlReport.versions[validHybrid].status, 'invalid');
         assert.equal(pdfReport.hybrid.versions[validXml].status, 'fail');
         const edition = pdfReport.hybrid.versions[validHybrid];
-        assert.equal(edition.status, validHybrid === '2.6.0' ? 'unknown' : 'warning');
+        assert.equal(edition.status, 'unknown');
+        assert.equal(edition.rules.find(r => r.id === 'BR-HYBRID-02').status, 'unknown');
         assert.ok(edition.rules.some(r => r.status === 'warning'));
         assert.equal(summary.status, 'fail');
         assert.match(summary.label, /Kein Regelstand/);

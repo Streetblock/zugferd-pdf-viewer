@@ -61,6 +61,38 @@ export function invoiceContext(doc, profileOf, germanApplication) {
 // Never change ISO PDF/A findings or the XML validator's severity levels.
 const temporaryWarnings = new Set(['03', '04', '05', '06', '07', '08', '09', '14', '17', '21']);
 
+// BR-HYBRID-02 in both editions. A missing or ambiguous XMP value cannot
+// identify a profile. Its metadata findings are reported independently.
+export function declaredPdfAProfile({ part, conformance }) {
+    if (part === '3' && ['A', 'B', 'U'].includes(conformance)) return '3' + conformance.toLowerCase();
+    if (part === '4' && conformance === 'F') return '4f';
+    return null;
+}
+
+function checkEnvelope(record, { pdfA, metadata, presentation }) {
+    // Reached only after selectInvoice has parsed a unique CII document.
+    // Painted text is evidence for -21, never proof of human readability.
+    const evidence = presentation.satisfied === true ? 'Rechnungsmerkmale sind als PDF-Text erkennbar.'
+        : presentation.satisfied === false ? 'Die Seiten enthalten großflächige Rasterbilder.'
+        : 'Die sichtbare Rechnungsdarstellung ist nicht sicher erkennbar.';
+    record('01', 'envelope', 'info', 'Eine maschinenlesbare CII-XML wurde aus dem PDF gelesen. '
+        + evidence + ' Bitte prüfen Sie die Lesbarkeit der Rechnung im Original-PDF.');
+
+    const { part, conformance } = metadata;
+    const profile = declaredPdfAProfile(metadata);
+    if (!profile && part && (!['3', '4'].includes(part) || conformance)) {
+        record('02', 'pdf', false, 'Die PDF/A-Kennung ist unzulässig. Erlaubt sind PDF/A-3a, -3b, -3u und -4f.');
+    } else if (pdfA?.status === 'invalid') {
+        record('02', 'pdf', false, 'Mindestens eine PDF/A-Regel ist verletzt. Die Einzelbefunde stehen in der PDF/A-Prüfung.');
+    } else {
+        // The local validator currently only implements a subset of PDF/A-3.
+        // Even a clean run of that subset cannot certify the container.
+        record('02', 'pdf', null, !profile ? 'Das PDF/A-Profil ist nicht eindeutig feststellbar.'
+            : profile === '4f' ? 'PDF/A-4f ist zulässig. Die Prüfung dieses Profils wird noch nicht unterstützt.'
+            : `PDF/A-${profile} ist angegeben. Die Teilprüfung belegt keine vollständige Konformität.`);
+    }
+}
+
 // Annex 3.d (p. 96) and Annex 4.g (p. 112). The German scope changed
 // from a country pair to intended use. The French scope remains FR/FR.
 function checkNationalProfiles(record, modern, { sellerCountry, buyerCountry, application, profile, profileId }) {
@@ -71,8 +103,9 @@ function checkNationalProfiles(record, modern, { sellerCountry, buyerCountry, ap
     const xr = !!xRechnungVersion(profileId);
     const known = xr || standardProfiles.includes(profile) || dataProfiles.includes(profile);
     function exclude(id, applies, prohibited, reason) {
-        if (applies === false || (applies === null && !prohibited)) return;
-        if (!known) record(id, 'national', null, 'Die Profilkennung (BT-24) fehlt, ist mehrdeutig oder unbekannt.');
+        if (applies === false || (applies === null && known && !prohibited)) {
+            record(id, 'national', 'not-applicable', 'Kein anwendbarer nationaler Ausschluss für dieses Profil.');
+        } else if (!known) record(id, 'national', null, 'Die Profilkennung (BT-24) fehlt, ist mehrdeutig oder unbekannt.');
         else if (applies === null) record(id, 'national', null, 'Anwendungsbereich offen. ' + reason);
         else record(id, 'national', !prohibited, reason);
     }
@@ -99,7 +132,7 @@ function relationshipCheck({ profile, application }, relationship) {
     return [false, 'Die Beziehung ist in keiner der beiden Anwendungstabellen vorgesehen.'];
 }
 
-export function assessHybrid(context, { attachments, presentation, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
+export function assessHybrid(context, { attachments, presentation, pdfA, relationship, filename, xmpFilename, currentConvention, facturX, level, metadata }) {
     const { profile, domesticDE } = context;
     const supported = standardProfiles.includes(profile) || dataProfiles.includes(profile);
     const expected = profile === XR ? 'xrechnung.xml' : 'factur-x.xml';
@@ -109,21 +142,30 @@ export function assessHybrid(context, { attachments, presentation, relationship,
     for (const release of ['2.5.2', '2.6.0']) {
         const modern = release === '2.6.0';
         const rules = [];
-        function record(number, stage, satisfied, message) {
+        function record(number, stage, outcome, message) {
             const warning = ['10', '15', '22'].includes(number) || (!modern && ['11', '14'].includes(number));
             const relaxed = modern && domesticDE && temporaryWarnings.has(number);
-            const status = satisfied == null ? 'unknown' : satisfied ? 'pass' : warning || relaxed ? 'warning' : 'fail';
-            const rule = { id: number.startsWith('§') ? number : 'BR-HYBRID-' + number, stage, status, message };
-            if (relaxed && status === 'warning') rule.exception = 'BR-FX-DE-03';
-            if (!modern && domesticDE && number === '03' && status === 'fail') {
+            const severity = number === '01' ? 'info' : warning ? 'warning' : 'fatal';
+            const effectiveSeverity = relaxed ? 'warning' : severity;
+            const status = outcome === true ? 'pass' : outcome === false ? (effectiveSeverity === 'warning' ? 'warning' : 'fail')
+                : ['info', 'manual', 'not-applicable'].includes(outcome) ? outcome : 'unknown';
+            const rule = { id: number.startsWith('§') ? number : 'BR-HYBRID-' + number,
+                stage, status, severity, effectiveSeverity, message };
+            if (relaxed && (status === 'warning' || status === 'manual')) rule.exception = 'BR-FX-DE-03';
+            if (!modern && domesticDE && ['02', '03'].includes(number) && status === 'fail') {
                 rule.message += ' Die Ausnahme BR-FX-DE-03 in 2.5.2 setzt die erfolgreiche Prüfung aller deutschen Geschäftsregeln voraus. Dieser Nachweis fehlt.';
             }
             rules.push(rule);
         }
+        checkEnvelope(record, { pdfA, metadata, presentation });
         checkNationalProfiles(record, modern, context);
         checkHybridXmp(record, context, metadata);
         checkAttachments(record, modern, attachments, context.application);
-        if (modern) record('21', 'presentation', presentation.satisfied, presentation.message);
+        if (modern) {
+            record('17', 'comparison', 'manual', 'Sind alle fachlichen XML-Rechnungsdaten im PDF mit derselben Bedeutung lesbar? Rein technische Angaben sind ausgenommen.');
+            record('18', 'comparison', 'manual', 'Widersprechen Angaben im PDF oder in Anhängen der XML-Rechnung? Stehen Pflichtangaben ausschließlich dort?');
+            record('21', 'presentation', presentation.satisfied, presentation.message);
+        }
         record('11', 'embedding', relationMatches, `${relationship ? '/' + relationship : 'Angabe fehlt'}. ${reason}`);
         // Distinguish the permitted metadata value (-08), the actual name
         // (-13), and the identity of those two names (-14).
@@ -140,7 +182,9 @@ export function assessHybrid(context, { attachments, presentation, relationship,
             ? `Dateiname „${filename}“ und fx:DocumentFileName „${xmpFilename}“ müssen exakt übereinstimmen.`
             : 'Dateiname oder fx:DocumentFileName fehlt oder ist nicht eindeutig lesbar.');
         rules.sort((a, b) => a.id.localeCompare(b.id));
-        const status = ['fail', 'unknown', 'warning', 'pass'].find(value => rules.some(r => r.status === value));
+        const status = rules.some(r => r.status === 'fail') ? 'fail'
+            : rules.some(r => r.status === 'unknown' || r.status === 'manual') ? 'unknown'
+            : rules.some(r => r.status === 'warning') ? 'warning' : 'pass';
         versions[release] = { release, status, rules };
     }
     return { ...context, relationship, filename, xmpFilename, attachments, presentation, versions };

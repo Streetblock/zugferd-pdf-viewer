@@ -74,7 +74,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (this.currentFile) this.handleFiles([this.currentFile]);
             });
             document.getElementById('download-report').addEventListener('click', () => {
-                if (this.validationResult) this.download(new Blob([JSON.stringify(this.validationResult, null, 2)], { type: 'application/json' }), 'pruefbericht.json');
+                if (!this.validationResult) return;
+                const report = { ...this.validationResult, summary: window.InvoiceValidation.summary(this.validationResult) };
+                this.download(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), 'pruefbericht.json');
             });
             document.getElementById('download-xml').addEventListener('click', () => {
                 if (this.xmlData) this.download(new Blob([this.xmlData.bytes], { type: 'application/xml' }), this.xmlData.filename);
@@ -333,10 +335,12 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const hybrid = document.getElementById('validation-hybrid');
             hybrid.replaceChildren();
-            for (const { release, status } of Object.values(result.pdfValidation?.hybrid?.versions || {})) {
+            for (const { release, status, rules } of Object.values(result.pdfValidation?.hybrid?.versions || {})) {
                 const badge = document.createElement('span');
                 badge.dataset.status = status;
-                badge.textContent = `Hybridprüfung ${release} · ${labels[status]}`;
+                const count = rules.filter(r => r.status === 'warning').length;
+                badge.textContent = `Hybridprüfung ${release} · ${labels[status]}`
+                    + (count ? ` · ${count} ${count === 1 ? 'Warnung' : 'Warnungen'}` : '');
                 hybrid.append(badge);
             }
             for (const check of result.checks) {
@@ -352,7 +356,7 @@ document.addEventListener("DOMContentLoaded", () => {
             for (const issue of result.issues) {
                 const line = document.createElement('p'); line.className = 'validation-issue';
                 const version = issue.release ? `ZUGFeRD ${issue.release} · ` : '';
-                const exception = issue.exception ? ` · ${issue.exception} (DE/DE)` : '';
+                const exception = issue.exception ? ` · Fatal → Warnung gemäß ${issue.exception} (DE/DE)` : '';
                 line.textContent = `${version}${issue.severity.toUpperCase()} ${issue.rule}${exception} ${issue.location || ''}\n${issue.message}`;
                 issues.append(line);
             }

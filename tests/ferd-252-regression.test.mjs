@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertNationalRules, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertHybridRatings, assertNationalRules, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -76,6 +76,12 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
             assertXmlResult(xmlReport, sample);
             assertAttachmentRules(pdfReport, sample, { fnfe252: true });
             assertNationalRules(pdfReport, sample);
+            // All 53 regular invoices have XMP errors under 2.5.2 and
+            // incompatible /Data or missing XMP under 2.6.0.
+            assertHybridRatings(pdfReport, {
+                rejectBoth: supportedProfiles.has(sample.profile) || sample.profile === 'BASIC-WL',
+                rejectModern: sample.name.endsWith('/XRECHNUNG_Elektron_fx.pdf'),
+            });
             if (isOldXRechnung(sample.name)) {
                 assert.equal(pdfReport.metadata.Version, '2.1');
                 assertXmpRules(pdfReport);

@@ -105,7 +105,8 @@ test('A failed or over-budget display inspection preserves the original invoice 
         assert.equal(destroyed, 1);
         assert.equal(pageRead, !overBudget);
         assert.deepEqual(report.hybrid.presentation.pages, []);
-        assert.equal(report.hybrid.versions['2.5.2'].status, 'pass');
+        assert.equal(report.hybrid.versions['2.5.2'].status, 'fail');
+        assert.equal(report.hybrid.versions['2.5.2'].rules.find(r => r.id === 'BR-HYBRID-02').status, 'fail');
         assert.ok(report.pdfA.rules.some(r => r.id === '6.2.11.4.1-1' && r.status === 'fail'));
     }
 });

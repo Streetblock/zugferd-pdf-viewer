@@ -139,13 +139,21 @@ export function checkHybridXmp(record, context, metadata) {
     const xr = xRechnungVersion(context.profileId);
     if (xr) {
         field('09', Version === xr, `Für diese XRechnung muss fx:Version gemäß § 7.7 „${xr}“ lauten.`);
+        record('10', 'metadata', 'not-applicable', 'XRechnung folgt der eigenen Versionskonvention gemäß § 7.7.');
     } else {
         const listed = Version === '1.0' || legacyVersions.includes(Version);
         field('09', listed, 'fx:Version muss „1.0“ oder ein gelisteter Altwert (1p0, 2p0, 2p1, 2p2) sein.');
-        if (available && listed) field('10', Version === '1.0', 'Für die aktuelle Factur-X-Konvention wird fx:Version „1.0“ empfohlen.');
+        if (metadata.namespace && metadata.namespace !== FX) {
+            record('10', 'metadata', 'not-applicable', 'Die ältere ZUGFeRD-Konvention folgt eigenen Versionsvorgaben.');
+        } else {
+            field('10', listed ? Version === '1.0' : null, listed ? 'Für die aktuelle Factur-X-Konvention wird fx:Version „1.0“ empfohlen.'
+                : 'Keine gelistete Factur-X-Version für den Vergleich erkennbar.');
+        }
     }
     const expected = xmpProfile(context.profile);
     if (available && expected && levels.includes(ConformanceLevel)) {
         field('15', ConformanceLevel === expected, `Das XMP-Profil sollte zum XML passen. Dafür wird „${expected}“ erwartet.`);
+    } else {
+        record('15', 'metadata', null, 'XML- und XMP-Profil lassen sich nicht eindeutig vergleichen.');
     }
 }

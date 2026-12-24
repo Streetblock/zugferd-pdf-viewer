@@ -3,7 +3,7 @@ import { pdfAttachmentPayloads } from './invoice-attachments.mjs';
 import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
-import { assessHybrid, invoiceContext } from './hybrid-validation.mjs';
+import { assessHybrid, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
 import { FX, invoiceFields, readDocumentXmp, xmpProfile } from './hybrid-xmp.mjs';
 
 export { loadPdfRuntime, sha256 };
@@ -98,8 +98,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             };
             report.metadata.part = one(PDFA, 'part');
             report.metadata.conformance = one(PDFA, 'conformance');
-            const { part, conformance } = report.metadata;
-            if (!(part === '3' && ['A', 'B', 'U'].includes(conformance)) && !(part === '4' && conformance === 'F')) {
+            if (!declaredPdfAProfile(report.metadata)) {
                 add('metadata', 'XMP-PDFA-ID', 'Die XMP-Kennung bezeichnet kein PDF/A-3a, PDF/A-3b, PDF/A-3u oder PDF/A-4f.');
             }
             const namespaces = conventions.filter(ns => packet.hasInvoice(ns));
@@ -125,11 +124,23 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             }
         } catch (error) { add('metadata', 'XMP-PARSE', 'XMP-XML ist nicht sicher lesbar: ' + error.message); }
     }
-    const { part, conformance, namespace, DocumentFileName, ConformanceLevel } = report.metadata;
+    const { namespace, DocumentFileName, ConformanceLevel } = report.metadata;
+    // BR-HYBRID-02 permits 4f. A declaration is not proof of conformity, and
+    // applying the PDF/A-3 rules to PDF 2.0 would produce spurious failures.
+    const profile = declaredPdfAProfile(report.metadata);
+    let pdfA;
+    if (profile === '4f') {
+        pdfA = { profile, coverage: 'none', status: 'unsupported', rules: [] };
+        add('pdf', 'PDF-A-UNSUPPORTED', 'Die Prüfung von PDF/A-4f wird noch nicht unterstützt.', 'warning');
+    } else {
+        const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
+        pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile });
+    }
+    report.pdfA = pdfA;
     const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add, descriptions);
     const presentation = await inspectInvoiceText(pdfjs, source, doc, evidence.parser, fileInspection?.content);
     report.hybrid = assessHybrid(context, {
-        attachments, presentation,
+        attachments, presentation, pdfA,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
         filename: consistentName ? filename : null,
         xmpFilename: namespace === FX && DocumentFileName ? DocumentFileName : null,
@@ -144,18 +155,6 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
                 message, ...(exception ? { exception } : {}) });
         }
     }
-    // BR-HYBRID-02 permits 4f. A declaration is not proof of conformity, and
-    // applying the PDF/A-3 rules to PDF 2.0 would produce spurious failures.
-    let pdfA;
-    if (part === '4' && conformance === 'F') {
-        pdfA = { profile: '4f', coverage: 'none', status: 'unsupported', rules: [] };
-        add('pdf', 'PDF-A-UNSUPPORTED', 'Die Prüfung von PDF/A-4f wird noch nicht unterstützt.', 'warning');
-    } else {
-        const profile = part === '3' && ['A', 'B', 'U'].includes(conformance) ? `3${conformance.toLowerCase()}` : null;
-        const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
-        pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile });
-    }
-    report.pdfA = pdfA;
     for (const rule of pdfA.rules) {
         if (rule.status === 'fail') add('pdf', rule.id, rule.detail, 'error', rule.location);
     }

@@ -134,16 +134,23 @@ window.InvoiceValidation = (() => {
             const origin = applicationSource === 'user' ? 'Deutsche Regeln manuell gewählt.'
                 : application ? `Anwendung ${application} aus beiden Ländern abgeleitet.` : 'Nationale Anwendung offen.';
             const exception = domesticDE
-                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09, -14, -17 und -21 vorübergehend als Warnungen ein. -11 bis -13, -16, -19 und -20 bleiben verbindlich.'
+                ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09, -14, -17 und -21 vorübergehend als Warnungen ein. -02, -11 bis -13, -16 und -18 bis -20 bleiben verbindlich.'
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
-            const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
+            const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen',
+                info: 'Hinweis', manual: 'manuell prüfen', 'not-applicable': 'nicht anwendbar' };
             const editions = Object.values(versions);
-            const lines = editions.map(({ release, rules }) =>
-                `${release} · ` + rules.filter(r => r.stage !== 'national').map(r => `${r.id} ${labels[r.status]}`).join(', '));
+            const lines = editions.map(({ release, status, rules }) =>
+                `${release} · ${labels[status]}\n` + rules.filter(r => r.stage !== 'national' || r.status === 'not-applicable')
+                    .map(r => `${r.id} ${labels[r.status]}`).join(', '));
+            const guidance = new Set(editions.flatMap(v => v.rules
+                .filter(r => ['info', 'manual'].includes(r.status)).map(r => {
+                    const severity = r.exception ? ` · Fatal → Warnung (${r.exception})` : r.severity === 'fatal' ? ' · Fatal' : '';
+                    return `${r.id} · ${labels[r.status]}${severity} · ${r.message}`;
+                })));
             const open = new Set(editions.flatMap(v => v.rules
                 .filter(r => r.status === 'unknown' && !['presentation', 'national'].includes(r.stage)).map(r => r.message)));
             result.checks = result.checks.filter(c => !['hybrid', 'national', 'attachments', 'presentation'].includes(c.id));
-            const national = editions.map(v => v.rules.filter(r => r.stage === 'national'));
+            const national = editions.map(v => v.rules.filter(r => r.stage === 'national' && r.status !== 'not-applicable'));
             if (national.some(rules => rules.length)) {
                 const failed = national.every(rules => rules.some(r => r.status === 'fail'));
                 const status = failed ? 'fail' : national.flat().some(r => r.status !== 'pass') ? 'unknown' : 'pass';
@@ -185,7 +192,7 @@ window.InvoiceValidation = (() => {
                 result.checks.push(check('attachments', 'info', `Rechnungsdatei und weitere Anhänge (${additional.length})`, list.join('\n')));
             }
             result.checks.push(check('hybrid', 'info', 'Hybridregeln nach ZUGFeRD-Version',
-                [countries, origin, exception, ...lines, ...open].join('\n')));
+                [countries, origin, exception, ...guidance, ...open, ...lines].join('\n')));
         }
         result.issues = [...report.issues, ...(result.xmlValidation?.issues || [])];
         return result;
@@ -315,36 +322,47 @@ window.InvoiceValidation = (() => {
     }
 
     function summary(result) {
-        if (result.checks.find(c => c.id === 'xml')?.status === 'fail') return { label: `XML-Prüfung: Regelfehler · Profil ${result.profile}`, status: 'fail' };
+        const xml = result.checks.find(c => c.id === 'xml')?.status;
+        if (xml === 'fail') return { label: `XML-Prüfung: Regelfehler · Profil ${result.profile}`, status: 'fail' };
         const pdfA = result.pdfValidation?.pdfA;
         if (pdfA?.status === 'invalid') return { label: 'PDF/A-3-Regelverstoß', status: 'fail' };
+        const versions = result.pdfValidation?.hybrid?.versions || {};
+        const hybrid = Object.values(versions);
+        if (hybrid.length && hybrid.every(v => v.rules.some(r => r.id === 'BR-HYBRID-02' && r.status === 'fail'))) {
+            return { label: 'PDF/A-Kennung für ZUGFeRD unzulässig', status: 'fail' };
+        }
         const national = result.checks.find(c => c.id === 'national');
         if (national?.status === 'fail') return { label: 'Nationale Profilregel verletzt', status: 'fail' };
         if (result.checks.some(c => c.status === 'fail')) return { label: 'Prüfung: Anforderungen nicht erfüllt', status: 'fail' };
-        const versions = result.pdfValidation?.hybrid?.versions || {};
-        const hybrid = Object.values(versions);
         if (hybrid.length && hybrid.every(v => v.status === 'fail'
             || result.xmlReleases?.some(xml => xml.release === v.release && xml.status === 'fail'))) {
             return { label: 'Kein Regelstand besteht XML- und Hybridprüfung gemeinsam', status: 'fail' };
         }
+        if (result.pdfValidation?.status === 'invalid') return { label: 'PDF-Prüfung fehlgeschlagen', status: 'fail' };
         if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
         if (national?.status === 'unknown') return { label: 'Nationale Profilprüfung offen', status: 'unknown' };
         if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
         if (result.xmlValidation?.status === 'different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
         if (result.xmlReleases?.some(o => o.status === 'unknown')) return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
         if (pdfA?.status === 'unsupported') {
-            const xmlPassed = result.checks.some(c => c.id === 'xml' && c.status === 'pass');
-            return { label: `${xmlPassed ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };
+            return { label: `${xml === 'pass' ? 'XML bestanden · ' : ''}PDF/A-${pdfA.profile} wird noch nicht unterstützt`, status: 'unknown' };
         }
         const presentation = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
-        if (presentation && presentation.status !== 'pass' && result.checks.some(c => c.id === 'xml' && c.status === 'pass')) {
+        if (presentation && presentation.status !== 'pass' && xml === 'pass') {
             return { label: presentation.status === 'unknown' ? 'XML bestanden · Textdarstellung und PDF/A offen'
                 : 'XML bestanden · Warnung zur Textdarstellung · PDF/A offen', status: 'unknown' };
         }
-        if (result.checks.some(c => c.status === 'unknown')) return { label: result.isPdf && result.checks.find(c => c.id === 'xml')?.status === 'pass'
-            ? (result.pdfValidation && (!pdfA || pdfA.rules.every(rule => ['pass', 'not-applicable'].includes(rule.status)))
-                && ['embedding', 'metadata'].every(id => result.checks.find(c => c.id === id)?.status === 'pass')
-                ? 'XML und PDF-Basisprüfungen bestanden · PDF/A offen' : 'XML bestanden · PDF/A-Prüfung offen') : 'Konformität noch nicht bestätigt', status: 'unknown' };
+        // A standalone reference report has its own checks. In the viewer,
+        // a missing or incomplete local PDF result can never inherit XML success.
+        if (result.isPdf && !result.rawReport) {
+            if (xml !== 'pass') return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
+            if (pdfA?.status !== 'valid') return { label: 'XML bestanden · PDF/A-Prüfung offen', status: 'unknown' };
+            if (result.pdfValidation.status !== 'valid' || ['2.5.2', '2.6.0'].some(release =>
+                !['pass', 'warning'].includes(versions[release]?.status))) {
+                return { label: 'XML bestanden · Hybridprüfung offen', status: 'unknown' };
+            }
+        }
+        if (result.checks.some(c => c.status === 'unknown')) return { label: 'Konformität noch nicht bestätigt', status: 'unknown' };
         return { label: `XML-Prüfung bestanden · Profil ${result.profile}`, status: 'pass' };
     }
     async function hash(bytes) {

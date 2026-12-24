@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../server.mjs';
-import { assertCleared, readViewerDownload, testFrenchXRechnung, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
+import { assertCleared, readViewerReport, testFrenchXRechnung, testHybridApplication, testInvoiceDisplay, testReleaseComparison, testSelectionChanges } from '../tests/viewer-browser-cases.mjs';
 import { launchTestBrowser } from './launch-test-browser.mjs';
 import { testAttachments } from '../tests/attachment-browser-cases.mjs';
 import { makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from '../tests/pdf-fixtures.mjs';
@@ -142,6 +142,10 @@ const reviewedFontUploads = [cjkFallback, cjkForbidden, nativeFallback, nativeFo
     exactOtherSubrFor, uncertainOtherSubrFor, exactOtherSubrRealFor, uncertainOtherSubrRealFor];
 const cases = [
     ['good.pdf', makePdf(xml, { compressed: true, objectStream: true }), 'unknown', 'pass', 'pass'],
+    ['declared-2b.pdf', makePdf(xml, { xmp: xmpFor().replace('pdfaid:part="3"', 'pdfaid:part="2"') }),
+        'fail', 'pass', 'fail'],
+    ['declared-4f.pdf', makePdf(xml, { xmp: xmpFor().replace('pdfaid:part="3"', 'pdfaid:part="4" pdfaid:rev="2020"')
+        .replace('pdfaid:conformance="B"', 'pdfaid:conformance="F"') }), 'unknown', 'pass', 'pass'],
     ['text.pdf', makeTextPdf(xml, 'visible'), 'fail', 'pass', 'pass', '6.2.11.4.1-1'],
     ['scan.pdf', makeTextPdf(xml, 'scan'), 'unknown', 'pass', 'pass'],
     ['catalog-only.pdf', makePdf(xml, { afOnly: true }), 'fail', 'fail', 'pass'],
@@ -351,15 +355,49 @@ try {
         } else if (name === 'invoice.xml') {
             assert.equal(await page.$eval('#open-pdf', link => link.hidden && !link.hasAttribute('href')), true);
         }
-        const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+        const report = await readViewerReport(page);
         const badges = await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status));
-        // Most binding fixtures deliberately have a blank page. Keep checking
-        // the binding rules individually even when the presentation stays open.
-        const modernRules = report.pdfValidation?.hybrid.versions['2.6.0'].rules;
+        const editions = report.pdfValidation?.hybrid.versions;
+        const modernRules = editions?.['2.6.0'].rules;
+        const statuses = id => Object.values(editions).map(v => v.rules.find(r => r.id === id).status);
+        if (editions) {
+            assert.deepEqual(statuses('BR-HYBRID-01'), ['info', 'info'], name);
+            const rejected = pdfaFailure || name === 'declared-2b.pdf';
+            assert.deepEqual(statuses('BR-HYBRID-02'), Array(2).fill(rejected ? 'fail' : 'unknown'), name);
+            if (rejected) assert.deepEqual(badges, ['fail', 'fail'], name);
+        }
+        if (name === 'declared-2b.pdf') {
+            assert.equal(report.pdfValidation.pdfA.status, 'partial');
+            assert.match(report.summary.label, /PDF\/A-Kennung/);
+        }
+        if (name === 'declared-4f.pdf') {
+            assert.deepEqual(badges, ['unknown', 'unknown']);
+            assert.equal(report.pdfValidation.pdfA.status, 'unsupported');
+            assert.match(await page.$eval('#validation-summary', el => el.textContent), /PDF\/A-4f/);
+        }
+        // Check the binding independently of PDF/A, legibility and manual comparison.
+        if (['good.pdf', 'text.pdf', 'scan.pdf', 'supplement.pdf'].includes(name)) {
+            const separate = ['01', '02', '17', '18', '21', 'FR-01'].map(n => 'BR-HYBRID-' + n);
+            assert.ok(modernRules.filter(r => !separate.includes(r.id)).every(r => r.status === 'pass'), name);
+            assert.deepEqual(statuses('BR-HYBRID-FR-01'), ['not-applicable', 'not-applicable'], name);
+            for (const { rules } of Object.values(editions)) {
+                assert.equal(rules.find(r => r.id === 'BR-HYBRID-01').severity, 'info');
+                const container = rules.find(r => r.id === 'BR-HYBRID-02');
+                assert.equal(container.severity, 'fatal');
+                assert.equal(container.effectiveSeverity, 'fatal');
+                assert.equal(container.exception, undefined);
+            }
+            assert.deepEqual(modernRules.filter(r => ['BR-HYBRID-17', 'BR-HYBRID-18'].includes(r.id))
+                .map(r => [r.id, r.status, r.effectiveSeverity]),
+                [['BR-HYBRID-17', 'manual', 'warning'], ['BR-HYBRID-18', 'manual', 'fatal']]);
+            const details = report.checks.find(c => c.id === 'hybrid').detail;
+            assert.ok((await page.$eval('#validation-checks', el => el.textContent)).includes(details));
+            for (const number of ['01', '02', '17', '18']) assert.ok(details.includes('BR-HYBRID-' + number));
+            assert.doesNotMatch(details, /undefined/);
+        }
         if (['good.pdf', 'text.pdf', 'scan.pdf'].includes(name)) {
             const expected = { 'good.pdf': 'unknown', 'text.pdf': 'pass', 'scan.pdf': 'warning' }[name];
-            assert.deepEqual(badges, ['pass', expected], name);
-            assert.ok(modernRules.filter(r => r.id !== 'BR-HYBRID-21').every(r => r.status === 'pass'), name);
+            assert.deepEqual(badges, name === 'text.pdf' ? ['fail', 'fail'] : ['unknown', 'unknown'], name);
             assert.equal(modernRules.find(r => r.id === 'BR-HYBRID-21').status, expected, name);
             assert.ok(!report.pdfValidation.hybrid.versions['2.5.2'].rules.some(r => r.id === 'BR-HYBRID-21'));
             const [check] = report.checks.filter(c => c.id === 'presentation');
@@ -372,7 +410,7 @@ try {
                 assert.match(check.detail, /Zahlbetrag im PDF-Text auf S\. 1/);
             } else if (name === 'scan.pdf') {
                 assert.match(check.detail, /Rasterbilder auf S\. 1\. Logos sind zulässig/);
-                assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-HYBRID-21 · BR-FX-DE-03/);
+                assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-HYBRID-21 · Fatal → Warnung gemäß BR-FX-DE-03/);
                 assert.match(await page.$eval('#validation-summary', el => el.textContent), /Warnung zur Textdarstellung/);
             }
         }
@@ -383,7 +421,8 @@ try {
         }[name];
         if (supplementIssue) {
             const [number, legacy, modern, detail] = supplementIssue;
-            assert.deepEqual(badges, [legacy, modern === 'fail' ? 'fail' : 'unknown']);
+            assert.equal(editions['2.5.2'].rules.find(r => r.id === '§ 6.4').status, legacy);
+            assert.deepEqual(badges, [legacy === 'fail' ? 'fail' : 'unknown', modern === 'fail' ? 'fail' : 'unknown']);
             const id = 'BR-HYBRID-' + number;
             assert.equal(modernRules.find(r => r.id === id).status, modern);
             const issue = report.issues.find(i => i.rule === id && i.release === '2.6.0');
@@ -399,8 +438,7 @@ try {
             assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.5\.2 .*BR-HYBRID-12/);
         }
         if (name === 'supplement.pdf') {
-            assert.deepEqual(badges, ['pass', 'unknown']);
-            assert.ok(modernRules.filter(r => r.id !== 'BR-HYBRID-21').every(r => r.status === 'pass'));
+            assert.deepEqual(badges, ['unknown', 'unknown']);
             assert.match(await page.$eval('#validation-checks', el => el.textContent), /Begleitanhang · readme\.txt/);
             const { attachments, versions } = report.pdfValidation.hybrid;
             assert.deepEqual(attachments.files.map(f => f.kind), ['primary', 'supporting']);
@@ -410,12 +448,13 @@ try {
             assert.equal(versions['2.6.0'].rules.find(r => r.id === 'BR-HYBRID-16').status, 'pass');
         }
         if (name === 'missing-xmp-schema.pdf') {
-            assert.deepEqual(badges, ['fail', 'unknown']);
+            assert.deepEqual(badges, ['fail', 'fail']);
+            assert.deepEqual(statuses('BR-HYBRID-03'), ['fail', 'warning']);
             assert.deepEqual(report.issues.filter(i => i.rule === 'BR-HYBRID-03').map(i => i.severity), ['error', 'warning']);
         }
         if (name === 'wrong-xmp.pdf') {
-            assert.deepEqual(badges, ['warning', 'unknown']);
-            assert.equal(modernRules.find(r => r.id === 'BR-HYBRID-15').status, 'warning');
+            assert.deepEqual(badges, ['unknown', 'unknown']);
+            assert.deepEqual(statuses('BR-HYBRID-15'), ['warning', 'warning']);
             assert.match(await page.$eval('#validation-issues', el => el.textContent), /BR-HYBRID-15/);
         }
         if (name === 'xmp-profile-code.pdf' || name === 'xmp-prefix.pdf') {
@@ -424,10 +463,11 @@ try {
             const issues = report.issues.filter(i => i.rule === rule);
             assert.deepEqual(issues.map(i => [i.release, i.severity, i.exception]),
                 [['2.5.2', 'error', undefined], ['2.6.0', 'warning', 'BR-FX-DE-03']]);
-            assert.ok((await page.$eval('#validation-issues', el => el.textContent)).includes(rule + ' · BR-FX-DE-03'));
+            assert.ok((await page.$eval('#validation-issues', el => el.textContent)).includes(rule + ' · Fatal → Warnung gemäß BR-FX-DE-03'));
         }
         if (name === 'source.pdf') {
-            assert.deepEqual(badges, ['warning', 'fail']);
+            assert.deepEqual(badges, ['unknown', 'fail']);
+            assert.deepEqual(statuses('BR-HYBRID-11'), ['warning', 'fail']);
             assert.match(await page.$eval('#validation-issues', el => el.textContent), /2\.6\.0 .*BR-HYBRID-11/);
         }
         if (name === 'xmp-name.pdf') {

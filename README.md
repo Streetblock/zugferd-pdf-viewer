@@ -77,14 +77,23 @@ Ein fehlender Lieferblock ist dagegen nach dem XSD von 2.5.2 ein Fehler
 und nach 2.6.0 zulässig. Hinweise und Warnungen sind ihrem Regelstand
 zugeordnet.
 
-Bei PDFs zeigt der Viewer zusätzlich je Regelstand das Ergebnis für XMP,
-Einbettung, Zusatzanhänge und die Textdarstellung. Im JSON-Bericht
-stehen die Einzelbefunde unter `pdfValidation.hybrid.versions`. Besteht das XML
-nur in einer Ausgabe und scheitert die Einbettung genau dort, meldet der
-Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
+Bei PDFs bewertet der Viewer für jede Ausgabe den PDF-Umschlag, XMP,
+Einbettung, Zusatzanhänge und die Rechnungsdarstellung. Ein nachgewiesener
+PDF/A-Verstoß lässt beide Hybridprüfungen scheitern. Bei einer fehlerfreien
+PDF/A-Teilprüfung bleiben beide offen, sofern keine andere Regel verletzt ist,
+die zur Ablehnung führt. Warnungen bleiben dabei sichtbar. Besteht das XML
+nur in einer Ausgabe und scheitert die Hybridprüfung genau dort, meldet der
+Viewer einen Fehler.
+
+Im JSON-Bericht enthält `summary` das angezeigte Gesamturteil. Die
+[Einzelbefunde je Ausgabe](docs/zugferd-vollpruefung.md#gesamtbewertung-der-hybridrechnung)
+stehen unter `pdfValidation.hybrid.versions`, die zugrunde liegenden
+PDF/A-Regeln unter `pdfValidation.pdfA.rules`.
 
 | Bei einem Verstoß | 2.5.2 | 2.6.0 | 2.6.0 bei zwei deutschen Parteien |
 | --- | --- | --- | --- |
+| `BR-HYBRID-01` · XML und menschenlesbarer PDF-Umschlag | Hinweis | Hinweis | Hinweis |
+| `BR-HYBRID-02` · PDF/A-3a, -3b, -3u oder -4f | Fehler¹ | Fehler | Fehler |
 | `BR-HYBRID-03` bis `-05` · Erweiterungsschema, URI und Präfix | Fehler¹ | Fehler | Warnung |
 | `BR-HYBRID-06` und `-07` · Dokumenttyp und Profilcode | Fehler | Fehler | Warnung |
 | `BR-HYBRID-08` · erlaubter Dateiname im XMP | Fehler | Fehler | Warnung |
@@ -96,12 +105,14 @@ Viewer einen Fehler. Die PDF/A-Prüfung bleibt eigenständig.
 | `BR-HYBRID-14` · identische Namen im PDF und in `fx:DocumentFileName` | Warnung | Fehler | Warnung |
 | `BR-HYBRID-15` · Übereinstimmung von Profilcode und Rechnungs-XML | Warnung | Warnung | Warnung |
 | `BR-HYBRID-16` · eindeutige primäre Rechnungsdatei | keine eigene Regel | Fehler | Fehler |
+| `BR-HYBRID-17` · fachliche XML-Daten im PDF wiedergegeben (manuell) | keine eigene Regel | Fehler | Warnung |
+| `BR-HYBRID-18` · widerspruchsfreie Zusatzangaben und vollständiges XML (manuell) | keine eigene Regel | Fehler | Fehler |
 | `BR-HYBRID-19` · zulässiges Format und passender MIME-Typ jeder Zusatzanlage | § 6.4 | Fehler | Fehler |
 | `BR-HYBRID-20` · ergänzende UBL- und EDIFACT-Darstellungen | § 6.4 | Fehler | Fehler |
 | `BR-HYBRID-21` · textbasierte Rechnungsdarstellung | keine eigene Regel | Fehler | Warnung |
 | `BR-HYBRID-22` · erkennbare Funktion der Begleitdateien | keine eigene Regel | Warnung | Warnung |
 
-¹ Für die Ausnahme zu `-03` in 2.5.2 fehlt der Nachweis, dass sämtliche
+¹ Für die deutsche Ausnahmeregelung in 2.5.2 fehlt der Nachweis, dass sämtliche
 anwendbaren deutschen Geschäftsregeln bestanden sind. Der Viewer weist
 bei einem Verstoß auf diese Voraussetzung hin. Die [Quellen zur XMP-Prüfung](docs/zugferd-vollpruefung.md#xmp-erweiterungsschema-und-rechnungsfelder)
 erklären auch die abweichenden URI-Angaben in 2.5.2.
@@ -198,8 +209,9 @@ orientieren sich am FeRD-Paket 2.5.2, Codelisten v17b, Blatt 1001. Der Code
 bleibt sichtbar. Über die Zulässigkeit im Profil entscheiden die Prüfregeln.
 
 Die vorhandene PDF-Extraktion liefert die ursprünglichen XML-Bytes an denselben
-Prüfkern. Mehrere mögliche Rechnungsanhänge führen zum Abbruch. Eine PDF mit gültigem XML und bestandenen PDF-Basisprüfungen zeigt
-**„XML und PDF-Basisprüfungen bestanden · PDF/A offen“**. Fehler der Einbettung,
+Prüfkern. Mehrere mögliche Rechnungsanhänge führen zum Abbruch. Bei bestandenem
+XML und offener PDF/A-Prüfung kann die Anzeige beispielsweise
+**„XML bestanden · PDF/A-Prüfung offen“** lauten. Fehler der Einbettung,
 der Metadaten oder der PDF/A-Dateiregeln bleiben auch bei gültigem XML sichtbar.
 Die vollständige PDF/A-3-Prüfung ist noch nicht implementiert.
 PDF-Bild und XML werden nicht inhaltlich abgeglichen. Echtheit von Kennungen,
