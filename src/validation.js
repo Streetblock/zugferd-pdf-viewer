@@ -266,7 +266,7 @@ window.InvoiceValidation = (() => {
         return result;
     }
 
-    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4']);
+    const historicalReleases = Object.freeze(['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4', '2.5', '2.5.1']);
     const separateCenReleases = ['2.1', '2.1.1', '2.2'];
 
     function installedHistoricalReleases(health) {
@@ -341,9 +341,14 @@ window.InvoiceValidation = (() => {
                 }
             } else details.push('Schematron offen');
             if (result.profile === 'EN 16931' && !separateCenReleases.includes(release)) {
-                details.push(release === '2.0.1' ? 'Originalpaket ohne zusätzliche CEN-Prüfung' : 'FeRD-XSLT ohne separate CEN-Stufe');
+                if (release === '2.0.1') details.push('Originalpaket ohne zusätzliche CEN-Prüfung');
+                else if (['2.5', '2.5.1'].includes(release)) details.push('FeRD-Schematron ohne separate CEN-Stufe');
+                else details.push('FeRD-XSLT ohne separate CEN-Stufe');
             }
             lines.push(details.join(' · '));
+            if (release === '2.5.1') {
+                lines.push('ZUGFeRD 2.5.1 (Factur-X 1.09.1) ist die Korrektur vom 11.06.2026 zu ZUGFeRD 2.5.');
+            }
             const issues = [...part.issues].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
             for (const issue of issues.slice(0, 5)) {
                 const severity = issue.severity === 'error' ? 'Fehler' : issue.severity === 'warning' ? 'Warnung' : 'Hinweis';

@@ -19,7 +19,7 @@ test('Historical profiles require explicit, local rule packages and never fall b
     } });
     t.after(() => validator.dispose());
     const profile = 'urn:cen.eu:en16931:2017';
-    for (const release of ['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4']) {
+    for (const release of ['2.0.1', '2.1', '2.1.1', '2.2', '2.3.3', '2.4', '2.5', '2.5.1']) {
         for (const suffix of ['-fake', '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0']) {
             const result = await validator.validateXml(xml.replace(profile, profile + suffix), { release });
             assert.equal(result.status, 'unsupported');

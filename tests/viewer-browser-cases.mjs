@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeHybridPdf } from './pdf-fixtures.mjs';
-import { historicalVectors } from './historical-vectors.mjs';
+import { groupedInvoice, historicalVectors } from './historical-vectors.mjs';
 import { cenAsset, historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 
 async function readViewerDownload(page, selector) {
@@ -223,7 +223,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
     assert.equal(await page.$eval('#historical-releases', el => el.textContent), new Intl.ListFormat('de').format(releases));
 
     const en = 'urn:cen.eu:en16931:2017';
-    const xsltReleases = releases.filter(release => historicalArchives[release].facturX);
+    const facturXReleases = releases.filter(release => historicalArchives[release].facturX);
     testedIds.add(en);
     const vector = historicalVectors.find(v => v.profile === 'EN16931' && v.name.startsWith('listed classification'));
     const classified = vector.edit(xml);
@@ -246,6 +246,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
             return report;
         }
         assert.equal(report.xmlSha256, hash(classified));
+        assert.deepEqual(Object.keys(report.xmlValidation.versions), ['2.5.2', '2.6.0']);
         assert.deepEqual(Object.keys(report.historicalXml), releases);
         for (const release of releases) {
             const expected = vector.expected[release];
@@ -262,8 +263,12 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
             if (cenAsset(release)) stages.push(['cen', 'valid']);
             else {
                 const line = details.split('\n').find(text => text.includes('ZUGFeRD ' + release + ' ·'));
-                assert.ok(line?.includes(xsltReleases.includes(release)
-                    ? 'FeRD-XSLT ohne separate CEN-Stufe' : 'Originalpaket ohne zusätzliche CEN-Prüfung'));
+                const source = historicalArchives[release].schematron ? 'FeRD-Schematron' : 'FeRD-XSLT';
+                assert.ok(line?.includes(facturXReleases.includes(release)
+                    ? source + ' ohne separate CEN-Stufe' : 'Originalpaket ohne zusätzliche CEN-Prüfung'));
+                if (release === '2.5.1') {
+                    assert.ok(details.includes('ZUGFeRD 2.5.1 (Factur-X 1.09.1) ist die Korrektur vom 11.06.2026 zu ZUGFeRD 2.5.'));
+                }
             }
             assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), stages);
             if (status === 'invalid') {
@@ -311,9 +316,9 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
             if (unit === '43') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P1251-1'));
         }
     }
-    const totalsReleases = releases.filter(release => release === '2.2' || xsltReleases.includes(release));
+    const totalsReleases = releases.filter(release => release === '2.2' || facturXReleases.includes(release));
     if (totalsReleases.length || releases.includes('2.0.1')) {
-        // Compare the 2.2 XPath totals rule with later XSLT packages.
+        // Compare the 2.2 XPath totals rule with later Factur-X packages.
         const fxId = en + '#conformant#urn:factur-x.eu:1p0:extended';
         const legacyId = en + '#conformant#urn:zugferd.de:2p0:extended';
         const extended = xml.replace(en, fxId);
@@ -321,7 +326,7 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
         assert.notEqual(extended, mismatch);
         const inputs = [[extended, fxId, 'valid']];
         if (totalsReleases.length) inputs.push([mismatch, fxId, 'invalid']);
-        if (xsltReleases.length) inputs.push([xml.replace(en, legacyId), legacyId, 'valid']);
+        if (facturXReleases.length) inputs.push([xml.replace(en, legacyId), legacyId, 'valid']);
         for (const [input, id, status] of inputs) {
             testedIds.add(id);
             await uploadXml(page, input, 'extended-amount.xml');
@@ -345,17 +350,30 @@ export async function testHistoricalXml(page, xml, xrechnung, releases) {
                 assert.deepEqual(part.schematron.stages.map(s => [s.key, s.status]), [['ferd', status]]);
                 assert.equal(part.status, status);
                 if (status === 'invalid' && release === '2.2') assert.ok(part.issues.some(issue => issue.rule === 'FeRD-P36-6'));
-                if (status === 'invalid' && xsltReleases.includes(release)) {
+                if (status === 'invalid' && facturXReleases.includes(release)) {
                     assert.ok(part.issues.some(issue => /BR-FXEXT-CO-10.*BT-106.*BT-131/.test(issue.message)));
                 }
             }
         }
-        if (xsltReleases.length) {
+        const june = facturXReleases.filter(release => historicalArchives[release].schematron);
+        if (june.length) {
+            const grouped = groupedInvoice(extended);
+            await uploadXml(page, grouped, 'grouped.xml');
+            const { historicalXml, xmlValidation } = await reportFor(grouped);
+            assert.equal(xmlValidation.status, 'valid');
+            for (const release of june) {
+                const part = historicalXml[release];
+                assert.equal(part.status, release === '2.5' ? 'invalid' : 'valid');
+                assert.deepEqual(part.issues.map(i => [i.rule, i.severity]), release === '2.5'
+                    ? [['BR-FXEXT-S08b', 'error'], ['BR-FXEXT-S-08ini', 'warning'], ['BR-FXEXT-S-08rev', 'warning']] : []);
+            }
+        }
+        if (facturXReleases.length) {
             // BT-131 differs by one cent, exactly the inclusive EXTENDED tolerance for one line.
             const edge = extended.replace('<ram:LineTotalAmount>100.00', '<ram:LineTotalAmount>100.01');
             await uploadXml(page, edge, 'extended-tolerance.xml');
             const { historicalXml } = await reportFor(edge);
-            for (const release of xsltReleases) {
+            for (const release of facturXReleases) {
                 assert.equal(historicalXml[release].status, 'valid');
                 assert.equal(historicalXml[release].sourceSha256, hash(edge));
             }

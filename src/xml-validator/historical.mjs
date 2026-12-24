@@ -26,7 +26,8 @@ export async function loadHistorical(pack, loadAsset, hash, SaxonJS) {
         const { ruleFile, codeFile } = profileFiles(release, label);
         const baseURI = 'https://zugferd-rules.invalid/' + manifest.files['schemas.json'] + '/' + codeFile;
         const codes = await SaxonJS.getResource({ text: plan.codeList, type: 'xml', baseURI });
-        const stage = { key: 'ferd', sef: plan.sef, sefName: ruleFile, sha256: plan.xsltSha256,
+        const stage = { key: 'ferd', sef: plan.sef, sefName: ruleFile,
+            sha256: historicalArchives[release].schematron ? plan.schematronSha256 : plan.xsltSha256,
             documentPool: { [baseURI]: codes } };
         return { schemas, stages: [stage], manifest };
     }

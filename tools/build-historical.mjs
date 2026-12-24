@@ -7,6 +7,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
+import { facturXStylesheet } from './compile-facturx-schematron.mjs';
 import { compilerInput } from './compiler-input.mjs';
 import { readPinnedZip, sha256 } from './pinned-zip.mjs';
 import { assetHashes, cenAsset, cenContent, historicalArchives, historicalAssets,
@@ -119,7 +120,7 @@ const releases = selected.length ? [...new Set(selected)] : Object.keys(historic
 for (const release of releases) assert.ok(Object.hasOwn(historicalArchives, release), 'Unknown release: ' + release);
 const assets = new Map();
 for (const release of releases) {
-    const { file, base, hash, profiles, cen: cenSource } = historicalArchives[release];
+    const { file, base, hash, profiles, cen: cenSource, schematron } = historicalArchives[release];
     const files = await readPinnedZip(await readFile(join(directory, file)), hash, n => n.startsWith(base + 'Schema/'));
     for (const label of Object.keys(profiles)) {
         const { group, prefix, schema, folder, ruleFile, codeFile } = profileFiles(release, label);
@@ -132,15 +133,19 @@ for (const release of releases) {
         const source = files.get(folder + ruleFile);
         const codes = files.get(folder + codeFile);
         if (historicalArchives[release].facturX) {
-            // Use the publisher's executable Schematron and the code file it actually resolves.
-            const xslt = decoder.decode(source);
+            // The 2.5/2.5.1 XSLTs are identical despite a corrected .sch.
+            // Never mix the source code lists with those next to the XSLT.
+            const sourceHash = schematron ? { schematronSha256: sha256(source) } : { xsltSha256: sha256(source) };
+            const codeListSha256 = sha256(codes);
+            const xslt = schematron ? readXml(source, facturXStylesheet) : decoder.decode(source);
             const codeList = decoder.decode(codes);
             const dependencies = [...xslt.matchAll(/document\('([^']+)'\)/g)].map(match => match[1]);
             assert.deepEqual([...new Set(dependencies)], [codeFile]);
             const prepared = compilerInput(xslt, { release, stem: 'FACTUR-X_' + label }, sha256(JSON.stringify(schemas)));
+            if (schematron) prepared.adaptations.unshift('Compiled original ISO Schematron (.sch) with its own code list. The bundled XSLT does not include the 11 June correction.');
             const sef = JSON.parse(await compileStylesheet(ruleFile, prepared.output));
-            assets.set(name, JSON.stringify({ label, schemas, sef, codeList, xsltSha256: sha256(source),
-                codeListSha256: sha256(codes), adaptations: prepared.adaptations }));
+            assets.set(name, JSON.stringify({ label, schemas, sef, codeList, ...sourceHash,
+                codeListSha256, adaptations: prepared.adaptations }));
             continue;
         }
         const lists = readXml(codes, listsFrom);

@@ -33,22 +33,30 @@ export const historicalArchives = {
         hash: 'f143f9d540a4eddf0d9e9af292fabdb48c0937a6d42108a60fd0aa4993b712be' },
     '2.2': { cen: cen22, profiles: profiles22, file: 'ZF22_DE.zip', base: '', ext: 'sch',
         hash: 'fc57ef4251d507cb324ed161eddb52bba1260dd0302c8bcdb96d922d98ba772f' },
-    // The 1.07.3 and 1.08 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
+    // The 1.07.3, 1.08 and 1.09 code lists still include the deprecated ZUGFeRD 2.0 identifiers.
     '2.3.3': { profiles: historicalProfiles, file: 'ZF233_DE.zip', base: '', facturX: '1.07.3',
         hash: 'c057f4467fe95024cb43e4f88a1f8715c87b4c3087d27d7b6fb8c9b97f651446' },
     '2.4': { profiles: historicalProfiles, file: 'ZF24_DE.zip', base: 'DE/', facturX: '1.08',
         hash: '132e2f539bf6bd914e0880383aa818b4efd9d8162c3d7d3a76a7ffd73bdb3962' },
+    // Both releases were distributed as ZF25_DE.zip. The 11 June correction
+    // (Factur-X 1.09.1) changes EXTENDED.sch, not the bundled XSLTs.
+    '2.5': { profiles: historicalProfiles, file: 'ZF25_DE.zip', base: '', facturX: '1.09', schematron: true,
+        hash: '9128d2165d7609f088b5c8b3c21cf1037fa0d1629c31fde85b55f07c305676b1' },
+    '2.5.1': { profiles: historicalProfiles, file: 'ZF25_DE_Corrigendum_1.zip', base: '', facturX: '1.09.1',
+        fileVersion: '1.09', schematron: true, hash: '48f216db889e62afeae69aba29d1641bf4a804766eb20b3aefa17a26416bc43c' },
 };
 
 export const cenAsset = release => historicalArchives[release].cen?.file;
 
 export function profileFiles(release, label) {
-    const { base, ext, facturX } = historicalArchives[release];
+    const { base, ext, facturX, fileVersion = facturX, schematron } = historicalArchives[release];
     if (facturX) {
         const index = ['MINIMUM', 'BASIC-WL', 'BASIC', 'EN16931', 'EXTENDED'].indexOf(label);
-        const stem = 'Factur-X_' + facturX + '_' + label.replace('-', '');
+        const stem = 'Factur-X_' + fileVersion + '_' + label.replace('-', '');
         const legacyLayout = release === '2.3.3';
         const prefix = base + 'Schema/' + index + (legacyLayout ? '. ' : '_') + stem + '/';
+        if (schematron) return { group: label, prefix, schema: stem + '.xsd', folder: prefix,
+            ruleFile: stem + '.sch', codeFile: stem + '_codedb.xml' };
         const schema = (legacyLayout ? stem : 'FACTUR-X_' + label) + '.xsd';
         return { group: label, prefix, schema, folder: prefix + '_XSLT_' + label + '/',
             ruleFile: 'FACTUR-X_' + label + '.xslt', codeFile: 'FACTUR-X_' + label + '_codedb.xml' };
@@ -62,6 +70,8 @@ export function profileFiles(release, label) {
 }
 
 export function planAsset(release, label) {
+    // Keep distinct filenames for 2.5 and 2.5.1, even for the four identical
+    // profiles. A standalone Node call must not claim an uninstalled archive.
     // Only three profile packages are byte-identical across 2.1 and 2.1.1.
     const shared = ['2.1', '2.1.1'].includes(release) && ['BASIC', 'BASIC-WL', 'MINIMUM'].includes(label);
     return 'historical/' + profileFiles(release, label).group + (shared ? '' : '-' + release) + '.json';
@@ -86,6 +96,16 @@ export function planContent(plan) {
     return JSON.stringify({ ...plan, sef: executable(plan.sef) });
 }
 export const assetHashes = Object.freeze({
+    'historical/BASIC-2.5.json': '5f98e165ea4d1060f22cd9352bd62343b700b3c7e00c4e5e29f5e44fb5a950fb',
+    'historical/EN16931-2.5.json': 'c8d038b5118efe9ebdd0b4fcb911721e4e20ef5eb9b2544ad433e1109cff51cf',
+    'historical/EXTENDED-2.5.json': '6bb37860f68f1bc9f6ceb5e2daaddda6519227916bd579ec2c91943e0e77f2b1',
+    'historical/MINIMUM-2.5.json': '1f6f7378a0c440801c2e7465c159d185d5d43a398b30a3245abbb674f4bcc781',
+    'historical/BASIC-WL-2.5.json': '8e57fca830bfb836f7f8c67b74b5c9d84237a7285f38bf34ee921f44eeeb2dab',
+    'historical/BASIC-2.5.1.json': '5f98e165ea4d1060f22cd9352bd62343b700b3c7e00c4e5e29f5e44fb5a950fb',
+    'historical/EN16931-2.5.1.json': 'c8d038b5118efe9ebdd0b4fcb911721e4e20ef5eb9b2544ad433e1109cff51cf',
+    'historical/MINIMUM-2.5.1.json': '1f6f7378a0c440801c2e7465c159d185d5d43a398b30a3245abbb674f4bcc781',
+    'historical/BASIC-WL-2.5.1.json': '8e57fca830bfb836f7f8c67b74b5c9d84237a7285f38bf34ee921f44eeeb2dab',
+    'historical/EXTENDED-2.5.1.json': 'd1a3541507b451464360dedca3c78456f0f983f7b577b73fc90d970f32e17506',
     'historical/BASIC-2.4.json': 'b5d5d3b019f91b729f1b7b2308964226afe3a3c890757cba8d462d5ba6149752',
     'historical/EN16931-2.4.json': 'f17414f0ce9e3a3812cdee1bc343e4d4d92c30d2251fd668da91350cd8e47e38',
     'historical/EXTENDED-2.4.json': '2417df5792aa7289f6fdb1fa520c307dd58ee71066842b95cc943b2734cd867f',

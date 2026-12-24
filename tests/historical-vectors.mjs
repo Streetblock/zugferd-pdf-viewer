@@ -14,6 +14,18 @@ function classify(list, value) {
     return xml => xml.replace('</ram:SpecifiedTradeProduct>', classification + '$&');
 }
 
+// The same 100.00 appears in the parent and its one priced child. Only
+// the DETAIL line contributes to taxable turnover in the corrected edition.
+export function groupedInvoice(extended) {
+    return extended.replace(/<ram:IncludedSupplyChainTradeLineItem>[\s\S]*?<\/ram:IncludedSupplyChainTradeLineItem>/, line => {
+        const id = '<ram:LineID>1</ram:LineID>';
+        const group = line.replace(id, id + '<ram:LineStatusReasonCode>GROUP</ram:LineStatusReasonCode>');
+        const child = line.replace(id, '<ram:LineID>1.1</ram:LineID><ram:ParentLineID>1</ram:ParentLineID>'
+            + '<ram:LineStatusReasonCode>DETAIL</ram:LineStatusReasonCode>');
+        return group + child;
+    });
+}
+
 export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profile => {
     const example = 'zugferd_2p1_' + profile + (profile === 'EXTENDED' ? '_Rechnungskorrektur.pdf' : '_Einfach.pdf');
     const cases = [
@@ -41,7 +53,7 @@ export const historicalVectors = ['BASIC', 'EN16931', 'EXTENDED'].flatMap(profil
             name: 'listed classification scheme, numeric product code',
             edit: classify('TST', '12345678'),
             expected: { '2.0.1': [{ kind: 'assert', message: /Wert von 'ram:ClassCode' ist unzulässig/ }],
-                '2.1': [classCode], '2.1.1': [], '2.2': [classCode], '2.3.3': [], '2.4': [] },
+                '2.1': [classCode], '2.1.1': [], '2.2': [classCode], '2.3.3': [], '2.4': [], '2.5': [], '2.5.1': [] },
         },
         {
             name: 'unlisted classification scheme, product code equal to a listed scheme',
