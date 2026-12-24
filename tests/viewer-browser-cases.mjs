@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeHybridPdf } from './pdf-fixtures.mjs';
+import { cenAmountCases } from './cen-amount-cases.mjs';
 import { groupedInvoice, historicalVectors, withZeroTotals } from './historical-vectors.mjs';
 import { cenAsset, historicalArchives } from '../src/xml-validator/historical-profiles.mjs';
 
@@ -38,7 +39,8 @@ export async function assertCleared(page, state) {
         const visible = id => get(id).checkVisibility();
         const fields = document.querySelectorAll(
             '[id^="val-"], #validation-summary, #validation-releases, #validation-hybrid, #validation-hash, #validation-counts, #validation-checks, #validation-issues, '
-            + '#validation-layers, #german-vat-summary, #german-vat-scope, #german-vat-checks');
+            + '#validation-layers, #german-vat-summary, #german-vat-scope, #german-vat-checks, '
+            + '#plausibility-summary, #plausibility-scope, #plausibility-checks');
         return {
             invoice: visible('invoice-view'), loading: visible('loader'), drop: visible('drop-zone'),
             error: visible('error-box') && !!get('error-text').textContent,
@@ -48,12 +50,15 @@ export async function assertCleared(page, state) {
             pdfRemoved: get('open-pdf').hidden && !get('open-pdf').hasAttribute('href'),
             details: get('validation-details').open, vatDetails: get('german-vat').open,
             vatStatus: get('german-vat-summary').dataset.status ?? null,
+            plausibilityDetails: get('plausibility').open,
+            plausibilityStatus: get('plausibility-summary').dataset.status ?? null,
         };
     });
     assert.deepEqual(actual, {
         invoice: false, loading: state === 'loading', drop: state !== 'loading',
         error: state === 'error', status: { error: 'fail', loading: 'unknown' }[state] ?? null, summary: null,
         filled: [], disabled: true, pdfRemoved: true, details: false, vatDetails: false, vatStatus: null,
+        plausibilityDetails: false, plausibilityStatus: null,
     }, state);
 }
 
@@ -88,6 +93,7 @@ export async function testSelectionChanges(page, xml) {
     await page.evaluate(() => {
         document.querySelector('#validation-details').open = true;
         document.querySelector('#german-vat').open = true;
+        document.querySelector('#plausibility').open = true;
         for (const sheet of document.styleSheets) sheet.disabled = true;
     });
     await upload('<bad', 'broken.xml');
@@ -136,7 +142,7 @@ export async function testReleaseComparison(page, xml, xrechnung) {
             row.dataset.layerId, row.dataset.status, row.firstElementChild.textContent,
             row.children[1].textContent, row.children[2]?.textContent || '', row.checkVisibility()
         ]));
-        const verdicts = { pass: 'Bestanden', fail: 'Fehler', warning: 'Hinweis', unknown: 'Offen', 'not-applicable': 'Nicht anwendbar' };
+        const verdicts = { info: 'Keine Abweichung', pass: 'Bestanden', fail: 'Fehler', warning: 'Hinweis', unknown: 'Offen', 'not-applicable': 'Nicht anwendbar' };
         assert.deepEqual(rows, report.assessment.layers.map(layer =>
             [layer.id, layer.status, layer.label, verdicts[layer.status], layer.detail || '', true]));
         return Object.fromEntries(rows.map(([id, status]) => [id, status]));
@@ -186,6 +192,7 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     assert.equal(layers['zugferd-2.5.2'], 'fail');
     assert.equal(layers['zugferd-2.6.0'], 'fail');
     assert.ok(layers['german-vat']);
+    assert.equal(layers.plausibility, 'info');
     const pdf = makeHybridPdf(line);
     await uploadPdf(page, pdf, 'line-reference.pdf');
     await page.waitForFunction(digest => document.querySelector('#validation-hash').textContent.includes(digest)
@@ -193,6 +200,9 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     const embedded = await readViewerReport(page);
     assert.equal(embedded.xmlSha256, standalone.xmlSha256);
     assert.deepEqual(embedded.xmlAssessment, standalone.xmlAssessment);
+    assert.deepEqual(embedded.plausibility, standalone.plausibility);
+    assert.equal(embedded.plausibility.sourceSha256, embedded.xmlSha256);
+    assert.notEqual(embedded.plausibility.sourceSha256, embedded.sourceSha256);
     assert.equal(embedded.en16931Assessment.primary, false);
     assert.equal(embedded.en16931Assessment.status, 'pass');
     assert.equal(embedded.checks.find(c => c.id === 'en16931').status, 'info');
@@ -202,6 +212,37 @@ export async function testReleaseComparison(page, xml, xrechnung) {
     const xr = await show(xrechnung, 'xrechnung.xml', 'pass', []);
     assert.equal((await checkLayers(xr)).xrechnung, 'pass');
     console.log('PASS release-specific XML verdicts, attribution, warnings and KoSIT isolation.');
+
+    // BR-S-09 permits this difference. The advisory panel must show it even
+    // with the technical checks collapsed, without changing their verdict.
+    const amounts = cenAmountCases(xml);
+    const probe = id => show(amounts.find(c => c.id === id).xml, id + '.xml', 'pass', ['pass', 'pass']);
+    const tolerance = await probe('vat-inside-tolerance');
+    const { plausibility } = tolerance;
+    assert.equal(plausibility.sourceSha256, tolerance.xmlSha256);
+    assert.equal(plausibility.status, 'review');
+    assert.equal(plausibility.findings.length, 1);
+    const [finding] = plausibility.findings;
+    assert.equal(await page.$eval('#plausibility-summary', el => el.checkVisibility() && el.dataset.status), 'review');
+    assert.match(await page.$eval('#plausibility-summary', el => el.textContent), /1 Hinweis/);
+    await page.click('#plausibility > summary');
+    assert.equal(await page.$eval('#validation-details', el => el.open), false);
+    assert.equal(await page.$eval('#plausibility-scope', el => el.textContent), plausibility.scopeDetail);
+    const row = await page.$eval('#plausibility-checks > [data-check-id]', el => ({
+        id: el.dataset.checkId, visible: el.checkVisibility(), text: el.textContent,
+        values: [...el.querySelectorAll('dd')].map(dd => dd.textContent),
+    }));
+    assert.equal(row.id, finding.id);
+    assert.ok(row.visible);
+    for (const text of [finding.title, finding.location, finding.detail]) assert.ok(row.text.includes(text), text);
+    assert.deepEqual(row.values, ['20,09 EUR', '19,10 EUR', '+0,99 EUR']);
+    assert.equal((await checkLayers(tolerance)).plausibility, 'warning');
+    const rounded = await probe('vat-half-cent');
+    assert.equal(rounded.plausibility.status, 'consistent');
+    assert.equal(await page.$eval('#plausibility', el => el.open), false);
+    assert.equal(await page.$eval('#plausibility-summary', el => el.dataset.status), 'consistent');
+    assert.equal(await page.$eval('#plausibility-checks', el => el.textContent), '');
+    console.log('PASS exact XML amounts, independent advisory findings, PDF binding and reset.');
 }
 
 export async function testHybridApplication(page, pdf, hash) {

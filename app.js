@@ -132,12 +132,14 @@ document.addEventListener("DOMContentLoaded", () => {
             this.statusBadge.textContent = '';
             delete this.statusBadge.dataset.status;
             document.getElementById('validation-details').open = false;
-            document.getElementById('german-vat').open = false;
-            const vatSummary = document.getElementById('german-vat-summary');
-            vatSummary.textContent = '';
-            delete vatSummary.dataset.status;
-            document.getElementById('german-vat-scope').textContent = '';
-            document.getElementById('german-vat-checks').replaceChildren();
+            for (const id of ['plausibility', 'german-vat']) {
+                document.getElementById(id).open = false;
+                const heading = document.getElementById(id + '-summary');
+                heading.textContent = '';
+                delete heading.dataset.status;
+                document.getElementById(id + '-scope').textContent = '';
+                document.getElementById(id + '-checks').replaceChildren();
+            }
             const summary = document.getElementById('validation-summary');
             summary.textContent = '';
             delete summary.dataset.status;
@@ -388,6 +390,63 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        renderPlausibility(report) {
+            const summary = document.getElementById('plausibility-summary');
+            const container = document.getElementById('plausibility-checks');
+            const { status, checked, open, findings, truncated } = report;
+            const labels = {
+                consistent: 'Keine Abweichung festgestellt', review: 'Bitte prüfen',
+                partial: 'Prüfung unvollständig', 'not-assessed': 'Bewertung offen',
+            };
+            const parts = [labels[status]];
+            if (findings.length) {
+                parts.push((truncated ? 'mindestens ' : '') + findings.length + (findings.length === 1 ? ' Hinweis' : ' Hinweise'));
+            }
+            if (checked) parts.push(checked + ' geprüft');
+            if (open) parts.push(open + ' offen');
+            summary.dataset.status = status;
+            summary.textContent = parts.join(' · ');
+            document.getElementById('plausibility-scope').textContent = report.scopeDetail;
+
+            const limit = 20;
+            container.replaceChildren();
+            for (const finding of findings.slice(0, limit)) {
+                const row = document.createElement('div');
+                row.className = 'advisory-check';
+                row.dataset.checkId = finding.id;
+                const title = document.createElement('strong');
+                title.textContent = finding.title;
+                const location = document.createElement('small');
+                location.textContent = finding.location;
+                const detail = document.createElement('p');
+                detail.textContent = finding.detail;
+                row.append(title, location, detail);
+                const values = document.createElement('dl');
+                const fields = { actual: 'Im XML', expected: 'Erwartet', difference: 'Differenz' };
+                for (const [field, label] of Object.entries(fields)) {
+                    const value = finding[field];
+                    if (value == null) continue;
+                    const pair = document.createElement('div');
+                    const term = document.createElement('dt');
+                    term.textContent = label;
+                    const amount = document.createElement('dd');
+                    const plus = field === 'difference' && !/^[+-]/.test(value) && /[1-9]/.test(value);
+                    amount.textContent = formatDisplayAmount(plus ? '+' + value : value, finding.unit || report.currency);
+                    pair.append(term, amount);
+                    values.append(pair);
+                }
+                if (values.childElementCount) row.append(values);
+                container.append(row);
+            }
+            if (truncated || findings.length > limit) {
+                const note = document.createElement('p');
+                note.className = 'validation-caption';
+                note.textContent = 'Die Anzeige ist gekürzt. Der JSON-Prüfbericht enthält alle erfassten Hinweise.'
+                    + (truncated ? ' Auch die Zahl der erfassten Hinweise ist begrenzt.' : '');
+                container.append(note);
+            }
+        }
+
         renderGermanVat(report) {
             const summary = document.getElementById('german-vat-summary');
             const container = document.getElementById('german-vat-checks');
@@ -401,7 +460,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 counts.push(group.length + ' ' + label);
                 for (const check of group) {
                     const row = document.createElement('div');
-                    row.className = 'vat-check';
+                    row.className = 'advisory-check';
                     row.dataset.checkId = check.id;
                     row.dataset.status = status;
                     const title = document.createElement('strong');
@@ -443,7 +502,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 const label = document.createElement('dt');
                 label.textContent = layer.label;
                 const verdict = document.createElement('dd');
-                verdict.textContent = verdicts[layer.status] || verdicts.unknown;
+                verdict.textContent = layer.id === 'plausibility' && layer.status === 'info'
+                    ? 'Keine Abweichung' : verdicts[layer.status] || verdicts.unknown;
                 row.append(label, verdict);
                 if (layer.detail) {
                     const detail = document.createElement('dd');
@@ -571,7 +631,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (selection !== this.selectionId) return;
                     // Keep the readable invoice available on a runtime failure.
                     // Even then, do not accept a mismatched PDF or XML hash.
-                    result = Object.assign(preliminary, { sourceSha256, xmlSha256, germanVat: {
+                    result = Object.assign(preliminary, { sourceSha256, xmlSha256, plausibility: {
+                        sourceSha256: xmlSha256, status: 'not-assessed', currency: null,
+                        checked: 0, open: 0, findings: [], truncated: false,
+                        scopeDetail: 'Die Beträge konnten nicht nachgerechnet werden. Bitte prüfen Sie das Original-XML.',
+                    }, germanVat: {
                         sourceSha256: xmlSha256, status: 'not-assessed', scope: 'undetermined', checks: [],
                         scopeDetail: 'Die Umsatzsteuerangaben konnten nicht ausgewertet werden. Bitte prüfen Sie das Original-XML.',
                     } });
@@ -611,6 +675,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     this.pdfLink.hidden = false;
                 }
                 this.renderValidation(result);
+                this.renderPlausibility(result.plausibility);
                 this.renderGermanVat(result.germanVat);
                 const localValidator = await this.detectValidator();
                 if (selection !== this.selectionId) return;

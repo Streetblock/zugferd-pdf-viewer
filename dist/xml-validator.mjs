@@ -28,12 +28,12 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var require_xml_rule_pins = __commonJS({
   "src/xml-rule-pins.js"(exports, module) {
     (() => {
-      const freeze = (value2) => {
-        if (value2 && typeof value2 === "object") {
-          for (const part of Object.values(value2)) freeze(part);
-          Object.freeze(value2);
+      const freeze = (value3) => {
+        if (value3 && typeof value3 === "object") {
+          for (const part of Object.values(value3)) freeze(part);
+          Object.freeze(value3);
         }
-        return value2;
+        return value3;
       };
       const pins2 = freeze([
         { "key": "en16931", "ids": ["urn:cen.eu:en16931:2017"], "fields": { "ruleSyntax": "cii", "schemaEntry": "Factur-X_1.09.2_EN16931.xsd", "profile": "EN16931", "ruleSource": "FeRD", "ruleVersion": "2.5.2", "release": "2.5.2", "scenario": "ZUGFeRD 2.5.2 \xB7 EN16931", "scope": "ZUGFeRD/Factur-X EN16931 XML", "ruleset": "ZUGFeRD 2.5.2 / Factur-X 1.09.2 EN16931", "sourceArchiveSha256": "c813c17500f305c8c3bf156eed03d66d19fdf207fc580f7ca086b7ed102dfb43", "schemaSha256": "f77dec7d5f02c8b3dabc01ea5546210d4d62fdff43b002fc46749d0160a27cd4", "codeListSha256": "70339a41d71b02bb97683f8eea04acbd764e077a88a446b32860d89c3351b62f", "rulesetSha256": "98500265a19d15ee487d1dd01ee733f1e5533b74106fd345e1b7f48d2df492b6" }, "stages": [{ "key": "en16931", "sha256": "98500265a19d15ee487d1dd01ee733f1e5533b74106fd345e1b7f48d2df492b6" }], "customLevels": {}, "manifestSha256": "4c62fcf08285c3a9d1c86bb41aab8b525aa661c1dfadd1a41b1030cf34f4de80" },
@@ -1393,12 +1393,12 @@ var require_saxes = __commonJS({
         if (c === EOC) {
           return;
         }
-        const value2 = this.text;
+        const value3 = this.text;
         this.text = "";
         switch (this.name) {
           case "version": {
             this.xmlDeclExpects = ["encoding", "standalone"];
-            const version = value2;
+            const version = value3;
             this.xmlDecl.version = version;
             if (!/^1\.[0-9]+$/.test(version)) {
               this.fail("version number must match /^1\\.[0-9]+$/.");
@@ -1408,18 +1408,18 @@ var require_saxes = __commonJS({
             break;
           }
           case "encoding":
-            if (!/^[A-Za-z][A-Za-z0-9._-]*$/.test(value2)) {
+            if (!/^[A-Za-z][A-Za-z0-9._-]*$/.test(value3)) {
               this.fail("encoding value must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/.");
             }
             this.xmlDeclExpects = ["standalone"];
-            this.xmlDecl.encoding = value2;
+            this.xmlDecl.encoding = value3;
             break;
           case "standalone":
-            if (value2 !== "yes" && value2 !== "no") {
+            if (value3 !== "yes" && value3 !== "no") {
               this.fail('standalone value must match "yes" or "no".');
             }
             this.xmlDeclExpects = [];
-            this.xmlDecl.standalone = value2;
+            this.xmlDecl.standalone = value3;
             break;
           default:
         }
@@ -1786,30 +1786,30 @@ var require_saxes = __commonJS({
           this.reportedTextAfterRoot = true;
         }
       }
-      pushAttribNS(name, value2) {
+      pushAttribNS(name, value3) {
         var _a;
         const { prefix, local } = this.qname(name);
-        const attr2 = { name, prefix, local, value: value2 };
-        this.attribList.push(attr2);
-        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr2);
+        const attr3 = { name, prefix, local, value: value3 };
+        this.attribList.push(attr3);
+        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr3);
         if (prefix === "xmlns") {
-          const trimmed = value2.trim();
+          const trimmed = value3.trim();
           if (this.currentXMLVersion === "1.0" && trimmed === "") {
             this.fail("invalid attempt to undefine prefix in XML 1.0");
           }
           this.topNS[local] = trimmed;
           nsPairCheck(this, local, trimmed);
         } else if (name === "xmlns") {
-          const trimmed = value2.trim();
+          const trimmed = value3.trim();
           this.topNS[""] = trimmed;
           nsPairCheck(this, "", trimmed);
         }
       }
-      pushAttribPlain(name, value2) {
+      pushAttribPlain(name, value3) {
         var _a;
-        const attr2 = { name, value: value2 };
-        this.attribList.push(attr2);
-        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr2);
+        const attr3 = { name, value: value3 };
+        this.attribList.push(attr3);
+        (_a = this.attributeHandler) === null || _a === void 0 ? void 0 : _a.call(this, attr3);
       }
       /**
        * End parsing. This performs final well-formedness checks and resets the
@@ -1909,8 +1909,8 @@ var require_saxes = __commonJS({
         }
         const { attributes } = tag;
         const seen = /* @__PURE__ */ new Set();
-        for (const attr2 of attribList) {
-          const { name, prefix, local } = attr2;
+        for (const attr3 of attribList) {
+          const { name, prefix, local } = attr3;
           let uri;
           let eqname;
           if (prefix === "") {
@@ -1928,19 +1928,19 @@ var require_saxes = __commonJS({
             this.fail(`duplicate attribute: ${eqname}.`);
           }
           seen.add(eqname);
-          attr2.uri = uri;
-          attributes[name] = attr2;
+          attr3.uri = uri;
+          attributes[name] = attr3;
         }
         this.attribList = [];
       }
       processAttribsPlain() {
         const { attribList } = this;
         const attributes = this.tag.attributes;
-        for (const { name, value: value2 } of attribList) {
+        for (const { name, value: value3 } of attribList) {
           if (attributes[name] !== void 0) {
             this.fail(`duplicate attribute: ${name}.`);
           }
-          attributes[name] = value2;
+          attributes[name] = value3;
         }
         this.attribList = [];
       }
@@ -2155,12 +2155,12 @@ var require_validation = __commonJS({
       }
       const UBL = "urn:oasis:names:specification:ubl:schema:xsd:";
       const CAC = UBL + "CommonAggregateComponents-2", CBC = UBL + "CommonBasicComponents-2";
-      function one2(parent, name, ns2) {
+      function one3(parent, name, ns2) {
         const nodes = [...parent?.children || []].filter((n) => n.localName === name && n.namespaceURI === ns2);
         return nodes.length === 1 ? nodes[0] : null;
       }
-      function scalar(parent, name, ns2 = CBC) {
-        const node = one2(parent, name, ns2);
+      function scalar2(parent, name, ns2 = CBC) {
+        const node = one3(parent, name, ns2);
         return node && !node.childElementCount ? node.textContent : "";
       }
       function acceptSplitIdentifier(id, syntax, hasGenericPart) {
@@ -2168,7 +2168,7 @@ var require_validation = __commonJS({
         return !!xr && (xr.version.startsWith("1.") || syntax === "ubl-invoice" && !hasGenericPart);
       }
       function identifier(parent, name, ns2, syntax) {
-        const node = one2(parent, name, ns2);
+        const node = one3(parent, name, ns2);
         if (!node || node.childElementCount) return "";
         const parts = [""];
         for (const child2 of node.childNodes) {
@@ -2181,17 +2181,17 @@ var require_validation = __commonJS({
       function ublFields(root) {
         const syntax = "ubl-" + root.localName.toLowerCase();
         const id = identifier(root, "CustomizationID", CBC, syntax);
-        const country = ["AccountingCustomerParty", "Party", "PostalAddress", "Country"].reduce((parent, name) => one2(parent, name, CAC), root);
+        const country = ["AccountingCustomerParty", "Party", "PostalAddress", "Country"].reduce((parent, name) => one3(parent, name, CAC), root);
         return {
           id,
           syntax,
-          reference: scalar(root, "BuyerReference").trim(),
-          buyerCountry: scalar(country, "IdentificationCode").trim()
+          reference: scalar2(root, "BuyerReference").trim(),
+          buyerCountry: scalar2(country, "IdentificationCode").trim()
         };
       }
       function ciiFields(root) {
-        const context = one2(root, "ExchangedDocumentContext", CII);
-        const guideline = one2(context, "GuidelineSpecifiedDocumentContextParameter", RAM);
+        const context = one3(root, "ExchangedDocumentContext", CII);
+        const guideline = one3(context, "GuidelineSpecifiedDocumentContextParameter", RAM);
         const rawId = identifier(guideline, "ID", RAM, "cii");
         const id = rawId.includes("xrechnung_") || rawId.trim() === enId ? rawId : rawId.trim();
         const transaction = child(root, "SupplyChainTradeTransaction", CII);
@@ -2327,7 +2327,7 @@ var require_validation = __commonJS({
         return result;
       }
       const pins2 = typeof module !== "undefined" ? require_xml_rule_pins() : window.XmlRulePins;
-      const digest = (value2) => typeof value2 === "string" && /^[a-f0-9]{64}$/.test(value2);
+      const digest = (value3) => typeof value3 === "string" && /^[a-f0-9]{64}$/.test(value3);
       function sameFields(left, right) {
         return !!left && typeof left === "object" && !Array.isArray(left) && Object.keys(left).length === Object.keys(right).length && Object.keys(right).every((key) => Object.hasOwn(left, key) && left[key] === right[key]);
       }
@@ -2341,14 +2341,14 @@ var require_validation = __commonJS({
         if (typeof xml !== "string" || !xml || xml.includes("<!DOCTYPE")) return;
         let fired = 0;
         const assertions = [];
-        const visit = (name, attr2) => {
+        const visit = (name, attr3) => {
           if (name === "fired-rule") fired++;
           if (name !== "failed-assert" && name !== "successful-report") return;
           const item = {
-            id: attr2("id"),
-            flag: (attr2("flag") || attr2("role")).toLowerCase(),
-            location: attr2("location"),
-            test: attr2("test"),
+            id: attr3("id"),
+            flag: (attr3("flag") || attr3("role")).toLowerCase(),
+            location: attr3("location"),
+            test: attr3("test"),
             text: ""
           };
           assertions.push(item);
@@ -2817,8 +2817,8 @@ var require_validation = __commonJS({
         return { label: `XML-Pr\xFCfung bestanden \xB7 Profil ${result.profile}`, status: "pass" };
       }
       async function hash(bytes) {
-        const value2 = await crypto.subtle.digest("SHA-256", bytes);
-        return [...new Uint8Array(value2)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        const value3 = await crypto.subtle.digest("SHA-256", bytes);
+        return [...new Uint8Array(value3)].map((b) => b.toString(16).padStart(2, "0")).join("");
       }
       return {
         decode,
@@ -7737,9 +7737,9 @@ var ContextStorage = class {
     this.storage = /* @__PURE__ */ new Map();
     this.index = 0;
   }
-  allocate(value2) {
+  allocate(value3) {
     this.index += 1;
-    this.storage.set(this.index, value2);
+    this.storage.set(this.index, value3);
     return this.index;
   }
   free(index) {
@@ -7905,8 +7905,8 @@ function xmlXPathRegisterNs(ctx, prefix, uri) {
 function xmlHasNsProp(node, name, namespace) {
   return withStrings((bufName, bufNamespace) => libxml2._xmlHasNsProp(node, bufName, bufNamespace), name, namespace);
 }
-function xmlSetNsProp(node, namespace, name, value2) {
-  return withStrings((bufName, bufValue) => libxml2._xmlSetNsProp(node, namespace, bufName, bufValue), name, value2);
+function xmlSetNsProp(node, namespace, name, value3) {
+  return withStrings((bufName, bufValue) => libxml2._xmlSetNsProp(node, namespace, bufName, bufValue), name, value3);
 }
 function xmlNodeGetContent(node) {
   return moveUtf8ToString(libxml2._xmlNodeGetContent(node));
@@ -8162,7 +8162,7 @@ function xmlSaveSetIndentString(ctxt, indent) {
 function allocCStringArray(strings) {
   const pointerArraySize = (strings.length + 1) * 4;
   const stringSizes = strings.map((s) => libxml2.lengthBytesUTF8(s) + 1);
-  const totalStringSize = stringSizes.reduce((sum, size) => sum + size, 0);
+  const totalStringSize = stringSizes.reduce((sum2, size) => sum2 + size, 0);
   const totalSize = pointerArraySize + totalStringSize;
   const ptr = libxml2._malloc(totalSize);
   let stringOffset = ptr + pointerArraySize;
@@ -8266,12 +8266,12 @@ var __esDecorate = function(ctor, descriptorIn, decorators, contextIn, initializ
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers = function(thisArg, initializers, value2) {
+var __runInitializers = function(thisArg, initializers, value3) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
+    value3 = useValue ? initializers[i].call(thisArg, value3) : initializers[i].call(thisArg);
   }
-  return useValue ? value2 : void 0;
+  return useValue ? value3 : void 0;
 };
 var __setFunctionName = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -8480,12 +8480,12 @@ var __esDecorate2 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers2 = function(thisArg, initializers, value2) {
+var __runInitializers2 = function(thisArg, initializers, value3) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
+    value3 = useValue ? initializers[i].call(thisArg, value3) : initializers[i].call(thisArg);
   }
-  return useValue ? value2 : void 0;
+  return useValue ? value3 : void 0;
 };
 var __setFunctionName2 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -8580,12 +8580,12 @@ var __esDecorate3 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers3 = function(thisArg, initializers, value2) {
+var __runInitializers3 = function(thisArg, initializers, value3) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
+    value3 = useValue ? initializers[i].call(thisArg, value3) : initializers[i].call(thisArg);
   }
-  return useValue ? value2 : void 0;
+  return useValue ? value3 : void 0;
 };
 var __setFunctionName3 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -8812,8 +8812,8 @@ var XmlDocument = (() => {
      * If the node is from another document,
      * it and its subtree will be removed from the previous document.
      */
-    set root(value2) {
-      const old = xmlDocSetRootElement(this._ptr, value2._nodePtr);
+    set root(value3) {
+      const old = xmlDocSetRootElement(this._ptr, value3._nodePtr);
       if (old) {
         xmlFreeNode(old);
       }
@@ -8923,12 +8923,12 @@ var __esDecorate4 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers4 = function(thisArg, initializers, value2) {
+var __runInitializers4 = function(thisArg, initializers, value3) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
+    value3 = useValue ? initializers[i].call(thisArg, value3) : initializers[i].call(thisArg);
   }
-  return useValue ? value2 : void 0;
+  return useValue ? value3 : void 0;
 };
 var __setFunctionName4 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -9485,8 +9485,8 @@ var XmlElement = (() => {
      */
     get attrs() {
       const attrs = [];
-      for (let attr2 = XmlNodeStruct.properties(this._nodePtr); attr2; attr2 = XmlNodeStruct.next(attr2)) {
-        attrs.push(new XmlAttribute(attr2));
+      for (let attr3 = XmlNodeStruct.properties(this._nodePtr); attr3; attr3 = XmlNodeStruct.next(attr3)) {
+        attrs.push(new XmlAttribute(attr3));
       }
       return attrs;
     }
@@ -9549,9 +9549,9 @@ var XmlElement = (() => {
      * @param value The value of the attribute
      * @param prefix The namespace prefix to the attribute.
      */
-    setAttr(name, value2, prefix) {
+    setAttr(name, value3, prefix) {
       const ns2 = findNamespace(this._nodePtr, prefix);
-      return new XmlAttribute(xmlSetNsProp(this._nodePtr, ns2, name, value2));
+      return new XmlAttribute(xmlSetNsProp(this._nodePtr, ns2, name, value3));
     }
     /**
      * Add a child comment node to the end of the children list.
@@ -9685,8 +9685,8 @@ var XmlAttribute = (() => {
     /**
      * Set the value of this attribute.
      */
-    set value(value2) {
-      xmlNodeSetContent(this._nodePtr, value2);
+    set value(value3) {
+      xmlNodeSetContent(this._nodePtr, value3);
     }
     /**
      * Alias of {@link value}.
@@ -9694,8 +9694,8 @@ var XmlAttribute = (() => {
     get content() {
       return this.value;
     }
-    set content(value2) {
-      this.value = value2;
+    set content(value3) {
+      this.value = value3;
     }
   };
   __setFunctionName4(_classThis, "XmlAttribute");
@@ -9716,8 +9716,8 @@ var XmlSimpleNode = class extends XmlTreeNode {
    * Set the content of the node.
    * @param value the new content
    */
-  set content(value2) {
-    xmlNodeSetContent(this._nodePtr, value2);
+  set content(value3) {
+    xmlNodeSetContent(this._nodePtr, value3);
   }
 };
 var XmlCData = (() => {
@@ -9832,12 +9832,12 @@ var __esDecorate5 = function(ctor, descriptorIn, decorators, contextIn, initiali
   if (target) Object.defineProperty(target, contextIn.name, descriptor);
   done = true;
 };
-var __runInitializers5 = function(thisArg, initializers, value2) {
+var __runInitializers5 = function(thisArg, initializers, value3) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
-    value2 = useValue ? initializers[i].call(thisArg, value2) : initializers[i].call(thisArg);
+    value3 = useValue ? initializers[i].call(thisArg, value3) : initializers[i].call(thisArg);
   }
-  return useValue ? value2 : void 0;
+  return useValue ? value3 : void 0;
 };
 var __setFunctionName5 = function(f, name, prefix) {
   if (typeof name === "symbol") name = name.description ? "[".concat(name.description, "]") : "";
@@ -9972,6 +9972,33 @@ var import_xml_rule_pins = __toESM(require_xml_rule_pins(), 1);
 
 // src/xml-validator/invoice.mjs
 var import_validation = __toESM(require_validation(), 1);
+
+// src/xml-validator/decimal.mjs
+var places = 64;
+var ONE = 10n ** BigInt(places);
+var cent = ONE / 100n;
+function parseDecimal(value3) {
+  if (typeof value3 !== "string" || value3.length > 130) return null;
+  const match = /^([+-]?)([0-9]{0,64})(?:\.([0-9]{0,64}))?$/.exec(value3);
+  if (!match || !match[2] && !match[3]) return null;
+  const digits = match[2] + (match[3] || "").padEnd(places, "0");
+  return (match[1] === "-" ? -1n : 1n) * BigInt(digits);
+}
+function decimalText(value3) {
+  const magnitude = value3 < 0n ? -value3 : value3;
+  const fraction = (magnitude % ONE).toString().padStart(places, "0").replace(/0+$/, "").padEnd(2, "0");
+  return (value3 < 0n ? "-" : "") + (magnitude / ONE).toString() + "." + fraction;
+}
+function roundMoney(numerator, denominator = 1n) {
+  if (numerator === null || denominator === null || denominator <= 0n) return null;
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  const divisor = denominator * cent;
+  const cents = magnitude / divisor + (magnitude % divisor * 2n >= divisor ? 1n : 0n);
+  return (numerator < 0n ? -cents : cents) * cent;
+}
+function percentOf(basis, rate) {
+  return basis === null || rate === null ? null : roundMoney(basis * rate, 100n * ONE);
+}
 
 // src/xml-validator/historical-profiles.mjs
 var cen21 = {
@@ -10206,7 +10233,7 @@ var assetHashes = Object.freeze({
   "historical/BASIC-WL-2.2.json": "429fe63ac8493082a2aef54cab74656307a0e4c4c8931f5ae7f57207ad77755d"
 });
 
-// src/xml-validator/vat-evidence.mjs
+// src/xml-validator/document-fields.mjs
 var ns = {
   rsm: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
   ram: "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
@@ -10217,12 +10244,7 @@ var ns = {
   cbc: "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 };
 var all = (node, path) => node?.find(path, ns) ?? [];
-function one(node, path) {
-  const matches = all(node, path);
-  return matches.length === 1 ? matches[0] : null;
-}
 var leaf = (node) => node && !node.get("*") ? node.content.trim() : "";
-var value = (node, path) => leaf(one(node, path));
 var attr = (node, name) => node?.get("@" + name)?.content.trim() || "";
 function calendarDate(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith("0000")) return "";
@@ -10234,6 +10256,516 @@ function ciiDate(node) {
   if (attr(node, "format") !== "102" || !/^\d{8}$/.test(date)) return "";
   return calendarDate(date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6));
 }
+
+// src/xml-validator/amount-evidence.mjs
+function one(node, name) {
+  if (node == null) return node;
+  const matches = all(node, name);
+  return matches.length > 1 ? null : matches[0];
+}
+function scalar(node) {
+  if (node == null) return node;
+  const raw = node.content;
+  if (raw.length > 256) return null;
+  const text = raw.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  return text && text.length <= 130 ? text : null;
+}
+var leaf2 = (node) => node?.get("*") ? null : scalar(node);
+var value = (node, name) => leaf2(one(node, name));
+var attr2 = (node, name) => node == null ? node : scalar(node.get("@" + name) ?? void 0);
+var isCurrency = (code) => /^[A-Z]{3}$/.test(code);
+function money(node, currency, required) {
+  if (node == null) return node;
+  const code = attr2(node, "currencyID");
+  if (code !== currency && (required || code !== void 0)) return null;
+  return leaf2(node);
+}
+function indicator(text) {
+  if (text === "true" || text === "1") return true;
+  if (text === "false" || text === "0") return false;
+  return null;
+}
+function tax(node, cii) {
+  if (node == null) return { category: node, rate: node };
+  const scheme = cii ? value(node, "ram:TypeCode") : value(one(node, "cac:TaxScheme"), "cbc:ID");
+  if (scheme !== "VAT") return { category: null, rate: null };
+  return {
+    category: value(node, cii ? "ram:CategoryCode" : "cbc:ID"),
+    rate: value(node, cii ? "ram:RateApplicablePercent" : "cbc:Percent")
+  };
+}
+function adjustments(node, currency, cii) {
+  return all(node, cii ? "ram:SpecifiedTradeAllowanceCharge" : "cac:AllowanceCharge").map((entry) => ({
+    charge: indicator(cii ? value(one(entry, "ram:ChargeIndicator"), "udt:Indicator") : value(entry, "cbc:ChargeIndicator")),
+    amount: money(one(entry, cii ? "ram:ActualAmount" : "cbc:Amount"), currency, !cii),
+    basis: money(one(entry, cii ? "ram:BasisAmount" : "cbc:BaseAmount"), currency, !cii),
+    percent: value(entry, cii ? "ram:CalculationPercent" : "cbc:MultiplierFactorNumeric"),
+    tax: tax(one(entry, cii ? "ram:CategoryTradeTax" : "cac:TaxCategory"), cii)
+  }));
+}
+function ciiPrices(agreement, quantity, currency) {
+  const net = one(agreement, "ram:NetPriceProductTradePrice");
+  const gross = one(agreement, "ram:GrossPriceProductTradePrice");
+  const basis = one(net, "ram:BasisQuantity");
+  const grossBasis = one(gross, "ram:BasisQuantity");
+  const baseQuantity = leaf2(basis);
+  const baseUnit = attr2(basis, "unitCode");
+  const grossUnit = attr2(grossBasis, "unitCode");
+  const unit = attr2(quantity, "unitCode");
+  const netCount = basis === void 0 ? ONE : parseDecimal(baseQuantity);
+  const grossCount = grossBasis === void 0 ? ONE : parseDecimal(leaf2(grossBasis));
+  const sameBasis = netCount !== null && netCount > 0n && netCount === grossCount && baseUnit !== null && grossUnit !== null && (baseUnit ?? unit) === (grossUnit ?? unit);
+  const discounts = all(gross, "ram:AppliedTradeAllowanceCharge").map((entry) => indicator(value(one(entry, "ram:ChargeIndicator"), "udt:Indicator")) === false ? money(one(entry, "ram:ActualAmount"), currency, false) ?? null : null);
+  return {
+    price: money(one(net, "ram:ChargeAmount"), currency, false),
+    baseQuantity,
+    baseUnit,
+    grossPrice: gross === void 0 ? void 0 : sameBasis ? money(one(gross, "ram:ChargeAmount"), currency, false) ?? null : null,
+    discount: gross === null || discounts.length > 1 ? null : discounts[0],
+    ...discounts.length > 1 ? { discounts } : {}
+  };
+}
+function ciiLine(node, index, settlement, currency) {
+  const quantity = one(one(node, "ram:SpecifiedLineTradeDelivery"), "ram:BilledQuantity");
+  const totals = one(settlement, "ram:SpecifiedTradeSettlementLineMonetarySummation");
+  return {
+    index,
+    quantity: leaf2(quantity),
+    unit: attr2(quantity, "unitCode"),
+    ...ciiPrices(one(node, "ram:SpecifiedLineTradeAgreement"), quantity, currency),
+    amount: money(one(totals, "ram:LineTotalAmount"), currency, false),
+    tax: tax(one(settlement, "ram:ApplicableTradeTax"), true),
+    adjustments: adjustments(settlement, currency, true)
+  };
+}
+function ublLine(node, index, credit, currency) {
+  const quantity = one(node, credit ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity");
+  const price = one(node, "cac:Price");
+  const basis = one(price, "cbc:BaseQuantity");
+  const discount = one(price, "cac:AllowanceCharge");
+  const validDiscount = indicator(value(discount, "cbc:ChargeIndicator")) === false;
+  return {
+    index,
+    quantity: leaf2(quantity),
+    unit: attr2(quantity, "unitCode"),
+    price: money(one(price, "cbc:PriceAmount"), currency, true),
+    baseQuantity: leaf2(basis),
+    baseUnit: attr2(basis, "unitCode"),
+    grossPrice: money(one(discount, "cbc:BaseAmount"), currency, true),
+    discount: validDiscount ? money(one(discount, "cbc:Amount"), currency, true) ?? null : discount === void 0 ? void 0 : null,
+    amount: money(one(node, "cbc:LineExtensionAmount"), currency, true),
+    tax: tax(one(one(node, "cac:Item"), "cac:ClassifiedTaxCategory"), false),
+    adjustments: adjustments(node, currency, false)
+  };
+}
+function vatTotal(nodes, currency, cii) {
+  if (nodes.length > 2) return null;
+  let selected;
+  for (const node of nodes) {
+    const amount = cii ? node : one(node, "cbc:TaxAmount");
+    const code = attr2(amount, "currencyID");
+    if (!isCurrency(code)) return null;
+    if (code === currency) {
+      if (selected) return null;
+      selected = node;
+    } else if (!cii && node.get("cac:TaxSubtotal", ns)) return null;
+  }
+  return nodes.length && !selected ? null : selected;
+}
+function readAmounts(header, currency, lines, totals, cii) {
+  const amount = (name) => money(one(totals, name), currency, !cii);
+  const vat = vatTotal(cii ? all(totals, "ram:TaxTotalAmount") : all(header, "cac:TaxTotal"), currency, cii);
+  const groups = cii ? all(header, "ram:ApplicableTradeTax") : all(vat, "cac:TaxSubtotal");
+  if (groups.length > 256) return { problem: "Das Pr\xFCflimit von 256 Steuergruppen ist \xFCberschritten." };
+  const changes = adjustments(header, currency, cii);
+  if (cii) {
+    for (const charge of all(header, "ram:SpecifiedLogisticsServiceCharge")) {
+      changes.push({
+        charge: true,
+        amount: money(one(charge, "ram:AppliedAmount"), currency, false),
+        basis: void 0,
+        percent: void 0,
+        tax: tax(one(charge, "ram:AppliedTradeTax"), true)
+      });
+    }
+  }
+  return {
+    currency,
+    lines,
+    adjustments: changes,
+    taxes: groups.map((group) => ({
+      ...tax(cii ? group : one(group, "cac:TaxCategory"), cii),
+      basis: money(one(group, cii ? "ram:BasisAmount" : "cbc:TaxableAmount"), currency, !cii),
+      amount: money(one(group, cii ? "ram:CalculatedAmount" : "cbc:TaxAmount"), currency, !cii)
+    })),
+    totals: {
+      lines: amount(cii ? "ram:LineTotalAmount" : "cbc:LineExtensionAmount"),
+      charges: amount(cii ? "ram:ChargeTotalAmount" : "cbc:ChargeTotalAmount"),
+      allowances: amount(cii ? "ram:AllowanceTotalAmount" : "cbc:AllowanceTotalAmount"),
+      net: amount(cii ? "ram:TaxBasisTotalAmount" : "cbc:TaxExclusiveAmount"),
+      vat: totals === null && cii ? null : leaf2(cii ? vat : one(vat, "cbc:TaxAmount")),
+      gross: amount(cii ? "ram:GrandTotalAmount" : "cbc:TaxInclusiveAmount"),
+      prepaid: amount(cii ? "ram:TotalPrepaidAmount" : "cbc:PrepaidAmount"),
+      rounding: amount(cii ? "ram:RoundingAmount" : "cbc:PayableRoundingAmount"),
+      due: amount(cii ? "ram:DuePayableAmount" : "cbc:PayableAmount")
+    }
+  };
+}
+function readAmountEvidence(doc) {
+  if (doc.dtd) return { problem: "DTD und Entit\xE4ten sind nicht erlaubt." };
+  const cii = one(doc, "/rsm:CrossIndustryInvoice");
+  const credit = one(doc, "/cn:CreditNote");
+  const root = cii ?? credit ?? one(doc, "/inv:Invoice");
+  if (!root) return { problem: "Unterst\xFCtzt werden CII-Rechnungen sowie UBL Invoice und CreditNote." };
+  const scope = cii ? one(root, "rsm:SupplyChainTradeTransaction") : root;
+  const header = cii ? one(scope, "ram:ApplicableHeaderTradeSettlement") : root;
+  const currency = value(header, cii ? "ram:InvoiceCurrencyCode" : "cbc:DocumentCurrencyCode");
+  if (!isCurrency(currency)) return { problem: "Die Abrechnung und ihre Rechnungsw\xE4hrung m\xFCssen eindeutig sein." };
+  const rows = all(scope, cii ? "ram:IncludedSupplyChainTradeLineItem" : credit ? "cac:CreditNoteLine" : "cac:InvoiceLine");
+  const adjustmentPath = cii ? ".//ram:SpecifiedTradeAllowanceCharge | .//ram:AppliedTradeAllowanceCharge | .//ram:SpecifiedLogisticsServiceCharge" : ".//cac:AllowanceCharge";
+  if (rows.length > 5e3 || all(scope, adjustmentPath).length > 5e3) {
+    return { problem: "Das Pr\xFCflimit von 5.000 Positionen oder 5.000 Zu- und Abschl\xE4gen ist \xFCberschritten." };
+  }
+  const lines = [];
+  for (const [i, node] of rows.entries()) {
+    if (!cii) {
+      lines.push(ublLine(node, i + 1, credit, currency));
+      continue;
+    }
+    const kind = value(one(node, "ram:AssociatedDocumentLineDocument"), "ram:LineStatusReasonCode");
+    if (kind === "GROUP" || kind === "INFORMATION") continue;
+    const settlement = one(node, "ram:SpecifiedLineTradeSettlement");
+    if (kind !== void 0 && kind !== "DETAIL" || settlement === null) {
+      return { problem: "Die Abrechnung der Position " + (i + 1) + " ist nicht eindeutig." };
+    }
+    lines.push(ciiLine(node, i + 1, settlement, currency));
+  }
+  const totals = one(header, cii ? "ram:SpecifiedTradeSettlementHeaderMonetarySummation" : "cac:LegalMonetaryTotal");
+  const data = readAmounts(header, currency, lines, totals, !!cii);
+  if (data.problem) return data;
+  if (cii) {
+    const context = one(root, "rsm:ExchangedDocumentContext");
+    const guideline = one(context, "ram:GuidelineSpecifiedDocumentContextParameter");
+    if (historicalProfiles.MINIMUM.includes(value(guideline, "ram:ID"))) data.minimum = true;
+  }
+  return { syntax: cii ? "cii" : credit ? "ubl-creditnote" : "ubl-invoice", ...data };
+}
+
+// src/xml-validator/payment-plausibility.mjs
+function checkDate(root, settlement, syntax, due, audit) {
+  const cii = syntax === "cii";
+  const dates = cii ? all(
+    settlement,
+    "ram:SpecifiedTradePaymentTerms[not(ram:ApplicableTradePaymentDiscountTerms or ram:ApplicableTradePaymentPenaltyTerms or ram:PartialPaymentAmount)]/ram:DueDateDateTime"
+  ) : all(root, syntax === "ubl-invoice" ? "cbc:DueDate" : "cac:PaymentMeans/cbc:PaymentDueDate");
+  if (!dates.length || due !== null && due <= 0n) return;
+  if (due === null || dates.length !== 1) return audit.skip();
+  const issue = cii ? ciiDate(one(one(one(root, "rsm:ExchangedDocument"), "ram:IssueDateTime"), "udt:DateTimeString")) : calendarDate(value(root, "cbc:IssueDate"));
+  const deadline = cii ? ciiDate(one(dates[0], "udt:DateTimeString")) : calendarDate(leaf(dates[0]));
+  if (!issue || !deadline) return audit.skip();
+  if (deadline >= issue) return audit.ok();
+  audit.review({
+    id: "payment-date",
+    title: "F\xE4lligkeit vor Rechnungsdatum",
+    location: "BT-9 / BT-2",
+    detail: "Der positive Zahlbetrag ist bereits vor dem Ausstellungsdatum f\xE4llig. Bitte Zahlungsvereinbarung und Termine pr\xFCfen."
+  });
+}
+function checkDiscount(term, index, currency, audit) {
+  const discounts = all(term, "ram:ApplicableTradePaymentDiscountTerms");
+  if (!discounts.length) return;
+  if (discounts.length !== 1) return audit.skip();
+  const [discount] = discounts;
+  const basis = parseDecimal(money(one(discount, "ram:BasisAmount"), currency, false));
+  const rate = parseDecimal(value(discount, "ram:CalculationPercent"));
+  const actual = parseDecimal(money(one(discount, "ram:ActualDiscountAmount"), currency, false));
+  if (basis === null || rate === null || actual === null) return audit.skip();
+  audit.compare(
+    "payment-discount",
+    "Skontobetrag",
+    "Zahlungsbedingung " + (index + 1),
+    decimalText(actual),
+    decimalText(percentOf(basis, rate)),
+    currency,
+    "Der Skontobetrag wird aus der angegebenen Skontobasis und dem Prozentsatz berechnet."
+  );
+}
+function checkInstallments(terms, cii, due, { currency, totals }, audit) {
+  const marker = cii ? "ram:PartialPaymentAmount" : "cbc:InstallmentDueDate";
+  if (!terms.some((term) => all(term, marker).length)) return;
+  if (terms.length < 2 || due === null || due <= 0n || totals.prepaid !== void 0 && parseDecimal(totals.prepaid) !== 0n) return audit.skip();
+  const alternatives = cii ? "ram:ApplicableTradePaymentDiscountTerms | ram:ApplicableTradePaymentPenaltyTerms" : "cbc:SettlementDiscountPercent | cbc:SettlementDiscountAmount | cbc:PenaltySurchargePercent | cbc:PenaltyAmount | cbc:PrepaidPaymentReferenceID | cac:ExchangeRate";
+  let sum2 = 0n;
+  for (const term of terms) {
+    if (all(term, alternatives).length || !cii && !calendarDate(value(term, marker))) return audit.skip();
+    const amount = parseDecimal(money(one(term, cii ? marker : "cbc:Amount"), currency, !cii));
+    if (amount === null || amount < 0n) return audit.skip();
+    sum2 += amount;
+  }
+  audit.compare(
+    "payment-installments",
+    "Summe der Teilzahlungen",
+    "Zahlungsbedingungen / BT-115",
+    totals.due,
+    decimalText(sum2),
+    currency,
+    "Bitte pr\xFCfen, ob die genannten Teilzahlungen zusammen den offenen Zahlbetrag decken."
+  );
+}
+function checkPaymentTerms(doc, evidence, audit) {
+  const { syntax, currency, totals } = evidence;
+  const cii = syntax === "cii";
+  const root = one(doc, cii ? "/rsm:CrossIndustryInvoice" : syntax === "ubl-invoice" ? "/inv:Invoice" : "/cn:CreditNote");
+  const settlement = cii ? one(one(root, "rsm:SupplyChainTradeTransaction"), "ram:ApplicableHeaderTradeSettlement") : root;
+  if (!settlement) return audit.skip();
+  const terms = all(settlement, cii ? "ram:SpecifiedTradePaymentTerms" : "cac:PaymentTerms");
+  if (terms.length > 256) return audit.skip();
+  const due = parseDecimal(totals.due);
+  checkDate(root, settlement, syntax, due, audit);
+  if (cii) terms.forEach((term, index) => checkDiscount(term, index, currency, audit));
+  checkInstallments(terms, cii, due, evidence, audit);
+}
+
+// src/xml-validator/plausibility.mjs
+var decimal = (x) => typeof x === "bigint" ? x : parseDecimal(x);
+var optional = (x) => x === void 0 ? 0n : decimal(x);
+var negate = (x) => x === null ? null : -x;
+function sum(values) {
+  let total = 0n;
+  for (const value3 of values) {
+    const amount = decimal(value3);
+    if (amount === null) return null;
+    total += amount;
+  }
+  return total;
+}
+function unassessedPlausibility(scopeDetail) {
+  return { status: "not-assessed", currency: "", checked: 0, open: 0, findings: [], truncated: false, scopeDetail };
+}
+function createAudit(currency) {
+  let checked = 0, open = 0, truncated = false;
+  const findings = [];
+  const gaps = /* @__PURE__ */ new Set();
+  function skip(reason = "Zahlungsbedingungen") {
+    open++;
+    if (gaps.size < 3) gaps.add(reason);
+  }
+  function review(finding) {
+    checked++;
+    if (findings.length < 100) findings.push(finding);
+    else truncated = true;
+  }
+  function compare(id, title, location, reported, calculated, unit, detail) {
+    const actual = decimal(reported), expected = decimal(calculated);
+    if (actual === null || expected === null) skip(location);
+    else if (actual === expected) checked++;
+    else review({
+      id,
+      title,
+      location,
+      detail,
+      unit,
+      actual: decimalText(actual),
+      expected: decimalText(expected),
+      difference: decimalText(actual - expected)
+    });
+  }
+  return {
+    review,
+    compare,
+    skip,
+    ok() {
+      checked++;
+    },
+    money(id, title, location, actual, expected, detail) {
+      compare(id, title, location, actual, expected, currency, detail);
+    },
+    result() {
+      const status = findings.length ? "review" : !checked ? "not-assessed" : open ? "partial" : "consistent";
+      const scopeDetail = "Lokale Nachrechnung in " + currency + " mit zwei Nachkommastellen. Halbe Cent werden vom Nullpunkt weg gerundet. Differenz = angegeben minus berechnet. Nur strukturierte Zahlungsbedingungen werden ber\xFCcksichtigt." + (open ? " Offen wegen fehlender oder nicht vergleichbarer Angaben, unter anderem bei " + [...gaps].join(", ") + "." : "");
+      return { status, currency, checked, open, findings, truncated, scopeDetail };
+    }
+  };
+}
+function signed(entry) {
+  const amount = decimal(entry.amount);
+  return entry.charge === true ? amount : entry.charge === false ? negate(amount) : null;
+}
+function checkAdjustments(entries, location, audit) {
+  for (const [i, entry] of entries.entries()) {
+    if (entry.percent === void 0 && entry.basis === void 0) continue;
+    audit.money(
+      "adjustment-amount",
+      "Zu- oder Abschlag nach Prozentsatz",
+      location + " \xB7 Zu-/Abschlag " + (i + 1),
+      entry.amount,
+      percentOf(decimal(entry.basis), decimal(entry.percent)),
+      "Bezugsbetrag mal Prozentsatz, geteilt durch 100."
+    );
+  }
+}
+function checkLine(line, audit) {
+  const where = "Position " + line.index;
+  const price = decimal(line.price);
+  if (line.grossPrice !== void 0 || line.discount !== void 0) {
+    const discount = line.discounts ? sum(line.discounts) : optional(line.discount);
+    audit.money(
+      "unit-price",
+      "Nettopreis je Preisbasismenge",
+      where + " \xB7 BT-146",
+      price,
+      sum([line.grossPrice, negate(discount)]),
+      "Bruttopreis vor Preisnachlass abz\xFCglich Preisnachlass."
+    );
+  }
+  checkAdjustments(line.adjustments, where, audit);
+  const quantity = decimal(line.quantity);
+  const base = line.baseQuantity === void 0 ? ONE : decimal(line.baseQuantity);
+  if (!line.unit || line.baseUnit !== void 0 && line.baseUnit !== line.unit || quantity === null || price === null || base === null || base <= 0n) {
+    audit.skip(where + " \xB7 Menge oder Preisbasis");
+    return;
+  }
+  const subtotal = roundMoney(price * quantity, base);
+  const changes = line.adjustments.map((entry) => roundMoney(signed(entry)));
+  audit.money(
+    "line-amount",
+    "Nettobetrag der Position",
+    where + " \xB7 BT-131",
+    line.amount,
+    sum([subtotal, ...changes]),
+    "Menge mal Nettopreis geteilt durch Preisbasismenge, gerundet und um die Zu- und Abschl\xE4ge der Position erg\xE4nzt."
+  );
+}
+var zeroCategories = /* @__PURE__ */ new Set(["AE", "E", "G", "K", "O", "Z"]);
+function taxRate({ category, rate }) {
+  if (zeroCategories.has(category)) return optional(rate) === 0n ? 0n : null;
+  if (!["S", "L", "M"].includes(category)) return null;
+  const percentage = decimal(rate);
+  return percentage !== null && percentage >= 0n ? percentage : null;
+}
+function taxKey(tax2) {
+  const rate = taxRate(tax2);
+  return rate === null ? null : tax2.category + "/" + rate;
+}
+function checkTaxes({ lines, adjustments: adjustments2, taxes, totals }, audit) {
+  const bases = /* @__PURE__ */ new Map(), duplicates = /* @__PURE__ */ new Set();
+  for (const tax2 of taxes) {
+    const key = taxKey(tax2);
+    if (bases.has(key)) duplicates.add(key);
+    bases.set(key, 0n);
+  }
+  let complete = lines.length > 0;
+  function contribute(tax2, value3) {
+    const key = taxKey(tax2);
+    if (key === null || !bases.has(key)) complete = false;
+    else bases.set(key, sum([bases.get(key), value3]));
+  }
+  for (const line of lines) contribute(line.tax, line.amount);
+  for (const entry of adjustments2) contribute(entry.tax, signed(entry));
+  for (const [index, tax2] of taxes.entries()) {
+    const rate = taxRate(tax2);
+    const key = taxKey(tax2);
+    const where = "Steuergruppe " + (index + 1) + (rate === null ? "" : " \xB7 " + tax2.category + " " + decimalText(rate).replace(".", ",") + " %");
+    const expected = complete && key !== null && !duplicates.has(key) ? bases.get(key) : null;
+    audit.money(
+      "vat-basis",
+      "Steuerbemessungsgrundlage",
+      where + " \xB7 BT-116",
+      tax2.basis,
+      expected,
+      "Positionsbetr\xE4ge und Zu- und Abschl\xE4ge der Rechnung mit derselben Steuerkategorie und demselben Satz."
+    );
+    audit.money(
+      "vat-amount",
+      "Umsatzsteuer der Steuergruppe",
+      where + " \xB7 BT-117",
+      tax2.amount,
+      percentOf(decimal(tax2.basis), rate),
+      "Bemessungsgrundlage mal Steuersatz, geteilt durch 100."
+    );
+  }
+  audit.money(
+    "vat-total",
+    "Umsatzsteuer insgesamt",
+    "Rechnung \xB7 BT-110",
+    totals.vat,
+    taxes.length ? sum(taxes.map((tax2) => tax2.amount)) : null,
+    "Summe der angegebenen Steuerbetr\xE4ge in Rechnungsw\xE4hrung."
+  );
+}
+function adjustmentTotal(adjustments2, charge, reported, audit) {
+  const entries = adjustments2.filter((entry) => entry.charge === charge);
+  const ambiguous = adjustments2.some((entry) => entry.charge === null);
+  if (reported === void 0 && !entries.length && !ambiguous) return 0n;
+  const calculated = ambiguous ? null : sum(entries.map((entry) => entry.amount));
+  audit.money(
+    charge ? "charges" : "allowances",
+    charge ? "Summe der Zuschl\xE4ge" : "Summe der Abschl\xE4ge",
+    charge ? "Rechnung \xB7 BT-108" : "Rechnung \xB7 BT-107",
+    reported,
+    calculated,
+    "Summe der Einzelbetr\xE4ge auf Rechnungsebene ohne die bereits in den Positionen enthaltenen Betr\xE4ge."
+  );
+  return reported === void 0 ? calculated : decimal(reported);
+}
+function checkAmounts({ lines, adjustments: adjustments2, taxes, totals, minimum }, audit) {
+  for (const line of lines) checkLine(line, audit);
+  audit.money(
+    "line-sum",
+    "Summe der Positionsbetr\xE4ge",
+    "Rechnung \xB7 BT-106",
+    totals.lines,
+    lines.length ? sum(lines.map((line) => line.amount)) : null,
+    "Summe der abgerechneten Nettopositionen."
+  );
+  checkAdjustments(adjustments2, "Rechnung", audit);
+  const charges = adjustmentTotal(adjustments2, true, totals.charges, audit);
+  const allowances = adjustmentTotal(adjustments2, false, totals.allowances, audit);
+  audit.money(
+    "net",
+    "Nettorechnungsbetrag",
+    "Rechnung \xB7 BT-109",
+    totals.net,
+    sum([totals.lines, charges, negate(allowances)]),
+    "Positionssumme zuz\xFCglich Zuschl\xE4ge und abz\xFCglich Abschl\xE4ge."
+  );
+  checkTaxes({ lines, adjustments: adjustments2, taxes, totals }, audit);
+  audit.money(
+    "gross",
+    "Bruttorechnungsbetrag",
+    "Rechnung \xB7 BT-112",
+    totals.gross,
+    sum([totals.net, totals.vat]),
+    "Nettorechnungsbetrag zuz\xFCglich der angegebenen Umsatzsteuer."
+  );
+  if (minimum && totals.prepaid === void 0) {
+    audit.skip("MINIMUM \xB7 Vorauszahlungen und Rundung");
+    return;
+  }
+  audit.money(
+    "due",
+    "Offener Zahlbetrag",
+    "Rechnung \xB7 BT-115",
+    totals.due,
+    sum([totals.gross, negate(optional(totals.prepaid)), optional(totals.rounding)]),
+    "Bruttorechnungsbetrag abz\xFCglich Vorauszahlungen, zuz\xFCglich des vorzeichenbehafteten Rundungsbetrags."
+  );
+}
+function assessPlausibilityDocument(doc) {
+  const evidence = readAmountEvidence(doc);
+  if (evidence.problem) return unassessedPlausibility(evidence.problem);
+  const audit = createAudit(evidence.currency);
+  checkAmounts(evidence, audit);
+  checkPaymentTerms(doc, evidence, audit);
+  return audit.result();
+}
+
+// src/xml-validator/vat-evidence.mjs
+function one2(node, path) {
+  const matches = all(node, path);
+  return matches.length === 1 ? matches[0] : null;
+}
+var value2 = (node, path) => leaf(one2(node, path));
 function period(range, startName, endName, readDate) {
   const start = all(range, startName);
   const end = all(range, endName);
@@ -10244,12 +10776,12 @@ function period(range, startName, endName, readDate) {
   return "missing";
 }
 var ciiPeriod = (parent) => period(
-  one(parent, "ram:BillingSpecifiedPeriod"),
+  one2(parent, "ram:BillingSpecifiedPeriod"),
   "ram:StartDateTime",
   "ram:EndDateTime",
-  (node) => ciiDate(one(node, "udt:DateTimeString"))
+  (node) => ciiDate(one2(node, "udt:DateTimeString"))
 );
-var ublPeriod = (parent) => period(one(parent, "cac:InvoicePeriod"), "cbc:StartDate", "cbc:EndDate", (node) => calendarDate(leaf(node)));
+var ublPeriod = (parent) => period(one2(parent, "cac:InvoicePeriod"), "cbc:StartDate", "cbc:EndDate", (node) => calendarDate(leaf(node)));
 function addressStatus(name, alias, line, city, postcode, country) {
   if (name && line && city && postcode && /^[A-Z]{2}$/.test(country)) return "present";
   return (name || alias) && (line || city || postcode) ? "review" : "missing";
@@ -10265,10 +10797,10 @@ function checkScope(seller, buyer, selected, lines, groups) {
 function billedLines(lines) {
   const groups = /* @__PURE__ */ new Map();
   const rows = lines.map((node, i) => {
-    const document = one(node, "ram:AssociatedDocumentLineDocument");
-    const id = value(document, "ram:LineID");
-    const kind = value(document, "ram:LineStatusReasonCode");
-    const row = { node, index: i + 1, kind, parent: value(document, "ram:ParentLineID") };
+    const document = one2(node, "ram:AssociatedDocumentLineDocument");
+    const id = value2(document, "ram:LineID");
+    const kind = value2(document, "ram:LineStatusReasonCode");
+    const row = { node, index: i + 1, kind, parent: value2(document, "ram:ParentLineID") };
     if (id) groups.set(id, groups.has(id) || kind !== "GROUP" ? null : row);
     return row;
   });
@@ -10288,89 +10820,89 @@ function billedLines(lines) {
   return rows.filter((row) => !headings.has(row));
 }
 function ciiParty(party) {
-  const address = one(party, "ram:PostalTradeAddress");
-  const country = value(address, "ram:CountryID");
-  const line = ["LineOne", "LineTwo", "LineThree"].some((k) => value(address, "ram:" + k));
-  const city = value(address, "ram:CityName");
-  const postcode = value(address, "ram:PostcodeCode");
-  const name = value(party, "ram:Name");
-  const alias = value(party, "ram:SpecifiedLegalOrganization/ram:TradingBusinessName");
+  const address = one2(party, "ram:PostalTradeAddress");
+  const country = value2(address, "ram:CountryID");
+  const line = ["LineOne", "LineTwo", "LineThree"].some((k) => value2(address, "ram:" + k));
+  const city = value2(address, "ram:CityName");
+  const postcode = value2(address, "ram:PostcodeCode");
+  const name = value2(party, "ram:Name");
+  const alias = value2(party, "ram:SpecifiedLegalOrganization/ram:TradingBusinessName");
   return {
     country,
     addressStatus: addressStatus(name, alias, line, city, postcode, country),
-    vatId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
-    taxId: !!value(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="FC"]')
+    vatId: !!value2(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]'),
+    taxId: !!value2(party, 'ram:SpecifiedTaxRegistration/ram:ID[@schemeID="FC"]')
   };
 }
 function readCii(root, selected) {
-  const header = one(root, "rsm:ExchangedDocument");
-  const transaction = one(root, "rsm:SupplyChainTradeTransaction");
-  const agreement = one(transaction, "ram:ApplicableHeaderTradeAgreement");
-  const settlement = one(transaction, "ram:ApplicableHeaderTradeSettlement");
+  const header = one2(root, "rsm:ExchangedDocument");
+  const transaction = one2(root, "rsm:SupplyChainTradeTransaction");
+  const agreement = one2(transaction, "ram:ApplicableHeaderTradeAgreement");
+  const settlement = one2(transaction, "ram:ApplicableHeaderTradeSettlement");
   if (!header || !agreement || !settlement || ["Seller", "Buyer"].some((role) => all(agreement, "ram:" + role + "TradeParty").length > 1)) {
     return { problem: "F\xFCr die Pr\xFCfung wird eine eindeutige CII-Rechnung mit Kopf, Vereinbarung und Abrechnung ben\xF6tigt." };
   }
-  const seller = ciiParty(one(agreement, "ram:SellerTradeParty"));
-  const buyer = ciiParty(one(agreement, "ram:BuyerTradeParty"));
+  const seller = ciiParty(one2(agreement, "ram:SellerTradeParty"));
+  const buyer = ciiParty(one2(agreement, "ram:BuyerTradeParty"));
   const lines = all(transaction, "ram:IncludedSupplyChainTradeLineItem");
   const groups = all(settlement, "ram:ApplicableTradeTax");
   const problem = checkScope(seller, buyer, selected, lines, groups);
   if (problem) return { problem };
-  const totals = one(settlement, "ram:SpecifiedTradeSettlementHeaderMonetarySummation");
-  const currency = value(settlement, "ram:InvoiceCurrencyCode");
-  const delivery = one(transaction, "ram:ApplicableHeaderTradeDelivery");
+  const totals = one2(settlement, "ram:SpecifiedTradeSettlementHeaderMonetarySummation");
+  const currency = value2(settlement, "ram:InvoiceCurrencyCode");
+  const delivery = one2(transaction, "ram:ApplicableHeaderTradeDelivery");
   return {
     seller,
     buyer,
     currency,
-    profile: value(root, "rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID"),
-    number: value(header, "ram:ID"),
-    type: value(header, "ram:TypeCode"),
-    issueDate: ciiDate(one(header, "ram:IssueDateTime/udt:DateTimeString")),
+    profile: value2(root, "rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID"),
+    number: value2(header, "ram:ID"),
+    type: value2(header, "ram:TypeCode"),
+    issueDate: ciiDate(one2(header, "ram:IssueDateTime/udt:DateTimeString")),
     notes: all(header, "ram:IncludedNote/ram:Content").map(leaf).filter(Boolean),
-    gross: value(totals, "ram:GrandTotalAmount"),
-    net: value(totals, "ram:TaxBasisTotalAmount"),
-    prepaid: value(totals, "ram:TotalPrepaidAmount"),
+    gross: value2(totals, "ram:GrandTotalAmount"),
+    net: value2(totals, "ram:TaxBasisTotalAmount"),
+    prepaid: value2(totals, "ram:TotalPrepaidAmount"),
     sums: all(totals, "ram:TaxTotalAmount").filter((n) => currency && attr(n, "currencyID") === currency).map(leaf),
     taxes: groups.map((group) => ({
-      category: value(group, "ram:TypeCode") === "VAT" ? value(group, "ram:CategoryCode") : "",
-      basis: value(group, "ram:BasisAmount"),
-      rate: value(group, "ram:RateApplicablePercent"),
-      amount: value(group, "ram:CalculatedAmount"),
-      reason: value(group, "ram:ExemptionReason"),
-      code: value(group, "ram:ExemptionReasonCode")
+      category: value2(group, "ram:TypeCode") === "VAT" ? value2(group, "ram:CategoryCode") : "",
+      basis: value2(group, "ram:BasisAmount"),
+      rate: value2(group, "ram:RateApplicablePercent"),
+      amount: value2(group, "ram:CalculatedAmount"),
+      reason: value2(group, "ram:ExemptionReason"),
+      code: value2(group, "ram:ExemptionReasonCode")
     })),
-    date: ciiDate(one(delivery, "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString")),
+    date: ciiDate(one2(delivery, "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString")),
     range: ciiPeriod(settlement),
-    point: groups.some((g) => ciiDate(one(g, "ram:TaxPointDate/udt:DateString"))),
+    point: groups.some((g) => ciiDate(one2(g, "ram:TaxPointDate/udt:DateString"))),
     billed: billedLines(lines).map(({ node, index, kind }) => {
-      const product = one(node, "ram:SpecifiedTradeProduct");
-      const quantity = one(node, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
+      const product = one2(node, "ram:SpecifiedTradeProduct");
+      const quantity = one2(node, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
       return {
         index,
-        description: kind !== "GROUP" && (value(product, "ram:Name") || value(product, "ram:Description")),
+        description: kind !== "GROUP" && (value2(product, "ram:Name") || value2(product, "ram:Description")),
         quantity: leaf(quantity),
         unit: attr(quantity, "unitCode"),
-        period: ciiPeriod(one(node, "ram:SpecifiedLineTradeSettlement"))
+        period: ciiPeriod(one2(node, "ram:SpecifiedLineTradeSettlement"))
       };
     })
   };
 }
 function ublParty(party) {
-  const address = one(party, "cac:PostalAddress");
-  const country = value(one(address, "cac:Country"), "cbc:IdentificationCode");
-  const line = value(address, "cbc:StreetName") || value(address, "cbc:AdditionalStreetName") || value(address, "cac:AddressLine/cbc:Line");
-  const name = value(one(party, "cac:PartyLegalEntity"), "cbc:RegistrationName");
-  const alias = value(party, "cac:PartyName/cbc:Name");
+  const address = one2(party, "cac:PostalAddress");
+  const country = value2(one2(address, "cac:Country"), "cbc:IdentificationCode");
+  const line = value2(address, "cbc:StreetName") || value2(address, "cbc:AdditionalStreetName") || value2(address, "cac:AddressLine/cbc:Line");
+  const name = value2(one2(party, "cac:PartyLegalEntity"), "cbc:RegistrationName");
+  const alias = value2(party, "cac:PartyName/cbc:Name");
   const registrations = all(party, "cac:PartyTaxScheme").map((node) => ({
-    scheme: value(one(node, "cac:TaxScheme"), "cbc:ID").toUpperCase(),
-    id: value(node, "cbc:CompanyID")
+    scheme: value2(one2(node, "cac:TaxScheme"), "cbc:ID").toUpperCase(),
+    id: value2(node, "cbc:CompanyID")
   }));
   const vat = registrations.filter((r) => r.scheme === "VAT");
   const local = registrations.filter((r) => r.scheme && r.scheme !== "VAT");
   return {
     country,
-    addressStatus: addressStatus(name, alias, line, value(address, "cbc:CityName"), value(address, "cbc:PostalZone"), country),
+    addressStatus: addressStatus(name, alias, line, value2(address, "cbc:CityName"), value2(address, "cbc:PostalZone"), country),
     vatId: vat.length === 1 && !!vat[0].id,
     taxId: local.length === 1 && !!local[0].id
   };
@@ -10378,21 +10910,21 @@ function ublParty(party) {
 function readUbl(root, credit, selected) {
   const supplier = all(root, "cac:AccountingSupplierParty");
   const customer = all(root, "cac:AccountingCustomerParty");
-  const totals = one(root, "cac:LegalMonetaryTotal");
+  const totals = one2(root, "cac:LegalMonetaryTotal");
   const breakdown = all(root, "cac:TaxTotal[cac:TaxSubtotal]");
   if (!totals || supplier.length > 1 || customer.length > 1 || breakdown.length > 1 || [supplier[0], customer[0]].some((p) => all(p, "cac:Party").length > 1)) {
     return { problem: "F\xFCr die UBL-Pr\xFCfung werden eindeutige Parteien, Rechnungssummen und Steuergruppen ben\xF6tigt." };
   }
-  const seller = ublParty(one(supplier[0], "cac:Party"));
-  const buyer = ublParty(one(customer[0], "cac:Party"));
+  const seller = ublParty(one2(supplier[0], "cac:Party"));
+  const buyer = ublParty(one2(customer[0], "cac:Party"));
   const lines = all(root, credit ? "cac:CreditNoteLine" : "cac:InvoiceLine");
   const groups = all(breakdown[0], "cac:TaxSubtotal");
   const problem = checkScope(seller, buyer, selected, lines, groups);
   if (problem) return { problem };
-  const currency = value(root, "cbc:DocumentCurrencyCode");
+  const currency = value2(root, "cbc:DocumentCurrencyCode");
   const inCurrency = (node) => currency && attr(node, "currencyID") === currency;
   const amount = (parent, path) => {
-    const node = one(parent, path);
+    const node = one2(parent, path);
     return inCurrency(node) ? leaf(node) : "";
   };
   const sums = amount(breakdown[0], "cbc:TaxAmount") ? all(root, "cac:TaxTotal/cbc:TaxAmount").filter(inCurrency).map(leaf) : [];
@@ -10400,35 +10932,35 @@ function readUbl(root, credit, selected) {
     seller,
     buyer,
     currency,
-    number: value(root, "cbc:ID"),
-    type: value(root, credit ? "cbc:CreditNoteTypeCode" : "cbc:InvoiceTypeCode"),
-    issueDate: calendarDate(value(root, "cbc:IssueDate")),
+    number: value2(root, "cbc:ID"),
+    type: value2(root, credit ? "cbc:CreditNoteTypeCode" : "cbc:InvoiceTypeCode"),
+    issueDate: calendarDate(value2(root, "cbc:IssueDate")),
     notes: all(root, "cbc:Note").map(leaf).filter(Boolean),
     gross: amount(totals, "cbc:TaxInclusiveAmount"),
     net: amount(totals, "cbc:TaxExclusiveAmount"),
     prepaid: amount(totals, "cbc:PrepaidAmount"),
     sums,
     taxes: groups.map((group) => {
-      const category = one(group, "cac:TaxCategory");
-      const scheme = value(one(category, "cac:TaxScheme"), "cbc:ID").toUpperCase();
+      const category = one2(group, "cac:TaxCategory");
+      const scheme = value2(one2(category, "cac:TaxScheme"), "cbc:ID").toUpperCase();
       return {
-        category: scheme === "VAT" ? value(category, "cbc:ID") : "",
+        category: scheme === "VAT" ? value2(category, "cbc:ID") : "",
         basis: amount(group, "cbc:TaxableAmount"),
-        rate: value(category, "cbc:Percent"),
+        rate: value2(category, "cbc:Percent"),
         amount: amount(group, "cbc:TaxAmount"),
-        reason: value(category, "cbc:TaxExemptionReason"),
-        code: value(category, "cbc:TaxExemptionReasonCode")
+        reason: value2(category, "cbc:TaxExemptionReason"),
+        code: value2(category, "cbc:TaxExemptionReasonCode")
       };
     }),
-    date: calendarDate(value(one(root, "cac:Delivery"), "cbc:ActualDeliveryDate")),
+    date: calendarDate(value2(one2(root, "cac:Delivery"), "cbc:ActualDeliveryDate")),
     range: ublPeriod(root),
-    point: !!calendarDate(value(root, "cbc:TaxPointDate")),
+    point: !!calendarDate(value2(root, "cbc:TaxPointDate")),
     billed: lines.map((node, i) => {
-      const item = one(node, "cac:Item");
-      const quantity = one(node, credit ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity");
+      const item = one2(node, "cac:Item");
+      const quantity = one2(node, credit ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity");
       return {
         index: i + 1,
-        description: value(item, "cbc:Name") || value(item, "cbc:Description"),
+        description: value2(item, "cbc:Name") || value2(item, "cbc:Description"),
         quantity: leaf(quantity),
         unit: attr(quantity, "unitCode"),
         period: ublPeriod(node)
@@ -10437,37 +10969,37 @@ function readUbl(root, credit, selected) {
   };
 }
 function readVatEvidence(doc, selected) {
-  const cii = one(doc, "/rsm:CrossIndustryInvoice");
+  const cii = one2(doc, "/rsm:CrossIndustryInvoice");
   if (cii) return readCii(cii, selected);
-  const invoice = one(doc, "/inv:Invoice");
+  const invoice = one2(doc, "/inv:Invoice");
   if (invoice) return readUbl(invoice, false, selected);
-  const credit = one(doc, "/cn:CreditNote");
+  const credit = one2(doc, "/cn:CreditNote");
   if (credit) return readUbl(credit, true, selected);
   return { problem: "Unterst\xFCtzt werden CII-Rechnungen sowie UBL Invoice und CreditNote." };
 }
 function buyerFields(doc, syntax) {
   if (syntax) {
-    const root = one(doc, syntax === "ubl-invoice" ? "/inv:Invoice" : "/cn:CreditNote");
+    const root = one2(doc, syntax === "ubl-invoice" ? "/inv:Invoice" : "/cn:CreditNote");
     return {
-      reference: value(root, "cbc:BuyerReference"),
-      buyerCountry: value(root, "cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode")
+      reference: value2(root, "cbc:BuyerReference"),
+      buyerCountry: value2(root, "cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode")
     };
   }
-  const agreement = one(doc, "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement");
+  const agreement = one2(doc, "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement");
   return {
-    reference: value(agreement, "ram:BuyerReference"),
-    buyerCountry: value(agreement, "ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID")
+    reference: value2(agreement, "ram:BuyerReference"),
+    buyerCountry: value2(agreement, "ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID")
   };
 }
 
 // src/xml-validator/german-vat.mjs
 var rulesAsOf = "2026-12-24";
-var decimal = (s) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
-var nonzero = (s) => decimal(s) && /[1-9]/.test(s);
+var decimal2 = (s) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
+var nonzero = (s) => decimal2(s) && /[1-9]/.test(s);
 var fieldStatus = (found) => found ? "present" : "missing";
 var para = (n) => "\xA7 14 Abs. 4 Nr. " + n + " UStG";
 function withinLimit(gross) {
-  if (!decimal(gross) || gross.startsWith("-")) return false;
+  if (!decimal2(gross) || gross.startsWith("-")) return false;
   const [integer, fraction = ""] = gross.replace(/^\+?0*/, "").split(".");
   return integer.length < 3 || integer.length === 3 && (integer < "250" || integer === "250" && !/[1-9]/.test(fraction));
 }
@@ -10567,7 +11099,7 @@ function assessVatDocument(doc, selected) {
     "Die einmalige Vergabe im Nummernkreis l\xE4sst sich nur anhand weiterer Unterlagen pr\xFCfen.",
     simplified
   );
-  const incomplete = billed.filter((line) => !line.description || !decimal(line.quantity) || !line.unit).map((line) => line.index);
+  const incomplete = billed.filter((line) => !line.description || !decimal2(line.quantity) || !line.unit).map((line) => line.index);
   const details = !billed.length ? "Keine Rechnungsposition gefunden." : incomplete.length ? "L\xFCcken bei Position " + incomplete.slice(0, 8).join(", ") + (incomplete.length > 8 ? " \u2026" : ".") : "Bezeichnung oder Beschreibung sowie Menge und Einheit je Position gefunden.";
   add(
     "supply",
@@ -10614,12 +11146,12 @@ function assessVatDocument(doc, selected) {
   add(
     "gross",
     "Gesamtbetrag und W\xE4hrung",
-    fieldStatus(decimal(gross) && /^[A-Z]{3}$/.test(currency)),
+    fieldStatus(decimal2(gross) && /^[A-Z]{3}$/.test(currency)),
     "BT-5, BT-112",
     "\xA7 14 Abs. 4 Nr. 7 und 8 UStG, \xA7\xA7 33, 34a UStDV",
     "Bei Fremdw\xE4hrungen Umrechnung und m\xF6gliche Betragsgrenzen gesondert pr\xFCfen."
   );
-  const split = decimal(net) && taxes.length && taxes.every((t) => t.category && decimal(t.basis));
+  const split = decimal2(net) && taxes.length && taxes.every((t) => t.category && decimal2(t.basis));
   add(
     "tax-base",
     "Entgelt je Steuerkategorie",
@@ -10640,7 +11172,7 @@ function assessVatDocument(doc, selected) {
   const charged = taxes.filter((t) => ["S", "Z"].includes(t.category));
   const other = taxes.filter((t) => !["S", "Z", "AE", "K", "G", "E", "O"].includes(t.category));
   if (charged.length) {
-    const rates = charged.every((t) => decimal(t.rate));
+    const rates = charged.every((t) => decimal2(t.rate));
     const plausible = charged.every((t) => t.category === "Z" ? !nonzero(t.rate) : nonzero(t.rate) && !t.rate.startsWith("-"));
     add(
       "tax-rates",
@@ -10650,7 +11182,7 @@ function assessVatDocument(doc, selected) {
       para(8),
       "Anwendbarkeit des Steuersatzes f\xFCr jede Leistung pr\xFCfen. Ein Nullsteuersatz ist keine Steuerbefreiung."
     );
-    const amounts = sums.length === 1 && decimal(sums[0]) && charged.every((t) => decimal(t.amount));
+    const amounts = sums.length === 1 && decimal2(sums[0]) && charged.every((t) => decimal2(t.amount));
     add(
       "tax-amount",
       "Steuerbetrag in Rechnungsw\xE4hrung",
@@ -10904,6 +11436,13 @@ function layersFor(result, history) {
     check("reference").status === "fail" ? "fail" : "pass",
     check("reference").detail
   );
+  const amounts = result.plausibility;
+  add(
+    "plausibility",
+    "Kaufm\xE4nnische Plausibilit\xE4t",
+    amounts.status === "review" ? "warning" : amounts.status === "consistent" ? "info" : "unknown",
+    amounts.checked ? "Gepr\xFCft \xB7 " + amounts.checked + " \xB7 Hinweise \xB7 " + amounts.findings.length + (amounts.truncated ? "+" : "") + " \xB7 Offen \xB7 " + amounts.open + ". Separate Nachrechnung der XML-Angaben." : amounts.scopeDetail
+  );
   const vat = result.germanVat;
   const count = (status) => vat.checks.filter((c) => c.status === status).length;
   add(
@@ -10939,10 +11478,18 @@ async function assessInvoice(doc, report, options, run, discover) {
   } catch {
   }
   const germanVat = { sourceSha256: xmlSha256, ...vat ?? unassessedVat("Umsatzsteuerangaben konnten nicht ausgewertet werden.") };
+  let amounts;
+  try {
+    if (doc) amounts = assessPlausibilityDocument(doc);
+  } catch {
+  }
+  const plausibility = { sourceSha256: xmlSha256, ...amounts ?? unassessedPlausibility(
+    doc ? "Kaufm\xE4nnische Pr\xFCfung nicht verf\xFCgbar." : "Das XML ist nicht lesbar oder enth\xE4lt eine DTD."
+  ) };
   const comparison = await compareHistory(report, options, run, discover);
   const fields = { id: report.profileId, syntax: report.syntax, ...buyerFields(doc, report.syntax) };
   const result = import_validation.default.invoiceChecks(fields, { isPdf, b2g, compareHistory: !!Object.keys(comparison.reports ?? {}).length });
-  Object.assign(result, { sourceSha256, xmlSha256, germanVat });
+  Object.assign(result, { sourceSha256, xmlSha256, germanVat, plausibility });
   const syntaxIssue = report.issues.find((i) => ["XML-PARSE", "SYNTAX-UNSUPPORTED"].includes(i.rule));
   if (syntaxIssue) {
     const syntax = result.checks.find((c) => c.id === "syntax");
@@ -11030,9 +11577,9 @@ function explainHistoricalFindings(pack, doc, namespaces, issues) {
   }
 }
 function exactHeaderTotal(node, namespaces) {
-  function amount(name, optional = false) {
+  function amount(name, optional2 = false) {
     const values = node.find("ram:" + name, namespaces);
-    if (!values.length && optional) return 0n;
+    if (!values.length && optional2) return 0n;
     if (values.length !== 1) return null;
     const match = /^(-?\d{1,20})(?:\.(\d{1,2})0*)?$/.exec(values[0].content.trim());
     return match ? BigInt(match[1] + (match[2] || "").padEnd(2, "0")) : null;
@@ -11066,14 +11613,14 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
     }
     for (const [position, node] of nodes.entries()) {
       for (const [index, check] of checks.entries()) {
-        const { kind, test, list, value: value2, message } = check;
+        const { kind, test, list, value: value3, message } = check;
         evaluated++;
         let matches;
         if (check.xpath2) {
           matches = outcomes.get(check)[position];
         } else if (list) {
           lookups++;
-          const source = value2 === "." ? node : node.get(value2);
+          const source = value3 === "." ? node : node.get(value3);
           matches = source !== null && codes[list].has(source.content);
         } else {
           matches = node.eval("boolean(" + test + ")", namespaces);
@@ -11097,7 +11644,7 @@ async function runHistoricalSchematron(doc, stage, issues, SaxonJS, sourceText) 
           message,
           ...discount ? { note: "Das Schematron beanstandet das Kennzeichen f\xFCr einen Preisabschlag. Der technische Anhang erlaubt es auf S. 35. Der Viewer wertet den Befund als Warnung." } : {},
           ...rounding ? { note: "Die Nettosumme stimmt bei exakter Dezimalrechnung. Die Originalregel vergleicht Gleitkommazahlen in XPath 1.0 und meldet eine Abweichung." } : {},
-          ...list ? { codeList: list, selector: value2 } : {}
+          ...list ? { codeList: list, selector: value3 } : {}
         });
       }
     }
@@ -11658,6 +12205,12 @@ function xmlSnapshot(input) {
   return typeof input === "string" ? source : new Uint8Array(source);
 }
 async function assessGermanVat(input, { germanApplication = false } = {}) {
+  return assessDocument(input, (doc) => assessVatDocument(doc, germanApplication === true), unassessedVat);
+}
+async function assessPlausibility(input) {
+  return assessDocument(input, assessPlausibilityDocument, unassessedPlausibility);
+}
+async function assessDocument(input, assess, unassessed) {
   const bytes = xmlSnapshot(input);
   const sourceSha256 = await sha256(bytes);
   let doc;
@@ -11666,9 +12219,9 @@ async function assessGermanVat(input, { germanApplication = false } = {}) {
       doc = XmlDocument.fromBuffer(bytes, OPTIONS);
       if (doc.dtd) throw new Error("DTD");
     } catch {
-      return { sourceSha256, ...unassessedVat("Das XML ist nicht lesbar oder enth\xE4lt eine DTD.") };
+      return { sourceSha256, ...unassessed("Das XML ist nicht lesbar oder enth\xE4lt eine DTD.") };
     }
-    return { sourceSha256, ...assessVatDocument(doc, germanApplication === true) };
+    return { sourceSha256, ...assess(doc) };
   } finally {
     doc?.dispose();
   }
@@ -11781,8 +12334,8 @@ async function createValidator({ SaxonJS, loadAsset, discoverHistory = async () 
       if (!pin || pin.fields.xrechnungVariant !== variant?.variant) {
         throw new Error("Kein eindeutiger Regelstand f\xFCr das gew\xE4hlte Szenario.");
       }
-      for (const [name, value2] of Object.entries(pin.fields)) {
-        if (!name.endsWith("Sha256")) result[name] = value2;
+      for (const [name, value3] of Object.entries(pin.fields)) {
+        if (!name.endsWith("Sha256")) result[name] = value3;
       }
       if (pack.cenVersion) result.syntax = pack.syntax;
       let rules = loaded.get(pack.key);
@@ -12097,11 +12650,11 @@ async function boundedText(response, limit) {
   let text = "", size = 0;
   try {
     for (; ; ) {
-      const { done, value: value2 } = await reader.read();
+      const { done, value: value3 } = await reader.read();
       if (done) return text + decoder.decode();
-      size += value2.byteLength;
+      size += value3.byteLength;
       if (size > limit) throw new Error("Regeldatei zu gro\xDF.");
-      text += decoder.decode(value2, { stream: true });
+      text += decoder.decode(value3, { stream: true });
     }
   } finally {
     await reader.cancel().catch(() => {
@@ -12163,6 +12716,7 @@ export {
   PROFILE_ID,
   SUPPORTED_PROFILES,
   assessGermanVat,
+  assessPlausibility,
   createValidator2 as createValidator
 };
 /*! Bundled license information:

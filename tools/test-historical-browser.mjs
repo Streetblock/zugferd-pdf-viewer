@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createValidator, PROFILE_ID } from '../src/xml-validator/node.mjs';
+import { assessPlausibility, createValidator, PROFILE_ID } from '../src/xml-validator/node.mjs';
 import { EN_ASSET_PATHS } from '../src/xml-validator/en16931.mjs';
 import { assetHashes, cenAsset, historicalArchives, historicalAssets, planAsset } from '../src/xml-validator/historical-profiles.mjs';
 import { XR_ARCHIVES, XR_ASSET_PATHS, XR_PACKS } from '../src/xml-validator/xrechnung-archives.mjs';
@@ -289,6 +289,16 @@ try {
     };
 
     await load();
+    const standalone = cenAmountCases(fixture).map(c => c.xml);
+    const before = requests.length;
+    const amounts = await page.evaluate(async inputs => {
+        const { assessPlausibility } = await import(new URL('dist/xml-validator.mjs', document.baseURI).href);
+        return Promise.all(inputs.map(xml => assessPlausibility(xml)));
+    }, standalone);
+    assert.deepEqual(amounts, await Promise.all(standalone.map(xml => assessPlausibility(xml))));
+    assert.deepEqual(requests.slice(before).filter(name => name.startsWith('rules/')), []);
+    console.log('PASS independent browser and Node calculations on 24 controls without rule requests.');
+
     const credit = await readFile(new URL('tests/fixtures/creditnote-xrechnung-ubl.xml', root));
     missing = 'rules/xrechnung-ubl/xrechnung.sef.json';
     const unavailable = await uploadXRechnung(page, credit);
@@ -296,10 +306,13 @@ try {
     assert.equal(unavailable.xmlValidation.status, 'not-checked');
     assert.equal(unavailable.assessment.layers.find(layer => layer.id === 'xrechnung').status, 'unknown');
     assert.equal(unavailable.germanVat.status, 'review');
+    assert.equal(unavailable.plausibility.status, 'consistent');
+    assert.deepEqual(unavailable.plausibility, await assessPlausibility(credit));
     missing = undefined;
     const retried = await uploadXRechnung(page, credit);
     assert.equal(retried.summary.status, 'pass');
     assert.deepEqual(retried.germanVat, unavailable.germanVat);
+    assert.deepEqual(retried.plausibility, unavailable.plausibility);
     assert.equal(plans().size, 0, 'No historical rule loads for UBL');
     assert.equal(requests.filter(name => name === 'rules/xrechnung-ubl/xrechnung.sef.json').length, 2);
     console.log('PASS UBL under static HTTPS, missing KoSIT stage, isolated VAT assessment and retry.');

@@ -113,8 +113,8 @@ p.field-label { margin-bottom: 4px; color: #64748b; }
 details[open] > .validation-toggle::before { transform: rotate(90deg); }
 .validation-toggle:focus-visible { outline: 3px solid #60a5fa; outline-offset: 4px; border-radius: 3px; }
 .validation-heading { display: grid; gap: 2px; flex: 1; min-width: 0; }
-#validation-title, #german-vat-title, .vat-note { font-size: 12px; color: #475569; }
-#validation-summary, #german-vat-summary { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+#validation-title, #german-vat-title, #plausibility-title, .validation-note { font-size: 12px; color: #475569; }
+#validation-summary, #german-vat-summary, #plausibility-summary { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 :is(#validation-releases, #validation-hybrid):not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 :is(#validation-releases, #validation-hybrid) span { padding: 4px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 :is(#validation-releases, #validation-hybrid) [data-status="pass"] { background: #dcfce7; color: #166534; }
@@ -147,14 +147,23 @@ details[open] > .validation-toggle::before { transform: rotate(90deg); }
 [data-status="unknown"] > strong, #validation-summary[data-status="unknown"] { color: #92400e; }
 .validation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-/* The VAT section describes XML evidence, never a successful tax verdict. */
-#german-vat-summary[data-status="missing"], .vat-check[data-status="missing"] strong { color: #991b1b; }
-#german-vat-summary[data-status="review"], .vat-check[data-status="review"] strong { color: #854d0e; }
-#german-vat-scope { font-size: 13px; white-space: pre-line; }
-.vat-check { display: grid; gap: 3px; border-top: 1px solid #e2e8f0; padding: 10px 0; overflow-wrap: anywhere; }
-.vat-check strong { font-size: 14px; }
-.vat-check p { color: #475569; font-size: 13px; white-space: pre-line; }
-.vat-check small { color: #475569; font-size: 12px; }
+/* Advisory findings are independent of the technical verdict. */
+#german-vat-summary[data-status="missing"], .advisory-check[data-status="missing"] strong { color: #991b1b; }
+#german-vat-summary[data-status="review"], .advisory-check[data-status="review"] strong,
+#plausibility-summary:is([data-status="review"], [data-status="partial"]), #plausibility-checks strong { color: #854d0e; }
+#german-vat-scope, #plausibility-scope { font-size: 13px; white-space: pre-line; }
+.advisory-check { display: grid; gap: 3px; border-top: 1px solid #e2e8f0; padding: 10px 0; overflow-wrap: anywhere; }
+.advisory-check strong { font-size: 14px; }
+.advisory-check p { color: #475569; font-size: 13px; white-space: pre-line; }
+.advisory-check small { color: #475569; font-size: 12px; }
+#plausibility-checks dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; margin: 5px 0 0; padding: 8px 12px; background: #fffbeb; border-radius: 6px; }
+#plausibility-checks dt { font-size: 12px; color: #475569; }
+#plausibility-checks dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+    #plausibility-checks dl { grid-template-columns: 1fr; }
+    #plausibility-checks dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    #plausibility-checks dd { text-align: right; }
+}
 
 /* Original attachment bytes stay local. Keep sources folded, actions visible. */
 #attachments { border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }

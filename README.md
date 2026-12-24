@@ -46,6 +46,20 @@ Styles und Symbole liegen ebenfalls lokal vor. Beim Öffnen und Prüfen einer
 Rechnung lädt der Viewer keine Ressourcen von fremden Servern. Die externen
 Links im Fußbereich öffnen sich erst nach einem Klick.
 
+## Kaufmännische Plausibilität
+
+Der Viewer rechnet die XML-Beträge von CII, UBL Invoice und UBL CreditNote
+lokal nach. Er zeigt Position, angegebenen Wert, Rechenergebnis und Differenz.
+So bleiben auch Abweichungen innerhalb einer Regeltoleranz sichtbar. Bei
+100,50 EUR Bemessungsgrundlage und 19 % ergeben sich beispielsweise 19,10 EUR
+Umsatzsteuer. Für angegebene 20,09 EUR zeigt der Viewer **+0,99 EUR** an.
+Die technische Prüfung besteht bei dieser Gegenprobe.
+
+Der JSON-Bericht enthält die [Nachrechnung und ihre Grenzen](docs/plausibility.md)
+unter `plausibility`. Für die reine Nachrechnung gibt es in Node und im
+Browser den Export `assessPlausibility(xmlBytes)`. Er benötigt keine
+Schema- oder Schematron-Pakete.
+
 ## Umsatzsteuer · Deutschland
 
 Der eigene Abschnitt unter der technischen Prüfung zeigt, welche
@@ -641,11 +655,11 @@ try {
 ```
 
 Unter `assessment.layers` stehen die getrennten Ergebnisse für XML-Syntax,
-zutreffende Profile, deutsche Umsatzsteuerangaben und PDF/A. Bei Bedarf
+zutreffende Profile, kaufmännische Plausibilität, deutsche Umsatzsteuerangaben und PDF/A. Bei Bedarf
 kommen historische Ausgaben, Käuferreferenz und die Hybridprüfung hinzu.
 Jeder Eintrag nennt `id`, `label`, `status` und `detail`. Bei reinem XML entfällt
-PDF/A (`not-applicable`). Umsatzsteuerhinweise ändern das technische Urteil
-nicht. `summary` enthält die Kurzfassung für die Anzeige. Die vollständigen
+PDF/A (`not-applicable`). Kaufmännische und umsatzsteuerliche Hinweise ändern das technische
+Urteil nicht. `summary` enthält die Kurzfassung für die Anzeige. Die vollständigen
 Einzelberichte einschließlich XML-Prüfsummen bleiben separat verfügbar.
 
 | `assessment.status` | `assessment.reason` | Bedeutung |
@@ -1457,6 +1471,14 @@ Bei sechs absichtlich aufgeteilten Kennungen prüft der Viewer strenger.
 Die [Auswertung](docs/zugferd-vollpruefung.md#geteilte-profilkennungen-und-kosit)
 zeigt die betroffenen CII-Rechnungen und UBL-Gutschriften und erläutert
 die abweichende Auswahl der Regeln.
+
+Die [zwölf kaufmännischen Gegenproben](tests/kosit-plausibility-reference.test.mjs)
+prüfen je vier Fälle in CII, UBL Invoice und UBL CreditNote. KoSIT akzeptiert
+das Original, die um 0,99 EUR abweichende Steuer und den um einen Cent
+geänderten Stückpreis. Den falschen Zahlbetrag lehnt KoSIT mit BR-CO-16 ab.
+Der Viewer reproduziert diese technischen Entscheidungen und weist die
+drei Abweichungen je Syntax separat aus. Bei den 39 originalen CII-/UBL-Paaren
+stimmen die kaufmännischen Hinweise jeweils überein.
 
 Ein separater Test vergleicht die deutschen Umsatzsteuerhinweise des Viewers
 für alle 39 CII-/UBL-Paare. KoSIT bewertet diese Hinweise nicht.

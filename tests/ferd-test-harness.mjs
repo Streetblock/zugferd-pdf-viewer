@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
-import { assessGermanVat, createValidator } from '../src/xml-validator/node.mjs';
+import { assessGermanVat, assessPlausibility, createValidator } from '../src/xml-validator/node.mjs';
 
 // Run every original FeRD PDF in both modes. Keep both rule lists identical
 // apart from the two explicitly allowed changes to the 2.6.0 assessment.
@@ -176,6 +176,22 @@ function assertInvoiceDisplay(doc, data) {
 }
 
 // Pinned DE sample families share the same special cases in 2.5.2 and 2.6.0.
+// Separate commercial observations on the original German examples.
+// The unit prices in E12 and E23 changed between the two releases.
+export async function assertAmountSample({ name, bytes, profile }, version) {
+    const report = await assessPlausibility(bytes);
+    assert.equal(report.sourceSha256, await sha256(bytes));
+    const file = name.split('/').pop();
+    let expected = [];
+    if (version === '2.5.2' && file.startsWith('E12_01_')) expected = [['unit-price', '-900.00'], ['unit-price', '-900.00']];
+    if (version === '2.5.2' && file.startsWith('E23_01_')) expected = [['unit-price', '-163.40'], ['line-amount', '163.40']];
+    if (file.startsWith('X05_03_')) expected = [['payment-date', undefined]];
+    assert.deepEqual(report.findings.map(f => [f.id, f.difference]), expected, file);
+    assert.equal(report.status, expected.length ? 'review' : report.open ? 'partial' : 'consistent', file);
+    assert.ok(report.checked > 0, file);
+    if (['MINIMUM', 'BASIC-WL'].includes(profile)) assert.ok(report.open > 0);
+}
+
 // These are expectations about XML evidence, not tax decisions by the publishers.
 export async function assertVatSample({ name, bytes, profile }) {
     const report = await assessGermanVat(bytes);

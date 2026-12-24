@@ -3,6 +3,7 @@ import { XmlCData, XmlDocument, XmlText, XsdValidator, ParseOption, XmlBufferInp
 import V from '../validation.js';
 import pins from '../xml-rule-pins.js';
 import { assessInvoice, invoiceOptions } from './invoice.mjs';
+import { assessPlausibilityDocument, unassessedPlausibility } from './plausibility.mjs';
 import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { explainHistoricalFindings, historicalPack, loadHistorical, runHistoricalSchematron } from './historical.mjs';
@@ -43,6 +44,14 @@ function xmlSnapshot(input) {
 
 /** Independent evidence from the original CII or UBL bytes. No technical rule pack or invoice URLs needed. */
 export async function assessGermanVat(input, { germanApplication = false } = {}) {
+    return assessDocument(input, doc => assessVatDocument(doc, germanApplication === true), unassessedVat);
+}
+
+export async function assessPlausibility(input) {
+    return assessDocument(input, assessPlausibilityDocument, unassessedPlausibility);
+}
+
+async function assessDocument(input, assess, unassessed) {
     const bytes = xmlSnapshot(input);
     const sourceSha256 = await sha256(bytes);
     let doc;
@@ -51,9 +60,9 @@ export async function assessGermanVat(input, { germanApplication = false } = {})
             doc = XmlDocument.fromBuffer(bytes, OPTIONS);
             if (doc.dtd) throw new Error('DTD');
         } catch {
-            return { sourceSha256, ...unassessedVat('Das XML ist nicht lesbar oder enthält eine DTD.') };
+            return { sourceSha256, ...unassessed('Das XML ist nicht lesbar oder enthält eine DTD.') };
         }
-        return { sourceSha256, ...assessVatDocument(doc, germanApplication === true) };
+        return { sourceSha256, ...assess(doc) };
     } finally { doc?.dispose(); }
 }
 

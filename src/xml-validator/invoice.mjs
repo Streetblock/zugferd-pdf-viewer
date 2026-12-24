@@ -1,6 +1,7 @@
 // One orchestration path for both hosts. Reuse the same decision functions as
 // the viewer without constructing a DOM or interpreting rendered invoice text.
 import V from '../validation.js';
+import { assessPlausibilityDocument, unassessedPlausibility } from './plausibility.mjs';
 import { assessVatDocument, unassessedVat } from './german-vat.mjs';
 import { historicalArchives } from './historical-profiles.mjs';
 import { buyerFields } from './vat-evidence.mjs';
@@ -136,6 +137,12 @@ function layersFor(result, history) {
     }
     if (result.b2g) add('reference', 'Käuferreferenz', check('reference').status === 'fail' ? 'fail' : 'pass',
         check('reference').detail);
+    const amounts = result.plausibility;
+    add('plausibility', 'Kaufmännische Plausibilität', amounts.status === 'review' ? 'warning'
+        : amounts.status === 'consistent' ? 'info' : 'unknown',
+        amounts.checked ? 'Geprüft · ' + amounts.checked + ' · Hinweise · ' + amounts.findings.length
+            + (amounts.truncated ? '+' : '') + ' · Offen · ' + amounts.open + '. Separate Nachrechnung der XML-Angaben.'
+            : amounts.scopeDetail);
     const vat = result.germanVat;
     const count = status => vat.checks.filter(c => c.status === status).length;
     add('german-vat', 'Umsatzsteuer · Deutschland', vat.status === 'not-assessed' ? 'unknown' : 'warning',
@@ -164,10 +171,15 @@ export async function assessInvoice(doc, report, options, run, discover) {
     try { if (doc) vat = assessVatDocument(doc, germanApplication); }
     catch { /* Missing tax evidence must not invalidate the technical report. */ }
     const germanVat = { sourceSha256: xmlSha256, ...(vat ?? unassessedVat('Umsatzsteuerangaben konnten nicht ausgewertet werden.')) };
+    let amounts;
+    try { if (doc) amounts = assessPlausibilityDocument(doc); }
+    catch { /* An advisory failure must leave the technical verdict intact. */ }
+    const plausibility = { sourceSha256: xmlSha256, ...(amounts ?? unassessedPlausibility(
+        doc ? 'Kaufmännische Prüfung nicht verfügbar.' : 'Das XML ist nicht lesbar oder enthält eine DTD.')) };
     const comparison = await compareHistory(report, options, run, discover);
     const fields = { id: report.profileId, syntax: report.syntax, ...buyerFields(doc, report.syntax) };
     const result = V.invoiceChecks(fields, { isPdf, b2g, compareHistory: !!Object.keys(comparison.reports ?? {}).length });
-    Object.assign(result, { sourceSha256, xmlSha256, germanVat });
+    Object.assign(result, { sourceSha256, xmlSha256, germanVat, plausibility });
     const syntaxIssue = report.issues.find(i => ['XML-PARSE', 'SYNTAX-UNSUPPORTED'].includes(i.rule));
     if (syntaxIssue) {
         const syntax = result.checks.find(c => c.id === 'syntax');

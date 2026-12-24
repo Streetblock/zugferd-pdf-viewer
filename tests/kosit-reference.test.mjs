@@ -7,7 +7,7 @@ import { installedKosit } from './kosit-oracle.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { assessGermanVat, createValidator } from '../src/xml-validator/node.mjs';
+import { assessGermanVat, assessPlausibility, createValidator } from '../src/xml-validator/node.mjs';
 import { assertXRechnungAssessment, kositMetadata } from './kosit-assessment.mjs';
 import { ublKositCases } from './kosit-ubl-cases.mjs';
 import { xrechnungCases } from './xrechnung-cases.mjs';
@@ -58,6 +58,24 @@ test('XRechnung CII and UBL results, rule IDs, levels and locations match pinned
             paired.delete(peer);
         }
         assert.equal(paired.size, 0);
+    });
+    if (originals.cii && originals['ubl-invoice']) await t.test('Commercial findings agree across all 39 CII/UBL pairs', async () => {
+        const paired = new Map(originals['ubl-invoice'].map(c => [c.name, c.bytes]));
+        const expected = {
+            '03.01a-INVOICE': [['line-amount', '-0.01']],
+            '03.04a-INVOICE': [['line-amount', '0.01'], ['line-amount', '0.01']],
+            '03.05a-INVOICE': [['line-amount', '0.01']],
+            '01.06_minimal_test': [['vat-amount', '0.01']]
+        };
+        for (const { name, bytes } of originals.cii) {
+            const peer = name.replace(/_uncefact\.xml$/, '_ubl.xml');
+            const cii = await assessPlausibility(bytes);
+            const ubl = await assessPlausibility(paired.get(peer));
+            assert.ok(cii.checked && ubl.checked, name);
+            assert.deepEqual(cii.findings, ubl.findings, name);
+            const key = path.basename(name, '_uncefact.xml');
+            assert.deepEqual(cii.findings.map(f => [f.id, f.difference]), expected[key] ?? [], key);
+        }
     });
     const exitCode = await run(dir, cases);
     const validator = await createValidator(); t.after(() => validator.dispose());

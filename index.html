@@ -98,12 +98,24 @@
                         <a id="open-pdf" hidden target="_blank" rel="noopener noreferrer" class="viewer-button">Original-PDF zum Vergleich öffnen</a>
                     </div>
                 </section>
+                <details id="plausibility" class="validation-panel">
+                    <summary class="validation-toggle">
+                        <span class="validation-heading">
+                            <span id="plausibility-title">Kaufmännische Plausibilität</span>
+                            <span id="plausibility-summary" role="status" aria-live="polite"></span>
+                            <span class="validation-note">Rechnerische Hinweise ändern das technische Prüfergebnis nicht.</span>
+                        </span>
+                        <span class="validation-toggle-label" aria-hidden="true">Details</span>
+                    </summary>
+                    <p id="plausibility-scope" class="validation-caption"></p>
+                    <div id="plausibility-checks"></div>
+                </details>
                 <details id="german-vat" class="validation-panel">
                     <summary class="validation-toggle">
                         <span class="validation-heading">
                             <span id="german-vat-title">Umsatzsteuer · Deutschland</span>
                             <span id="german-vat-summary" role="status" aria-live="polite"></span>
-                            <span class="vat-note">Fachliche Prüfung erforderlich. Diese Auswertung ist kein Nachweis für den Vorsteuerabzug.</span>
+                            <span class="validation-note">Fachliche Prüfung erforderlich. Diese Auswertung ist kein Nachweis für den Vorsteuerabzug.</span>
                         </span>
                         <span class="validation-toggle-label" aria-hidden="true">Details</span>
                     </summary>
