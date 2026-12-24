@@ -26,6 +26,15 @@ export function makeHybridPdf(xml, options) {
     return makePdf(xml, { mime: 'text#2fxml', ...options });
 }
 
+export function makeXRechnungPdf(xml) {
+    const xmp = xmpFor('XRECHNUNG').replace('fx:Version="1.0"', 'fx:Version="3.0"')
+        .replace('factur-x.xml', 'xrechnung.xml');
+    return appendPdfRevision(makeHybridPdf(xml, { xmp }), new Map([
+        [4, '<< /Type /Filespec /F (xrechnung.xml) /UF (xrechnung.xml) /AFRelationship /Alternative /EF << /F 5 0 R /UF 5 0 R >> >>'],
+        [7, '<< /Names [(xrechnung.xml) 4 0 R] >>']
+    ]));
+}
+
 // Synthetic containers with real invoice XML. They are NOT full PDF/A fixtures.
 export function makePdf(xml, options = {}) {
     const extraName = options.extraName ?? 'readme.txt';

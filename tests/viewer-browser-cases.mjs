@@ -154,15 +154,38 @@ export async function testHybridApplication(page, pdf, hash) {
         assert.equal(report.pdfValidation.xmlSha256, report.xmlSha256);
         return hybrid;
     };
-    assert.equal((await read(['unknown', 'unknown'])).application, null);
+    const national = hybrid => Object.values(hybrid.versions).map(v =>
+        v.rules.filter(r => r.stage === 'national').map(r => [r.id, r.status]));
+    const inferred = await read(['unknown', 'unknown']);
+    assert.equal(inferred.application, null);
+    assert.deepEqual(national(inferred), [[], []]);
     await page.click('#german-application');
     const explicit = await read(['warning', 'fail']);
     assert.equal(explicit.application, 'DE');
     assert.equal(explicit.applicationSource, 'user');
+    assert.deepEqual(national(explicit), [[], [['BR-HYBRID-DE-01', 'pass'], ['BR-HYBRID-DE-02', 'pass']]]);
     assert.ok(explicit.versions['2.6.0'].rules.every(rule => !rule.exception));
     await page.click('#german-application');
-    assert.equal((await read(['unknown', 'unknown'])).application, null);
+    const reset = await read(['unknown', 'unknown']);
+    assert.equal(reset.application, null);
+    assert.deepEqual(national(reset), [[], []]);
+    assert.doesNotMatch(await page.$eval('#validation-checks', el => el.textContent), /Nationale Profilregeln/);
     console.log('PASS cross-border relationship, explicit German application and reset.');
+}
+
+export async function testFrenchXRechnung(page, pdf, hash) {
+    await (await page.$('#file-input')).uploadFile(pdf);
+    await page.waitForFunction(hash => document.querySelector('#validation-hash').textContent.includes(hash)
+        && !document.querySelector('#download-report').disabled, {}, hash);
+    const report = JSON.parse(await readViewerDownload(page, '#download-report'));
+    assert.equal(report.xmlValidation.status, 'valid');
+    assert.equal(report.pdfValidation.hybrid.application, 'FR');
+    assert.deepEqual(report.issues.filter(i => i.stage === 'national').map(i => [i.release, i.rule, i.severity]),
+        [['2.5.2', 'BR-HYBRID-FR-01', 'error'], ['2.6.0', 'BR-HYBRID-FR-01', 'error']]);
+    assert.deepEqual(await page.$$eval('#validation-hybrid span', nodes => nodes.map(n => n.dataset.status)), ['fail', 'fail']);
+    assert.match(await page.$eval('#validation-summary', el => el.textContent), /Nationale Profilregel verletzt/);
+    assert.match(await page.$eval('#validation-checks', el => el.textContent), /BR-HYBRID-FR-01 · Fehler/);
+    console.log('PASS valid XRechnung XML with FR/FR profile errors in both hybrid editions.');
 }
 
 export async function testInvoiceDisplay(page, xml) {

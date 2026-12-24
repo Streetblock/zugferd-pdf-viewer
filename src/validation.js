@@ -99,7 +99,9 @@ window.InvoiceValidation = (() => {
         const agreement = child(transaction, 'ApplicableHeaderTradeAgreement', RAM);
         const reference = text(child(agreement, 'BuyerReference', RAM));
         const buyerCountry = text(at(agreement, 'BuyerTradeParty', 'PostalTradeAddress', 'CountryID'));
-        const excluded = ['MINIMUM', 'BASIC-WL', 'ZUGFeRD 1 (veraltet)'].includes(name);
+        // For hybrid invoices, evaluate the national scope per release using
+        // the unambiguous fields from the actual embedded document.
+        const excluded = name === 'ZUGFeRD 1 (veraltet)' || (!isPdf && ['MINIMUM', 'BASIC-WL'].includes(name));
         const checks = [
             check('syntax', 'pass', 'XML lesbar', 'CII-Namensraum erkannt. Wohlgeformtheit ersetzt keine XSD-Prüfung.'),
             check('profile', excluded ? 'fail' : name === 'Unbekannt' ? 'unknown' : 'info', `Profilkennung: ${name}`,
@@ -135,11 +137,20 @@ window.InvoiceValidation = (() => {
                 ? 'In 2.6.0 stuft BR-FX-DE-03 Verstöße gegen -03 bis -09, -14, -17 und -21 vorübergehend als Warnungen ein. -11 bis -13, -16, -19 und -20 bleiben verbindlich.'
                 : 'Für die deutsche Ausnahme müssen beide Ländercodes eindeutig DE sein.';
             const labels = { pass: 'bestanden', fail: 'Fehler', warning: 'Warnung', unknown: 'offen' };
-            const lines = Object.values(versions).map(({ release, rules }) =>
-                `${release} · ` + rules.map(r => `${r.id} ${labels[r.status]}`).join(', '));
-            const open = new Set(Object.values(versions).flatMap(v => v.rules
-                .filter(r => r.status === 'unknown' && r.stage !== 'presentation').map(r => r.message)));
-            result.checks = result.checks.filter(c => !['hybrid', 'attachments', 'presentation'].includes(c.id));
+            const editions = Object.values(versions);
+            const lines = editions.map(({ release, rules }) =>
+                `${release} · ` + rules.filter(r => r.stage !== 'national').map(r => `${r.id} ${labels[r.status]}`).join(', '));
+            const open = new Set(editions.flatMap(v => v.rules
+                .filter(r => r.status === 'unknown' && !['presentation', 'national'].includes(r.stage)).map(r => r.message)));
+            result.checks = result.checks.filter(c => !['hybrid', 'national', 'attachments', 'presentation'].includes(c.id));
+            const national = editions.map(v => v.rules.filter(r => r.stage === 'national'));
+            if (national.some(rules => rules.length)) {
+                const failed = national.every(rules => rules.some(r => r.status === 'fail'));
+                const status = failed ? 'fail' : national.flat().some(r => r.status !== 'pass') ? 'unknown' : 'pass';
+                const details = national.flatMap((rules, i) => rules.map(r =>
+                    `${editions[i].release} · ${r.id} · ${labels[r.status]}` + (r.status === 'pass' ? '' : ' · ' + r.message)));
+                result.checks.push(check('national', status, 'Nationale Profilregeln', [countries, origin, ...details].join('\n')));
+            }
             const rule = versions['2.6.0']?.rules.find(r => r.id === 'BR-HYBRID-21');
             if (presentation && rule) {
                 const detail = [`${rule.id} · ${labels[rule.status]}${rule.exception ? ' · ' + rule.exception : ''}`, rule.message];
@@ -307,8 +318,9 @@ window.InvoiceValidation = (() => {
         if (result.checks.find(c => c.id === 'xml')?.status === 'fail') return { label: `XML-Prüfung: Regelfehler · Profil ${result.profile}`, status: 'fail' };
         const pdfA = result.pdfValidation?.pdfA;
         if (pdfA?.status === 'invalid') return { label: 'PDF/A-3-Regelverstoß', status: 'fail' };
+        const national = result.checks.find(c => c.id === 'national');
+        if (national?.status === 'fail') return { label: 'Nationale Profilregel verletzt', status: 'fail' };
         if (result.checks.some(c => c.status === 'fail')) return { label: 'Prüfung: Anforderungen nicht erfüllt', status: 'fail' };
-        if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
         const versions = result.pdfValidation?.hybrid?.versions || {};
         const hybrid = Object.values(versions);
         if (hybrid.length && hybrid.every(v => v.status === 'fail'
@@ -316,6 +328,8 @@ window.InvoiceValidation = (() => {
             return { label: 'Kein Regelstand besteht XML- und Hybridprüfung gemeinsam', status: 'fail' };
         }
         if (hybrid.some(v => v.status === 'fail')) return { label: 'Hybridprüfung hängt vom Regelstand ab', status: 'unknown' };
+        if (national?.status === 'unknown') return { label: 'Nationale Profilprüfung offen', status: 'unknown' };
+        if (result.xmlValidation?.status === 'unsupported') return { label: `XML-Profil ${result.profile}: noch nicht unterstützt`, status: 'unknown' };
         if (result.xmlValidation?.status === 'different') return { label: 'XML-Ergebnis hängt vom Regelstand ab', status: 'unknown' };
         if (result.xmlReleases?.some(o => o.status === 'unknown')) return { label: 'XML-Versionsvergleich unvollständig', status: 'unknown' };
         if (pdfA?.status === 'unsupported') {

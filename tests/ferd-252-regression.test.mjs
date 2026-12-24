@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd252Samples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertNationalRules, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_252_ZIP
     ? resolve(process.env.FERD_SAMPLES_252_ZIP)
@@ -19,10 +19,7 @@ function assertHybrid(report, { name, profile }) {
     const invoice = report.files.find(file => file.embeddedFiles.some(stream => stream.sha256 === report.xmlSha256));
     assert.equal(invoice.filename.value, filename);
     assert.equal(invoice.relationship.value, profile === 'XRECHNUNG' ? 'Alternative' : 'Data');
-    const { sellerCountry, buyerCountry, versions } = report.hybrid;
-    assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
-    assert.equal(buyerCountry, profile === 'MINIMUM' ? null : name.includes('/X15_01_') ? 'AT' : 'DE');
-    const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
+    const { domesticDE: domestic, versions } = report.hybrid;
     // Only E04 and E14 have Factur-X metadata among the 53 regular invoices.
     // Their incorrect XMP profile label is independent of the matching filename.
     const hasName = !regular || /\/(E04|E14)_01_/.test(name);
@@ -78,6 +75,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
             const { pdfReport, xmlReport, summary } = await harness.inspectPdf(sample.bytes, { release: 'both' });
             assertXmlResult(xmlReport, sample);
             assertAttachmentRules(pdfReport, sample, { fnfe252: true });
+            assertNationalRules(pdfReport, sample);
             if (isOldXRechnung(sample.name)) {
                 assert.equal(pdfReport.metadata.Version, '2.1');
                 assertXmpRules(pdfReport);

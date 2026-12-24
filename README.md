@@ -147,7 +147,12 @@ Ein zusätzlicher PNG-Anhang bleibt auch im deutschen Inland ein Fehler.
 Bei `FR/FR` wählt der Viewer die französische Anwendung. Für `/Source` und
 `/Data` können weitere Angaben zur Erzeugung der Rechnung erforderlich sein.
 Bei gemischten oder unklaren Ländern bleibt die automatische Auswahl offen.
-Die manuelle Wahl der deutschen Einbettungsregeln gewährt keine Ausnahme.
+Die manuelle Wahl der deutschen Anwendung gewährt keine Ausnahme.
+Die nationalen Profilregeln stehen je Ausgabe im Prüfbericht. In 2.5.2
+schließt das Länderpaar DE/DE MINIMUM und BASIC WL aus. In 2.6.0 gilt
+der Ausschluss für die Verwendung als deutsche E-Rechnung, auch bei
+manuell gewählter deutscher Anwendung. FR/FR schließt in beiden
+Ausgaben das Referenzprofil XRECHNUNG aus, unabhängig vom Schalter.
 [Länderauswahl und Grenzen](docs/zugferd-vollpruefung.md#gemeinsame-prüfung-für-deutschland-und-frankreich)
 
 Die XRechnung-Prüfung startet automatisch bei der exakten Kennung

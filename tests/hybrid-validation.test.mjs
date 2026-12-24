@@ -4,7 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { extractInvoice } from '../src/pdf-validation.mjs';
 import { createHarness } from './ferd-test-harness.mjs';
-import { appendPdfRevision, makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
+import { appendPdfRevision, makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from './pdf-fixtures.mjs';
 
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
@@ -47,6 +47,93 @@ function expectRule(report, id, old, current) {
         assert.equal(results[0].exception, relaxed ? 'BR-FX-DE-03' : undefined);
     }
 }
+
+const guideline = 'urn:cen.eu:en16931:2017';
+const frenchCountry = '<ram:CountryID>FR</ram:CountryID>';
+const frenchXR = (await readFile(new URL('fixtures/invoice-xrechnung.xml', import.meta.url), 'utf8'))
+    .replaceAll(country, frenchCountry);
+
+function nationalRules(report, release) {
+    return report.hybrid.versions[release].rules.filter(r => r.stage === 'national');
+}
+
+function display(source, report) {
+    return V.applyPdfReport({ ...V.preflight(source, { isPdf: true }),
+        sourceSha256: report.sourceSha256, xmlSha256: report.xmlSha256 }, report);
+}
+
+test('National profile exclusions are fatal for DE/DE, independently of embedding, XML support and BT-3', async () => {
+    for (const [id, profile, level] of [['DE-01', 'minimum', 'MINIMUM'], ['DE-02', 'basicwl', 'BASIC WL']]) {
+        const source = xml.replace(guideline, 'urn:factur-x.eu:1p0:' + profile).replace('>380<', '>751<');
+        const report = await inspect(makePdf(source, { relationship: 'Data', xmp: xmpFor(level) }));
+        expectRule(report, 'BR-HYBRID-' + id, 'fail', 'fail');
+        expectRule(report, 'BR-HYBRID-11', 'pass', 'pass');
+        assert.equal(report.status, 'invalid');
+        assert.equal(report.checks.find(c => c.id === 'embedding').status, 'pass');
+        assert.equal(report.issues.filter(i => i.stage === 'national' && i.severity === 'error').length, 2);
+        const result = display(source, report);
+        assert.equal(result.checks.find(c => c.id === 'national').status, 'fail');
+        assert.equal(V.summary(result).status, 'fail');
+        assert.match(V.summary(result).label, /Nationale Profilregel/);
+    }
+});
+
+test('Only 2.6.0 uses the chosen German application for cross-border or incomplete country information', async () => {
+    for (const replacement of ['', country + country, '<ram:CountryID>AT</ram:CountryID>']) {
+        const source = changeCountry('Buyer', replacement).replace(guideline, 'urn:factur-x.eu:1p0:minimum');
+        const input = makePdf(source, { relationship: 'Data', xmp: xmpFor('MINIMUM') });
+        const auto = await inspect(input);
+        const forced = await inspect(input, { germanApplication: true });
+        for (const report of [auto, forced]) {
+            assert.deepEqual(nationalRules(report, '2.5.2').map(r => r.status), replacement.includes('AT') ? [] : ['unknown']);
+            assert.equal(report.hybrid.domesticDE, false);
+            assert.equal(V.summary(display(source, report)).status, 'unknown');
+        }
+        assert.deepEqual(nationalRules(auto, '2.6.0').map(r => r.status), ['unknown']);
+        assert.match(nationalRules(auto, '2.6.0')[0].message, /deutsche Umsatzsteuerzwecke/);
+        assert.equal(nationalRules(forced, '2.6.0').find(r => r.id === 'BR-HYBRID-DE-01').status, 'fail');
+        assert.deepEqual(forced.issues.filter(i => i.stage === 'national').map(i => i.release), ['2.6.0']);
+        assert.equal(forced.status, 'partial');
+    }
+});
+
+test('FR/FR excludes XRechnung even under a manual German application, including historical BT-24', async () => {
+    for (const id of ['xeinkauf.de:kosit:xrechnung_3.0', 'xeinkauf.de:kosit:xrechnung_2.3', 'xoev-de:kosit:standard:xrechnung_2.1']) {
+        const source = frenchXR.replace('xeinkauf.de:kosit:xrechnung_3.0', id);
+        for (const germanApplication of [false, true]) {
+            const report = await inspect(makeXRechnungPdf(source), { germanApplication });
+            expectRule(report, 'BR-HYBRID-FR-01', 'fail', 'fail');
+            assert.equal(report.status, 'invalid');
+            assert.equal(report.hybrid.domesticDE, false);
+            assert.deepEqual(report.issues.filter(i => i.stage === 'national').map(i => i.severity), ['error', 'error']);
+            assert.equal(V.summary(display(source, report)).status, 'fail');
+        }
+    }
+});
+
+test('An ambiguous BT-24, XMP alone or a partial country pair cannot prove a national violation', async () => {
+    const id = guideline + '#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+    for (const source of [frenchXR.replace(id, id + '-fake'), frenchXR.replace(id, id + '</ram:ID><ram:ID>' + id),
+        frenchXR.replace(frenchCountry, ''), frenchXR.replace(frenchCountry, frenchCountry + frenchCountry)]) {
+        const report = await inspect(makeXRechnungPdf(source));
+        expectRule(report, 'BR-HYBRID-FR-01', 'unknown', 'unknown');
+        assert.ok(!report.issues.some(i => i.stage === 'national'));
+    }
+    for (const source of [frenchXR.replace(frenchCountry, country), frenchXR.replaceAll(frenchCountry, country)]) {
+        const report = await inspect(makeXRechnungPdf(source));
+        assert.ok(Object.values(report.hybrid.versions).every(v => !v.rules.some(r => r.id === 'BR-HYBRID-FR-01')));
+    }
+    const french = xml.replaceAll(country, frenchCountry);
+    const mismatched = await inspect(makeXRechnungPdf(french));
+    expectRule(mismatched, 'BR-HYBRID-FR-01', 'pass', 'pass');
+    for (const [profile, level] of [['minimum', 'MINIMUM'], ['basicwl', 'BASIC WL']]) {
+        const source = french.replace(guideline, 'urn:factur-x.eu:1p0:' + profile);
+        const report = await inspect(makePdf(source, { relationship: 'Data', xmp: xmpFor(level) }));
+        expectRule(report, 'BR-HYBRID-FR-01', 'pass', 'pass');
+        assert.ok(!report.issues.some(i => i.stage === 'national'));
+        assert.equal(V.summary(display(source, report)).status, 'unknown');
+    }
+});
 
 test('DE/DE never relaxes the primary AFRelationship, including with another /Supplement attachment', async () => {
     for (const relationship of ['Alternative', 'Data', 'Source']) {

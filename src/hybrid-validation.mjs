@@ -1,5 +1,5 @@
 import { checkAttachments } from './hybrid-attachments.mjs';
-import { checkHybridXmp } from './hybrid-xmp.mjs';
+import { checkHybridXmp, xRechnungVersion } from './hybrid-xmp.mjs';
 
 // Factur-X 1.09.2 §§6.2–6.3, Annex 3.d and 1.10.0 §§6.2–6.3, Annex 4.g.
 // The two XML guidelines are identical. Evaluate both rule sets on the same
@@ -61,6 +61,30 @@ export function invoiceContext(doc, profileOf, germanApplication) {
 // Never change ISO PDF/A findings or the XML validator's severity levels.
 const temporaryWarnings = new Set(['03', '04', '05', '06', '07', '08', '09', '14', '17', '21']);
 
+// Annex 3.d (p. 96) and Annex 4.g (p. 112). The German scope changed
+// from a country pair to intended use. The French scope remains FR/FR.
+function checkNationalProfiles(record, modern, { sellerCountry, buyerCountry, application, profile, profileId }) {
+    function domestic(code) {
+        if ([sellerCountry, buyerCountry].some(country => country && country !== code)) return false;
+        return sellerCountry && buyerCountry ? true : null;
+    }
+    const xr = !!xRechnungVersion(profileId);
+    const known = xr || standardProfiles.includes(profile) || dataProfiles.includes(profile);
+    function exclude(id, applies, prohibited, reason) {
+        if (applies === false || (applies === null && !prohibited)) return;
+        if (!known) record(id, 'national', null, 'Die Profilkennung (BT-24) fehlt, ist mehrdeutig oder unbekannt.');
+        else if (applies === null) record(id, 'national', null, 'Anwendungsbereich offen. ' + reason);
+        else record(id, 'national', !prohibited, reason);
+    }
+    const german = modern ? (application ? application === 'DE' : null) : domestic('DE');
+    for (const [id, name] of [['DE-01', 'MINIMUM'], ['DE-02', 'BASIC-WL']]) {
+        exclude(id, german, profile === name, modern
+            ? `${name} ist als E-Rechnung für deutsche Umsatzsteuerzwecke ausgeschlossen.`
+            : `Bei DE/DE ist das Profil ${name} ausgeschlossen.`);
+    }
+    exclude('FR-01', domestic('FR'), xr, 'Bei FR/FR ist das Referenzprofil XRECHNUNG ausgeschlossen.');
+}
+
 function relationshipCheck({ profile, application }, relationship) {
     if (!relationship) return [false, 'Der primäre XML-Anhang hat keine lesbare /AFRelationship.'];
     if (dataProfiles.includes(profile)) return [relationship === 'Data', `Für ${profile} gilt /Data.`];
@@ -96,6 +120,7 @@ export function assessHybrid(context, { attachments, presentation, relationship,
             }
             rules.push(rule);
         }
+        checkNationalProfiles(record, modern, context);
         checkHybridXmp(record, context, metadata);
         checkAttachments(record, modern, attachments, context.application);
         if (modern) record('21', 'presentation', presentation.satisfied, presentation.message);

@@ -161,6 +161,27 @@ export function assertBothReleases(report, profile) {
 
 export const checkStatus = (report, id) => report.checks.find(check => check.id === id)?.status;
 
+// The German archives also include cross-border invoices and omit BT-55
+// in MINIMUM. The language of the package must not select the German rules.
+export function assertNationalRules(report, { name, profile }) {
+    const { sellerCountry, buyerCountry, versions } = report.hybrid;
+    assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
+    assert.equal(buyerCountry, profile === 'MINIMUM' ? null : name.includes('/X15_01_') ? 'AT' : 'DE');
+    const domestic = sellerCountry === 'DE' && buyerCountry === 'DE';
+    assert.equal(report.hybrid.domesticDE, domestic);
+    const excluded = profile === 'BASIC-WL';
+    const expected = profile === 'MINIMUM' ? [['BR-HYBRID-DE-01', 'unknown']]
+        : domestic ? [['BR-HYBRID-DE-01', 'pass'], ['BR-HYBRID-DE-02', excluded ? 'fail' : 'pass']] : [];
+    for (const release of ['2.5.2', '2.6.0']) {
+        const rules = versions[release].rules.filter(r => r.stage === 'national');
+        assert.deepEqual(rules.map(r => [r.id, r.status]), expected, release);
+        assert.ok(rules.every(r => !r.exception), release);
+        if (profile === 'MINIMUM') assert.match(rules[0].message, /MINIMUM/);
+        const issues = report.issues.filter(i => i.stage === 'national' && i.release === release);
+        assert.deepEqual(issues.map(i => [i.rule, i.severity]), excluded ? [['BR-HYBRID-DE-02', 'error']] : [], release);
+    }
+}
+
 // These are Filespecs in the PDFs, independent of BG-24 binaries in the XML
 // and of any separate companion files in the ZIP.
 function supportingFilenames(name, fnfe252) {

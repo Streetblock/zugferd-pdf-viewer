@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/pdf-validation.mjs';
 import { loadFerd260Samples } from './ferd-samples.mjs';
-import { assertAttachmentRules, assertBothReleases, assertValidXml, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
+import { assertAttachmentRules, assertBothReleases, assertNationalRules, assertValidXml, assertXmpRules, checkStatus, createHarness } from './ferd-test-harness.mjs';
 
 const archivePath = process.env.FERD_SAMPLES_260_ZIP
     ? resolve(process.env.FERD_SAMPLES_260_ZIP)
@@ -69,13 +69,12 @@ test('FeRD 2.6.0 DE full package: standalone and embedded XML with both releases
             assert.equal(pdfReport.metadata.ConformanceLevel, levels[profile] ?? profile);
             assertXmpRules(pdfReport);
             assertAttachmentRules(pdfReport, { name, profile });
+            assertNationalRules(pdfReport, { name, profile });
             assert.equal(checkStatus(pdfReport, 'metadata'), 'pass');
             const invoice = pdfReport.files.find(file => file.filename?.value === filename);
             assert.equal(invoice?.relationship?.value, old ? 'Data' : 'Alternative');
             assert.equal(checkStatus(pdfReport, 'embedding'), name.endsWith('/XR03_01_Elektron_fx.pdf') ? 'unknown' : 'pass');
-            const { sellerCountry, buyerCountry, versions } = pdfReport.hybrid;
-            assert.equal(sellerCountry, /\/(E12|X09)_01_/.test(name) ? 'GB' : 'DE');
-            assert.equal(buyerCountry, profile === 'MINIMUM' ? null : name.includes('/X15_01_') ? 'AT' : 'DE');
+            const { versions } = pdfReport.hybrid;
             for (const release of ['2.5.2', '2.6.0']) {
                 for (const id of ['BR-HYBRID-11', 'BR-HYBRID-14']) {
                     assert.equal(versions[release].rules.find(r => r.id === id)?.status, 'pass', release + ' ' + id);

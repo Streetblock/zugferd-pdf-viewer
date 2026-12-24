@@ -1085,7 +1085,7 @@ Sprache, Lieferadresse und Umsatzsteuer-ID ersetzen keinen der beiden Codes.
 | FR und FR | Frankreich | Die französischen Voraussetzungen gelten. Die deutsche Übergangsregel entfällt. |
 | Gemischt, andere Länder oder unklare Angaben | Offen | Gemeinsame Regeln prüfen. Ohne belegte Voraussetzungen keine nationale Ausnahme anwenden. |
 
-Die manuelle Wahl der deutschen Einbettungsregeln verändert die beiden
+Die manuelle Wahl der deutschen Anwendung verändert die beiden
 Ländercodes nicht. Die [Gegenproben](../tests/hybrid-supplements.test.mjs)
 kombinieren falsche XMP-Dateinamen und PNG-Anlagen für alle vier DE/FR-Paare.
 Ein offener Befund bleibt offen. Die Schweregrade der XML- und PDF/A-Prüfung
@@ -1094,11 +1094,29 @@ vorgemerkt. Mit der Umstellung auf EN 16931:2026 entfällt die Lockerung
 laut [Anhang 4.g, S. 113](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
 Sie darf nicht automatisch in einen neuen Regelstand übernommen werden.
 
-**Nächster Ausbau.** Die nationalen Profilregeln `BR-HYBRID-DE-01/-02`
-(MINIMUM und BASIC WL) und `BR-HYBRID-FR-01` (XRechnung bei FR/FR) je
-Ausgabe gesondert ausweisen. Bei der Auswahl bleiben die tatsächlichen
-Länder maßgeblich, auch wenn der Nutzer einen anderen Prüfkontext wählt.
-Im Bericht die Herkunft der Auswahl, ursprüngliche Fehlerstufe, angewandte
+**Nationale Profilregeln.** Maßgeblich sind die eindeutige XML-Kennung
+BT-24 und der Anwendungsbereich der jeweiligen Ausgabe. Die folgende
+Tabelle vergleicht Anhang 3.d, S. 96 in [2.5.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+und Anhang 4.g, S. 112 in [2.6.0](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch).
+
+| Regel | 2.5.2 | 2.6.0 |
+| --- | --- | --- |
+| `BR-HYBRID-DE-01` | Bei DE/DE ist MINIMUM ausgeschlossen. | MINIMUM erfüllt die deutsche E-Rechnungspflicht nicht. |
+| `BR-HYBRID-DE-02` | Bei DE/DE ist BASIC WL ausgeschlossen. | BASIC WL erfüllt die deutsche E-Rechnungspflicht nicht. |
+| `BR-HYBRID-FR-01` | Bei FR/FR ist XRECHNUNG ausgeschlossen. | Unverändert, auch bei manuell gewählter deutscher Anwendung. |
+
+Alle drei Verstöße sind Fehler (Fatal). Die Warnungsausnahme greift für
+keinen davon. Der Schalter prüft die deutsche Verwendung nach 2.6.0 auch
+bei Auslandsbezug. Er kann keinen fehlenden Ländercode für 2.5.2 ersetzen.
+Bei den MINIMUM-Mustern fehlt das Käuferland. Der Viewer zeigt den deutschen
+Ausschluss an und lässt die automatische Anwendung offen. Bei BASIC WL
+mit DE/DE scheitern beide Ausgaben. Eine zulässige `/Data`-Beziehung
+bleibt separat ausgewiesen. Eine alte XRechnung-Kennung kann das Profil
+für die Länderprüfung belegen, auch wenn die XML-Prüfung dafür fehlt.
+Die [Regressionstests](../tests/hybrid-validation.test.mjs) prüfen auch
+mehrdeutige Angaben, abweichendes XMP und die manuelle Länderwahl.
+
+**Nächster Ausbau.** Im Bericht die Herkunft der Auswahl, ursprüngliche Fehlerstufe, angewandte
 Ausnahme und wirksame Fehlerstufe zusammen anzeigen. Für Frankreich
 Erzeugungsweg und Inhalt berücksichtigen, wo die Ländercodes allein nicht
 genügen. Die Sichtprüfung nach `-17` und `-18` bleibt ein eigener Schritt.

@@ -115,6 +115,12 @@ export function xmpProfile(profile) {
     return levels.includes(profile) ? profile : null;
 }
 
+// A historical BT-24 can establish the XRechnung family and version even
+// when no matching XML validator is installed.
+export function xRechnungVersion(profileId) {
+    return /^urn:cen\.eu:en16931:2017#compliant#urn:(?:xeinkauf\.de:kosit|xoev-de:kosit:standard):xrechnung_([0-9]+\.[0-9]+)$/.exec(profileId)?.[1];
+}
+
 export function checkHybridXmp(record, context, metadata) {
     const { extension, DocumentType, ConformanceLevel, Version } = metadata;
     const available = !!extension;
@@ -130,9 +136,9 @@ export function checkHybridXmp(record, context, metadata) {
 
     // §7.7 uses the XRechnung major.minor version, not the generic FX
     // codelist. The XML guideline (not the claimed XMP level) selects it.
-    const xr = /^urn:cen\.eu:en16931:2017#compliant#urn:(?:xeinkauf\.de:kosit|xoev-de:kosit:standard):xrechnung_([0-9]+\.[0-9]+)$/.exec(context.profileId);
+    const xr = xRechnungVersion(context.profileId);
     if (xr) {
-        field('09', Version === xr[1], `Für diese XRechnung muss fx:Version gemäß § 7.7 „${xr[1]}“ lauten.`);
+        field('09', Version === xr, `Für diese XRechnung muss fx:Version gemäß § 7.7 „${xr}“ lauten.`);
     } else {
         const listed = Version === '1.0' || legacyVersions.includes(Version);
         field('09', listed, 'fx:Version muss „1.0“ oder ein gelisteter Altwert (1p0, 2p0, 2p1, 2p2) sein.');

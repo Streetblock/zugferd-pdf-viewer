@@ -47,7 +47,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
     const { selected, hashes, roles } = await selectInvoice(evidence, parseXml, decodeXml);
     const { file, filename, doc } = selected;
     const report = { engine: `Streetblock PDF.js ${pdfjs.version} (${pdfjs.build})`, sourceSha256, xmlSha256: selected.xmlSha256,
-        checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, Textdarstellung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
+        checkedAt: new Date().toISOString(), scope: 'Basisprüfungen für PDF-Einbettung, nationale Profilregeln, Textdarstellung, XMP und PDF/A-Datei- und Objektregeln', status: 'partial',
         parser: evidence.parser, limits: evidence.limits, checks: [], issues: [], metadata: {}, files: [],
         limitations: ['Keine vollständige PDF/A-3-Prüfung.', 'Keine vollständigen versionsabhängigen Einbettungsregeln.',
             'Parser-Reparaturen werden noch nicht vollständig erfasst.', 'Einbettungen im Seiteninhalt und XMP-Wertetypen werden nur teilweise erfasst.',
