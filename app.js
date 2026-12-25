@@ -640,6 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     });
                     this.xmlJob = job.then(() => undefined, () => undefined);
                     result = await job;
+                    if (result?.pdfValidation?.pdfA?.status === 'valid') await V.verifyPdfOrigin(result.pdfValidation);
                 } catch (error) {
                     if (selection !== this.selectionId) return;
                     // Keep the readable invoice available on a runtime failure.

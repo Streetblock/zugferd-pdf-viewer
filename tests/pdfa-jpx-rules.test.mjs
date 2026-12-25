@@ -53,7 +53,8 @@ test('JPEG 2000 findings require trusted, unique checks with a consistent scope'
         } }).rules.find(rule => rule.id === id);
         assert.equal(read([pass]).status, 'pass');
         assert.equal(read([{ ...pass, status: 'fail' }]).status, 'fail');
-        for (const checks of [[], [pass, pass], [pass, { ...pass, status: 'fail' }], [{ ...pass, detail: '' }],
+        assert.equal(read([pass, { ...pass, status: 'fail' }]).status, 'fail');
+        for (const checks of [[], [pass, pass], [pass, { ...pass, status: 'fail', detail: '' }], [{ ...pass, detail: '' }],
             [{ ...pass, location: '' }], [{ ...pass, applicability: 'unknown' }], [{ ...pass, applicability: 'not-applicable' }]]) {
             assert.equal(read(checks).status, 'unknown');
         }

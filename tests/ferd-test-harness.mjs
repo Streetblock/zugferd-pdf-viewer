@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
+import { declaredPdfAProfile } from '../src/hybrid-validation.mjs';
+import { inspectPdfAInventory } from '../src/pdfa-profiles.mjs';
 import { assessGermanVat, assessPlausibility, createValidator } from '../src/xml-validator/node.mjs';
 import { applicabilityIds } from './pdfa-applicability-cases.mjs';
 
@@ -253,6 +255,8 @@ export const checkStatus = (report, id) => report.checks.find(check => check.id 
 export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false, multipleRdf = false }) {
     const { domesticDE, versions } = report.hybrid;
     assert.equal(report.pdfA.status, 'partial');
+    assert.ok(inspectPdfAInventory(report.pdfA, declaredPdfAProfile(report.metadata), report.sourceSha256),
+        'The partial report must still account for the entire profile');
     const pdfRules = new Map(report.pdfA.rules.map(rule => [rule.id, rule.status]));
     assert.equal(pdfRules.size, report.pdfA.rules.length, 'Unique PDF rule IDs');
     for (const id of applicabilityIds) {

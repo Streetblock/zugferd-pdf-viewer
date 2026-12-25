@@ -2,8 +2,7 @@ window.PDFAttachmentExtractor = class PDFAttachmentExtractor {
     async extractXML(fileOrBytes, { germanApplication = false, compatibilityMode = false } = {}) {
         const bytes = fileOrBytes instanceof Uint8Array ? fileOrBytes : new Uint8Array(await fileOrBytes.arrayBuffer());
         const { extractInvoice } = await import('./pdf-validation.mjs');
-        const V = window.InvoiceValidation;
-        return extractInvoice(bytes, { parseXml: V.parse, decodeXml: V.decode, profileOf: V.profile, germanApplication, compatibilityMode });
+        return extractInvoice(bytes, { germanApplication, compatibilityMode });
     }
 };
 

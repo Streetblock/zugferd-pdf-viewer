@@ -222,5 +222,6 @@ export function buyerFields(doc, syntax) {
     }
     const agreement = one(doc, '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement');
     return { reference: value(agreement, 'ram:BuyerReference'),
+        sellerCountry: value(agreement, 'ram:SellerTradeParty/ram:PostalTradeAddress/ram:CountryID'),
         buyerCountry: value(agreement, 'ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID') };
 }

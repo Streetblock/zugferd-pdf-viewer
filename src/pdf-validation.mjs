@@ -6,7 +6,24 @@ import { inspectXmpSerialization } from './pdfa-xml.mjs';
 import { assessHybrid, completePdfA, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
 import { FX, invoiceFields, readDocumentXmp, xmpProfile, xRechnungVersion } from './hybrid-xmp.mjs';
 
-export { loadPdfRuntime, sha256 };
+export { completePdfA, declaredPdfAProfile, loadPdfRuntime, sha256 };
+export { nationalContext } from './hybrid-validation.mjs';
+
+// Only the extractor can issue a receipt. Report fields, including matching
+// hashes, cannot establish that the local worker inspected the original bytes.
+// The receipt never crosses a JSON / structured-clone boundary.
+const originals = new WeakSet();
+export function isLocalPdfReport(report) {
+    return originals.has(report);
+}
+
+function freezeEvidence(value) {
+    if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        for (const child of Object.values(value)) freezeEvidence(child);
+    }
+    return value;
+}
 
 // The PDF.js fork collects evidence for the invoice and PDF/A basis checks.
 const named = (field, value) => field?.type === 'name' && field.value === value;
@@ -19,6 +36,11 @@ const check = (id, status, title, detail) => ({ id, status, title, detail });
 
 export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pdfjs, germanApplication = false, compatibilityMode = false } = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('PDF muss zwischen 1 Byte und 20 MB groß sein.');
+    // Supplied adapters may replace the invoice or the XMP document while
+    // preserving the byte hashes. Only the viewer's own path can issue proof.
+    const viewer = globalThis.window?.InvoiceValidation;
+    const local = viewer && !pdfjs && !parseXml && !decodeXml && !profileOf;
+    if (local) ({ parse: parseXml, decode: decodeXml, profile: profileOf } = viewer);
     if (!parseXml || !decodeXml || !profileOf) throw new Error('XML-Parseradapter für die PDF-Prüfung fehlt.');
     // Keep a private snapshot across awaits. PDF.js can transfer its own copy to a worker.
     const source = new Uint8Array(bytes);
@@ -133,11 +155,12 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         const xmpSerialization = await inspectXmpSerialization(fileInspection?.version === 1 ? fileInspection.metadata : undefined);
         pdfA = assessPdfAFile(source, { inspection: fileInspection, xmpDocument, xmpSerialization, profile });
     }
+    pdfA.sourceSha256 = sourceSha256;
     report.pdfA = pdfA;
     const attachments = inspectAttachments(evidence, file, roles, fileInspection?.embeddedFiles, DocumentFileName, add, descriptions);
     const presentation = await inspectInvoiceText(pdfjs, source, doc, evidence.parser, fileInspection?.content);
     report.hybrid = assessHybrid(context, {
-        attachments, presentation, pdfA,
+        attachments, presentation, pdfA, sourceSha256,
         relationship: file.relationship?.type === 'name' ? file.relationship.value : null,
         filename: string(file.filename) || null,
         xmpFilename: DocumentFileName || null,
@@ -145,7 +168,15 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
         level: ConformanceLevel, metadata: report.metadata, compatibilityMode: compatibilityMode === true
     });
     finalizePdfReport(report);
-    return { filename, content: selected.content, bytes: selected.bytes, pdfReport: report,
+    // Keep diagnostic reports mutable for existing callers. Only a genuine
+    // full result may ever be used as evidence for a positive decision.
+    let pdfReport = report;
+    if (local && evidence.parser?.recoveryMode === false && evidence.parser.xrefSectionsComplete === true
+        && completePdfA(pdfA, profile, sourceSha256)) {
+        pdfReport = freezeEvidence(structuredClone(report));
+        originals.add(pdfReport);
+    }
+    return { filename, content: selected.content, bytes: selected.bytes, pdfReport,
         pdfAttachments: pdfAttachmentPayloads(evidence, attachments, hashes) };
 }
 
@@ -183,7 +214,7 @@ export function finalizePdfReport(report) {
             && (['BR-HYBRID-11', 'BR-HYBRID-12', 'BR-HYBRID-16', 'BR-HYBRID-19', 'BR-HYBRID-20', 'BR-HYBRID-22', '§ 6.4'].includes(r.id) || namespace === FX)))) return 'unknown';
         return 'pass';
     };
-    const pdfAComplete = completePdfA(pdfA, declaredPdfAProfile(report.metadata));
+    const pdfAComplete = completePdfA(pdfA, declaredPdfAProfile(report.metadata), report.sourceSha256);
     report.checks = [
         check('embedding', status('embedding'), 'XML-Einbettung (Basisprüfungen)', `Datei: ${filename}; Beziehung: ${relationship || 'fehlt'}. Dateiverweise, Dokumentzuordnung, MIME-Type und exakte XML-Bytes untersucht. Die Bewertung steht bei der jeweiligen Ausgabe.`),
         check('metadata', status('metadata'), 'Metadaten (Basisprüfungen)', `PDF/A-Kennung: ${report.metadata.part || '?'}${report.metadata.conformance || '?'}; Profil: ${report.metadata.ConformanceLevel || '?'}. Kennungen und XML-Abgleich sind kein PDF/A-Konformitätsnachweis.`),

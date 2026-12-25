@@ -715,6 +715,15 @@ Die PDF-Extraktion und die PDF/A-Prüfung erfolgen vor dem XML-Aufruf.
 Viewer den Bericht des PDF-Prüfers an die XML-Datei. Ein erfolgreicher
 XML-Vergleich ersetzt keine fehlende PDF-Prüfung.
 
+Für das technische Gesamturteil zählen die ausgewerteten Felder unter
+`assessment.technical` und `assessment.layers`. `pdfValidation` enthält den
+übergebenen Originalbefund zur Diagnose. Ein kopierter oder aus JSON geladener
+Bericht kann trotz passender Prüfsummen kein positives PDF/A- oder Hybridurteil
+begründen. Dafür müsste der lokale Viewer die Originaldatei erneut prüfen.
+Ein Widerspruch zwischen den Prüfsummen von PDF, PDF/A-Teilbericht und
+eingebetteter XML bricht die Zuordnung ab. Ein belegter Regelverstoß bleibt
+auch bei einem widersprechenden positiven Gesamtstatus sichtbar.
+
 ### Aufruf im Browser
 
 ```html
@@ -1960,7 +1969,12 @@ const report = await validatePdfA(pdfBytes, { profile: '3b' });
 ~~~
 
 Die API akzeptiert bis zu 20 MiB als Uint8Array oder Node Buffer. Der
-Prüfbericht liefert partial oder invalid und die SHA-256-Prüfsumme des Originals.
+Prüfbericht liefert `partial` oder `invalid`, die SHA-256-Prüfsumme des Originals
+und den Regelstand `streetblock-pdfa-3/1+verapdf-1.30.2`. Das
+[Regelverzeichnis](src/pdfa-profiles.mjs) legt die erwarteten Befunde je Profil
+unabhängig vom PDF.js-Worker fest. Eine vollständige Liste kann weiterhin
+offene Einzelprüfungen enthalten. Einzelheiten stehen unter
+[Abdeckung der PDF/A-Regeln](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln).
 Der Viewer übernimmt eine eindeutige PDF/A-3-Stufe aus XMP. Die implementierten
 Datei- und Strukturregeln gelten für 3a, 3b und 3u. Die vollständigen Anforderungen
 der Stufen sind offen. Der PDF.js-Worker untersucht die originalen Querverweise
@@ -2459,7 +2473,9 @@ Referenzversion meldete bei diesem Testfall keinen Verstoß.
 
 `src/pdf-validation.mjs` trennt PDF-Inspektion und Berichtbildung von der UI.
 Die Funktion `extractInvoice(bytes, { parseXml, decodeXml, profileOf })` kann auch
-in Node genutzt werden; die drei Funktionen sind ein strikter XML-Parseradapter
+in Node genutzt werden. Die drei Funktionen bilden einen strikten XML-Parseradapter
 (wie `InvoiceValidation` im Browser). Node-Tests nutzen den bereits vorhandenen
-jsdom-Parser. PDF.js kann in Node fehlende optionale Canvas-Polyfills melden;
-für den getesteten lesenden Prüfpfad werden diese nicht benötigt.
+jsdom-Parser. Mit selbst übergebenen Parsern oder PDF.js-Instanzen bleiben
+die Befunde diagnostisch. Nur der eingebaute Prüfpfad kann die lokale Herkunft
+einer künftigen Vollprüfung bestätigen. PDF.js kann in Node fehlende optionale
+Canvas-Polyfills melden. Der getestete lesende Prüfpfad benötigt sie nicht.

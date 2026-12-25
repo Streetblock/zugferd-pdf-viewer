@@ -614,6 +614,32 @@ bei 3b nicht. Weitere 21 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 `invalid`, andernfalls `partial`.
 
+Das [Regelverzeichnis](../src/pdfa-profiles.mjs) trägt die Kennung
+`streetblock-pdfa-3/1+verapdf-1.30.2`. Für 3u erwartet es 148 ISO-Regeln
+und 21 Zusatzbefunde. Für 3b erwartet es 146 ISO-Regeln, dieselben 21
+Zusatzbefunde und zwei ausdrücklich als nicht anwendbar markierte
+Unicode-Regeln. Beide Berichte haben damit 169 Einträge. Die
+[Profiltests](../tests/pdfa-profiles.test.mjs) sichern die Kennungen der
+Referenzprofile über getrennte Prüfsummen ab und ersetzen oder entfernen
+jede erwartete Regel einzeln. Bei 3a fehlen noch sieben Regeln der Stufe A.
+4f hat kein unterstütztes Regelverzeichnis.
+
+Für eine Bestätigung müssen genau die erwarteten Kennungen jeweils einmal
+vorkommen. Anwendbarkeit, Ergebnis, Fundstelle und Nachweis müssen zusammenpassen.
+Mehrdeutige oder lückenhafte Worker-Befunde lassen die jeweilige Prüfung offen.
+Ein nachvollziehbarer Fehler des zuständigen Prüfers hat unabhängig von der
+Reihenfolge Vorrang. Bei Regeln für PDF-Objekte und Inhaltsströme müssen
+beide Quellen vorliegen, um einen Verstoß ausschließen zu können.
+
+Ein künftiges positives Gesamturteil setzt außerdem den unveränderten,
+im selben Viewer erzeugten Bericht voraus. Eine interne Objektzuordnung
+geht beim Export oder Kopieren verloren. Sie ist keine digitale Signatur.
+Der XML-Prüfer vergleicht die Prüfsummen, die Profilkennung BT-24 und den
+nationalen Kontext aus BT-40 und BT-55. Importierte Berichte und Ergebnisse
+aus frei übergebenen Parsern können weiterhin Fehler anzeigen. Die
+[Gegenproben](../tests/pdf-report-trust.test.mjs) prüfen auch ein komplett
+nachgebautes positives Ergebnis mit passenden Prüfsummen.
+
 | Bereich im Profil 3u | Kennungen mit inhaltlicher Prüfung |
 | --- | ---: |
 | Dateistruktur (6.1) | 27 |

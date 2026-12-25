@@ -21,12 +21,14 @@ export function invoiceOptions({ history = 'auto', availableReleases, germanAppl
         if (!history.length) throw new Error('Keine historische Ausgabe ausgewählt.');
     }
     if (availableReleases !== undefined) availableReleases = releaseList(availableReleases);
-    if ((pdfReport && !isPdf) || (isPdf && !/^[a-f0-9]{64}$/.test(sourceSha256))) {
+    if ((pdfReport && !isPdf) || (isPdf && (typeof sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sourceSha256)))) {
         throw new Error('Für PDF-Befunde wird die SHA-256-Prüfsumme der Originaldatei benötigt.');
     }
     signal?.throwIfAborted();
+    const snapshot = pdfReport && structuredClone(pdfReport);
     return { history, availableReleases, germanApplication: germanApplication === true, b2g: b2g === true,
-        pdfReport: pdfReport && structuredClone(pdfReport), isPdf, sourceSha256, signal, onSourceText };
+        pdfReport: snapshot, original: snapshot?.pdfA?.status === 'valid' ? pdfReport : undefined,
+        isPdf, sourceSha256, signal, onSourceText };
 }
 
 async function compareHistory(report, options, run, discover) {
@@ -150,8 +152,9 @@ function layersFor(result, history, { technical, visualReview }) {
             + count('review') + '. Kein steuerliches Gesamturteil.');
     const pdf = result.pdfValidation;
     add('pdfa', 'PDF/A', V.pdfAStatus(result), check('pdf').detail);
-    for (const part of Object.values(pdf?.hybrid?.versions || {})) {
-        add('hybrid-' + part.release, 'Hybrid ' + part.release, part.status,
+    for (const part of Object.values(technical || {})) {
+        if (!pdf?.hybrid?.versions?.[part.release]) continue;
+        add('hybrid-' + part.release, 'Hybrid ' + part.release, part.hybrid,
             pdf.hybrid.compatibilityMode ? 'Kompatibilitätsmodus aktiv.' : 'Einbettung und Hybridregeln.');
     }
     if (technical) {
@@ -195,7 +198,12 @@ export async function assessInvoice(doc, report, options, run, discover) {
         syntax.status = doc ? 'unknown' : 'fail';
         syntax.detail = syntaxIssue.message;
     }
-    if (pdfReport) V.applyPdfReport(result, pdfReport);
+    if (pdfReport) {
+        // Only a deeply immutable result issued by this exact local extractor
+        // retains its identity. All other inputs use the synchronous snapshot.
+        const local = options.original && await V.verifyPdfOrigin(options.original, fields, germanApplication);
+        V.applyPdfReport(result, local ? options.original : pdfReport);
+    }
     V.applyXmlReport(result, report, { includeEn16931: true });
     const history = finalizeHistory(result, comparison);
     result.summary = V.summary(result);

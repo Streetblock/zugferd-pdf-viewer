@@ -1,4 +1,6 @@
 import { checkAttachments } from './hybrid-attachments.mjs';
+import { completePdfA } from './pdfa-profiles.mjs';
+export { completePdfA };
 import { checkHybridXmp, xRechnungVersion } from './hybrid-xmp.mjs';
 
 // Factur-X 1.09.2 §§6.2–6.3, Annex 3.d and 1.10.0 §§6.2–6.3, Annex 4.g.
@@ -50,10 +52,14 @@ export function invoiceContext(doc, profileOf, germanApplication) {
     // representative or line item establishes a domestic transaction.
     const sellerCountry = country('SellerTradeParty');
     const buyerCountry = country('BuyerTradeParty');
+    return { profileId, profile: profileOf(profileId), ...nationalContext(sellerCountry, buyerCountry, germanApplication) };
+}
+
+export function nationalContext(sellerCountry, buyerCountry, germanApplication) {
     const domesticDE = sellerCountry === 'DE' && buyerCountry === 'DE';
     const domesticFR = sellerCountry === 'FR' && buyerCountry === 'FR';
     const application = germanApplication || domesticDE ? 'DE' : domesticFR ? 'FR' : null;
-    return { profileId, profile: profileOf(profileId), sellerCountry, buyerCountry, domesticDE,
+    return { sellerCountry, buyerCountry, domesticDE,
         application, applicationSource: germanApplication ? 'user' : application ? 'countries' : 'unknown' };
 }
 
@@ -69,15 +75,7 @@ export function declaredPdfAProfile({ part, conformance }) {
     return null;
 }
 
-// The current local engine emits only partial/invalid. A future complete
-// validator must attest to the declared profile and supply closed findings.
-export function completePdfA(pdfA, profile) {
-    return !!profile && profile === pdfA?.profile && pdfA.status === 'valid' && pdfA.coverage === 'complete'
-        && Array.isArray(pdfA.rules) && pdfA.rules.some(r => r.status === 'pass')
-        && pdfA.rules.every(r => ['pass', 'not-applicable'].includes(r.status));
-}
-
-function checkEnvelope(record, { pdfA, metadata, presentation }) {
+function checkEnvelope(record, { pdfA, metadata, presentation, sourceSha256 }) {
     // Reached only after selectInvoice has parsed a unique CII document.
     // Painted text is evidence for -21, never proof of human readability.
     const evidence = presentation.satisfied === true ? 'Rechnungsmerkmale sind als PDF-Text erkennbar.'
@@ -92,7 +90,7 @@ function checkEnvelope(record, { pdfA, metadata, presentation }) {
         record('02', 'pdf', false, 'Die PDF/A-Kennung ist unzulässig. Erlaubt sind PDF/A-3a, -3b, -3u und -4f.');
     } else if (pdfA?.status === 'invalid') {
         record('02', 'pdf', false, 'Mindestens eine PDF/A-Regel ist verletzt. Die Einzelbefunde stehen in der PDF/A-Prüfung.');
-    } else if (completePdfA(pdfA, profile)) {
+    } else if (completePdfA(pdfA, profile, sourceSha256)) {
         record('02', 'pdf', true, `PDF/A-${profile} vollständig geprüft.`);
     } else {
         // The local validator currently only implements a subset of PDF/A-3.
@@ -163,7 +161,7 @@ function versionStatus(rules, key) {
     return rules.some(r => r[key] === 'warning') ? 'warning' : 'pass';
 }
 
-export function assessHybrid(context, { attachments, presentation, pdfA, relationship, filename, xmpFilename,
+export function assessHybrid(context, { attachments, presentation, pdfA, sourceSha256, relationship, filename, xmpFilename,
     legacyConvention, level, metadata, compatibilityMode = false }) {
     const { profile, domesticDE } = context;
     const xr = !!xRechnungVersion(context.profileId);
@@ -198,7 +196,7 @@ export function assessHybrid(context, { attachments, presentation, pdfA, relatio
             }
             rules.push(rule);
         }
-        checkEnvelope(record, { pdfA, metadata, presentation });
+        checkEnvelope(record, { pdfA, metadata, presentation, sourceSha256 });
         checkNationalProfiles(record, modern, context);
         checkHybridXmp(record, context, metadata);
         checkAttachments(record, modern, attachments, context.application);

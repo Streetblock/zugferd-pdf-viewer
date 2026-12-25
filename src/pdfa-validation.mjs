@@ -1,6 +1,7 @@
 import { inspectPdfAXmp } from './pdfa-xmp.mjs';
 import { inspectXmpBytes, inspectXmpSerialization } from './pdfa-xml.mjs';
 import { inspectXmpPacketHeaders } from './pdfa-xmp-packet.mjs';
+import { PDF_A_RULESET } from './pdfa-profiles.mjs';
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const textDecoder = new TextDecoder('latin1');
@@ -290,14 +291,20 @@ function inspectEof(bytes) {
 }
 
 function inspectTrailerId(id) {
-    if (!id || id.type === 'reference') {
+    if (!['array', 'missing', 'null', 'other'].includes(id?.type) ||
+        id.type === 'array' && (!Number.isSafeInteger(id.length) || id.length < 0)) {
         return rule('6.1.3-1', 'unknown', 'Trailer /ID', 'Die Datei-ID im letzten Trailer konnte nicht sicher gelesen werden.');
     }
     const pair = id.type === 'array' && id.length === 2;
+    if (pair && (!Array.isArray(id.entries) || id.entries.length !== 2 ||
+        ![...id.entries].every(entry => ['reference', 'other'].includes(entry?.type) ||
+            entry?.type === 'string' && Number.isSafeInteger(entry.byteLength) && entry.byteLength >= 0))) {
+        return rule('6.1.3-1', 'unknown', 'Trailer /ID', 'Die Prüfdaten zur Datei-ID sind unvollständig.');
+    }
     if (pair && id.entries.some(entry => entry.type === 'reference')) {
         return rule('6.1.3-1', 'unknown', 'Trailer /ID', 'Indirekte Einträge in der Datei-ID sind in dieser Prüfstufe offen.');
     }
-    const valid = pair && id.entries.length === 2 && id.entries.every(entry => entry.type === 'string' && entry.byteLength > 0);
+    const valid = pair && id.entries.every(entry => entry.type === 'string' && entry.byteLength > 0);
     return rule('6.1.3-1', valid ? 'pass' : 'fail', 'Trailer /ID',
         valid ? 'Die Datei-ID enthält zwei nichtleere PDF-Strings.'
             : 'Im letzten Trailer fehlt eine Datei-ID mit zwei nichtleeren PDF-Strings.');
@@ -312,8 +319,45 @@ function inspectEncryption(hasEncrypt) {
             : 'Im letzten Trailer ist /Encrypt nicht vorhanden.');
 }
 
+const rank = new Map([['not-applicable', 0], ['pass', 1], ['unknown', 2], ['fail', 3]]);
+const text = value => typeof value === 'string' && value.trim().length > 0;
+const implicitAbsence = new Set([...lexicalRules, ...xmpPacketRules].map(rule => rule.id));
+
+function consistentCheck(check, scoped) {
+    const { id, status, location, detail, applicability } = check;
+    if (!rank.has(status) || typeof location !== 'string') return false;
+    if (status !== 'not-applicable' && !text(location)) return false;
+    // The local XMP reader returns a location alone for checked packet headers.
+    // Content streams may also have an empty "not applicable" result.
+    const optional = !scoped && (status === 'not-applicable' && implicitAbsence.has(id) ||
+        status === 'pass' && (id === '6.6.2.1-2' || id === '6.6.2.1-3'));
+    if (!text(detail) && !(optional && detail === undefined)) return false;
+    if (!scoped && applicability === undefined) return true;
+    if (status === 'not-applicable') {
+        // A signature may exist without a ByteRange, so its separate hex
+        // requirement can be inapplicable even when the field was found.
+        return applicability === 'not-applicable' || id === 'PDF-SIGNATURE-HEX' && applicability === 'applicable';
+    }
+    return applicability === 'applicable' || status === 'unknown' && applicability === 'unknown';
+}
+
+// Each worker has already aggregated its own objects by ID. Duplicate
+// conclusions cannot prove a pass or an exclusion. Preserve a documented
+// failure in either order, even beside a malformed entry with the same ID.
+function indexChecks(rows, scoped = false) {
+    const checks = new Map();
+    if (!Array.isArray(rows)) return checks;
+    for (const row of rows) {
+        const id = row?.id;
+        if (typeof id !== 'string' || checks.get(id)?.status === 'fail') continue;
+        const valid = consistentCheck(row, scoped);
+        checks.set(id, valid && (!checks.has(id) || row.status === 'fail') ? row : null);
+    }
+    return checks;
+}
+
 function inspectChecks(definitions, inspection, defaultLocation, profile) {
-    const checks = new Map(inspection?.checks?.map(check => [check.id, check]));
+    const checks = indexChecks(inspection?.checks);
     return definitions.map(({ id, specification = PDF_A_SPEC, clause, label, profiles }) => {
         const applicable = !profiles || profiles.includes(profile);
         const evidence = applicable ? checks.get(id) : undefined;
@@ -353,17 +397,12 @@ const rulesWithApplicability = [
 function inspectApplicability(inspection) {
     const trusted = inspection?.version === 1 && inspection.parser?.recoveryMode === false
         && inspection.parser.xrefSectionsComplete === true && inspection.trailer?.hasEncrypt === false;
+    const sources = new Map();
     return rulesWithApplicability.map(([id, owner, label]) => {
-        const checks = trusted ? inspection[owner]?.checks : undefined;
-        const matches = Array.isArray(checks) ? checks.filter(c => c?.id === id) : [];
-        const item = matches.length === 1 ? matches[0] : null;
-        const verdict = item?.applicability === 'applicable' && ['pass', 'fail'].includes(item.status);
-        const consistent = typeof item?.detail === 'string' && item.detail.trim() && typeof item.location === 'string'
-            && (item.applicability === 'not-applicable' ? item.status === 'not-applicable'
-                : (verdict || item.status === 'unknown' && ['applicable', 'unknown'].includes(item.applicability))
-                    && item.location.trim());
-        const applicability = consistent ? item.applicability : 'unknown';
-        const status = consistent ? item.status : 'unknown';
+        if (trusted && !sources.has(owner)) sources.set(owner, indexChecks(inspection[owner]?.checks, true));
+        const item = sources.get(owner)?.get(id);
+        const applicability = item?.applicability ?? 'unknown';
+        const status = item?.status ?? 'unknown';
         const suffix = {
             'not-applicable': 'nicht anwendbar',
             pass: 'geprüft, kein Verstoß festgestellt',
@@ -372,26 +411,43 @@ function inspectApplicability(inspection) {
                 : 'Anwendbarkeit nicht abschließend geklärt',
         }[status];
         return {
-            ...rule(id, status, (consistent && item.location) || 'PDF-Dokument', `${label} – ${suffix}.`),
+            ...rule(id, status, item?.location || 'PDF-Dokument', `${label} – ${suffix}.`),
             applicability, specification: PDF_A_SPEC, clause: id.split('-')[0],
-            ...(consistent ? { evidence: item.detail } : {}),
+            ...(item ? { evidence: item.detail } : {}),
         };
     });
 }
 
+// Hex strings and scalar limits must be inspected both in PDF objects
+// and in content streams. Only these IDs have two independent owners.
+const sharedLexical = new Set(['6.1.6-1', '6.1.6-2', '6.1.13-1', '6.1.13-2', '6.1.13-3', '6.1.13-4', '6.1.13-5']);
 function lexicalChecks(xref, content, names) {
-    const checks = new Map();
-    const rank = { 'not-applicable': 0, pass: 1, unknown: 2, fail: 3 };
-    for (const check of [...xref?.checks ?? [], ...content?.checks ?? [], ...names?.checks ?? []]) {
-        if (!checks.has(check.id) || rank[check.status] > rank[checks.get(check.id).status]) checks.set(check.id, check);
+    const objects = indexChecks(xref?.checks);
+    const streams = indexChecks(content?.checks);
+    const nameChecks = indexChecks(names?.checks);
+    const checks = [];
+    for (const { id } of lexicalRules) {
+        let item = id === '6.1.8-1' ? nameChecks.get(id) : streams.get(id);
+        if (sharedLexical.has(id)) {
+            const object = objects.get(id);
+            if (!object || !item) {
+                item = object ?? item;
+                if (item?.status !== 'fail') continue;
+            } else if (rank.get(object.status) >= rank.get(item.status)) item = object;
+        }
+        if (item) checks.push(item);
     }
-    return { checks: [...checks.values()] };
+    return { checks };
 }
 
 function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSerialization = [], passwordRequired = false }) {
     const { trailer, xref, document: documentInspection, content, names, embeddedFiles, fonts, colors, transparency, metadata } =
         inspection?.version === 1 ? inspection : {};
-    const xmpPackets = { checks: [...inspectXmpPacketHeaders(metadata?.packets ?? [], metadata?.complete === true), ...xmpSerialization] };
+    const packets = Array.isArray(metadata?.packets) ? metadata.packets : null;
+    const readable = packets?.filter(packet => packet?.bytes instanceof Uint8Array && text(packet.path)) ?? [];
+    const complete = metadata?.complete === true && readable.length === packets?.length;
+    const xmpPackets = { checks: [...inspectXmpPacketHeaders(readable, complete),
+        ...(Array.isArray(xmpSerialization) ? xmpSerialization : [])] };
     const rules = [
         ...fileRules.slice(0, 2),
         inspectTrailerId(trailer?.id),
@@ -410,6 +466,7 @@ function buildReport(profile, fileRules, { inspection, xmpInspection, xmpSeriali
     ];
     return {
         specification: PDF_A_SPEC,
+        ruleset: PDF_A_RULESET,
         profile,
         coverage: 'file-structure-subset',
         status: rules.some(result => result.status === 'fail') ? 'invalid' : 'partial',

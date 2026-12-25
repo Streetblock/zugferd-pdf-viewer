@@ -35,6 +35,7 @@ const assets = new Map([
     ['/src/hybrid-xmp.mjs', ['src/hybrid-xmp.mjs', 'text/javascript']],
     ['/src/xmp-values.mjs', ['src/xmp-values.mjs', 'text/javascript']],
     ['/src/pdfa-validation.mjs', ['src/pdfa-validation.mjs', 'text/javascript']],
+    ['/src/pdfa-profiles.mjs', ['src/pdfa-profiles.mjs', 'text/javascript']],
     ['/src/pdfa-xml.mjs', ['src/pdfa-xml.mjs', 'text/javascript']],
     ['/src/pdfa-xmp.mjs', ['src/pdfa-xmp.mjs', 'text/javascript']],
     ['/src/pdfa-xmp-packet.mjs', ['src/pdfa-xmp-packet.mjs', 'text/javascript']],

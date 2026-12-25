@@ -404,10 +404,33 @@ try {
         const modernRules = editions?.['2.6.0'].rules;
         const statuses = id => Object.values(editions).map(v => v.rules.find(r => r.id === id).status);
         if (editions) {
+            assert.equal(report.pdfValidation.pdfA.sourceSha256, report.sourceSha256, name);
             assert.deepEqual(statuses('BR-HYBRID-01'), ['info', 'info'], name);
             const rejected = pdfaFailure || name === 'declared-2b.pdf';
             assert.deepEqual(statuses('BR-HYBRID-02'), Array(2).fill(rejected ? 'fail' : 'unknown'), name);
             if (rejected) assert.deepEqual(badges, ['fail', 'fail'], name);
+        }
+        if (name === 'good.pdf') {
+            // An exported JSON report has lost its local identity. Neither
+            // the classic UI nor the separate XML bundle may take it on trust.
+            const checked = await page.evaluate(async (source, pdfReport) => {
+                const { createValidator } = await import('/dist/xml-validator.mjs');
+                const validator = await createValidator();
+                try {
+                    pdfReport.pdfA.status = pdfReport.status = 'valid';
+                    pdfReport.pdfA.coverage = 'complete';
+                    pdfReport.pdfA.rules = [{ id: 'TEST-ONLY', status: 'pass' }];
+                    pdfReport.checks.find(c => c.id === 'pdf').status = 'pass';
+                    const result = await validator.validateInvoice(source, {
+                        sourceSha256: pdfReport.sourceSha256, pdfReport, history: 'off',
+                    });
+                    const ui = window.InvoiceValidation;
+                    return [result.xmlAssessment.status, result.assessment.layers.find(l => l.id === 'pdfa').status,
+                        result.summary.status, await ui.verifyPdfOrigin(pdfReport), ui.pdfAStatus(result)];
+                } finally { validator.dispose(); }
+            }, xml, report.pdfValidation);
+            assert.deepEqual(checked, ['pass', 'unknown', 'unknown', false, 'unknown']);
+            console.log('PASS browser rejects supplied PDF/A success while retaining XML results.');
         }
         if (name === 'declared-2b.pdf') {
             assert.equal(report.pdfValidation.pdfA.status, 'partial');
@@ -653,6 +676,9 @@ try {
     await page.waitForFunction(() => document.querySelector('#error-text').textContent.includes('Mehrere'), { timeout: 20000 });
     await assertCleared(page, 'error');
     assert.match(await page.$eval('#error-text', el => el.textContent), /BR-HYBRID-16/);
+    // Drop the invoice UI's accumulated XML rule sets, WASM heap and worker
+    // before comparing standalone documents. Keep the network checks active.
+    await page.goto(base);
     const standaloneCases = [
         ...pdfaCases.map(([name, bytes]) => ({ name, bytes })),
         ...makePdfaStructureCases(xml),
@@ -736,7 +762,10 @@ try {
         count++;
     }
     try {
-        for (const entry of standaloneCases) await compare(entry);
+        for (const entry of standaloneCases) {
+            if (count % 100 === 0) console.log('Standalone PDF/A batch starting at', count + 1, 'of', standaloneCases.length);
+            await compare(entry);
+        }
         console.log(`PASS Browser and Node agree on ${standaloneCases.length} standalone PDF/A cases.`);
         if (snapshot) {
             const { snapshotInputs } = await import('./pdfa-snapshot.mjs');

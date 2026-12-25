@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { registerHooks } from 'node:module';
+import test, { after } from 'node:test';
+import { completeFixture, simulateLocalReport } from './pdfa-profile-fixture.mjs';
 import { JSDOM } from 'jsdom';
 import { extractInvoice, finalizePdfReport } from '../src/pdf-validation.mjs';
 import { assessHybrid } from '../src/hybrid-validation.mjs';
@@ -15,6 +17,17 @@ const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
 dom.window.eval(await readFile(new URL('../src/validation.js', import.meta.url), 'utf8'));
 const V = dom.window.InvoiceValidation;
+// Replace only the private receipt lookup in this test process. All normal
+// imports (including the PDF extractor) still use the real implementation.
+const hooks = registerHooks({
+    resolve(specifier, context, next) {
+        if (specifier === '../src/pdf-validation.mjs' && context.parentURL === new URL('../src/validation.js', import.meta.url).href) {
+            return { url: new URL('./pdfa-profile-fixture.mjs', import.meta.url).href, shortCircuit: true };
+        }
+        return next(specifier, context);
+    }
+});
+after(() => hooks.deregister());
 const adapter = { parseXml: V.parse, decodeXml: V.decode, profileOf: V.profile };
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 const country = '<ram:CountryID>DE</ram:CountryID>';
@@ -74,13 +87,12 @@ async function simulatedReport(source, { compatibilityMode = false, ...options }
     const report = await inspect(makePdf(source, options));
     const { metadata, hybrid } = report;
     assert.equal(report.pdfA.status, 'partial');
-    report.pdfA = { profile: '3b', coverage: 'complete', status: 'valid',
-        rules: [{ id: 'TEST-ONLY', status: 'pass' }] };
+    report.pdfA = completeFixture('3b', report.sourceSha256);
     report.issues = report.issues.filter(i => !i.release);
-    report.hybrid = assessHybrid(hybrid, { ...hybrid, pdfA: report.pdfA, metadata, compatibilityMode,
+    report.hybrid = assessHybrid(hybrid, { ...hybrid, pdfA: report.pdfA, sourceSha256: report.sourceSha256, metadata, compatibilityMode,
         presentation: { ...hybrid.presentation, satisfied: true, message: 'Test' }, level: metadata.ConformanceLevel });
     finalizePdfReport(report);
-    return report;
+    return simulateLocalReport(report);
 }
 
 function validatePdf(t) {
@@ -169,6 +181,11 @@ test('Incomplete, contradictory and unrelated evidence cannot manufacture a tech
         (v, p) => { p.pdfA.rules[0].status = 'unknown'; },
         (v, p) => { p.checks.find(c => c.id === 'metadata').status = 'unknown'; },
         (v, p) => { p.hybrid.profileId = 'urn:other'; },
+        (v, p) => { p.hybrid.buyerCountry = 'FR'; },
+        (v, p) => { p.hybrid.sellerCountry = 'FR'; },
+        (v, p) => { p.hybrid.domesticDE = false; },
+        (v, p) => { p.hybrid.applicationSource = 'user'; },
+        (v, p) => { p.checks.push({ id: 'pdf', status: 'pass' }); },
         (v, p) => { p.issues.push({ stage: 'embedding', severity: 'warning', rule: 'PDF-RECOVERY' }); },
         (v, p) => { p.issues.push({ release: '2.6.0', stage: 'embedding', rule: 'BR-HYBRID-12', severity: 'error' }); },
         (v, p) => { delete p.hybrid.versions['2.6.0']; },
@@ -183,7 +200,7 @@ test('Incomplete, contradictory and unrelated evidence cannot manufacture a tech
     ]) {
         const copy = structuredClone(report);
         mutate(copy.hybrid.versions['2.6.0'], copy);
-        const result = await validate(xml, copy);
+        const result = await validate(xml, simulateLocalReport(copy));
         assert.equal(result.assessment.technical['2.6.0'].status, 'unknown', String(mutate));
         assert.equal(result.summary.status, 'unknown', String(mutate));
     }
