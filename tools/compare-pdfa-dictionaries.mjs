@@ -65,7 +65,8 @@ for (const key of ['stream-out-of-range', 'cff-duplicate']) difference('font-sub
 // Only 0 and 1 are valid writing modes. Two Symbol records do not make a
 // non-symbolic cmap. Rendering mode 3 does not use a font for rendering.
 difference('font-cmap-unresolved.pdf', ['6.2.11.3.3-2']);
-difference('font-cmap-out-of-range.pdf', [], ['6.2.11.3.3-2']);
+difference('font-cmap-invalid-dictionary.pdf', [], ['PDF-CMAP-WMODE']);
+difference('font-cmap-out-of-range.pdf', [], ['PDF-CMAP-WMODE']);
 difference('font-cmap-symbol-only-invisible.pdf', ['6.2.11.6-1']);
 difference('font-cmap-symbol-duplicate.pdf', [], ['6.2.11.6-1']);
 

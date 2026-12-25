@@ -984,6 +984,32 @@ des Vergleichs von sechs Test-PDFs mit Mustang/PDFBox. Der Befehl schlägt
 fehl, wenn ein erforderlicher Test fehlt oder übersprungen wird.
 Der normale Viewer benötigt weder Java noch Mustang.
 
+### 157 zusätzliche Ablehnungen mit veraPDF abgleichen
+
+Im [Gesamtvergleich](docs/zugferd-vollpruefung.md#gesamtvergleich-und-offene-prüfungen)
+akzeptiert veraPDF 1.30.2 diese 157 synthetischen Testdateien. Der Viewer
+meldet in jeder mindestens einen belegbaren Verstoß. Das [Manifest](tests/fixtures/pdfa-strict.json)
+enthält die SHA-256-Prüfsummen, 72 Prüfungen mit Profil 3b und 85 mit 3u
+sowie die erwarteten Fehlerkennungen. Die Tests erzeugen die PDFs lokal.
+
+```sh
+node --test tests/pdfa-strict*.test.mjs
+npm run test:pdfa-strict -- "$VERAPDF"
+```
+
+Der [Abgleich](tools/compare-pdfa-strict.mjs) verlangt für jede Eingabe
+einen vollständigen Viewer-Bericht mit genau den erwarteten Fehlern und
+eine erfolgreiche Prüfung durch veraPDF. Er bricht auch ab, wenn eine Datei
+fehlt oder das Profil wechselt. Bei 119 Dateien betreffen die Fehler allein
+das PDF-Grundformat, bei 35 allein die PDF/A-Profilregeln und bei drei beides.
+
+| Testgruppe | Dateien | Ergebnis der Gegenprüfung |
+| --- | ---: | --- |
+| [Schriften und CMaps](docs/pdfa-streng-schriften.md) | 72 | Ein falscher Einzelbefund bei zwei gleichen, aber unzulässigen `/WMode`-Werten wurde korrigiert. |
+| [JPEG 2000 und Bildressourcen](docs/pdfa-streng-jpx.md) | 66 | Unter anderem fehlen Bilddaten, Kanäle oder eine aufgerufene Ressource. |
+| [Signaturen und Berechtigungen](docs/pdfa-streng-signaturen.md) | 12 | Die Prüfungen betreffen Struktur und Zuordnung der Signaturdaten. |
+| [Ressourcen, Bildmasken und Farben](docs/zugferd-vollpruefung.md#strengere-befunde-bei-ressourcen-bildmasken-und-farben) | 7 | Die gezielte Korrektur des jeweiligen Fehlers beseitigt die Ablehnung. |
+
 ### 34 mögliche PDF/A-Fehlbestätigungen mit veraPDF abgleichen
 
 Im [Ausgangsstand](https://github.com/Streetblock/zugferd-pdf-viewer/commit/a0298353ff952279472fe7b19c1e01b462c2ca61)
@@ -1086,12 +1112,12 @@ veraPDF 1.30.2 umfasst 82 Dateien im Profil 3b und 171 im Profil 3u. Bei
 wenn sie den fehlenden Schriftnamen des CID-Descendants auswertet.
 Der lokale Test verlangt für diese Datei den Fehler `6.2.11.2-3`.
 
-Bei 220 der 253 vergleichbaren Dateien stimmen die Fehlerlisten überein.
+Bei 219 der 253 vergleichbaren Dateien stimmen die Fehlerlisten überein.
 Das schließt fünf leere Signaturplatzhalter ein, bei denen beide Prüfer
-Zertifikat und SignerInfo beanstanden. Für die übrigen 33 legt das Skript
+Zertifikat und SignerInfo beanstanden. Für die übrigen 34 legt das Skript
 die jeweiligen Differenzen pro Datei und Richtung fest. Dazu zählen beschädigte
 Breitenangaben, aus denen sich kein sicherer Zahlenwert ableiten lässt.
-Bei 14 der 114 neuen Schriftproben weichen die Fehlerlisten ab. Fünfmal
+Bei 15 der 114 neuen Schriftproben weichen die Fehlerlisten ab. Sechsmal
 beanstandet der Viewer zusätzlich eine unvollständige CID-Liste, eine
 ungültige Schreibrichtung oder ausschließlich symbolische Kodierungseinträge.
 Acht Vergleiche bleiben mangels eindeutiger Daten offen. Ein weiterer
@@ -1924,9 +1950,10 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   erreichbarer PDF-Objekte. Regeln 6.6.2.1-4 und 6.6.2.1-5 prüfen XML,
   die unterstützten XMP/RDF-Formen und die UTF-8-Kodierung der ursprünglichen
   Paketbytes. Nicht ausgewertete RDF-Formen und DTDs lassen den Befund offen.
-  Bei mehreren lesbaren RDF-Blöcken prüft der Viewer eindeutige,
-  voneinander unabhängige Eigenschaften und die Kodierung separat.
-  Die gemeinsame Serialisierung bleibt offen.
+  Mehrere RDF-Blöcke für dasselbe Dokument können die Strukturprüfung
+  bestehen, wenn ihre Eigenschaften eindeutig und unabhängig sind.
+  Die Hybridprüfung warnt weiterhin. Bei konkurrierenden Angaben bleibt
+  die Zuordnung offen.
   Die Regeln 6.9-1 bis 6.9-4 prüfen nichtleere,
   eindeutige Namen der Ebenenkonfigurationen, die Gruppenreferenzen in
   vorhandenen `/Order`-Listen und das Verbot des `/AS`-Schlüssels.
@@ -2023,7 +2050,7 @@ const report = await validatePdfA(pdfBytes, { profile: '3b' });
 
 Die API akzeptiert bis zu 20 MiB als Uint8Array oder Node Buffer. Der
 Prüfbericht liefert `partial` oder `invalid`, die SHA-256-Prüfsumme des Originals
-und den Regelstand `streetblock-pdfa-3/1+verapdf-1.30.2`. Das
+und den Regelstand `streetblock-pdfa-3/2+verapdf-1.30.2`. Das
 [Regelverzeichnis](src/pdfa-profiles.mjs) legt die erwarteten Befunde je Profil
 unabhängig vom PDF.js-Worker fest. Eine vollständige Liste kann weiterhin
 offene Einzelprüfungen enthalten. Einzelheiten stehen unter

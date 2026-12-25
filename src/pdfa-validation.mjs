@@ -117,6 +117,8 @@ const fontRules = [
     { id: '6.2.11.3.1-1', clause: '6.2.11.3.1', label: 'Übereinstimmung der Zeichensammlungen von CIDFont und CMap' },
     { id: '6.2.11.3.3-1', clause: '6.2.11.3.3', label: 'Einbettung nicht vordefinierter Encoding-CMaps' },
     { id: '6.2.11.3.3-2', clause: '6.2.11.3.3', label: 'Übereinstimmende Schreibrichtung in CMap und Dictionary' },
+    { id: 'PDF-CMAP-WMODE', specification: PDF_SPEC, clause: '9.7.5, Tabelle 120',
+        label: 'Zulässige Schreibrichtung der CMap (/WMode 0 oder 1)' },
     { id: '6.2.11.3.3-3', clause: '6.2.11.3.3', label: 'Zulässige Basis-CMaps für UseCMap' },
     { id: '6.2.11.4.1-1', clause: '6.2.11.4.1', label: 'Einbettung verwendeter Schriftprogramme' },
     { id: '6.2.11.4.1-2', clause: '6.2.11.4.1', label: 'Vorhandensein der verwendeten Glyphen im eingebetteten Schriftprogramm' },

@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.232
- * pdfjsBuild = 762109154
+ * pdfjsVersion = 6.4.233
+ * pdfjsBuild = 361333fe8
  */
 /******/ var __webpack_modules__ = ({
 
@@ -68952,21 +68952,25 @@ function inspectPdfAEncodingCMap(bytes, parent = null, parentName = null) {
 }
 function checkPdfACMapWMode(map, dictionaryMode) {
   const mode = dictionaryMode ?? 0;
-  if (typeof mode === "symbol" || !Number.isInteger(map?.writingMode)) {
-    return {
-      status: "unknown",
-      detail: "The original Encoding CMap writing modes could not be compared."
-    };
+  const stream = map?.writingMode;
+  const knownDictionary = typeof mode !== "symbol";
+  const knownStream = Number.isInteger(stream);
+  const invalid = knownDictionary && mode !== 0 && mode !== 1 || knownStream && stream !== 0 && stream !== 1;
+  let domain = "unknown";
+  if (invalid) {
+    domain = "fail";
+  } else if (knownDictionary && knownStream) {
+    domain = "pass";
   }
-  if (mode !== 0 && mode !== 1 || mode !== map.writingMode) {
-    return {
-      status: "fail",
-      detail: "The Encoding CMap dictionary and stream must have the same WMode (0 or 1)."
-    };
+  let agreement = "unknown";
+  if (knownDictionary && !Number.isInteger(mode)) {
+    agreement = "fail";
+  } else if (Number.isSafeInteger(mode) && Number.isSafeInteger(stream)) {
+    agreement = mode === stream ? "pass" : "fail";
   }
   return {
-    status: "pass",
-    detail: `The Encoding CMap dictionary and stream agree on WMode ${mode}.`
+    domain,
+    agreement
   };
 }
 async function readPdfANamedEncodingCMap(name, fetchBuiltInCMap, ancestors = new Set()) {
@@ -74424,8 +74428,9 @@ const CID_SYSTEM = "6.2.11.3.1-1";
 const CID_LIMIT = "6.1.13-10";
 const CMAP_EMBEDDED = "6.2.11.3.3-1";
 const CMAP_WMODE = "6.2.11.3.3-2";
+const WMODE_DOMAIN = "PDF-CMAP-WMODE";
 const CMAP_REFERENCE = "6.2.11.3.3-3";
-const CID_RULES = [CID_SYSTEM, CMAP_EMBEDDED, CMAP_WMODE, CMAP_REFERENCE];
+const CID_RULES = [CID_SYSTEM, CMAP_EMBEDDED, CMAP_WMODE, WMODE_DOMAIN, CMAP_REFERENCE];
 const EMBEDDED = "6.2.11.4.1-1";
 const REPERTOIRE = "PDF-FONT-REPERTOIRE";
 const GLYPH = "6.2.11.4.1-2";
@@ -75103,8 +75108,20 @@ class PdfAFontInspection {
     const {
       dict
     } = encoding;
-    const wmode = checkPdfACMapWMode(encodingMap, this.field(dict, "WMode"));
-    this.note(CMAP_WMODE, wmode.status, path + "/Encoding/WMode", wmode.detail);
+    const {
+      domain,
+      agreement
+    } = checkPdfACMapWMode(encodingMap, this.field(dict, "WMode"));
+    this.note(CMAP_WMODE, agreement, path + "/Encoding/WMode", {
+      pass: "The Encoding CMap dictionary and stream agree on WMode.",
+      fail: "The dictionary must specify the same integer WMode as the embedded CMap.",
+      unknown: "The original Encoding CMap writing modes could not be compared."
+    }[agreement]);
+    this.note(WMODE_DOMAIN, domain, path + "/Encoding/WMode", {
+      pass: "Both writing modes are in the permitted range.",
+      fail: "The Encoding CMap writing mode must be 0 (horizontal) or 1 (vertical).",
+      unknown: "The range of the original WMode values could not be confirmed."
+    }[domain]);
     const external = this.field(dict, "F");
     const verified = pdfa_font_inspection_absent(external) && encodingMap?.name && isName(this.field(dict, "CMapName"), encodingMap.name) && isName(this.field(dict, "Type"), "CMap");
     if (typeof external === "string" || external instanceof Dict) {
@@ -87757,7 +87774,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.232";
+    const workerVersion = "6.4.233";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

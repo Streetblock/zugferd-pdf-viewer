@@ -65,7 +65,7 @@ const absoluteNamespaceUri = value => /^[a-z][a-z0-9+.-]*:[^\s<>"\\]*$/i.test(va
 // in separate rdf:RDF siblings. Inspect only disjoint document properties.
 // Neither the identification nor a custom value and its schema may be
 // pieced together from different graphs.
-function independentGraphs(root, graphs) {
+export function independentGraphs(root, graphs) {
     if (graphs.length > MAX_ITEMS || graphs.length !== children(root).length ||
         significantText(root) || root.hasAttributeNS(XML, 'base')) return false;
     const names = new Set();
@@ -75,10 +75,21 @@ function independentGraphs(root, graphs) {
         if (significantText(graph) || graph.hasAttributeNS(XML, 'base')) return false;
         for (const description of children(graph)) {
             if (--remaining < 0 || !is(description, RDF, 'Description') || description.getAttributeNS(RDF, 'about') !== '' ||
-                description.hasAttributeNS(XML, 'base') || ['nodeID', 'ID'].some(key => description.hasAttributeNS(RDF, key))) return false;
+                description.hasAttributeNS(XML, 'base')) return false;
+            // properties() omits RDF attributes such as rdf:type. Nested
+            // descriptions can also make assertions about this same document.
+            if (attributes(description).some(attr => attr.namespaceURI === RDF && attr.localName !== 'about')) return false;
+            const pending = [description];
+            while (pending.length) {
+                for (const child of pending.pop().children) {
+                    if (--remaining < 0 || child.hasAttributeNS(RDF, 'about') || child.hasAttributeNS(XML, 'base') ||
+                        child.hasAttributeNS(RDF, 'resource') && attributes(child).some(isPropertyAttribute)) return false;
+                    pending.push(child);
+                }
+            }
             for (const property of properties(description)) {
                 const name = expandedName(property);
-                if (--remaining < 0 || names.has(name)) return false;
+                if (--remaining < 0 || property.namespaceURI === RDF || names.has(name)) return false;
                 names.add(name);
                 if (property.namespaceURI === ID) {
                     if (identification && identification !== graph) return false;

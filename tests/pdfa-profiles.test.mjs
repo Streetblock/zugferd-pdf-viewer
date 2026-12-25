@@ -25,9 +25,10 @@ test('PDF/A-3 inventories match all three pinned veraPDF profiles independently 
         assert.equal(manifest.supported, profile !== '3a');
         assert.equal(manifest.iso.length, size);
         assert.equal(createHash('sha256').update([...manifest.iso].sort().join('\n')).digest('hex'), digest);
-        assert.equal(manifest.additional.length, 21);
+        assert.equal(manifest.additional.length, 22);
+        assert.ok(manifest.additional.includes('PDF-CMAP-WMODE'));
         assert.ok(manifest.additional.every(id => id.startsWith('PDF-')));
-        assert.equal(new Set([...manifest.iso, ...manifest.additional]).size, size + 21);
+        assert.equal(new Set([...manifest.iso, ...manifest.additional]).size, size + 22);
         for (const array of [manifest.iso, manifest.additional, manifest.excluded, manifest.missing]) {
             assert.throws(() => array.push('INJECTED'), TypeError);
         }
@@ -81,7 +82,7 @@ test('Every expected rule is required exactly once, including supplemental and e
     for (const profile of ['3b', '3u']) {
         const report = completeFixture(profile, hash);
         const rules = report.rules;
-        assert.equal(rules.length, 169);
+        assert.equal(rules.length, 170);
         const check = rows => completePdfA({ ...report, rules: rows }, profile, hash);
         for (const [index, rule] of rules.entries()) {
             const rows = [...rules];

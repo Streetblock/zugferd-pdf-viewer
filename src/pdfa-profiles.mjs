@@ -1,7 +1,7 @@
 // Pin the expected report independently of the worker and the report builder.
 // ISO rule IDs come from PDFA-3{A,B,U}.xml in veraPDF 1.30.2. The tests pin
 // each complete set by digest so that changing an ID also requires review.
-export const PDF_A_RULESET = 'streetblock-pdfa-3/1+verapdf-1.30.2';
+export const PDF_A_RULESET = 'streetblock-pdfa-3/2+verapdf-1.30.2';
 const PDF_A = 'ISO 19005-3:2012';
 const PDF = 'ISO 32000-1:2008';
 const base = `
@@ -43,6 +43,7 @@ const supplemental = {
     'PDF-FONT-FLAGS': '9.8.2, Tabelle 123',
     'PDF-FONT-FLAGS-RESERVED': '9.8.2, Tabelle 123',
     'PDF-FONT-REPERTOIRE': '9.6.6.1, 9.8.2, Anhang D.2',
+    'PDF-CMAP-WMODE': '9.7.5, Tabelle 120',
     'PDF-OUTPUT-INTENT': '14.11.5',
     'PDF-ICC-STRUCTURE': '8.6.5.5, 14.11.5',
     'PDF-TRANSPARENCY-GROUP': '11.6.6',
@@ -68,6 +69,18 @@ const profiles = new Map([
 
 export function pdfAProfile(profile) {
     return profiles.get(profile) ?? null;
+}
+
+// Explanatory only. Derive the source from our rule inventory, never from
+// caller-supplied severity or an unverified summary of the report.
+export function describePdfAFailure(report) {
+    const failed = Array.isArray(report?.rules) ? report.rules.filter(r => r?.status === 'fail') : [];
+    if (!failed.length) return 'Die PDF/A-Prüfung meldet einen Verstoß.';
+    const pdf = failed.filter(r => Object.hasOwn(supplemental, r.id)).length;
+    const profile = failed.length - pdf;
+    if (!profile) return 'Die Datei verletzt eine Anforderung des PDF-Grundformats (ISO 32000-1).';
+    if (!pdf) return 'Die Datei verletzt eine PDF/A-Anforderung (ISO 19005-3).';
+    return 'Die Datei verletzt Anforderungen des PDF-Grundformats (ISO 32000-1) und des PDF/A-Profils (ISO 19005-3).';
 }
 
 const fileRules = new Set(['6.1.2-1', '6.1.2-2', '6.1.3-1', '6.1.3-2', '6.1.3-3']);

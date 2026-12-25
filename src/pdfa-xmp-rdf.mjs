@@ -1,3 +1,5 @@
+import { independentGraphs } from './pdfa-xmp.mjs';
+
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 const XML = 'http://www.w3.org/XML/1998/namespace';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
@@ -92,9 +94,14 @@ class RdfInspection {
                     this.graph(element);
                     if (this.remaining < 0) break;
                 }
-                // XMP 2005, pp. 21–22, describes a single rdf:RDF. Independent
-                // readable graphs prove the encoding, not the combined structure.
+                // XMP September 2005 p. 22 recommends one rdf:RDF ("should").
+                // RDF/XML 2004 permits independent grammar entries. Do not
+                // combine subjects, split declarations or duplicate names.
                 if (elements.length > 1 && this.finding.status === 'pass') {
+                    if (independentGraphs(root, elements)) {
+                        this.finding.detail = 'Die RDF-Blöcke sind einzeln lesbar und enthalten voneinander unabhängige Dokumenteigenschaften.';
+                        return;
+                    }
                     this.note('unknown', 'Die einzelnen RDF-Blöcke sind lesbar. Ihre gemeinsame XMP-Struktur bleibt offen.');
                     this.finding.readableGraphs = true;
                 }

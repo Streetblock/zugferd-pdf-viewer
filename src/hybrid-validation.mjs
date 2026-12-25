@@ -1,5 +1,5 @@
 import { checkAttachments } from './hybrid-attachments.mjs';
-import { completePdfA } from './pdfa-profiles.mjs';
+import { completePdfA, describePdfAFailure } from './pdfa-profiles.mjs';
 export { completePdfA };
 import { checkHybridXmp, xRechnungVersion } from './hybrid-xmp.mjs';
 
@@ -89,7 +89,7 @@ function checkEnvelope(record, { pdfA, metadata, presentation, sourceSha256 }) {
     if (!profile && part && (!['3', '4'].includes(part) || conformance)) {
         record('02', 'pdf', false, 'Die PDF/A-Kennung ist unzulässig. Erlaubt sind PDF/A-3a, -3b, -3u und -4f.');
     } else if (pdfA?.status === 'invalid') {
-        record('02', 'pdf', false, 'Mindestens eine PDF/A-Regel ist verletzt. Die Einzelbefunde stehen in der PDF/A-Prüfung.');
+        record('02', 'pdf', false, describePdfAFailure(pdfA) + ' Die Einzelbefunde stehen in der PDF/A-Prüfung.');
     } else if (completePdfA(pdfA, profile, sourceSha256)) {
         record('02', 'pdf', true, `PDF/A-${profile} vollständig geprüft.`);
     } else {

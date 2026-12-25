@@ -353,11 +353,18 @@ abweichende Kodierung belegen. veraPDF 1.30.2 meldet hier teils beide Regeln
 als Verstoß und akzeptiert in anderen Fällen nach einer Reparatur auch
 ungültige UTF-8-Bytes. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen beide Regeln.
 Bei E04 und E14 aus dem FNFE-Archiv 2.5.2 enthält dasselbe XMP-Paket zwei
-benachbarte `rdf:RDF`-Elemente. Beide Blöcke sind lesbar und die UTF-8-Kodierung
-ist belegt. Von 30 zuvor offenen XMP-Befunden bleibt jeweils die gemeinsame
-Serialisierung (`6.6.2.1-4`) offen. Der Viewer prüft beide Blöcke auf Fehler.
-Die Eigenschaften müssen eindeutig sein und dasselbe Dokument betreffen.
-Er setzt weder eine PDF/A-Kennung noch eine Erweiterung mit ihrer Definition
+benachbarte `rdf:RDF`-Elemente. Beide Dateien bestehen die Struktur- und
+Kodierungsprüfung. Die Übersicht der [XMP-Spezifikation von September 2005](https://printtechnologies.org/standards/files/xmp-specification-sep05.pdf#page=21)
+zeigt auf S. 21 einen einzelnen Block. Die Detailvorgabe auf S. 22
+verwendet dafür „should“. Für [PDF/A-3](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6621-4)
+werten wir das als Empfehlung. [RDF/XML 2004, Abschnitt 7.2.1](https://www.w3.org/TR/2004/REC-rdf-syntax-grammar-20040210/#start)
+erlaubt mehrere unabhängige Anwendungen der Grammatik in einem XML-Dokument.
+
+Der Viewer prüft jeden Block und verlangt für dieses Ergebnis eindeutige,
+voneinander unabhängige Eigenschaften desselben Dokuments. Bei mehrfach
+definierten Eigenschaften, unklaren Subjekten oder verschachtelten
+Dokumentverweisen bleibt die gemeinsame Struktur offen.
+Der Viewer setzt weder eine PDF/A-Kennung noch eine Erweiterung mit ihrer Definition
 aus verschiedenen Blöcken zusammen. Die Warnung der Hybridprüfung bleibt erhalten.
 Bei Gegenproben mit ungültiger Kategorie oder ungültigem `rdf:parseType` im
 zweiten Block meldete veraPDF 1.30.2 den Fehler erst nach Zusammenführung
@@ -610,15 +617,15 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 Der Viewer hat für alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
 1.30.2 und alle 146 des 3b-Profils inhaltliche Prüfungen. Die Abdeckung
 einzelner Regeln ist eingeschränkt. Die zwei Unicode-Regeln für 3u gelten
-bei 3b nicht. Weitere 21 eigene Befunde betreffen etwa Querverweise und
+bei 3b nicht. Weitere 22 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 `invalid`, andernfalls `partial`.
 
 Das [Regelverzeichnis](../src/pdfa-profiles.mjs) trägt die Kennung
-`streetblock-pdfa-3/1+verapdf-1.30.2`. Für 3u erwartet es 148 ISO-Regeln
-und 21 Zusatzbefunde. Für 3b erwartet es 146 ISO-Regeln, dieselben 21
+`streetblock-pdfa-3/2+verapdf-1.30.2`. Für 3u erwartet es 148 ISO-Regeln
+und 22 Zusatzbefunde. Für 3b erwartet es 146 ISO-Regeln, dieselben 22
 Zusatzbefunde und zwei ausdrücklich als nicht anwendbar markierte
-Unicode-Regeln. Beide Berichte haben damit 169 Einträge. Die
+Unicode-Regeln. Beide Berichte haben damit 170 Einträge. Die
 [Profiltests](../tests/pdfa-profiles.test.mjs) sichern die Kennungen der
 Referenzprofile über getrennte Prüfsummen ab und ersetzen oder entfernen
 jede erwartete Regel einzeln. Bei 3a fehlen noch sieben Regeln der Stufe A.
@@ -669,6 +676,7 @@ enthält die fünf übrigen Schriftregeln. Die
 | --- | --- |
 | [`6.2.11.5-1`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62115-1) | Die Breite einer verwendeten Glyphe darf höchstens um eine Einheit abweichen. Nur im Modus 3 ausgegebener Text ist ausgenommen. Ein späterer sichtbarer Aufruf wird erneut geprüft. Bei einfachen Schriften gelten `/Widths` und außerhalb des Intervalls die Ersatzbreite. Bei CID-Schriften liefern `/W` und `/DW` die horizontale Breite zum CID. Im TrueType-Programm erfolgt die Abfrage über die tatsächlich zugeordnete Glyphennummer. |
 | `6.2.11.3.3-2` | Bei eingebetteten Encoding-CMaps müssen Dictionary und CMap dieselbe Schreibrichtung angeben. Ohne `/WMode` gilt 0. Unklare Zuweisungen bleiben offen. |
+| `PDF-CMAP-WMODE` | Die beiden Werte müssen jeweils 0 oder 1 sein. Zwei identische Zweien bestehen die [Gleichheitsprüfung](pdfa-streng-schriften.md), verletzen aber die Wertvorgabe des PDF-Grundformats. |
 | `6.2.11.4.2-1` | Bei eingebetteten Type-1-Teilschriften wird ein vorhandenes `/CharSet` mit allen ursprünglichen Glyphennamen verglichen. Auch unbenutzte Namen zählen. `.notdef` ist implizit. |
 | `6.2.11.4.2-2` | Ein vorhandenes `/CIDSet` wird mit dem CID-Bestand der eingebetteten Teilschrift verglichen. Maßgeblich sind die CID-Werte des CFF-Programms oder die Zuordnung zu den TrueType-Glyphen. Eine widersprüchliche Zuordnung lässt die Prüfung offen. |
 | `6.2.11.6-1` | Für gerenderten Text muss eine nichtsymbolische TrueType-Schrift mindestens einen anderen Kodierungseintrag als Microsoft Symbol haben. Doppelte Symbol-Einträge genügen nicht. Die konkrete Glyphenzuordnung bleibt eine eigene Prüfung. |
@@ -686,7 +694,7 @@ Alle bestehen den Breitenvergleich. Für die anderen vier neuen Regeln
 gibt es in diesen Dateien keine anwendbaren Fälle im Viewer.
 Bei allen bleibt die zusätzliche Prüfung `PDF-FONT-REPERTOIRE` für
 Adobe-Identity offen. Extraktionstext allein beweist die ursprünglichen
-Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
+Glyphennamen nicht. Bei allen 183 Originalen ist dies der einzige offene Befund.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
@@ -891,9 +899,33 @@ Alle 183 FeRD-Originale bestehen bei veraPDF und bleiben lokal `partial`.
 Die Tabelle beschreibt diesen Testbestand einschließlich gezielt fehlerhafter
 Dateien. Aus ihr lässt sich keine Fehlerquote für eingehende Rechnungen ableiten.
 
-Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
+Für die [157 zusätzlichen Ablehnungen](../README.md#157-zusätzliche-ablehnungen-mit-verapdf-abgleichen)
+ist in diesem Testbestand kein fälschlich abgelehntes Dokument belegt.
+Bei einer CMap war die Begründung falsch. Die Trennung von Wertebereich
+und Gleichheit korrigiert den Einzelbefund. Die Gesamturteile bleiben gleich.
+Der Viewer und `BR-HYBRID-02` unterscheiden nun Verstöße gegen ISO 32000-1
+von Verstößen gegen die Profilregeln aus ISO 19005-3. Ein gesicherter
+Verstoß gegen das Grundformat verhindert ebenfalls die PDF/A-Bestätigung.
+Eine fehlende Entscheidungsgrundlage ergibt dagegen `unknown`.
+
+Bei den Metadaten bleiben unter anderem uneindeutige RDF-Blöcke offen.
 Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,
 nicht mitgelieferte CMaps und `bfrange`-Quellbereiche über eine Bytegrenze.
+
+##### Strengere Befunde bei Ressourcen, Bildmasken und Farben
+
+Für diese sieben Dateien beseitigt jeweils eine [gleich lange Korrektur](../tests/pdfa-strict.test.mjs)
+die einzige Ablehnung. Die Objektpositionen und Streamlängen bleiben erhalten.
+Das reparierte Dokument erhält jeweils `partial`.
+
+| Dateien | Befund | Gegenprobe |
+| ---: | --- | --- |
+| 2 | [6.2.2-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-622-2) | `/Bad 12 Tf` verweist auf eine fehlende Schrift. Der Aufruf von `/F1` davor oder danach heilt das nicht. Die Umstellung auch dieses Aufrufs auf `/F1` genügt. |
+| 2 | [6.2.8-5](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-628-5) | Eine Bildmaske mit expliziter Bittiefe braucht ein Bit. Die Korrektur von 8 auf 1 wirkt sowohl im XObject als auch im Inline-Bild. |
+| 2 | [6.2.4.2-2](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6242-2) | Beim erneuten Aufruf einer Form und beim Füllen einer Schablone ist ICCBased-CMYK mit aktivem Überdrucken und `/OPM 1` wirksam. Allein `/OPM 0` behebt den Fehler. |
+| 1 | [ISO 32000-1, Tabelle 66](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=157) | Das eingebettete RGB-Profil hat drei Komponenten. `/N 4` widerspricht dem Profil. `/N 3` besteht die Strukturprüfung. |
+
+##### Vorgehen für die weitere Abnahme
 
 - Mit PDF/A-3u beginnen. Die anwendbaren PDF/A-Regeln gegen die vorhandenen
   Prüfungen in `src/pdfa-validation.mjs` und im PDF.js-Worker abgleichen.

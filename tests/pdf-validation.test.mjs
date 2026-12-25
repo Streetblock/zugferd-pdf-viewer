@@ -7,6 +7,7 @@ import { createValidator } from '../src/xml-validator/node.mjs';
 import { validatePdfA } from '../src/pdfa-validation.mjs';
 import { appendPdfRevision, makeHybridPdf as makePdf, xmpFor } from './pdf-fixtures.mjs';
 import { pdfaCases, referencePdf, referenceSha256 } from './pdfa-cases.mjs';
+import { makePdfaColorFixture } from './pdfa-color-cases.mjs';
 import { makeAmbiguousPdfaIdentification, makePdfaIdentificationPrefixCases } from './pdfa-identification-cases.mjs';
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
@@ -327,6 +328,32 @@ test('A proven PDF/A file error remains after successful XML validation', async 
     assert.equal(status(data, 'pdf'), 'fail');
     assert.equal(V.summary(result).status, 'fail');
     assert.ok(result.issues.some(issue => issue.stage === 'pdf' && issue.rule === '6.1.3-3'));
+});
+
+test('The PDF and hybrid summaries identify profile and underlying PDF violations independently', async () => {
+    const badProfile = makePdfaColorFixture(xml, { icc: 'mismatch', paint: '/Icc cs 1 sc 0 0 10 10 re f' });
+    for (const [bytes, format, profile] of [
+        [badProfile, true, false],
+        [Buffer.concat([makePdf(xml), Buffer.from('trailing data')]), false, true],
+        [Buffer.concat([badProfile, Buffer.from('trailing data')]), true, true],
+    ]) {
+        const { pdfReport } = await extractInvoice(bytes, adapter);
+        const check = pdfReport.checks.find(c => c.id === 'pdf');
+        assert.equal(check.status, 'fail');
+        const messages = [check.detail];
+        for (const edition of Object.values(pdfReport.hybrid.versions)) {
+            const rule = edition.rules.find(r => r.id === 'BR-HYBRID-02');
+            assert.equal(rule.status, 'fail');
+            messages.push(rule.message);
+        }
+        for (const message of messages) {
+            assert.equal(message.includes('ISO 32000-1'), format, message);
+            assert.equal(message.includes('ISO 19005-3'), profile, message);
+        }
+        const failures = pdfReport.issues.filter(i => i.stage === 'pdf' && !i.release);
+        if (format) assert.match(failures.find(i => i.rule === 'PDF-ICC-STRUCTURE').message, /ISO 32000-1:2008, 8\.6\.5\.5/);
+        if (profile) assert.match(failures.find(i => i.rule === '6.1.3-3').message, /ISO 19005-3:2012, 6\.1\.3/);
+    }
 });
 for (const profile of ['basic', 'extended']) test('XMP profile consistency for ' + profile, async () => {
     const source = await readFile(new URL('fixtures/invoice-' + profile + '.xml', import.meta.url), 'utf8');

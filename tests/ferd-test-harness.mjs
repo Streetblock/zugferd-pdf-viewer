@@ -252,7 +252,7 @@ export const checkStatus = (report, id) => report.checks.find(check => check.id 
 
 // All three archives still have outstanding PDF/A checks. Expected fatal
 // findings come from the individual samples, independently of the rule list.
-export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false, multipleRdf = false }) {
+export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false }) {
     const { domesticDE, versions } = report.hybrid;
     assert.equal(report.pdfA.status, 'partial');
     assert.ok(inspectPdfAInventory(report.pdfA, declaredPdfAProfile(report.metadata), report.sourceSha256),
@@ -264,12 +264,12 @@ export function assertHybridRatings(report, { rejectBoth = false, rejectModern =
         assert.equal(report.pdfA.rules.find(rule => rule.id === id).applicability, 'not-applicable', id);
     }
     assert.deepEqual([...pdfRules].filter(([, status]) => status === 'unknown').map(([id]) => id).sort(),
-        multipleRdf ? ['6.6.2.1-4', 'PDF-FONT-REPERTOIRE'] : ['PDF-FONT-REPERTOIRE']);
+        ['PDF-FONT-REPERTOIRE']);
     for (const id of ['6.1.13-7', '6.2.11.2-1', '6.2.11.2-2', '6.2.11.2-3', '6.2.11.2-7',
-        '6.2.11.3.2-1', '6.2.11.5-1', '6.6.2.1-5', '6.6.4-1', '6.6.4-2', '6.6.4-3']) {
+        '6.2.11.3.2-1', '6.2.11.5-1', '6.6.2.1-4', '6.6.2.1-5', '6.6.4-1', '6.6.4-2', '6.6.4-3']) {
         assert.equal(pdfRules.get(id), 'pass', id);
     }
-    for (const id of ['6.2.11.3.3-2', '6.2.11.4.2-1', '6.2.11.4.2-2', '6.2.11.6-1']) {
+    for (const id of ['6.2.11.3.3-2', 'PDF-CMAP-WMODE', '6.2.11.4.2-1', '6.2.11.4.2-2', '6.2.11.6-1']) {
         assert.equal(pdfRules.get(id), 'not-applicable', id);
     }
     assert.equal(checkStatus(report, 'pdf'), 'unknown');

@@ -111,7 +111,7 @@ test('Separate PDF/A and invoice RDF graphs keep the structural warning and inde
     assert.ok(report.issues.some(i => i.rule === 'XMP-RDF-MULTIPLE' && i.severity === 'warning'));
     for (const id of ['03', '04', '05', '06', '07', '09']) assert.deepEqual(statuses(report, id), ['pass', 'pass']);
     const status = id => report.pdfA.rules.find(rule => rule.id === id).status;
-    assert.equal(status('6.6.2.1-4'), 'unknown');
+    assert.equal(status('6.6.2.1-4'), 'pass');
     for (const id of ['6.6.2.1-5', '6.6.4-2', '6.6.4-3', '6.6.2.3.1-1', '6.6.2.3.1-2']) assert.equal(status(id), 'pass', id);
 });
 

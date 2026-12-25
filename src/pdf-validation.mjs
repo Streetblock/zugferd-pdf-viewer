@@ -3,6 +3,7 @@ import { pdfAttachmentPayloads } from './invoice-attachments.mjs';
 import { inspectInvoiceText } from './hybrid-text.mjs';
 import { assessPdfAFile, loadPdfRuntime, openPdfDocument, sha256 } from './pdfa-validation.mjs';
 import { inspectXmpSerialization } from './pdfa-xml.mjs';
+import { describePdfAFailure } from './pdfa-profiles.mjs';
 import { assessHybrid, completePdfA, declaredPdfAProfile, invoiceContext } from './hybrid-validation.mjs';
 import { FX, invoiceFields, readDocumentXmp, xmpProfile, xRechnungVersion } from './hybrid-xmp.mjs';
 
@@ -106,7 +107,7 @@ export async function extractInvoice(bytes, { parseXml, decodeXml, profileOf, pd
             const conventions = [FX, ZF, ZF_HISTORICAL];
             const packet = readDocumentXmp(xmp, conventions);
             if (packet.graphCount > 1) add('metadata', 'XMP-RDF-MULTIPLE',
-                'Das XMP enthält mehrere RDF-Blöcke. Die Prüfung der Gesamtstruktur bleibt offen.', 'warning');
+                'Das XMP enthält mehrere RDF-Blöcke. Die XMP-Spezifikation von 2005 empfiehlt einen gemeinsamen Block.', 'warning');
             const one = (ns, key) => {
                 const value = packet.value(ns, key);
                 if (!value?.trim()) {
@@ -193,7 +194,9 @@ export function finalizePdfReport(report) {
         }
     }
     for (const rule of pdfA.rules) {
-        if (rule.status === 'fail') report.issues.push({ stage: 'pdf', rule: rule.id, message: rule.detail,
+        if (rule.status !== 'fail') continue;
+        const source = rule.specification ? rule.specification + ', ' + rule.clause : 'ISO 19005-3:2012, ' + rule.id.split('-')[0];
+        report.issues.push({ stage: 'pdf', rule: rule.id, message: rule.detail + ' (' + source + ')',
             severity: 'error', location: rule.location ?? '' });
     }
     const passedRules = pdfA.rules.filter(rule => rule.status === 'pass').length;
@@ -202,7 +205,7 @@ export function finalizePdfReport(report) {
     const uncertain = pdfA.rules.filter(rule => rule.applicability === 'unknown').length;
     const pdfADetail = pdfA.status === 'unsupported' ? 'PDF/A-4f ist angegeben. Die Prüfung dieses Profils wird noch nicht unterstützt.'
         : failedRules
-        ? `${failedRules} ${failedRules === 1 ? 'Prüfregel' : 'Prüfregeln'} verletzt. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.`
+        ? describePdfAFailure(pdfA) + ' Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.'
         : `${passedRules} Prüfregeln bestanden, ${openRules} offen. `
             + (uncertain ? `Bei ${uncertain} weiteren ist die Anwendbarkeit ungeklärt. ` : '')
             + 'Die Vollprüfung bleibt offen.';

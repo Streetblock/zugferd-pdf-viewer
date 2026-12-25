@@ -106,9 +106,9 @@ const extensionGraph = xmpFor().replace(idFields, '').match(/<rdf:RDF.*<\/rdf:RD
 const wrap = (...graphs) => '<x:xmpmeta xmlns:x="adobe:ns:meta/">' + graphs.join('\n') + '</x:xmpmeta>';
 const serialization = async text => (await inspectXmpSerialization({ packets: [packet(text)], complete: true })).map(rule => rule.status);
 
-test('Separate document RDF graphs prove individual XMP properties and encoding, leaving the wrapper open', async () => {
+test('Disjoint RDF graphs for the same document meet the XMP 2005 serialization requirements', async () => {
     for (const text of [wrap(idGraph, extensionGraph), wrap(extensionGraph, idGraph)]) {
-        assert.deepEqual(await serialization(text), ['unknown', 'pass']);
+        assert.deepEqual(await serialization(text), ['pass', 'pass']);
         const { checks, counts } = await inspectXmpBytes(encode(text), '3b');
         assert.deepEqual(counts, { schemas: 1, properties: 4, valueTypes: 0, fields: 0 });
         assert.ok(checks.every(c => ['pass', 'not-applicable'].includes(c.status)));
@@ -132,15 +132,26 @@ test('A later RDF graph cannot hide broken RDF syntax, a wrong PDF/A part or an 
 
 test('RDF graphs cannot lend one another identifiers, extension schemas or subject identities', async () => {
     const splitExtension = extensionGraph.replace('</rdf:Description>', '</rdf:Description></rdf:RDF>' + rdf.replace('/>', '>'));
+    // Two different subjects within one graph violate XMP 2005 p. 29.
+    const mixed = wrap(idGraph, extensionGraph.replace('rdf:about=""', 'rdf:about="urn:other"'));
+    assert.deepEqual(await serialization(mixed), ['fail', 'unknown']);
+    assert.ok((await inspectXmpBytes(encode(mixed), '3b')).checks.every(c => c.status === 'unknown'));
+    const typed = (graph, type) => graph.replace('rdf:about=""', 'rdf:about="" rdf:type="urn:test:' + type + '"');
+    const nested = rdf.replace('/>', '><rdf:Description rdf:about="" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">' +
+        '<xmpMM:DerivedFrom><rdf:Description rdf:about="" ' + idFields.replace('part="3"', 'part="2"') +
+        '/></xmpMM:DerivedFrom></rdf:Description></rdf:RDF>');
     for (const text of [
+        wrap(typed(idGraph, 'A'), typed(extensionGraph, 'B')),
+        wrap(idGraph, nested), wrap(nested, idGraph),
         wrap(idGraph, idGraph), wrap(idGraph, extensionGraph, extensionGraph),
         wrap(idGraph.replace(' pdfaid:part="3"', ''), idGraph.replace(' pdfaid:conformance="B"', '')),
         wrap(idGraph, splitExtension),
-        wrap(idGraph, extensionGraph.replace('rdf:about=""', 'rdf:about="urn:other"')),
+        wrap(idGraph, extensionGraph.replaceAll('rdf:about=""', 'rdf:about="urn:other"')),
         wrap(idGraph, extensionGraph.replace('rdf:about=""', '')),
         wrap(idGraph, extensionGraph.replace('rdf:about=""', 'rdf:about="" xml:base="https://example.org/"')),
         wrap(idGraph, '<other/>', extensionGraph),
     ]) {
+        assert.equal((await serialization(text))[0], 'unknown');
         const { checks } = await inspectXmpBytes(encode(text), '3b');
         assert.ok(checks.every(c => c.status === 'unknown'));
     }
