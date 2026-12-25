@@ -1042,6 +1042,30 @@ Bildstream als auch im Inline-Bild. Nach
 ist für eine Schablone bei angegebener Bittiefe nur ein Bit zulässig.
 Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
 
+### Anwendbarkeit von PDF/A-Regeln mit veraPDF vergleichen
+
+Für 13 Regeln zu Sonderfarben, ICCBased-CMYK, eingebetteten Kodierungs-CMaps,
+JPEG 2000 und Signaturen ermittelt der Viewer, ob Prüfobjekte vorkommen.
+Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
+beschreibt die Grenzen. Eine anwendbare Regel bleibt bis zur inhaltlichen
+Prüfung offen.
+
+Mit dem gleichen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
+lässt sich die Objektzählung reproduzieren.
+
+```sh
+node tools/compare-pdfa-applicability.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/pdfa-applicability.json
+```
+
+Chromium und Node prüfen 79 Gegenproben. Bei zwei beschädigten
+`/Encoding`-Einträgen und einer reparierten Querverweistabelle liefert
+veraPDF 1.30.2 keinen verwertbaren Prüfbericht. Für die übrigen 76 Dateien
+prüft das Skript alle 988 Zähler aus `--success` gegen die Testvorgaben.
+Bestandene und fehlgeschlagene Einzelprüfungen zählen gleichermaßen.
+Ein fehlender Zähler oder ein vom Viewer ausgeschlossenes Prüfobjekt,
+das veraPDF geprüft hat, lässt den Abgleich scheitern.
+
 ### JPEG 2000 mit veraPDF im Profil 3b vergleichen
 
 Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Für den separaten
@@ -1688,7 +1712,9 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
   verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
   Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-  führt die 18 noch fehlenden Kennungen für PDF/A-3u und -3b auf.
+  benennt die 13 Regeln, für die der Viewer bisher nur die Anwendbarkeit
+  feststellt. Deren Status bleibt bei einem Fund oder einer unvollständigen
+  Suche offen.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
   die PDF/A-Teilnummer und die deklarierte Stufe mit dem gewählten Prüfprofil.
   Die Regeln 6.6.4-4 bis 6.6.4-7 prüfen das Präfix von `part`, `conformance`,

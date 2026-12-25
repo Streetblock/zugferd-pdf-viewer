@@ -10,10 +10,12 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { JSDOM } from 'jsdom';
 
-async function validateBatch(dir, inputs, profile, veraPdf, includeRule) {
+async function validateBatch(dir, inputs, profile, veraPdf, includeRule, countChecks) {
     let stdout, exitCode = 0;
+    const options = ['--format', 'xml', '--flavour', profile];
+    if (countChecks) options.push('--success');
     try {
-        ({ stdout } = await promisify(execFile)(veraPdf, ['--format', 'xml', '--flavour', profile, dir],
+        ({ stdout } = await promisify(execFile)(veraPdf, [...options, dir],
             { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }));
     } catch (error) {
         if (error.code !== 1) throw error;
@@ -45,9 +47,23 @@ async function validateBatch(dir, inputs, profile, veraPdf, includeRule) {
         assert.equal(validation.querySelector('details').getAttribute('failedRules'), String(failed.length), name);
         const compliant = failed.length === 0;
         assert.equal(validation.getAttribute('isCompliant'), String(compliant), name);
+        const checks = {};
+        if (countChecks) {
+            for (const rule of validation.querySelectorAll('rule')) {
+                const id = rule.getAttribute('clause') + '-' + rule.getAttribute('testNumber');
+                if (!includeRule(id)) continue;
+                assert.ok(!Object.hasOwn(checks, id), name + ' duplicate ' + id);
+                const counts = ['passedChecks', 'failedChecks'].map(key => {
+                    const count = rule.getAttribute(key);
+                    assert.match(count, /^\d+$/, name + ' ' + id + ' ' + key);
+                    return Number(count);
+                });
+                checks[id] = counts[0] + counts[1];
+            }
+        }
         return {
             name, sha256: report.sourceSha256,
-            veraPdf: { compliant, failed },
+            veraPdf: { compliant, failed, ...(countChecks ? { checks } : {}) },
             viewer: { status: report.status, findings: report.rules.filter(rule =>
                 rule.status === 'fail' || includeRule(rule.id)) },
         };
@@ -59,7 +75,7 @@ async function validateBatch(dir, inputs, profile, veraPdf, includeRule) {
     return { profile, veraPdfVersion: '1.30.2', cases };
 }
 
-export async function comparePdfASubset({ inputs: fixtures, snapshot, veraPdf, profile, includeRule }) {
+export async function comparePdfASubset({ inputs: fixtures, snapshot, veraPdf, profile, includeRule, countChecks = false }) {
     assert.ok(fixtures.length > 0, 'Empty reference set');
     assert.ok(['3b', '3u'].includes(profile), 'Unsupported reference profile');
     // Keep temp paths and matched reports local to this run.
@@ -89,7 +105,7 @@ export async function comparePdfASubset({ inputs: fixtures, snapshot, veraPdf, p
             input.file = path.join(dir, index + '.pdf');
             await writeFile(input.file, input.bytes);
         }
-        return await validateBatch(dir, inputs, profile, veraPdf, includeRule);
+        return await validateBatch(dir, inputs, profile, veraPdf, includeRule, countChecks);
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

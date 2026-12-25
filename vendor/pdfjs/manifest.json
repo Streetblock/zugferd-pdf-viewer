@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/Streetblock/pdf.js",
-  "commit": "0b7e52977265470c150dc70df3c1303bf4318048",
+  "commit": "f98a2e977f252400a4ceb24424ec236f08c80eca",
   "build": "generic-legacy",
   "pdfaValidator": {
     "name": "@streetblock/pdfa-validator",
@@ -48,8 +48,8 @@
     }
   },
   "files": {
-    "pdf.mjs": "86480d334e66af36f7b62685a84b39def1674f06feef7305e0360d6ceff7ffad",
-    "pdf.worker.mjs": "70ddd5c4030c1241df06d414fe1bfd288eda0e89835c7774b07e737d087bd221",
+    "pdf.mjs": "918df5db32a6570949dd97078b39213474c8b49f2bad35ab2431ba520a057a74",
+    "pdf.worker.mjs": "7f12de63f2b2277ce180507dacac4690d8b7d53a39ac0c84e655ecb6ca53ded6",
     "cmaps/LICENSE": "abd69a0491a21582eabf70d5538f24027353c58eeaff574773147f4edf4c8ad2",
     "cmaps/78-EUC-H.bcmap": "d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874",
     "cmaps/78-EUC-V.bcmap": "61670bebc4e4827b67230c054fd0d820d6e30c3584d02e386804e62bbedc032a",

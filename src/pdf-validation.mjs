@@ -165,13 +165,16 @@ export function finalizePdfReport(report) {
         if (rule.status === 'fail') report.issues.push({ stage: 'pdf', rule: rule.id, message: rule.detail,
             severity: 'error', location: rule.location ?? '' });
     }
-    const applicableRules = pdfA.rules.filter(rule => rule.status !== 'not-applicable');
-    const passedRules = applicableRules.filter(rule => rule.status === 'pass').length;
-    const failedRules = applicableRules.filter(rule => rule.status === 'fail').length;
+    const passedRules = pdfA.rules.filter(rule => rule.status === 'pass').length;
+    const failedRules = pdfA.rules.filter(rule => rule.status === 'fail').length;
+    const openRules = pdfA.rules.filter(rule => rule.status === 'unknown' && rule.applicability !== 'unknown').length;
+    const uncertain = pdfA.rules.filter(rule => rule.applicability === 'unknown').length;
     const pdfADetail = pdfA.status === 'unsupported' ? 'PDF/A-4f ist angegeben. Die Prüfung dieses Profils wird noch nicht unterstützt.'
         : failedRules
         ? `${failedRules} ${failedRules === 1 ? 'Prüfregel' : 'Prüfregeln'} verletzt. Regelkennungen und Fundstellen stehen unter „Fehler und Warnungen“.`
-        : `${passedRules} von ${applicableRules.length} anwendbaren Prüfregeln bestanden. Die Vollprüfung bleibt offen.`;
+        : `${passedRules} Prüfregeln bestanden, ${openRules} offen. `
+            + (uncertain ? `Bei ${uncertain} weiteren ist die Anwendbarkeit ungeklärt. ` : '')
+            + 'Die Vollprüfung bleibt offen.';
     const status = stage => {
         const issues = report.issues.filter(i => i.stage === stage);
         // A release-specific error must not invalidate both editions.

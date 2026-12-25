@@ -17,6 +17,7 @@ import { makePdfaPermissionsGraphicsCases } from '../tests/pdfa-permissions-grap
 import { makePdfaXObjectCases } from '../tests/pdfa-xobject-cases.mjs';
 import { makePdfaFontDictionaryCases } from '../tests/pdfa-font-dictionary-cases.mjs';
 import { makePdfaFontWidthCases } from '../tests/pdfa-font-width-cases.mjs';
+import { makePdfaApplicabilityCases } from '../tests/pdfa-applicability-cases.mjs';
 import { makePdfaType1WidthCases } from '../tests/pdfa-type1-width-cases.mjs';
 import { makePdfaFontCmapCases } from '../tests/pdfa-font-cmap-cases.mjs';
 import { makePdfaFontSubsetCases } from '../tests/pdfa-font-subset-cases.mjs';
@@ -655,6 +656,7 @@ try {
         ...makePdfaXObjectCases(xml),
         ...makePdfaFontDictionaryCases(xml),
         ...makePdfaFontWidthCases(xml),
+        ...makePdfaApplicabilityCases(xml),
         ...makePdfaType1WidthCases(xml),
         ...makePdfaFontCmapCases(xml),
         ...makePdfaFontSubsetCases(xml),

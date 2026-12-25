@@ -227,7 +227,9 @@ export async function inspectInvoiceText(pdfjs, source, doc, parser, content) {
     const incomplete = () => result(null, 'Die Seiteninhalte konnten nicht zuverlässig und vollständig ausgewertet werden.');
     const checks = content?.checks;
     if (parser?.recoveryMode || parser?.xrefSectionsComplete !== true || !checks?.length
-        || checks.some(c => c.status === 'unknown' || c.status === 'fail' && ['6.2.2-1', '6.2.2-2'].includes(c.id))) {
+        // The separate JPEG 2000 scope checks do not describe text extraction.
+        || checks.some(c => c.status === 'unknown' && !/^6\.2\.8\.3-[1-5]$/.test(c.id)
+            || c.status === 'fail' && ['6.2.2-1', '6.2.2-2'].includes(c.id))) {
         return incomplete();
     }
     try {

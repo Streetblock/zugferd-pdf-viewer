@@ -110,3 +110,14 @@ test('A failed or over-budget display inspection preserves the original invoice 
         assert.ok(report.pdfA.rules.some(r => r.id === '6.2.11.4.1-1' && r.status === 'fail'));
     }
 });
+
+test('Pending JPEG 2000 checks alone do not block text inspection', async () => {
+    const { inspectInvoiceText } = await import('../src/hybrid-text.mjs');
+    const pdfjs = await loadPdfRuntime();
+    const parser = { recoveryMode: false, xrefSectionsComplete: true };
+    const source = new Uint8Array(makeTextPdf(xml, 'visible'));
+    const inspectChecks = checks => inspectInvoiceText(pdfjs, source, V.parse(xml), parser, { checks });
+    const pending = { id: '6.2.8.3-1', applicability: 'applicable', status: 'unknown' };
+    assert.equal((await inspectChecks([pending])).satisfied, true);
+    assert.equal((await inspectChecks([pending, { id: '6.2.2-2', status: 'unknown' }])).satisfied, null);
+});

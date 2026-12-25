@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import { collectInvoiceAttachments } from '../src/invoice-attachments.mjs';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { assessGermanVat, assessPlausibility, createValidator } from '../src/xml-validator/node.mjs';
+import { applicabilityIds } from './pdfa-applicability-cases.mjs';
 
 // Run every original FeRD PDF in both modes. Keep both rule lists identical
 // apart from the two explicitly allowed changes to the 2.6.0 assessment.
@@ -254,6 +255,10 @@ export function assertHybridRatings(report, { rejectBoth = false, rejectModern =
     assert.equal(report.pdfA.status, 'partial');
     const pdfRules = new Map(report.pdfA.rules.map(rule => [rule.id, rule.status]));
     assert.equal(pdfRules.size, report.pdfA.rules.length, 'Unique PDF rule IDs');
+    for (const id of applicabilityIds) {
+        assert.equal(pdfRules.get(id), 'not-applicable', id);
+        assert.equal(report.pdfA.rules.find(rule => rule.id === id).applicability, 'not-applicable', id);
+    }
     assert.deepEqual([...pdfRules].filter(([, status]) => status === 'unknown').map(([id]) => id).sort(),
         multipleRdf ? ['6.6.2.1-4', 'PDF-FONT-REPERTOIRE'] : ['PDF-FONT-REPERTOIRE']);
     for (const id of ['6.1.13-7', '6.2.11.2-1', '6.2.11.2-2', '6.2.11.2-3', '6.2.11.2-7',
