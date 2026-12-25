@@ -608,8 +608,8 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 #### Abdeckung der PDF/A-Regeln
 
 Der Viewer führt alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
-1.30.2 und alle 146 des 3b-Profils. Bei jeweils 13 ermittelt er bislang
-nur die Anwendbarkeit. Für 135 bzw. 133 Regeln gibt es inhaltliche Prüfungen
+1.30.2 und alle 146 des 3b-Profils. Bei jeweils acht ermittelt er bislang
+nur die Anwendbarkeit. Für 140 bzw. 138 Regeln gibt es inhaltliche Prüfungen
 mit teils eingeschränkter Abdeckung. Die zwei Unicode-Regeln für 3u gelten
 bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
@@ -618,7 +618,7 @@ Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 | Bereich im Profil 3u | Kennungen im Profil | Inhaltliche Prüfung | Nur Anwendbarkeit |
 | --- | ---: | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 25 | 2 |
-| Grafik, Farben und Schriften (6.2) | 58 | 50 | 8 |
+| Grafik, Farben und Schriften (6.2) | 58 | 55 | 3 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 | 3 |
 | Aktionen (6.5) | 4 | 4 | 0 |
 | Metadaten (6.6) | 33 | 33 | 0 |
@@ -665,16 +665,42 @@ Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
-Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/6b7e35fc2b1fbc9712e9c0ca48a89154daa63751)
-ermittelt für die übrigen 13 Regeln das Feld `applicability`.
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/0f7dbee229807e1884713c4f59bc91ce287eb3ff)
+ermittelt für die fünf JPEG-2000-Regeln und die acht noch offenen Regeln
+das Feld `applicability`.
 Ein gesicherter Fund genügt für `applicable`, auch wenn ein anderer
 Teilbaum unlesbar bleibt. Nur eine vollständige Suche ohne Fund liefert
 `not-applicable`. Bei offenen Pfaden, überschrittenen Prüflimits oder
 reparierten Querverweisen bleibt die Anwendbarkeit `unknown`, soweit
 kein verlässlicher Fund vorliegt. Der Viewer übernimmt eine unklare oder
-widersprüchliche Meldung niemals als Ausschluss. Der Regelstatus ist
-`unknown` bei anwendbaren und ungeklärten Regeln und `not-applicable`
-bei sicherem Ausschluss. Keine dieser Regeln liefert bereits ein `pass`.
+widersprüchliche Meldung niemals als Ausschluss.
+
+Für verwendete JPEG-2000-Bilder prüft die
+[Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/f06c7489f128a48fc2b4bae4dfd6a57242696f23#jpeg-2000-api-v1)
+die unveränderten JP2-Daten. Erfasst werden auch aufgerufene Forms,
+Darstellungsströme, Bildmasken und Vorschaubilder. Ein belegter Verstoß
+genügt je Regel für `fail`. Bei lückenhafter Suche oder unlesbaren Bildern
+bleibt die jeweilige Regel ansonsten `unknown`. Erst wenn alle verwendeten
+Bilder die Regel erfüllen, erhält sie `pass`.
+
+| [JPEG-2000-Regel](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6283-1) | Inhaltliche Prüfung |
+| --- | --- |
+| `6.2.8.3-1` | Ein, drei oder vier Farbkanäle. Eindeutig durch `cdef` ausgewiesene Deckkraftkanäle zählen separat. |
+| `6.2.8.3-2` | Eine Farbspezifikation oder bei mehreren `colr`-Boxen genau eine mit `APPROX = 1`. |
+| `6.2.8.3-3` | Die ausgewählte Spezifikation verwendet `METH` 1, 2 oder 3. |
+| `6.2.8.3-4` | Bei Methode 1 ist `EnumCS` 19 (CIEJab) ausgeschlossen. |
+| `6.2.8.3-5` | Einheitlich 1 bis 38 Bit pro Farbkanal, keine `bpcc`-Box. Das Vorzeichenbit zählt getrennt. Geprüft werden Bildkopf und SIZ-Marker. |
+
+Ein nachweisbarer PDF-Farbraumeintrag hat bei den Regeln 2 bis 4 Vorrang.
+Die Gültigkeit des Farbraums selbst gehört zur gesonderten Farbprüfung.
+Eine unklare Auswahl der `colr`-Box lässt Methode und Aufzählungswert offen.
+Ein Widerspruch zwischen Bildkopf und SIZ allein belegt noch keine
+verschiedenen Bittiefen der Farbkanäle. Der
+[Vergleich mit veraPDF](../README.md#jpeg-2000-mit-verapdf-im-profil-3b-vergleichen)
+prüft auch diese Grenzen.
+
+Für die folgenden acht Regeln bleibt der Status bei einem Fund oder einer
+ungeklärten Suche `unknown`. Ein sicherer Ausschluss ergibt `not-applicable`.
 
 | Regeln | Was die Prüfung auslöst | Noch zu prüfen |
 | --- | --- | --- |
@@ -682,11 +708,11 @@ bei sicherem Ausschluss. Keine dieser Regeln liefert bereits ein `pass`.
 | `6.1.13-10` | Eingebetteter Encoding-CMap-Stream einer zur Textausgabe herangezogenen Type-0-Schrift, auch bei unsichtbarem Text. Ein Name wie Identity-H, eine ToUnicode-Tabelle oder eine CIDToGIDMap genügt dafür nicht. | Höchster CID-Wert bis 65535 |
 | `6.2.4.2-2` | Verwendeter ICCBased-CMYK-Farbraum mit stimmiger Komponentenanzahl und Profilkennung | Überdruckmodus |
 | `6.2.4.4-2` | Verwendete Separation, auch über Colorants oder einen verschachtelten Farbraum | Gleiche Ersatzfarbräume und Farbtonfunktionen bei gleichem Namen |
-| `6.2.8.3-1…5` | Bild mit JPXDecode, auch in Filterketten, aufgerufenen Forms, Darstellungsströmen oder Masken | Farbkanäle, Farbspezifikation und Bittiefe |
 | `6.4.3-1…3` | Signaturfeld mit Signaturdictionary, einschließlich geerbter Feldwerte. Ein leeres Signaturfeld genügt nicht. | ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
 
 In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)
-haben diese 13 Regeln bei allen 183 Originalen jeweils null Einzelprüfungen.
+haben die acht offenen und fünf JPEG-2000-Regeln bei allen 183 Originalen
+jeweils null Einzelprüfungen.
 Für den Breitenvergleich zählt veraPDF dagegen 21.403 Einzelprüfungen.
 Die FeRD-Tests verlangen bei allen 183 Originalen jeweils 13 sichere
 Ausschlüsse. Die [synthetischen Gegenproben](../tests/pdfa-applicability.test.mjs)
@@ -700,8 +726,8 @@ Auch die [Farbwahl in Type-3-Zeichenprogrammen](https://github.com/Streetblock/p
 bleibt vorerst offen. Ein solches Programm kann selbst in den Textmodi 3 und 7
 eine Sonderfarbe wählen. Für die drei Gegenproben mit `Tr` 0, 3 und 7 zählt
 veraPDF jeweils drei Einzelprüfungen für `6.2.4.4-2`.
-Die separate Textprüfung für BR-HYBRID-21 bleibt von den offenen
-JPEG-2000-Farb- und Bittiefenregeln unabhängig.
+Die separate Textprüfung für BR-HYBRID-21 bleibt von der JPEG-2000-Prüfung
+unabhängig.
 
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,

@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.225
- * pdfjsBuild = f98a2e977
+ * pdfjsVersion = 6.4.226
+ * pdfjsBuild = 0f7dbee22
  */
 /******/ var __webpack_modules__ = ({
 
@@ -64235,6 +64235,562 @@ function inspectPdfAHexString({
   note(alphabet, invalidOffset === null ? "pass" : "fail", invalidOffset ?? offset, invalidOffset === null ? "The hexadecimal string contains only hexadecimal digits and PDF whitespace." : "The hexadecimal string contains a byte outside the hexadecimal alphabet and PDF whitespace.");
 }
 
+;// ./packages/pdfa-validator/jpx.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const EXTENSIONS = new Set(["jplh", "jclx", "j2cx", "cref", "flst", "jpch", "opct", "pclr", "cmap", "comp", "rreq", "dtbl", "ftbl"]);
+class JpxFinding extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+function jpx_fail(detail) {
+  throw new JpxFinding("fail", detail);
+}
+function unknown(detail) {
+  throw new JpxFinding("unknown", detail);
+}
+class Jp2HeaderInspection {
+  constructor(bytes) {
+    this.bytes = bytes;
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.boxCount = 0;
+  }
+  word(offset) {
+    return String.fromCharCode(...this.bytes.subarray(offset, offset + 4));
+  }
+  boxes(start, end, depth = 0) {
+    if (depth > 8) {
+      unknown("JPEG 2000 box nesting exceeds the inspection limit.");
+    }
+    const boxes = [];
+    for (let offset = start; offset < end;) {
+      if (++this.boxCount > 1024) {
+        unknown("JPEG 2000 box count exceeds the inspection limit.");
+      }
+      if (end - offset < 8) {
+        jpx_fail("A JPEG 2000 box header is truncated.");
+      }
+      let length = BigInt(this.view.getUint32(offset));
+      let header = 8;
+      if (length === 1n) {
+        if (end - offset < 16) {
+          jpx_fail("An extended JPEG 2000 box header is truncated.");
+        }
+        length = this.view.getBigUint64(offset + 8);
+        header = 16;
+      } else if (length === 0n) {
+        if (depth > 0) {
+          jpx_fail("A zero-length box cannot be contained in the finite JP2 header.");
+        }
+        length = BigInt(end - offset);
+      }
+      if (length < BigInt(header) || length > BigInt(end - offset)) {
+        jpx_fail("A JPEG 2000 box length exceeds its enclosing bytes.");
+      }
+      const next = offset + Number(length);
+      boxes.push({
+        type: this.word(offset + 4),
+        offset,
+        data: offset + header,
+        end: next
+      });
+      offset = next;
+    }
+    return boxes;
+  }
+  one(boxes, type, required = true) {
+    const matches = boxes.filter(box => box.type === type);
+    if (matches.length > 1 || required && !matches.length) {
+      jpx_fail("The JPEG 2000 header has a missing or duplicate " + type + " box.");
+    }
+    return matches[0];
+  }
+  size(box, length) {
+    if (box.end - box.data !== length) {
+      jpx_fail("The " + box.type + " box has an invalid payload length.");
+    }
+  }
+  supported(boxes) {
+    if (boxes.some(box => EXTENSIONS.has(box.type))) {
+      unknown("JPX layers, palette mappings or extension boxes are outside this inspection.");
+    }
+  }
+  color(boxes) {
+    const colors = boxes.filter(box => box.type === "colr");
+    if (!colors.length) {
+      jpx_fail("The JP2 header has no colour specification box.");
+    }
+    if (colors.length > 32) {
+      unknown("The colour specification count exceeds the inspection limit.");
+    }
+    let count = null;
+    for (const box of colors) {
+      if (box.end - box.data < 3) {
+        jpx_fail("A colour specification box is truncated.");
+      }
+      const method = this.bytes[box.data];
+      let components = null;
+      if (method === 1) {
+        this.size(box, 7);
+        const enumeration = this.view.getUint32(box.data + 3);
+        components = new Map([[16, 3], [17, 1], [18, 3], [12, 4]]).get(enumeration);
+      } else if (method === 2) {
+        if (box.end - box.data < 3 + 128) {
+          jpx_fail("The JP2 colour profile header is truncated.");
+        }
+        const profile = box.data + 3;
+        if (this.word(profile + 36) !== "acsp") {
+          unknown("The JP2 colour profile signature could not be established.");
+        }
+        components = new Map([["GRAY", 1], ["RGB ", 3], ["CMYK", 4]]).get(this.word(profile + 16));
+      }
+      if (!components || count && count !== components) {
+        unknown("The effective JPEG 2000 colour channel count is outside this inspection.");
+      }
+      count = components;
+    }
+    return count;
+  }
+  componentInfo(header, children, codestream) {
+    const info = this.one(children, "ihdr");
+    if (children[0] !== info) {
+      jpx_fail("The image header must be the first box inside jp2h.");
+    }
+    this.size(info, 14);
+    const height = this.view.getUint32(info.data);
+    const width = this.view.getUint32(info.data + 4);
+    const count = this.view.getUint16(info.data + 8);
+    const precision = this.bytes[info.data + 10];
+    if (!width || !height || !count || this.bytes[info.data + 11] !== 7) {
+      jpx_fail("The JP2 image dimensions, component count or compression type is invalid.");
+    }
+    if (count > 64) {
+      unknown("The JPEG 2000 component count exceeds the inspection limit.");
+    }
+    if (codestream.offset < header.end) {
+      jpx_fail("The codestream appears before the complete JP2 header.");
+    }
+    const start = codestream.data;
+    const length = codestream.end - start;
+    if (length < 42 || this.view.getUint16(start) !== 0xff4f || this.view.getUint16(start + 2) !== 0xff51) {
+      jpx_fail("The first codestream lacks its initial SOC and SIZ markers.");
+    }
+    const sizLength = this.view.getUint16(start + 4);
+    const components = this.view.getUint16(start + 40);
+    if (sizLength !== 38 + 3 * components || 4 + sizLength > length) {
+      jpx_fail("The codestream SIZ marker has an invalid length.");
+    }
+    const x = this.view.getUint32(start + 8);
+    const y = this.view.getUint32(start + 12);
+    const xOrigin = this.view.getUint32(start + 16);
+    const yOrigin = this.view.getUint32(start + 20);
+    if (components !== count || x <= xOrigin || y <= yOrigin || x - xOrigin !== width || y - yOrigin !== height) {
+      jpx_fail("The JP2 image header and codestream dimensions or components disagree.");
+    }
+    if (!this.view.getUint32(start + 24) || !this.view.getUint32(start + 28)) {
+      jpx_fail("The codestream declares an empty tile grid.");
+    }
+    return {
+      count,
+      precision,
+      start
+    };
+  }
+  image(header, children, codestream) {
+    const {
+      count,
+      precision,
+      start
+    } = this.componentInfo(header, children, codestream);
+    const bpcc = this.one(children, "bpcc", precision === 255);
+    let descriptors;
+    if (precision === 255) {
+      this.size(bpcc, count);
+      descriptors = this.bytes.subarray(bpcc.data, bpcc.end);
+    } else {
+      if (bpcc) {
+        unknown("A per-component precision box with uniform ihdr precision is outside this inspection.");
+      }
+      descriptors = new Uint8Array(count).fill(precision);
+    }
+    if (Array.from(descriptors).some(value => (value & 127) >= 38)) {
+      jpx_fail("The JPEG 2000 sample precision is outside 1 to 38 bits.");
+    }
+    for (let i = 0; i < count; i++) {
+      const field = start + 42 + 3 * i;
+      if (this.bytes[field] !== descriptors[i] || !this.bytes[field + 1] || !this.bytes[field + 2]) {
+        jpx_fail("The JP2 header and SIZ sample descriptors disagree or have invalid sampling.");
+      }
+    }
+    return {
+      count,
+      descriptors
+    };
+  }
+  alpha(box, image, colors) {
+    if (!box) {
+      if (image.count !== colors) {
+        jpx_fail("The JP2 image has auxiliary channels without a channel definition box.");
+      }
+      return null;
+    }
+    const length = box.end - box.data;
+    if (length < 2) {
+      jpx_fail("The channel definition box is truncated.");
+    }
+    const count = this.view.getUint16(box.data);
+    if (!count || length !== 2 + 6 * count) {
+      jpx_fail("The channel definition box has an invalid entry count or length.");
+    }
+    if (count > 256) {
+      unknown("The channel definition count exceeds the inspection limit.");
+    }
+    const channelTypes = new Map(),
+      associations = new Map();
+    const ordinary = new Set(),
+      alphaChannels = new Set(),
+      alphaColors = new Set();
+    let alphaType = null;
+    for (let i = 0; i < count; i++) {
+      const offset = box.data + 2 + 6 * i;
+      const channel = this.view.getUint16(offset);
+      const type = this.view.getUint16(offset + 2);
+      const association = this.view.getUint16(offset + 4);
+      if (channel >= image.count || ![0, 1, 2, 65535].includes(type)) {
+        jpx_fail("A channel definition index or channel type is invalid.");
+      }
+      if (type === 65535 || association === 65535) {
+        unknown("An unspecified JPEG 2000 channel cannot establish alpha coverage.");
+      }
+      if (channelTypes.has(channel) && channelTypes.get(channel) !== type) {
+        unknown("Mixed roles for the same JPEG 2000 channel are outside this inspection.");
+      }
+      channelTypes.set(channel, type);
+      const key = type + "/" + association;
+      if (associations.has(key) && associations.get(key) !== channel) {
+        jpx_fail("Different channels have the same type and colour association.");
+      }
+      associations.set(key, channel);
+      if (association > colors) {
+        jpx_fail("A channel definition refers to a colour outside the declared colour space.");
+      }
+      if (type === 0) {
+        if (!association) {
+          unknown("The colour channel definitions are ambiguous.");
+        }
+        ordinary.add(association);
+      } else {
+        alphaChannels.add(channel);
+        alphaColors.add(association);
+        alphaType = type;
+        if (image.descriptors[channel] & 128) {
+          jpx_fail("JPEG 2000 opacity must use an unsigned sample component.");
+        }
+      }
+    }
+    if (alphaChannels.size > 1) {
+      jpx_fail("A PDF image with embedded alpha must have exactly one opacity channel.");
+    }
+    if (ordinary.size !== colors || channelTypes.size !== image.count) {
+      unknown("The channel definitions do not establish the complete direct component mapping.");
+    }
+    if (!alphaChannels.size) {
+      return null;
+    }
+    if (!alphaColors.has(0) && Array.from({
+      length: colors
+    }, (_, i) => i + 1).some(association => !alphaColors.has(association))) {
+      jpx_fail("The opacity channel does not cover all colour channels.");
+    }
+    return alphaType;
+  }
+  container() {
+    const boxes = this.boxes(0, this.bytes.length);
+    const signature = this.one(boxes, "jP  ");
+    this.size(signature, 4);
+    if (boxes[0] !== signature || signature.data !== 8 || signature.end !== 12 || this.view.getUint32(signature.data) !== 0x0d0a870a) {
+      jpx_fail("The JP2 signature box is invalid.");
+    }
+    const fileType = this.one(boxes, "ftyp");
+    if (boxes[1] !== fileType || fileType.end - fileType.data < 12 || (fileType.end - fileType.data) % 4) {
+      jpx_fail("The JP2 file type box has an invalid order or length.");
+    }
+    if (fileType.end - fileType.data > 4096) {
+      unknown("The JPEG 2000 brand list exceeds the inspection limit.");
+    }
+    const brands = [];
+    for (let offset = fileType.data; offset < fileType.end; offset += 4) {
+      if (offset !== fileType.data + 4) {
+        brands.push(this.word(offset));
+      }
+    }
+    if (this.word(fileType.data) !== "jp2 " || !brands.includes("jp2 ") || brands.some(brand => brand !== "jp2 ")) {
+      unknown("JPX brands or other file type extensions are outside this inspection.");
+    }
+    this.supported(boxes);
+    const header = this.one(boxes, "jp2h");
+    const children = this.boxes(header.data, header.end, 1);
+    this.supported(children);
+    const codestreams = boxes.filter(box => box.type === "jp2c");
+    if (!codestreams.length) {
+      jpx_fail("The JP2 file contains no codestream box.");
+    }
+    return {
+      header,
+      children,
+      codestreams
+    };
+  }
+  header() {
+    const {
+      header,
+      children,
+      codestreams
+    } = this.container();
+    const image = this.image(header, children, codestreams[0]);
+    return {
+      children,
+      image,
+      codestream: codestreams[0]
+    };
+  }
+  inspect(mode) {
+    const {
+      children,
+      image
+    } = this.header();
+    const colors = this.color(children);
+    if (mode === 0) {
+      return {
+        status: "pass",
+        transparent: false,
+        detail: "Embedded opacity is ignored by the declared zero alpha mode."
+      };
+    }
+    const type = this.alpha(this.one(children, "cdef", false), image, colors);
+    if (type === null) {
+      return {
+        status: "fail",
+        transparent: false,
+        detail: "The supported JP2 header declares no opacity channel for the requested embedded alpha."
+      };
+    }
+    if (type !== mode) {
+      return {
+        status: "unknown",
+        transparent: true,
+        detail: `One opacity channel covers all colours. JP2 cdef type ${type} and /SMaskInData ${mode} leave preblending unresolved.`
+      };
+    }
+    return {
+      status: "pass",
+      transparent: true,
+      detail: "The original JP2 channel definitions establish one unsigned opacity channel covering all colour channels."
+    };
+  }
+}
+function headerInspection(bytes) {
+  if (!(bytes instanceof Uint8Array)) {
+    unknown("The original JPEG 2000 input is unavailable as a byte array.");
+  }
+  if (bytes.length > 4 * 1024 * 1024) {
+    unknown("The original JPEG 2000 bytes exceed the supported input limit.");
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0x4f) {
+    jpx_fail("JPXDecode input starts with a raw SOC marker instead of the required JP2 or JPX signature box.");
+  }
+  return new Jp2HeaderInspection(bytes);
+}
+function getJpxCodestream(bytes) {
+  try {
+    const {
+      codestream
+    } = headerInspection(bytes).header();
+    return {
+      status: "pass",
+      detail: "The first original JP2 codestream is bounded by its container.",
+      bytes: bytes.subarray(codestream.data, codestream.end)
+    };
+  } catch (error) {
+    return {
+      status: error instanceof JpxFinding ? error.status : "unknown",
+      detail: error instanceof JpxFinding ? error.message : "The original JP2 codestream boundaries could not be established."
+    };
+  }
+}
+function inspectJpxAlpha(bytes, mode) {
+  try {
+    if (![0, 1, 2].includes(mode)) {
+      unknown("The embedded alpha mode could not be established.");
+    }
+    return headerInspection(bytes).inspect(mode);
+  } catch (error) {
+    if (error instanceof JpxFinding) {
+      return {
+        status: error.status,
+        detail: error.message,
+        transparent: null
+      };
+    }
+    return {
+      status: "unknown",
+      detail: "The original JP2 alpha metadata could not be fully inspected.",
+      transparent: null
+    };
+  }
+}
+
+;// ./packages/pdfa-validator/jpx_pdfa.js
+
+
+
+
+
+
+
+
+
+
+function jpx_pdfa_result(number, status, detail) {
+  return {
+    id: "6.2.8.3-" + number,
+    status,
+    detail
+  };
+}
+function channelRoles(jp2, children, count) {
+  const definitions = children.filter(b => b.type === "cdef");
+  if (!definitions.length) {
+    return new Uint8Array(count);
+  }
+  const [box] = definitions;
+  const length = box.end - box.data;
+  if (definitions.length !== 1 || length < 2) {
+    return null;
+  }
+  const entries = jp2.view.getUint16(box.data);
+  if (!entries || entries > 256 || length !== entries * 6 + 2) {
+    return null;
+  }
+  const roles = new Uint8Array(count).fill(255);
+  for (let i = 0; i < entries; i++) {
+    const offset = box.data + 2 + i * 6;
+    const index = jp2.view.getUint16(offset);
+    const role = jp2.view.getUint16(offset + 2);
+    if (index >= count || role > 2 || roles[index] !== 255 && roles[index] !== role) {
+      return null;
+    }
+    roles[index] = role;
+  }
+  return roles.includes(255) ? null : roles;
+}
+function checkCount(roles) {
+  if (!roles) {
+    return jpx_pdfa_result(1, "unknown", "The channel definitions do not identify all colour and opacity channels.");
+  }
+  const colors = roles.filter(type => type === 0).length;
+  return jpx_pdfa_result(1, [1, 3, 4].includes(colors) ? "pass" : "fail", `The JPEG 2000 data has ${colors} colour channels among ${roles.length} components.`);
+}
+function checkColors(jp2, children, hasColorSpace) {
+  if (hasColorSpace === true) {
+    return [2, 3, 4].map(n => jpx_pdfa_result(n, "pass", "The PDF image supplies its own colour space."));
+  }
+  const check = (number, valid, detail) => !valid && hasColorSpace !== false ? jpx_pdfa_result(number, "unknown", "The PDF colour-space override is unresolved.") : jpx_pdfa_result(number, valid ? "pass" : "fail", detail);
+  const boxes = children.filter(b => b.type === "colr");
+  if (boxes.length > 32 || boxes.some(b => b.end - b.data < 3)) {
+    return [2, 3, 4].map(n => jpx_pdfa_result(n, "unknown", "The colour specification boxes could not be inspected completely."));
+  }
+  const matches = boxes.length === 1 ? boxes : boxes.filter(b => jp2.bytes[b.data + 2] === 1);
+  const selection = check(2, matches.length === 1, boxes.length === 1 ? "The JP2 header contains one colour specification." : `Of ${boxes.length} colour specifications, ${matches.length} set APPROX to 1.`);
+  if (matches.length !== 1) {
+    const reason = "There is no unique effective JPEG 2000 colour specification.";
+    return [selection, jpx_pdfa_result(3, "unknown", reason), jpx_pdfa_result(4, "unknown", reason)];
+  }
+  const [box] = matches;
+  const method = jp2.bytes[box.data];
+  const methodRule = check(3, [1, 2, 3].includes(method), `The selected colour specification has METH ${method}.`);
+  let enumRule;
+  if (method !== 1) {
+    enumRule = jpx_pdfa_result(4, "pass", "The selected method does not use EnumCS.");
+  } else if (box.end - box.data < 7) {
+    enumRule = jpx_pdfa_result(4, "unknown", "The selected EnumCS field is truncated.");
+  } else {
+    const code = jp2.view.getUint32(box.data + 3);
+    enumRule = check(4, code !== 19, `The selected colour specification has EnumCS ${code}.`);
+  }
+  return [selection, methodRule, enumRule];
+}
+function checkDepth(jp2, children, {
+  count,
+  precision,
+  start
+}, roles) {
+  if (children.some(box => box.type === "bpcc")) {
+    return jpx_pdfa_result(5, "fail", "The JP2 header contains a Bits Per Component box.");
+  }
+  const bits = (precision & 127) + 1;
+  if (bits > 38) {
+    return jpx_pdfa_result(5, "fail", "The JP2 image header does not declare a uniform bit depth of 1 to 38.");
+  }
+  let consistent = true,
+    colorDepth = null;
+  for (let i = 0; i < count; i++) {
+    const depth = (jp2.bytes[start + 42 + i * 3] & 127) + 1;
+    if (depth > 38) {
+      return jpx_pdfa_result(5, "fail", "The SIZ marker declares a component with more than 38 bits.");
+    }
+    if (roles?.[i] === 0) {
+      colorDepth ??= depth;
+      if (colorDepth !== depth) {
+        return jpx_pdfa_result(5, "fail", "The SIZ marker specifies different bit depths for colour channels.");
+      }
+    }
+    if (depth !== bits) {
+      consistent = false;
+    }
+  }
+  return consistent ? jpx_pdfa_result(5, "pass", `The image header and SIZ marker agree on ${bits} bits per component.`) : jpx_pdfa_result(5, "unknown", "The image header and SIZ marker disagree on bit depth.");
+}
+function checkJpxPdfA(bytes, {
+  hasColorSpace = null
+} = {}) {
+  try {
+    const jp2 = headerInspection(bytes);
+    const {
+      header,
+      children,
+      codestreams
+    } = jp2.container();
+    if (codestreams.length !== 1) {
+      return [1, 2, 3, 4, 5].map(n => jpx_pdfa_result(n, "unknown", "Multiple codestreams are outside the direct JP2 mapping."));
+    }
+    const info = jp2.componentInfo(header, children, codestreams[0]);
+    const roles = channelRoles(jp2, children, info.count);
+    return [checkCount(roles), ...checkColors(jp2, children, hasColorSpace), checkDepth(jp2, children, info, roles)];
+  } catch {
+    return [1, 2, 3, 4, 5].map(n => jpx_pdfa_result(n, "unknown", "The original JP2 header and matching SIZ marker could not be established within the inspection limits."));
+  }
+}
+
 ;// ./src/core/pdfa_rule_applicability.js
 
 
@@ -64275,6 +64831,134 @@ class PdfARuleApplicability {
   }
 }
 
+;// ./src/core/pdfa_jpx_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const RULES = ["6.2.8.3-1", "6.2.8.3-2", "6.2.8.3-3", "6.2.8.3-4", "6.2.8.3-5"];
+const pdfa_jpx_inspection_RANK = {
+  pass: 1,
+  unknown: 2,
+  fail: 3
+};
+const DEVICES = new Set(["DeviceGray", "DeviceRGB", "DeviceCMYK"]);
+const FAMILIES = new Map([["CalGray", 2], ["CalRGB", 2], ["Lab", 2], ["ICCBased", 2], ["Indexed", 4], ["Separation", 4], ["DeviceN", 4]]);
+function hasColorSpace(host, dict) {
+  const value = host.resolve(dict.getRaw("ColorSpace"));
+  if (value === undefined || value === null) {
+    return false;
+  }
+  if (value instanceof Name) {
+    return DEVICES.has(value.name) ? true : null;
+  }
+  if (!Array.isArray(value) || !value.length || value.length > 5) {
+    return null;
+  }
+  const family = host.resolve(value[0]);
+  const size = family instanceof Name && FAMILIES.get(family.name);
+  if (!size || value.length !== size && !(family.name === "DeviceN" && value.length === 5)) {
+    return null;
+  }
+  const entries = value.slice(1).map(entry => host.resolve(entry));
+  if (entries.some(v => v === UNREADABLE || v === null || v === undefined)) {
+    return null;
+  }
+  const [first, second, third, fourth] = entries;
+  switch (family.name) {
+    case "ICCBased":
+      return first instanceof BaseStream || null;
+    case "Indexed":
+      return (first instanceof Name || Array.isArray(first)) && Number.isInteger(second) && second >= 0 && second <= 255 && (typeof third === "string" || third instanceof BaseStream) || null;
+    case "Separation":
+    case "DeviceN":
+      return (family.name === "Separation" ? first instanceof Name : Array.isArray(first) && first.length > 0) && (second instanceof Name || Array.isArray(second)) && (third instanceof Dict || third instanceof BaseStream) && (fourth === undefined || fourth instanceof Dict) || null;
+    default:
+      return first instanceof Dict || null;
+  }
+}
+class PdfAJpxInspection extends PdfARuleApplicability {
+  constructor(host) {
+    super(RULES, "No JPEG 2000 image was found in the inspected content.");
+    this.host = host;
+    this.images = new Map();
+  }
+  image(location, source) {
+    this.present(location, "The image declares JPXDecode.");
+    if (!source) {
+      this.unknown(location, "The inline JPX data cannot be established.");
+      return;
+    }
+    const key = source.dict.objId || source;
+    if (!this.images.has(key)) {
+      this.images.set(key, {
+        location,
+        source
+      });
+    }
+  }
+  async inspect(readJpx) {
+    if (!this.occurrence) {
+      return this.checks();
+    }
+    const results = new Map();
+    function note(id, status, location, detail) {
+      if (pdfa_jpx_inspection_RANK[status] > (pdfa_jpx_inspection_RANK[results.get(id)?.status] ?? 0)) {
+        results.set(id, {
+          id,
+          status,
+          location,
+          detail,
+          applicability: "applicable"
+        });
+      }
+    }
+    for (const {
+      location,
+      source
+    } of this.images.values()) {
+      const bytes = await readJpx(source);
+      if (!bytes) {
+        this.unknown(location, "Original JPEG 2000 bytes unavailable within the filter and byte limits.");
+        continue;
+      }
+      const findings = checkJpxPdfA(bytes, {
+        hasColorSpace: hasColorSpace(this.host, source.dict)
+      });
+      for (const {
+        id,
+        status,
+        detail
+      } of findings) {
+        note(id, status, location, detail);
+      }
+    }
+    if (this.incomplete) {
+      const {
+        location,
+        detail
+      } = this.incomplete;
+      for (const id of RULES) {
+        note(id, "unknown", location, detail);
+      }
+    }
+    return this.checks().map(finding => results.get(finding.id) ?? finding);
+  }
+}
+
 ;// ./src/core/pdfa_xobject_inspection.js
 
 
@@ -64304,14 +64988,13 @@ const ALTERNATES = "6.2.8-1",
 const IMAGE_RULES = [ALTERNATES, OPI, INTERPOLATE, BITS, MASK_BITS];
 const XOBJECT_RULES = [...IMAGE_RULES, FORM, REFERENCE, POSTSCRIPT];
 const ALL = [...XOBJECT_RULES, pdfa_xobject_inspection_INTENT];
-const JPEG2000_RULES = ["6.2.8.3-1", "6.2.8.3-2", "6.2.8.3-3", "6.2.8.3-4", "6.2.8.3-5"];
 const MAX_OBJECTS = 8192;
 const MAX_FILTERS = 32;
 const pdfa_xobject_inspection_absent = value => value === undefined || value === null;
 class PdfAXObjectInspection {
   constructor(host) {
     this.host = host;
-    this.jpeg2000 = new PdfARuleApplicability(JPEG2000_RULES, "No JPEG 2000 image was found in the inspected content.");
+    this.jpeg2000 = new PdfAJpxInspection(host);
     this.inlineImages = new Map();
     this.incompleteScopes = new Map();
     this.seen = new Set();
@@ -64378,7 +65061,7 @@ class PdfAXObjectInspection {
       }
     }
   }
-  imageFilters(dict, path, inline, filter) {
+  imageFilters(dict, path, inline, filter, source) {
     if (!inline && !pdfa_xobject_inspection_absent(this.host.resolve(dict.getRaw("F")))) {
       this.jpeg2000.unknown(path + "/F", "The image refers to an external stream.");
       return;
@@ -64395,7 +65078,7 @@ class PdfAXObjectInspection {
     for (const raw of filters) {
       const name = inline ? raw : this.host.resolve(raw);
       if (isName(name, "JPXDecode")) {
-        this.jpeg2000.present(path, "An image declares the JPXDecode filter.");
+        this.jpeg2000.image(path, source);
       } else if (!(name instanceof Name) || isName(name, "JPX")) {
         this.jpeg2000.unknown(path, "The image filter is unresolved or ambiguous.");
       }
@@ -64406,7 +65089,7 @@ class PdfAXObjectInspection {
       this.jpeg2000.unknown(path, "The thumbnail could not be inspected.");
       return;
     }
-    this.imageFilters(value.dict, path, false, this.host.resolve(value.dict.getRaw("Filter")));
+    this.imageFilters(value.dict, path, false, this.host.resolve(value.dict.getRaw("Filter")), value);
   }
   check(id, ok, path, detail) {
     if (ok === UNREADABLE) {
@@ -64445,7 +65128,7 @@ class PdfAXObjectInspection {
     }
     if (isName(subtype, "Image")) {
       this.check(POSTSCRIPT, true, path, "");
-      this.image(dict, path, false, explicitMask, depth);
+      this.image(dict, path, false, explicitMask, depth, stream);
       return;
     }
     if (!isName(subtype, "Form") && !(appearance && pdfa_xobject_inspection_absent(subtype))) {
@@ -64463,7 +65146,7 @@ class PdfAXObjectInspection {
       this.check(key === "Ref" ? REFERENCE : FORM, value === UNREADABLE ? UNREADABLE : ok, path + "/" + key, "The Form XObject contains a prohibited entry.");
     }
   }
-  image(dict, path, inline, explicitMask, depth) {
+  image(dict, path, inline, explicitMask, depth, source = null) {
     const get = (key, alias) => {
       const value = dict.getRaw(key);
       if (!inline) {
@@ -64475,7 +65158,7 @@ class PdfAXObjectInspection {
       }
       return short ?? value;
     };
-    this.imageFilters(dict, path, inline, get("Filter", "F"));
+    this.imageFilters(dict, path, inline, get("Filter", "F"), source);
     for (const [id, key] of [[ALTERNATES, "Alternates"], [OPI, "OPI"], [INTERPOLATE, "Interpolate"]]) {
       const value = get(key, id === INTERPOLATE ? "I" : null);
       if (id === ALTERNATES && !pdfa_xobject_inspection_absent(value) && !(Array.isArray(value) && !value.length)) {
@@ -65337,7 +66020,7 @@ class PdfAContentInspection {
       this.resources.note(resourceScope, "unknown", path, incompleteDetail);
     }
   }
-  finish() {
+  async finish(readJpx) {
     const evidence = this.resources.finish();
     this.resources.graphics.finish(this.resources, this.note.bind(this));
     this.xobjects.finish(this.resources);
@@ -65349,12 +66032,12 @@ class PdfAContentInspection {
         id,
         status: "not-applicable",
         location: ""
-      }), ...this.xobjects.jpeg2000.checks()],
+      }), ...(await this.xobjects.jpeg2000.inspect(readJpx))],
       counts: this.counts
     };
   }
 }
-function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = new Map(), resourceDefaults = []) {
+function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = new Map(), resourceDefaults = [], readJpx) {
   const inspection = new PdfAContentInspection(xref, usedForms, usedGlyphs);
   if (trusted && !xref.encrypt) {
     inspection.visit(xref.trailer.getRaw("Root"), "/Root", 0);
@@ -65369,7 +66052,7 @@ function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = n
   } of resourceDefaults) {
     inspection.note(id, status, location, detail);
   }
-  return inspection.finish();
+  return inspection.finish(readJpx);
 }
 
 ;// ./node_modules/core-js/modules/es.iterator.take.js
@@ -66518,7 +67201,7 @@ function inspectPdfADocument(xref, trusted) {
 
 
 
-const RULES = ["PDF-EMBEDDED-FILE", "6.8-1", "6.8-2", "6.8-3", "6.8-4"];
+const pdfa_embedded_file_inspection_RULES = ["PDF-EMBEDDED-FILE", "6.8-1", "6.8-2", "6.8-3", "6.8-4"];
 const RELATIONSHIPS = new Set(["Source", "Data", "Alternative", "Supplement", "Unspecified"]);
 const pdfa_embedded_file_inspection_RANK = {
   "not-applicable": 0,
@@ -66568,7 +67251,7 @@ class PdfAEmbeddedFileInspection {
   }
   unknown(path, detail) {
     this.incomplete = true;
-    for (const id of RULES) {
+    for (const id of pdfa_embedded_file_inspection_RULES) {
       this.note(id, "unknown", path, detail);
     }
   }
@@ -66990,7 +67673,7 @@ class PdfAEmbeddedFileInspection {
     this.counts.fileSpecifications = this.files.size;
     this.counts.streams = this.streams.size;
     return {
-      checks: RULES.map(id => this.checks.get(id) || {
+      checks: pdfa_embedded_file_inspection_RULES.map(id => this.checks.get(id) || {
         id,
         status: "not-applicable",
         location: "",
@@ -74493,7 +75176,7 @@ class CalculatorFinding extends Error {
     this.status = status;
   }
 }
-function unknown(detail) {
+function calculator_unknown(detail) {
   throw new CalculatorFinding("unknown", detail);
 }
 function invalid(detail, certain = true) {
@@ -74501,7 +75184,7 @@ function invalid(detail, certain = true) {
 }
 function calculator_number(lower, upper, type = "real") {
   if (!Number.isFinite(lower) || !Number.isFinite(upper)) {
-    unknown("A numeric result could not be bounded finitely.");
+    calculator_unknown("A numeric result could not be bounded finitely.");
   }
   return {
     kind: "number",
@@ -74517,7 +75200,7 @@ const calculator_boolean = value => ({
 const calculator_exact = value => value.lower === value.upper;
 function calculator_parse(bytes) {
   if (bytes.length > 65536) {
-    unknown("The calculator body exceeds the byte inspection limit.");
+    calculator_unknown("The calculator body exceeds the byte inspection limit.");
   }
   const tokens = [];
   for (let offset = 0; offset < bytes.length;) {
@@ -74533,7 +75216,7 @@ function calculator_parse(bytes) {
       continue;
     }
     if (tokens.length >= 4096) {
-      unknown("The calculator body exceeds the token inspection limit.");
+      calculator_unknown("The calculator body exceeds the token inspection limit.");
     }
     if (code === 123 || code === 125) {
       tokens.push(String.fromCharCode(code));
@@ -74550,7 +75233,7 @@ function calculator_parse(bytes) {
       let type = "real";
       if (!token.includes(".")) {
         if (!Number.isSafeInteger(value)) {
-          unknown("The calculator integer literal exceeds exact inspection.");
+          calculator_unknown("The calculator integer literal exceeds exact inspection.");
         }
         type = value >= MIN_INT && value <= MAX_INT ? "int" : "mixed";
       }
@@ -74564,7 +75247,7 @@ function calculator_parse(bytes) {
   let index = 0;
   function block(depth) {
     if (depth > 24) {
-      unknown("The calculator body exceeds the brace nesting limit.");
+      calculator_unknown("The calculator body exceeds the brace nesting limit.");
     }
     if (tokens[index++] !== "{") {
       invalid("Calculator expressions must be enclosed in braces.");
@@ -74616,7 +75299,7 @@ class CalculatorInspection {
   }
   numeric(value, state, integer = false) {
     if (integer && value.kind === "number" && value.type === "mixed") {
-      unknown("The operand's integer type could not be established.");
+      calculator_unknown("The operand's integer type could not be established.");
     }
     if (value.kind !== "number" || integer && value.type !== "int") {
       invalid("The calculator operator has an invalid operand type.", state.certain);
@@ -74626,7 +75309,7 @@ class CalculatorInspection {
   count(state) {
     const value = this.numeric(this.pop(state), state, true);
     if (!calculator_exact(value)) {
-      unknown("A calculator stack count depends on its input.");
+      calculator_unknown("A calculator stack count depends on its input.");
     }
     return value.lower;
   }
@@ -74635,7 +75318,7 @@ class CalculatorInspection {
       const next = [];
       for (const state of states) {
         if (this.operations-- <= 0) {
-          unknown("The calculator operation inspection limit was reached.");
+          calculator_unknown("The calculator operation inspection limit was reached.");
         }
         if (typeof node === "object" && node.kind === "conditional") {
           const condition = this.pop(state);
@@ -74644,7 +75327,7 @@ class CalculatorInspection {
           }
           if (condition.value === null) {
             if (++this.branches > 64) {
-              unknown("The calculator branch inspection limit was reached.");
+              calculator_unknown("The calculator branch inspection limit was reached.");
             }
             for (const body of [node.yes, node.no]) {
               next.push(...this.run(body, [{
@@ -74658,12 +75341,12 @@ class CalculatorInspection {
         } else {
           this.step(node, state);
           if (state.stack.length > 128) {
-            unknown("The calculator operand stack limit was reached.");
+            calculator_unknown("The calculator operand stack limit was reached.");
           }
           next.push(state);
         }
         if (next.length > 64) {
-          unknown("The calculator branch inspection limit was reached.");
+          calculator_unknown("The calculator branch inspection limit was reached.");
         }
       }
       states = next;
@@ -74743,7 +75426,7 @@ class CalculatorInspection {
     }
     if (op === "cvi") {
       if (Math.trunc(lower) < MIN_INT || Math.trunc(upper) > MAX_INT) {
-        unknown("Integer conversion exceeds the proven integer range.");
+        calculator_unknown("Integer conversion exceeds the proven integer range.");
       }
       return calculator_number(Math.trunc(lower), Math.trunc(upper), "int");
     }
@@ -74770,7 +75453,7 @@ class CalculatorInspection {
       if (upper < minimum) {
         invalid("The calculator mathematical operator has an invalid domain.", state.certain);
       }
-      unknown("The calculator mathematical domain depends on its input.");
+      calculator_unknown("The calculator mathematical domain depends on its input.");
     }
     const operation = {
       sqrt: Math.sqrt,
@@ -74834,7 +75517,7 @@ class CalculatorInspection {
     }
     if (op === "atan") {
       if (!calculator_exact(left) || !calculator_exact(right)) {
-        unknown("The angle operation depends on its input.");
+        calculator_unknown("The angle operation depends on its input.");
       }
       if (!left.lower && !right.lower) {
         invalid("atan is undefined when both operands are zero.", state.certain);
@@ -74844,14 +75527,14 @@ class CalculatorInspection {
     }
     if (op === "exp") {
       if (!calculator_exact(right)) {
-        unknown("A variable exponent is outside the supported proof.");
+        calculator_unknown("A variable exponent is outside the supported proof.");
       }
       const exponent = right.lower;
       if (!Number.isInteger(exponent) && left.lower < 0 || exponent < 0 && left.lower <= 0 && left.upper >= 0) {
         if (calculator_exact(left)) {
           invalid("The exponentiation has an invalid domain.", state.certain);
         }
-        unknown("The exponentiation domain depends on its input.");
+        calculator_unknown("The exponentiation domain depends on its input.");
       }
       const values = [left.lower ** exponent, left.upper ** exponent];
       if (left.lower <= 0 && left.upper >= 0 && exponent > 0) {
@@ -74866,7 +75549,7 @@ class CalculatorInspection {
         invalid("The calculator divides by zero.", state.certain);
       }
       if (right.lower <= 0 && right.upper >= 0) {
-        unknown("A possible zero divisor cannot be excluded.");
+        calculator_unknown("A possible zero divisor cannot be excluded.");
       }
       if (op === "mod") {
         const magnitude = Math.max(Math.abs(right.lower), Math.abs(right.upper)) - 1;
@@ -74885,13 +75568,13 @@ class CalculatorInspection {
     };
     const operation = operations[op];
     if (!operation) {
-      unknown("The operator is outside the supported numeric proof.");
+      calculator_unknown("The operator is outside the supported numeric proof.");
     }
     const values = a.flatMap(x => b.map(y => operation(x, y)));
     const lower = Math.min(...values),
       upper = Math.max(...values);
     if (op === "idiv" && (lower < MIN_INT || upper > MAX_INT)) {
-      unknown("The integer quotient exceeds the proven integer range.");
+      calculator_unknown("The integer quotient exceeds the proven integer range.");
     }
     let operandType = "mixed";
     if (left.type === "real" || right.type === "real" || op === "div") {
@@ -74975,403 +75658,6 @@ function inspectCalculator(bytes, domain) {
     return {
       status: "unknown",
       detail: "The calculator body could not be fully inspected."
-    };
-  }
-}
-
-;// ./packages/pdfa-validator/jpx.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const EXTENSIONS = new Set(["jplh", "jclx", "j2cx", "cref", "flst", "jpch", "opct", "pclr", "cmap", "comp", "rreq", "dtbl", "ftbl"]);
-class JpxFinding extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-function jpx_fail(detail) {
-  throw new JpxFinding("fail", detail);
-}
-function jpx_unknown(detail) {
-  throw new JpxFinding("unknown", detail);
-}
-class Jp2HeaderInspection {
-  constructor(bytes) {
-    this.bytes = bytes;
-    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    this.boxCount = 0;
-  }
-  word(offset) {
-    return String.fromCharCode(...this.bytes.subarray(offset, offset + 4));
-  }
-  boxes(start, end, depth = 0) {
-    if (depth > 8) {
-      jpx_unknown("JPEG 2000 box nesting exceeds the inspection limit.");
-    }
-    const boxes = [];
-    for (let offset = start; offset < end;) {
-      if (++this.boxCount > 1024) {
-        jpx_unknown("JPEG 2000 box count exceeds the inspection limit.");
-      }
-      if (end - offset < 8) {
-        jpx_fail("A JPEG 2000 box header is truncated.");
-      }
-      let length = BigInt(this.view.getUint32(offset));
-      let header = 8;
-      if (length === 1n) {
-        if (end - offset < 16) {
-          jpx_fail("An extended JPEG 2000 box header is truncated.");
-        }
-        length = this.view.getBigUint64(offset + 8);
-        header = 16;
-      } else if (length === 0n) {
-        if (depth > 0) {
-          jpx_fail("A zero-length box cannot be contained in the finite JP2 header.");
-        }
-        length = BigInt(end - offset);
-      }
-      if (length < BigInt(header) || length > BigInt(end - offset)) {
-        jpx_fail("A JPEG 2000 box length exceeds its enclosing bytes.");
-      }
-      const next = offset + Number(length);
-      boxes.push({
-        type: this.word(offset + 4),
-        offset,
-        data: offset + header,
-        end: next
-      });
-      offset = next;
-    }
-    return boxes;
-  }
-  one(boxes, type, required = true) {
-    const matches = boxes.filter(box => box.type === type);
-    if (matches.length > 1 || required && !matches.length) {
-      jpx_fail("The JPEG 2000 header has a missing or duplicate " + type + " box.");
-    }
-    return matches[0];
-  }
-  size(box, length) {
-    if (box.end - box.data !== length) {
-      jpx_fail("The " + box.type + " box has an invalid payload length.");
-    }
-  }
-  supported(boxes) {
-    if (boxes.some(box => EXTENSIONS.has(box.type))) {
-      jpx_unknown("JPX layers, palette mappings or extension boxes are outside this inspection.");
-    }
-  }
-  color(boxes) {
-    const colors = boxes.filter(box => box.type === "colr");
-    if (!colors.length) {
-      jpx_fail("The JP2 header has no colour specification box.");
-    }
-    if (colors.length > 32) {
-      jpx_unknown("The colour specification count exceeds the inspection limit.");
-    }
-    let count = null;
-    for (const box of colors) {
-      if (box.end - box.data < 3) {
-        jpx_fail("A colour specification box is truncated.");
-      }
-      const method = this.bytes[box.data];
-      let components = null;
-      if (method === 1) {
-        this.size(box, 7);
-        const enumeration = this.view.getUint32(box.data + 3);
-        components = new Map([[16, 3], [17, 1], [18, 3], [12, 4]]).get(enumeration);
-      } else if (method === 2) {
-        if (box.end - box.data < 3 + 128) {
-          jpx_fail("The JP2 colour profile header is truncated.");
-        }
-        const profile = box.data + 3;
-        if (this.word(profile + 36) !== "acsp") {
-          jpx_unknown("The JP2 colour profile signature could not be established.");
-        }
-        components = new Map([["GRAY", 1], ["RGB ", 3], ["CMYK", 4]]).get(this.word(profile + 16));
-      }
-      if (!components || count && count !== components) {
-        jpx_unknown("The effective JPEG 2000 colour channel count is outside this inspection.");
-      }
-      count = components;
-    }
-    return count;
-  }
-  image(header, children, codestream) {
-    const info = this.one(children, "ihdr");
-    if (children[0] !== info) {
-      jpx_fail("The image header must be the first box inside jp2h.");
-    }
-    this.size(info, 14);
-    const height = this.view.getUint32(info.data);
-    const width = this.view.getUint32(info.data + 4);
-    const count = this.view.getUint16(info.data + 8);
-    const precision = this.bytes[info.data + 10];
-    if (!width || !height || !count || this.bytes[info.data + 11] !== 7) {
-      jpx_fail("The JP2 image dimensions, component count or compression type is invalid.");
-    }
-    if (count > 64) {
-      jpx_unknown("The JPEG 2000 component count exceeds the inspection limit.");
-    }
-    const bpcc = this.one(children, "bpcc", precision === 255);
-    let descriptors;
-    if (precision === 255) {
-      this.size(bpcc, count);
-      descriptors = this.bytes.subarray(bpcc.data, bpcc.end);
-    } else {
-      if (bpcc) {
-        jpx_unknown("A per-component precision box with uniform ihdr precision is outside this inspection.");
-      }
-      descriptors = new Uint8Array(count).fill(precision);
-    }
-    if (Array.from(descriptors).some(value => (value & 127) >= 38)) {
-      jpx_fail("The JPEG 2000 sample precision is outside 1 to 38 bits.");
-    }
-    if (codestream.offset < header.end) {
-      jpx_fail("The codestream appears before the complete JP2 header.");
-    }
-    const start = codestream.data;
-    const length = codestream.end - start;
-    if (length < 42 || this.view.getUint16(start) !== 0xff4f || this.view.getUint16(start + 2) !== 0xff51) {
-      jpx_fail("The first codestream lacks its initial SOC and SIZ markers.");
-    }
-    const sizLength = this.view.getUint16(start + 4);
-    const components = this.view.getUint16(start + 40);
-    if (sizLength !== 38 + 3 * components || 4 + sizLength > length) {
-      jpx_fail("The codestream SIZ marker has an invalid length.");
-    }
-    const x = this.view.getUint32(start + 8);
-    const y = this.view.getUint32(start + 12);
-    const xOrigin = this.view.getUint32(start + 16);
-    const yOrigin = this.view.getUint32(start + 20);
-    if (components !== count || x <= xOrigin || y <= yOrigin || x - xOrigin !== width || y - yOrigin !== height) {
-      jpx_fail("The JP2 image header and codestream dimensions or components disagree.");
-    }
-    if (!this.view.getUint32(start + 24) || !this.view.getUint32(start + 28)) {
-      jpx_fail("The codestream declares an empty tile grid.");
-    }
-    for (let i = 0; i < count; i++) {
-      const field = start + 42 + 3 * i;
-      if (this.bytes[field] !== descriptors[i] || !this.bytes[field + 1] || !this.bytes[field + 2]) {
-        jpx_fail("The JP2 header and SIZ sample descriptors disagree or have invalid sampling.");
-      }
-    }
-    return {
-      count,
-      descriptors
-    };
-  }
-  alpha(box, image, colors) {
-    if (!box) {
-      if (image.count !== colors) {
-        jpx_fail("The JP2 image has auxiliary channels without a channel definition box.");
-      }
-      return null;
-    }
-    const length = box.end - box.data;
-    if (length < 2) {
-      jpx_fail("The channel definition box is truncated.");
-    }
-    const count = this.view.getUint16(box.data);
-    if (!count || length !== 2 + 6 * count) {
-      jpx_fail("The channel definition box has an invalid entry count or length.");
-    }
-    if (count > 256) {
-      jpx_unknown("The channel definition count exceeds the inspection limit.");
-    }
-    const channelTypes = new Map(),
-      associations = new Map();
-    const ordinary = new Set(),
-      alphaChannels = new Set(),
-      alphaColors = new Set();
-    let alphaType = null;
-    for (let i = 0; i < count; i++) {
-      const offset = box.data + 2 + 6 * i;
-      const channel = this.view.getUint16(offset);
-      const type = this.view.getUint16(offset + 2);
-      const association = this.view.getUint16(offset + 4);
-      if (channel >= image.count || ![0, 1, 2, 65535].includes(type)) {
-        jpx_fail("A channel definition index or channel type is invalid.");
-      }
-      if (type === 65535 || association === 65535) {
-        jpx_unknown("An unspecified JPEG 2000 channel cannot establish alpha coverage.");
-      }
-      if (channelTypes.has(channel) && channelTypes.get(channel) !== type) {
-        jpx_unknown("Mixed roles for the same JPEG 2000 channel are outside this inspection.");
-      }
-      channelTypes.set(channel, type);
-      const key = type + "/" + association;
-      if (associations.has(key) && associations.get(key) !== channel) {
-        jpx_fail("Different channels have the same type and colour association.");
-      }
-      associations.set(key, channel);
-      if (association > colors) {
-        jpx_fail("A channel definition refers to a colour outside the declared colour space.");
-      }
-      if (type === 0) {
-        if (!association) {
-          jpx_unknown("The colour channel definitions are ambiguous.");
-        }
-        ordinary.add(association);
-      } else {
-        alphaChannels.add(channel);
-        alphaColors.add(association);
-        alphaType = type;
-        if (image.descriptors[channel] & 128) {
-          jpx_fail("JPEG 2000 opacity must use an unsigned sample component.");
-        }
-      }
-    }
-    if (alphaChannels.size > 1) {
-      jpx_fail("A PDF image with embedded alpha must have exactly one opacity channel.");
-    }
-    if (ordinary.size !== colors || channelTypes.size !== image.count) {
-      jpx_unknown("The channel definitions do not establish the complete direct component mapping.");
-    }
-    if (!alphaChannels.size) {
-      return null;
-    }
-    if (!alphaColors.has(0) && Array.from({
-      length: colors
-    }, (_, i) => i + 1).some(association => !alphaColors.has(association))) {
-      jpx_fail("The opacity channel does not cover all colour channels.");
-    }
-    return alphaType;
-  }
-  header() {
-    const boxes = this.boxes(0, this.bytes.length);
-    const signature = this.one(boxes, "jP  ");
-    this.size(signature, 4);
-    if (boxes[0] !== signature || signature.data !== 8 || signature.end !== 12 || this.view.getUint32(signature.data) !== 0x0d0a870a) {
-      jpx_fail("The JP2 signature box is invalid.");
-    }
-    const fileType = this.one(boxes, "ftyp");
-    if (boxes[1] !== fileType || fileType.end - fileType.data < 12 || (fileType.end - fileType.data) % 4) {
-      jpx_fail("The JP2 file type box has an invalid order or length.");
-    }
-    const brands = [];
-    for (let offset = fileType.data; offset < fileType.end; offset += 4) {
-      if (offset !== fileType.data + 4) {
-        brands.push(this.word(offset));
-      }
-    }
-    if (this.word(fileType.data) !== "jp2 " || !brands.includes("jp2 ") || brands.some(brand => brand !== "jp2 ")) {
-      jpx_unknown("JPX brands or other file type extensions are outside this inspection.");
-    }
-    this.supported(boxes);
-    const header = this.one(boxes, "jp2h");
-    const children = this.boxes(header.data, header.end, 1);
-    this.supported(children);
-    const codestreams = boxes.filter(box => box.type === "jp2c");
-    if (!codestreams.length) {
-      jpx_fail("The JP2 file contains no codestream box.");
-    }
-    const image = this.image(header, children, codestreams[0]);
-    return {
-      children,
-      image,
-      codestream: codestreams[0]
-    };
-  }
-  inspect(mode) {
-    const {
-      children,
-      image
-    } = this.header();
-    const colors = this.color(children);
-    if (mode === 0) {
-      return {
-        status: "pass",
-        transparent: false,
-        detail: "Embedded opacity is ignored by the declared zero alpha mode."
-      };
-    }
-    const type = this.alpha(this.one(children, "cdef", false), image, colors);
-    if (type === null) {
-      return {
-        status: "fail",
-        transparent: false,
-        detail: "The supported JP2 header declares no opacity channel for the requested embedded alpha."
-      };
-    }
-    if (type !== mode) {
-      return {
-        status: "unknown",
-        transparent: true,
-        detail: `One opacity channel covers all colours. JP2 cdef type ${type} and /SMaskInData ${mode} leave preblending unresolved.`
-      };
-    }
-    return {
-      status: "pass",
-      transparent: true,
-      detail: "The original JP2 channel definitions establish one unsigned opacity channel covering all colour channels."
-    };
-  }
-}
-function headerInspection(bytes) {
-  if (!(bytes instanceof Uint8Array)) {
-    jpx_unknown("The original JPEG 2000 input is unavailable as a byte array.");
-  }
-  if (bytes.length > 4 * 1024 * 1024) {
-    jpx_unknown("The original JPEG 2000 bytes exceed the supported input limit.");
-  }
-  if (bytes[0] === 0xff && bytes[1] === 0x4f) {
-    jpx_fail("JPXDecode input starts with a raw SOC marker instead of the required JP2 or JPX signature box.");
-  }
-  return new Jp2HeaderInspection(bytes);
-}
-function getJpxCodestream(bytes) {
-  try {
-    const {
-      codestream
-    } = headerInspection(bytes).header();
-    return {
-      status: "pass",
-      detail: "The first original JP2 codestream is bounded by its container.",
-      bytes: bytes.subarray(codestream.data, codestream.end)
-    };
-  } catch (error) {
-    return {
-      status: error instanceof JpxFinding ? error.status : "unknown",
-      detail: error instanceof JpxFinding ? error.message : "The original JP2 codestream boundaries could not be established."
-    };
-  }
-}
-function inspectJpxAlpha(bytes, mode) {
-  try {
-    if (![0, 1, 2].includes(mode)) {
-      jpx_unknown("The embedded alpha mode could not be established.");
-    }
-    return headerInspection(bytes).inspect(mode);
-  } catch (error) {
-    if (error instanceof JpxFinding) {
-      return {
-        status: error.status,
-        detail: error.message,
-        transparent: null
-      };
-    }
-    return {
-      status: "unknown",
-      detail: "The original JP2 alpha metadata could not be fully inspected.",
-      transparent: null
     };
   }
 }
@@ -75884,6 +76170,13 @@ function inspectJpxCodestream(bytes) {
 
 
 
+
+
+
+
+
+
+
 const BLEND = "6.2.10-1";
 const PAGE = "6.2.10-2";
 const GROUP = "PDF-TRANSPARENCY-GROUP";
@@ -75899,9 +76192,48 @@ const pdfa_transparency_inspection_RANK = {
   fail: 3
 };
 const BLEND_MODES = new Set(["Normal", "Compatible", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight", "Difference", "Exclusion", "Hue", "Saturation", "Color", "Luminosity"]);
-const DEVICES = new Map([["DeviceGray", "DefaultGray"], ["DeviceRGB", "DefaultRGB"], ["DeviceCMYK", "DefaultCMYK"]]);
+const pdfa_transparency_inspection_DEVICES = new Map([["DeviceGray", "DefaultGray"], ["DeviceRGB", "DefaultRGB"], ["DeviceCMYK", "DefaultCMYK"]]);
 const EXCLUDED_SPACES = new Set(["Lab", "Pattern", "Indexed", "Separation", "DeviceN"]);
 const pdfa_transparency_inspection_absent = value => value === undefined || value === null;
+function strictAsciiHex(bytes) {
+  if (!bytes) {
+    return null;
+  }
+  const output = new Uint8Array(Math.ceil(bytes.length / 2));
+  let high = -1,
+    length = 0,
+    ended = false;
+  for (const byte of bytes) {
+    if (isWhite(byte)) {
+      continue;
+    }
+    if (ended) {
+      return null;
+    }
+    if (byte === 0x3e) {
+      ended = true;
+      if (high !== -1) {
+        output[length++] = high << 4;
+      }
+      continue;
+    }
+    let digit;
+    if (byte >= 0x30 && byte <= 0x39) {
+      digit = byte - 0x30;
+    } else if ((byte | 32) >= 0x61 && (byte | 32) <= 0x66) {
+      digit = (byte | 32) - 0x61 + 10;
+    } else {
+      return null;
+    }
+    if (high < 0) {
+      high = digit;
+    } else {
+      output[length++] = high << 4 | digit;
+      high = -1;
+    }
+  }
+  return ended ? output.subarray(0, length) : null;
+}
 class TransparencyInspection {
   constructor(host, unknown) {
     this.host = host;
@@ -75990,7 +76322,7 @@ class TransparencyInspection {
       return false;
     }
     if (space instanceof Name) {
-      const defaultName = DEVICES.get(space.name);
+      const defaultName = pdfa_transparency_inspection_DEVICES.get(space.name);
       const replacement = this.host.resource(resources, "ColorSpace", defaultName ?? space.name);
       if (!defaultName) {
         return pdfa_transparency_inspection_absent(replacement) ? this.unresolved : this.blendColor(replacement, resources, path, depth + 1, remap);
@@ -76407,13 +76739,21 @@ class TransparencyInspection {
     return filters.length <= 16 ? filters.map(value => this.host.resolve(value)) : null;
   }
   async jpxEvidence(source, filters) {
-    if (!this.jpxResults.has(source)) {
+    const key = source.dict.objId || source;
+    if (!this.jpxResults.has(key)) {
       const bytes = await this.jpxBytes(source, filters);
-      this.jpxResults.set(source, {
+      this.jpxResults.set(key, {
         bytes
       });
     }
-    return this.jpxResults.get(source);
+    return this.jpxResults.get(key);
+  }
+  async readJpx(source) {
+    const filters = this.jpxFilters(source.dict);
+    if (!(source instanceof JpxStream) || !isName(filters?.at(-1), "JPXDecode")) {
+      return null;
+    }
+    return (await this.jpxEvidence(source, filters)).bytes;
   }
   async codestream(dict, source, path) {
     const filters = this.jpxFilters(dict);
@@ -76500,21 +76840,41 @@ class TransparencyInspection {
       return null;
     }
     const inner = source.stream;
+    let parameters = host.get(dict, "DecodeParms");
+    if (Array.isArray(parameters)) {
+      if (parameters.length !== filters.length) {
+        return null;
+      }
+      parameters = parameters.map(raw => host.resolve(raw));
+    } else if (pdfa_transparency_inspection_absent(parameters)) {
+      parameters = [];
+    } else if (filters.length === 1) {
+      parameters = [parameters];
+    } else {
+      return null;
+    }
+    const last = parameters.at(-1);
+    if (!pdfa_transparency_inspection_absent(last) && (!(last instanceof Dict) || last.size)) {
+      return null;
+    }
     if (filters.length === 1) {
       return inner instanceof Stream ? host.bytes(inner) : null;
+    }
+    const first = parameters[0];
+    if (isName(filters[0], "ASCIIHexDecode")) {
+      if (!(inner instanceof AsciiHexStream) || !(inner.stream instanceof Stream) || !pdfa_transparency_inspection_absent(first) && (!(first instanceof Dict) || first.size)) {
+        return null;
+      }
+      return strictAsciiHex(await host.bytes(inner.stream));
     }
     if (!(isName(filters[0], "FlateDecode") || isName(filters[0], "Fl")) || !(inner instanceof FlateStream)) {
       return null;
     }
-    let parameters = host.get(dict, "DecodeParms");
-    if (Array.isArray(parameters)) {
-      parameters = parameters.length <= 2 ? host.resolve(parameters[0]) : this.unresolved;
-    }
-    if (!pdfa_transparency_inspection_absent(parameters)) {
-      if (!(parameters instanceof Dict)) {
+    if (!pdfa_transparency_inspection_absent(first)) {
+      if (!(first instanceof Dict)) {
         return null;
       }
-      const predictor = host.get(parameters, "Predictor");
+      const predictor = host.get(first, "Predictor");
       if (!pdfa_transparency_inspection_absent(predictor) && predictor !== 1) {
         return null;
       }
@@ -77761,7 +78121,8 @@ async function inspectPdfAGraphics(xref, trusted) {
     colors: inspection.finish(),
     transparency: inspection.transparency.finish(),
     usedForms: inspection.usedForms,
-    resourceDefaults: inspection.resourceDefaults()
+    resourceDefaults: inspection.resourceDefaults(),
+    readJpx: source => inspection.transparency.readJpx(source)
   };
 }
 
@@ -81176,9 +81537,10 @@ class PDFDocument {
       colors,
       transparency,
       usedForms,
-      resourceDefaults
+      resourceDefaults,
+      readJpx
     } = await inspectPdfAGraphics(this.xref, trusted);
-    const content = inspectPdfAContent(this.xref, trusted, usedForms, usedGlyphs, resourceDefaults);
+    const content = await inspectPdfAContent(this.xref, trusted, usedForms, usedGlyphs, resourceDefaults, readJpx);
     if (!trusted) {
       return {
         version: 1,
@@ -86010,7 +86372,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.225";
+    const workerVersion = "6.4.226";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

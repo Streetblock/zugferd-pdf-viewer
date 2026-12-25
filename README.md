@@ -1047,8 +1047,9 @@ Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
 Für 13 Regeln zu Sonderfarben, ICCBased-CMYK, eingebetteten Kodierungs-CMaps,
 JPEG 2000 und Signaturen ermittelt der Viewer, ob Prüfobjekte vorkommen.
 Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-beschreibt die Grenzen. Eine anwendbare Regel bleibt bis zur inhaltlichen
-Prüfung offen.
+beschreibt die Grenzen. Bei fünf JPEG-2000-Regeln prüft der Viewer auch
+den Bildinhalt auf Ebene der JP2-Header. Bei den übrigen acht Regeln
+bleibt die inhaltliche Bewertung nach einem Fund offen.
 
 Mit dem gleichen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
 lässt sich die Objektzählung reproduzieren.
@@ -1068,11 +1069,40 @@ das veraPDF geprüft hat, lässt den Abgleich scheitern.
 
 ### JPEG 2000 mit veraPDF im Profil 3b vergleichen
 
-Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Für den separaten
-Vergleich benötigt man die beiden vollständigen Berichte aus dem vorigen
-Abschnitt und die lokale veraPDF-CLI 1.30.2 mit Java. Den jeweiligen
-Vergleich im zugehörigen Quellstand ausführen, da das Skript auch die
-erwarteten Regelbefunde der jeweiligen Fassung prüft.
+Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Der gezielte
+[Regelvergleich](tools/compare-jpx-rules.mjs) nutzt den vollständigen
+[Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
+und die lokale veraPDF-CLI 1.30.2 mit Java.
+
+```sh
+node tools/compare-jpx-rules.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/jpx-rules.json
+```
+
+Zu den 131 bisherigen JP2-Fällen kommen 19 Fälle zur Anwendbarkeit und
+[42 gezielte Gegenproben](tests/pdfa-jpx-rules-cases.mjs). Für alle 192
+Dateien prüft das Skript die Ergebnisse beider Validatoren für jede der
+fünf Regeln `6.2.8.3-1` bis `-5`. Null Einzelprüfungen in veraPDF zählen
+als `not-applicable`. Die [Erwartungen](tests/pdfa-jpx-reference-cases.mjs)
+halten auch bekannte Unterschiede fest. Neue oder weggefallene Unterschiede
+lassen den Abgleich scheitern.
+
+Mit veraPDF 1.30.2 stimmen 791 von 960 Regelpaaren überein. Die übrigen
+169 verteilen sich auf 51 Testfälle. Das sind gezielt konstruierte
+Grenzfälle, aus denen sich keine Fehlerquote für Rechnungen ableiten lässt.
+
+| Viewer | veraPDF | Anzahl | Grund |
+| --- | --- | ---: | --- |
+| offen | bestanden, verletzt oder kein Prüfobjekt | 148 | Unter anderem unvollständige Bilddaten, unklare Auswahl der Farbdefinition oder eine nicht abgeschlossene Suche |
+| bestanden | kein Prüfobjekt | 5 | Alle fünf Regeln für das Vorschaubild unter `/Thumb` |
+| bestanden | verletzt | 14 | Zehn Befunde nach Flate- oder ASCIIHex-Dekodierung, drei bei Grau mit Alpha, einer bei vorzeichenbehafteten 8-Bit-Werten |
+| verletzt | bestanden | 2 | Zwei verbleibende Farbkanäle nach Abzug der Deckkraftkanäle bzw. verschiedene Farbkanaltiefen im SIZ-Marker |
+
+Die Auswertung von Vorzeichen und Kanalrollen folgt
+[ITU-T T.800, Anhang I, Tabellen I.6 und I.16](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-T.800-201906-S%21%21PDF-E&lang=f&type=items).
+
+Für den Vergleich der bisherigen Alpha- und Codestream-Prüfungen vor und
+nach einer Änderung das folgende Skript im jeweiligen Quellstand ausführen.
 
 ```sh
 node tools/compare-jpx-reference.mjs .test-artifacts/vorher.jsonl "$VERAPDF" \
@@ -1102,9 +1132,14 @@ Dateirahmen. Beide JPX-Prüfungen schlagen fehl.
 | PDF/A-3b bestanden | 54 | 62 |
 | PDF/A-3b nicht bestanden | 5 | 10 |
 
-Die fünf offenen Fälle betreffen vier verschiedene PDFs und die Regeln
+Die fünf Fälle mit `partial` in der letzten Zeile
+betreffen vier verschiedene PDFs und die Regeln
 `6.2.8.3-1` und `6.2.8.3-5`. Drei Fälle haben einen vorgeschalteten
 Flate-Filter, einer einen ASCIIHex-Filter und einer Grau mit Alpha.
+Nach dem Entfernen der äußeren Filter sind die JP2-Daten bytegleich
+mit ihren direkten Gegenproben. Beim Graubild belegt `cdef` einen
+Farbkanal und einen Deckkraftkanal. Der Viewer bewertet die fünf
+JPEG-2000-Regeln bei diesen Dateien als bestanden.
 Die [Gegenproben im Validator](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#jpeg-2000-reference-cases)
 dokumentieren die Unterschiede. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
 Kanaldefinitionen, Masken oder der Codestream-Struktur. `partial` lässt
@@ -1712,7 +1747,7 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
   verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
   Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-  benennt die 13 Regeln, für die der Viewer bisher nur die Anwendbarkeit
+  benennt die acht Regeln, für die der Viewer bisher nur die Anwendbarkeit
   feststellt. Deren Status bleibt bei einem Fund oder einer unvollständigen
   Suche offen.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
@@ -1906,11 +1941,16 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76)
-die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
-`inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
-Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
-im PDF zu. Beide Funktionen arbeiten unabhängig von der Bilddarstellung.
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/f06c7489f128a48fc2b4bae4dfd6a57242696f23#jpeg-2000-api-v1)
+die unveränderten JP2-Bytes mit `checkJpxPdfA(bytes, { hasColorSpace })`,
+`inspectJpxAlpha(bytes, mode)` und `inspectJpxCodestream(bytes)`. PDF.js
+liest die Streams, entfernt äußere Filter, hält die Lesegrenzen ein und
+ordnet die Ergebnisse den Fundstellen im PDF zu. Die drei Prüfungen
+verwenden denselben Bytebereich unabhängig von der Bilddarstellung.
+Die [fünf PDF/A-Regeln](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
+prüfen Farbkanäle, Auswahl und Methode des Farbraums, den Ausschluss
+von CIEJab und die Bittiefe. Sie setzen eine direkte Kanalzuordnung und
+einen einzelnen JP2-Codestream voraus.
 
 Bei JPEG-2000-Bildern prüft der Worker für /SMaskInData 1 oder 2 die originalen
 JP2-Header, Kanalbeschreibungen und den SIZ-Marker des ersten Codestreams.
@@ -1921,8 +1961,10 @@ Ein positiver Alpha-Modus darf keinen zusätzlichen /SMask-Eintrag haben.
 Nachgewiesene Bildtransparenz fließt in die Prüfung des Seiten-Blendfarbraums
 ein. Die Befunde tragen die Kennung PDF-JPX-ALPHA, der Bericht zählt
 untersuchte Streams unter transparencyCounts.jpxAlphaStreams.
-Unterstützt sind direktes JPXDecode und eine vorgeschaltete Flate-Dekompression
-mit neutralen DecodeParms. Paletten, abweichende Kanalabbildungen, JPX-Ebenen,
+Unterstützt sind direktes JPXDecode sowie ein vorgeschalteter Flate- oder
+ASCIIHex-Filter mit neutralen Parametern. Die ASCIIHex-Prüfung erlaubt
+Hexziffern und PDF-Leerraum und verlangt das Endezeichen `>`. Nach dem
+Endezeichen ist nur Leerraum zulässig. Paletten, abweichende Kanalabbildungen, JPX-Ebenen,
 uneindeutige Alpha-Modi und überschrittene Prüfgrenzen bleiben offen.
 Bestätigt wird die deklarierte Header- und Kanalstruktur. Die vollständige
 Paket- und Pixelprüfung, tatsächliche Vormultiplikation und die
@@ -2263,8 +2305,9 @@ Ungültige Syntax, falsche Operanden- und Ergebnistypen, Stackfehler und
 eindeutige Rechenfehler blieben in diesem Referenzlauf ohne entsprechenden
 Befund. Die lokalen Befunde beruhen auf den Anforderungen aus
 ISO 32000-1, Abschnitt 7.10.5 und Tabelle 42.
-Die JP2-Testbilder wurden mit Pillow/OpenJPEG verlustfrei erzeugt und vor
-dem Einbetten als Base64 auf ihre Pixel zurückgeprüft. Die Laufzeitprüfung
+Die ursprünglichen JP2-Testbilder wurden mit Pillow/OpenJPEG verlustfrei erzeugt und vor
+dem Einbetten als Base64 auf ihre Pixel zurückgeprüft. Abwandlungen der
+Header isolieren die Regeln und können absichtlich inkonsistent sein. Die Laufzeitprüfung
 verwendet den lokalen JavaScript-Worker. veraPDF 1.30.2 bestätigte die
 normalen RGBA-Beispiele und den Fehler bei fehlendem Seiten-Blendfarbraum.
 Bei Grau plus Alpha und Flate-verpacktem JP2 meldete die Referenz zusätzliche

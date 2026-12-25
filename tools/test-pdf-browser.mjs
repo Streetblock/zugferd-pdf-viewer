@@ -57,6 +57,7 @@ import { makePdfaMaskSampledCases, makePdfaMaskSampledFixture } from '../tests/p
 import { makePdfaMaskStitchingCases, makePdfaMaskStitchingFixture } from '../tests/pdfa-mask-stitching-cases.mjs';
 import { makePdfaMaskCalculatorCases, makePdfaMaskCalculatorFixture } from '../tests/pdfa-mask-calculator-cases.mjs';
 import { makePdfaJpxAlphaCases, makePdfaJpxAlphaFixture } from '../tests/pdfa-jpx-alpha-cases.mjs';
+import { makePdfaJpxRulesCases } from '../tests/pdfa-jpx-rules-cases.mjs';
 import { makePdfaJpxCodestreamCases, makePdfaJpxCodestreamFixture } from '../tests/pdfa-jpx-codestream-cases.mjs';
 import { makePdfaJpxOpenEndedCases, makePdfaJpxOpenEndedFixture } from '../tests/pdfa-jpx-open-ended-cases.mjs';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
@@ -707,6 +708,7 @@ try {
         ...makePdfaMaskStitchingCases(xml),
         ...makePdfaMaskCalculatorCases(xml),
         ...makePdfaJpxAlphaCases(xml),
+        ...makePdfaJpxRulesCases(xml),
         ...makePdfaJpxCodestreamCases(xml),
         ...makePdfaJpxOpenEndedCases(xml),
     ];

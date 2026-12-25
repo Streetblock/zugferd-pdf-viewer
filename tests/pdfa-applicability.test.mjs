@@ -17,14 +17,21 @@ function scope(report) {
     for (const r of rules) {
         assert.equal(r.specification, 'ISO 19005-3:2012');
         assert.equal(r.clause, r.id.split('-')[0]);
-        assert.equal(r.status, r.applicability === 'not-applicable' ? 'not-applicable' : 'unknown', r.id);
         if (r.applicability === 'applicable') {
             assert.ok(r.evidence && r.location && r.location !== 'PDF-Dokument', r.id);
-            assert.match(r.detail, /inhaltliche Prüfung noch offen/);
+            if (r.id.startsWith('6.2.8.3-') && r.status !== 'unknown') {
+                assert.ok(['pass', 'fail'].includes(r.status));
+                assert.match(r.detail, r.status === 'pass' ? /kein Verstoß/ : /– Verstoß festgestellt/);
+            } else {
+                assert.equal(r.status, 'unknown', r.id);
+                assert.match(r.detail, /inhaltliche Prüfung noch offen/);
+            }
         } else if (r.applicability === 'unknown') {
+            assert.equal(r.status, 'unknown');
             assert.match(r.detail, /Anwendbarkeit nicht abschließend geklärt/);
         } else {
             assert.equal(r.applicability, 'not-applicable');
+            assert.equal(r.status, 'not-applicable');
             assert.ok(r.evidence);
         }
     }

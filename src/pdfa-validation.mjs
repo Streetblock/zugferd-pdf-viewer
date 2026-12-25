@@ -331,19 +331,19 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
     });
 }
 
-// The worker establishes scope only. Until the actual tests exist, neither a
-// detected object nor a missing, contradictory or stale result can earn a pass.
-const scopeRules = [
+// These rules carry explicit applicability evidence. Accept a conformance
+// verdict only for the rules with a content check and a confirmed occurrence.
+const rulesWithApplicability = [
     ['6.1.13-9', 'colors', 'Höchstens 32 Farbmittel in DeviceN'],
     ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps'],
     ['6.2.4.2-2', 'colors', 'Überdruckmodus bei ICCBased-CMYK'],
     ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel'],
     ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen'],
-    ['6.2.8.3-1', 'content', 'Anzahl der Farbkanäle in JPEG 2000'],
-    ['6.2.8.3-2', 'content', 'Auswahl der Farbraumspezifikation in JPEG 2000'],
-    ['6.2.8.3-3', 'content', 'Farbraummethode in JPEG 2000'],
-    ['6.2.8.3-4', 'content', 'Ausschluss von CIEJab in JPEG 2000'],
-    ['6.2.8.3-5', 'content', 'Einheitliche und zulässige Bittiefe in JPEG 2000'],
+    ['6.2.8.3-1', 'content', 'JPEG 2000 mit einem, drei oder vier Farbkanälen', true],
+    ['6.2.8.3-2', 'content', 'Eindeutige Farbraumauswahl in JPEG 2000 über colr und APPROX', true],
+    ['6.2.8.3-3', 'content', 'JPEG-2000-Farbraummethode METH 1, 2 oder 3', true],
+    ['6.2.8.3-4', 'content', 'Ausschluss von CIEJab (EnumCS 19) in JPEG 2000', true],
+    ['6.2.8.3-5', 'content', 'Einheitliche Bittiefe von 1 bis 38 Bit ohne bpcc in JPEG 2000', true],
     ['6.4.3-1', 'document', 'Abdeckung des Dokuments durch den signierten Bytebereich'],
     ['6.4.3-2', 'document', 'Signaturzertifikat im PKCS#7-Objekt'],
     ['6.4.3-3', 'document', 'Genau ein SignerInfo-Eintrag im PKCS#7-Objekt'],
@@ -352,20 +352,24 @@ const scopeRules = [
 function inspectApplicability(inspection) {
     const trusted = inspection?.version === 1 && inspection.parser?.recoveryMode === false
         && inspection.parser.xrefSectionsComplete === true && inspection.trailer?.hasEncrypt === false;
-    return scopeRules.map(([id, owner, label]) => {
+    return rulesWithApplicability.map(([id, owner, label, contentCheck = false]) => {
         const checks = trusted ? inspection[owner]?.checks : undefined;
         const matches = Array.isArray(checks) ? checks.filter(c => c?.id === id) : [];
         const item = matches.length === 1 ? matches[0] : null;
+        const verdict = contentCheck && item?.applicability === 'applicable' && ['pass', 'fail'].includes(item.status);
         const consistent = typeof item?.detail === 'string' && item.detail.trim() && typeof item.location === 'string'
             && (item.applicability === 'not-applicable' ? item.status === 'not-applicable'
-                : item.status === 'unknown' && ['applicable', 'unknown'].includes(item.applicability) && item.location.trim());
+                : (verdict || item.status === 'unknown' && ['applicable', 'unknown'].includes(item.applicability))
+                    && item.location.trim());
         const applicability = consistent ? item.applicability : 'unknown';
+        const status = consistent ? item.status : 'unknown';
         const suffix = {
             'not-applicable': 'nicht anwendbar',
-            applicable: 'anwendbar, inhaltliche Prüfung noch offen',
-            unknown: 'Anwendbarkeit nicht abschließend geklärt',
-        }[applicability];
-        const status = applicability === 'not-applicable' ? 'not-applicable' : 'unknown';
+            pass: 'geprüft, kein Verstoß festgestellt',
+            fail: 'Verstoß festgestellt',
+            unknown: applicability === 'applicable' ? 'anwendbar, inhaltliche Prüfung noch offen'
+                : 'Anwendbarkeit nicht abschließend geklärt',
+        }[status];
         return {
             ...rule(id, status, (consistent && item.location) || 'PDF-Dokument', `${label} – ${suffix}.`),
             applicability, specification: PDF_A_SPEC, clause: id.split('-')[0],

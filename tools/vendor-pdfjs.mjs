@@ -24,7 +24,7 @@ if (await git('status', '--porcelain', '--ignore-submodules=none')) {
 }
 const { name, version, pdfa } = JSON.parse(await readFile(path.join(source, packageRoot, 'package.json')));
 const requiredChecks = [
-    'type4Calculator', 'cidSystem', 'fontFlags', 'jpxAlpha', 'jpxCodestream', 'trueType',
+    'type4Calculator', 'cidSystem', 'fontFlags', 'jpxAlpha', 'jpxCodestream', 'jpxPdfA', 'trueType',
     'type1Geometry', 'type1CounterControl', 'type1OtherSubrs',
 ];
 if (name !== '@streetblock/pdfa-validator' || pdfa?.apiVersion !== 1 || !requiredChecks.every(id => pdfa.checks?.[id])) {
