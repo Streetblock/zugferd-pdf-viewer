@@ -998,9 +998,12 @@ npm run test:pdfa-embedded -- "/pfad/zu/6.8 Embedded files" "$VERAPDF" --generat
 
 Ohne `--generated` läuft nur der Originalkorpus. Mit dem Schalter kommen
 gezielte [Gegenproben](tests/pdfa-associated-files-cases.mjs) hinzu.
-`differences` weist abweichende Regelurteile aus. `localOnly` nennt die
-zusätzlichen Fälle, die nur die lokale Fehlerbehandlung testen.
-Details zu den [Grenzen der Zuordnungsprüfung](docs/zugferd-vollpruefung.md#zuordnung-eingebetteter-dateien).
+`differences` weist abweichende Regelurteile aus. Die zwölf Originale
+stimmen überein. Bei neun Varianten der drei [Miniaturbild- und
+Maskenfälle](docs/zugferd-vollpruefung.md#miniaturbilder-und-soft-masks)
+ist die abweichende Bewertung beider Prüfer im Test hinterlegt.
+`localOnly` nennt die zusätzlichen Fälle, die nur die lokale
+Fehlerbehandlung testen.
 
 ### Vollständige PDF/A-Berichte vor und nach einem Umbau vergleichen
 
@@ -1952,8 +1955,8 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   zusätzlicher Dateien neben dem Rechnungs-XML. Sie untersuchen MIME-Typ,
   `/F`, `/UF`, `/AFRelationship` und die Zuordnung über `/AF`. Jede
   Dateispezifikation braucht eine eigene Zuordnung. Eine Zuordnung zur
-  Seite oder zu markiertem Inhalt kann diese PDF/A-Regel erfüllen.
-  Die ZUGFeRD-Basisprüfung
+  Seite, zu einem Miniaturbild, zur Form einer Soft Mask oder zu markiertem
+  Inhalt kann diese PDF/A-Regel erfüllen. Die ZUGFeRD-Basisprüfung
   kontrolliert separat die Einbettung des Rechnungs-XML im Dokumentkatalog.
   Für XMP werden Erweiterungsdeklarationen, ihre RDF-Container und
   Pflichtfelder, definierte Eigenschaften und unterstützte Wertetypen geprüft.

@@ -884,11 +884,40 @@ Ein leeres Formular mit leerem `/Fields`-Array ohne XFA lässt die Suche
 abschließen. Unlesbare Referenzen, unvollständige Inhalte und Leselimits
 können die Prüfung offenlassen. Bei noch ungeklärten Pfaden in Formularen,
 Mustern oder Type-3-Zeichen bleibt eine fehlende Zuordnung ebenfalls offen.
-In drei gezielten Gegenproben mit Seitenminiatur oder Soft-Mask-Form meldet
-veraPDF 1.30.2 einen Verstoß. Der Worker erkennt dort einen möglichen Verweis,
-kann dessen Rolle aber noch nicht abschließend belegen und meldet `unknown`.
-Diese Unterschiede werden beim [Referenzlauf](../README.md#eingebettete-dateien-mit-verapdf-abgleichen)
-separat ausgewiesen.
+
+##### Miniaturbilder und Soft Masks
+
+Der [Worker](https://github.com/Streetblock/pdf.js/commit/46f5be5f94fc2d47dede6a5d5c807eec012a8b5c)
+erkennt drei weitere Pfade für `6.8-4`. Grundlage unserer Auslegung sind
+[A027 zu ISO 19005-3, Anhang E](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=28),
+die [veröffentlichte Regelbeschreibung](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-68-4)
+und die folgenden Abschnitte von ISO 32000-1. Der vollständige Anhang E
+war in der [öffentlichen ISO-Vorschau](https://www.iso.org/standard/57229.html)
+nicht zugänglich.
+
+| Zuordnung | Begründung | Gegenprobe mit veraPDF 1.30.2 |
+| --- | --- | --- |
+| `/Thumb` → `/AF` | [12.3.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=378) definiert die Seitenminiatur als Image-XObject. `/Subtype` darf fehlen. Die dort ignorierten Einträge aus Tabelle 89 umfassen das zusätzliche PDF/A-3-Feld `/AF` nicht. | Ein weiterer Name für dasselbe Bild unter `/Resources/XObject` genügt, damit auch veraPDF die Zuordnung erkennt. |
+| `/ExtGState` → `/SMask/G` → `/AF` | [11.6.5.2, Tabelle 144](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=355) verweist über `/G` auf eine Transparenzgruppe. Diese ist nach [11.6.6](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=357) ein Form-XObject. | Auch hier genügt ein zusätzlicher Ressourcenname. Ein `/AF` unmittelbar am Maskendictionary genügt dagegen keinem der Prüfer. |
+| Markierter Inhalt in der verwendeten Maskengruppe | Nach [8.10.1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=225) ist eine Form ein Inhaltsstrom. [14.6.1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=560) beschreibt die Markierung mit `BDC … EMC`. [14.7.4.2](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=570) nennt solche Sequenzen innerhalb von Forms ausdrücklich. | veraPDF erkennt die Markierung erst, wenn die Seite die identische Form zusätzlich mit `Do` aufruft. |
+
+Die [Seitensuche in veraPDF 1.30.2](https://github.com/veraPDF/veraPDF-validation/blob/94caa46c1a594512247fbd46c808edae39469542/validation-model/src/main/java/org/verapdf/gf/model/tools/FileSpecificationKeysHelper.java#L82-L111)
+folgt keinem `/Thumb`. Die [Suche im Grafikzustand](https://github.com/veraPDF/veraPDF-validation/blob/94caa46c1a594512247fbd46c808edae39469542/validation-model/src/main/java/org/verapdf/gf/model/tools/FileSpecificationKeysHelper.java#L151-L155)
+verfolgt nur die Schrift. Der Worker übernimmt die mit `gs` ausgewählte
+und als Transparenzgruppe geprüfte Maskenquelle. Für markierten Inhalt
+braucht er zusätzlich den Nachweis, dass die Form verwendet wurde.
+Ungeklärte Pfade bleiben offen. Mehrere Zugriffe auf dasselbe XObject
+zählen dieselbe Zuordnung nur einmal.
+
+Der [Referenzlauf](../README.md#eingebettete-dateien-mit-verapdf-abgleichen)
+prüft beide Sollwerte getrennt. Bei den zwölf Originalen stimmen sie überein.
+Unter den 42 synthetischen Vergleichsdateien sind neun Varianten mit
+`pass` im Viewer und `fail` in veraPDF für diese Regel. Die ursprünglichen
+Maskenproben bleiben wegen `6.2.4.3-4` und `6.2.10-2` insgesamt fehlerhaft.
+Die [kalibrierten Vergleichspaare](../tests/pdfa-associated-files-cases.mjs)
+zeichnen ein Rechteck in der Maske. Hier beanstandet veraPDF allein
+`6.8-4` und nach dem zusätzlichen Aufruf keine Regel mehr.
+Die ZUGFeRD-Prüfung verlangt weiterhin die Rechnungszuordnung im Katalog.
 
 #### StandardEncoding bei TrueType
 

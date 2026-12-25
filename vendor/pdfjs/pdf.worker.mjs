@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.230
- * pdfjsBuild = 38532f0e5
+ * pdfjsVersion = 6.4.231
+ * pdfjsBuild = 46f5be5f9
  */
 /******/ var __webpack_modules__ = ({
 
@@ -68275,6 +68275,7 @@ class PdfAEmbeddedFileInspection {
     const resources = dict.getRaw("Resources") ?? inheritedResources;
     if (isName(type, "Page")) {
       this.associations(dict, path);
+      this.thumbnail(dict.getRaw("Thumb"), `${path}/Thumb`);
       this.array(dict.getRaw("Annots"), `${path}/Annots`, (annotation, annotationPath) => this.annotation(annotation, annotationPath));
       const contents = dict.getRaw("Contents");
       if (!pdfa_embedded_file_inspection_isAbsent(contents) && !(Array.isArray(contents) && !contents.length)) {
@@ -68289,6 +68290,34 @@ class PdfAEmbeddedFileInspection {
       this.unknown(path, "Page type is unreadable or invalid.");
     }
     this.resources(dict.getRaw("Resources"), `${path}/Resources`, depth);
+  }
+  thumbnail(raw, path) {
+    if (pdfa_embedded_file_inspection_isAbsent(raw) || !this.take(path)) {
+      return;
+    }
+    const stream = this.resolve(raw);
+    if (!(stream instanceof BaseStream)) {
+      this.counts.contentPathsUninspected++;
+      return;
+    }
+    const dict = this.streamOwners.get(stream.dict.objId) || stream.dict;
+    if (!dict.has("AF")) {
+      return;
+    }
+    const type = this.resolve(dict.getRaw("Type"));
+    const subtype = this.resolve(dict.getRaw("Subtype"));
+    const width = this.resolve(dict.getRaw("Width"));
+    const height = this.resolve(dict.getRaw("Height"));
+    if (!pdfa_embedded_file_inspection_isAbsent(type) && !isName(type, "XObject") || !pdfa_embedded_file_inspection_isAbsent(subtype) && !isName(subtype, "Image") || !Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) {
+      this.counts.contentPathsUninspected++;
+      return;
+    }
+    this.xobjectAssociations(dict, this.location(raw, path));
+  }
+  xobjectAssociations(dict, path) {
+    if (this.enter("XObject AF", dict)) {
+      this.associations(dict, path);
+    }
   }
   resources(raw, path, depth) {
     if (pdfa_embedded_file_inspection_isAbsent(raw)) {
@@ -68330,7 +68359,7 @@ class PdfAEmbeddedFileInspection {
     }
     const subtype = this.resolve(dict.getRaw("Subtype"));
     if (isName(subtype, "Form") || isName(subtype, "Image")) {
-      this.associations(dict, path);
+      this.xobjectAssociations(dict, path);
       if (isName(subtype, "Form")) {
         this.markedContent(dict, path, dict.getRaw("Resources"));
         this.resources(dict.getRaw("Resources"), `${path}/Resources`, depth);
@@ -68393,7 +68422,7 @@ class PdfAEmbeddedFileInspection {
       this.structure(value.getRaw("K"), `${path}/K`, depth + 1);
     }
   }
-  inspect(trusted, fileInventory) {
+  inspect(trusted, fileInventory, maskForms) {
     this.streamOwners = fileInventory.streamOwners;
     if (!trusted || this.xref.encrypt) {
       this.unknown("/Root", "Recovered or incomplete cross-references do not establish embedded file evidence.");
@@ -68413,6 +68442,16 @@ class PdfAEmbeddedFileInspection {
       }
     }
     this.page(catalog.getRaw("Pages"), "/Root/Pages", 0);
+    for (const {
+      raw,
+      path
+    } of maskForms.values()) {
+      if (this.visits >= pdfa_embedded_file_inspection_MAX_VISITS) {
+        this.unknown(path, "Soft-mask traversal limit exceeded.");
+        break;
+      }
+      this.xobject(raw, this.location(raw, path), 0);
+    }
     this.structure(catalog.getRaw("StructTreeRoot"), "/Root/StructTreeRoot", 0);
     const form = this.resolve(catalog.getRaw("AcroForm"));
     if (!pdfa_embedded_file_inspection_isAbsent(form)) {
@@ -68427,7 +68466,7 @@ class PdfAEmbeddedFileInspection {
       this.counts.contentPathsUninspected++;
     }
     for (const [id, dict] of this.streamOwners) {
-      if (this.visited.get("XObject")?.has(dict)) {
+      if (this.visited.get("XObject AF")?.has(dict)) {
         continue;
       }
       if (dict.has("AF") || isName(this.resolve(dict.getRaw("Subtype")), "Form") && this.associatedContent.get(id)?.size !== 0) {
@@ -68481,9 +68520,9 @@ class PdfAEmbeddedFileInspection {
     };
   }
 }
-function inspectPdfAEmbeddedFiles(xref, trusted, associatedContent, fileInventory) {
+function inspectPdfAEmbeddedFiles(xref, trusted, associatedContent, fileInventory, maskForms) {
   const inspector = new PdfAEmbeddedFileInspection(xref, associatedContent);
-  inspector.inspect(trusted, fileInventory);
+  inspector.inspect(trusted, fileInventory, maskForms);
   return inspector.finish();
 }
 
@@ -77438,6 +77477,7 @@ class TransparencyInspection {
     this.groups = new Set();
     this.states = new Set();
     this.masks = new Set();
+    this.maskForms = new Map();
     this.maskImages = new Set();
     this.functionBudget = 8192;
     this.jpxResults = new Map();
@@ -77695,6 +77735,13 @@ class TransparencyInspection {
     if (group.status !== "pass" || luminosity && !group.hasColor) {
       this.note(MASK, "fail", path + "/G", "The source must be a transparency group with an explicit blending colour space for /Luminosity.");
       return descriptor;
+    }
+    const id = stream.dict.objId;
+    if (id && !this.maskForms.has(id) && pdfa_transparency_inspection_absent(host.get(stream.dict, "Ref"))) {
+      this.maskForms.set(id, {
+        raw: mask.getRaw("G"),
+        path: path + "/G"
+      });
     }
     const backdrop = luminosity ? host.get(mask, "BC") : null;
     const count = group.color?.components ?? group.color?.device?.components;
@@ -79412,6 +79459,7 @@ async function inspectPdfAGraphics(xref, trusted) {
     colors: inspection.finish(),
     transparency: inspection.transparency.finish(),
     usedForms: inspection.usedForms,
+    maskForms: inspection.transparency.maskForms,
     resourceDefaults: inspection.resourceDefaults(),
     readJpx: source => inspection.transparency.readJpx(source)
   };
@@ -82852,12 +82900,13 @@ class PDFDocument {
       colors,
       transparency,
       usedForms,
+      maskForms,
       resourceDefaults,
       readJpx
     } = await inspectPdfAGraphics(this.xref, trusted);
     const associatedContent = new Map();
     const content = await inspectPdfAContent(this.xref, trusted, usedForms, usedGlyphs, resourceDefaults, readJpx, associatedContent);
-    const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted, associatedContent, fileInventory);
+    const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted, associatedContent, fileInventory, maskForms);
     if (!trusted) {
       return {
         version: 1,
@@ -87689,7 +87738,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.230";
+    const workerVersion = "6.4.231";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

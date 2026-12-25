@@ -67,10 +67,14 @@ test('BR-HYBRID-12 follows the MIME change in §6.2 in both country contexts', a
 });
 
 test('BR-HYBRID-12 requires document AF, the EmbeddedFiles tree and the standard stream mapping', async t => {
+    const associations = new Map(makePdfaAssociatedFilesCases(xml).map(({ name, bytes }) => [name, bytes]));
     for (const [name, input, issue] of [
         ['name tree only', makeHybridPdf(xml, { missingAF: true }), 'PDF-AF'],
         ['page AF', makeHybridPdf(xml, { missingAF: true, pageAF: true }), 'PDF-AF'],
-        ['marked page content only', makePdfaAssociatedFilesCases(xml).find(c => c.name === 'af-named.pdf').bytes, 'PDF-AF'],
+        ['marked page content only', associations.get('af-named.pdf'), 'PDF-AF'],
+        ['thumbnail only', associations.get('af-thumbnail.pdf'), 'PDF-AF'],
+        ['mask Form only', associations.get('af-mask-calibrated.pdf'), 'PDF-AF'],
+        ['marked mask content only', associations.get('af-mask-calibrated-marked.pdf'), 'PDF-AF'],
         ['catalog only', makeHybridPdf(xml, { afOnly: true }), 'PDF-NAME-TREE'],
         ['different Filespec in AF', revision([1, catalog('8 0 R')], [8, spec('other.txt', '/F 9 0 R')],
             [9, '<< /Type /EmbeddedFile /Subtype /text#2fplain /Length 1 >>\nstream\na\nendstream']), 'PDF-AF'],

@@ -80,6 +80,12 @@ try {
                 assert.deepEqual(item.viewer.findings.filter(r => r.status === 'fail').map(r => r.id).sort(), failed, name);
                 assert.equal(item.viewer.status, failed.length ? 'invalid' : 'partial', name);
             }
+                // In the calibrated controls the AF traversal is the only
+                // variable that can cause a reference failure.
+                if (name.startsWith('af-mask-calibrated') || /^af-thumbnail(-alias)?\.pdf$/.test(name)) {
+                    assert.deepEqual(item.veraPdf.failed, batch[i].reference['6.8-4'] === 'fail' ? ['6.8-4'] : [], name);
+                    assert.deepEqual(item.viewer.findings.filter(r => r.status === 'fail'), [], name);
+                }
             cases.push(item);
         }
         comparedRules += result.comparedRules;

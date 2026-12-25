@@ -52,14 +52,68 @@ export function makePdfaAssociatedFilesCases(xml) {
         entries: [[9, stream('q Q', form + ' /Resources << >>')]] });
     add('form-direct-spec', 'fail', '/A Do', { resources: '/XObject << /A 9 0 R >>', expect: { 'PDF-EMBEDDED-FILE': 'fail' },
         entries: [[9, stream('q Q', form + ' /Resources << >> /AF [4 0 R ' + second + ']')]] });
-    add('thumbnail', 'unknown', 'q Q', { vera: 'fail', entries: [[3, page('', '8 0 R', '/Thumb 9 0 R')],
-        [9, stream('A', '/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /Height 1 /Width 1 /BitsPerComponent 8 /AF [4 0 R]')]] });
+    // Keep object 9 byte-identical across each pair. A second resource
+    // name makes the object discoverable to veraPDF 1.30.2.
+    const alias = '/XObject << /Alias 9 0 R >>';
+    const image = '/Type /XObject /Subtype /Image ';
+    const samples = '/ColorSpace /DeviceGray /Height 1 /Width 1 /BitsPerComponent 8';
+    const thumb = stream('A', image + samples + ' /AF [4 0 R]');
+    const thumbnail = (value, names = '') => [[3, page(names, '8 0 R', '/Thumb 9 0 R')], [9, value]];
+    add('thumbnail', 'pass', 'q Q', { vera: 'fail', entries: thumbnail(thumb) });
+    add('thumbnail-alias', 'pass', 'q Q', { entries: thumbnail(thumb, alias) });
+    add('thumbnail-implicit', 'pass', 'q Q', { vera: 'fail',
+        entries: thumbnail(stream('A', samples + ' /AF [4 0 R]')) });
+    add('thumbnail-no-af', 'fail', 'q Q', { entries: thumbnail(stream('A', image + samples)) });
+    add('thumbnail-wrong-type', 'unknown', 'q Q', { vera: 'skip',
+        entries: thumbnail(stream('q Q', form + ' /AF [4 0 R]')) });
+    add('thumbnail-unresolved', 'unknown', 'q Q', { vera: 'skip',
+        entries: [[3, page('', '8 0 R', '/Thumb 80 0 R')]] });
+    add('thumbnail-unreachable', 'unknown', 'q Q', { vera: 'skip', entries: [[9, thumb]] });
+
+    const paint = 'q /G gs 0 0 1 1 re f Q';
+    const state = '/ExtGState << /G << /SMask << /S /Luminosity /G 9 0 R >> >> >>';
+    const group = form + ' /Group << /S /Transparency /CS /DeviceGray >> ';
+    const local = '/Resources << ' + properties + ' >>';
+    const direct = '/Resources << >> /AF [4 0 R]';
     for (const useMarked of [false, true]) {
-        add(useMarked ? 'mask-marked' : 'mask', 'unknown', 'q /G gs 0 0 1 1 re f Q', { vera: 'fail',
-            resources: '/ExtGState << /G << /SMask << /S /Luminosity /G 9 0 R >> >> >>',
-            entries: [[9, stream(useMarked ? marked : 'q Q', form + ' /Group << /S /Transparency /CS /DeviceGray >> ' +
-                (useMarked ? '/Resources << ' + properties + ' >>' : '/Resources << >> /AF [4 0 R]'))]],
-        });
+        const label = useMarked ? 'mask-marked' : 'mask';
+        const entries = [[9, stream(useMarked ? marked : 'q Q', group + (useMarked ? local : direct))]];
+        add(label, 'pass', paint, { vera: 'fail', resources: state, entries });
+        add(label + '-alias', 'pass', paint, { vera: useMarked ? 'fail' : 'pass', resources: state + ' ' + alias, entries });
+        add(label + '-do', 'pass', paint + ' /Alias Do', { resources: state + ' ' + alias, entries });
+        add(label + '-unused', 'unknown', 'q Q', { vera: 'skip', resources: state, entries });
+    }
+    add('mask-marked-painted', 'pass', paint, { vera: 'fail', resources: state,
+        entries: [[9, stream('/AF /Invoice BDC 0 0 1 1 re f EMC', group + local)]] });
+    add('mask-alpha', 'pass', paint, { vera: 'fail', resources: state.replace('Luminosity', 'Alpha'),
+        entries: [[9, stream('q Q', group.replace(' /CS /DeviceGray', '') + direct)]] });
+    add('mask-no-group', 'unknown', paint, { vera: 'skip', resources: state, entries: [[9, stream('q Q', form + ' ' + direct)]] });
+    add('mask-dictionary', 'fail', paint, { resources: state.replace('/G 9 0 R', '/G 9 0 R /AF [4 0 R]'),
+        entries: [[9, stream('q Q', group + '/Resources << >>')]] });
+    add('mask-wrong-spec', 'fail', paint, { resources: state,
+        entries: [[9, stream('q Q', group + direct.replace('4 0 R', '10 0 R'))], [10, second]] });
+    add('mask-marked-unbalanced', 'unknown', paint, { vera: 'skip', resources: state,
+        entries: [[9, stream('/AF /Invoice BDC q Q', group + local)]] });
+    // The original mask controls independently violate device colour and
+    // transparency rules. Isolate the association with calibrated page and
+    // group colours and an actual painted rectangle inside the mask.
+    const gray = '[/CalGray << /WhitePoint [0.95047 1 1.08883] >>]';
+    const defaults = '/ColorSpace << /DefaultGray ' + gray + ' >>';
+    const blending = '/Group << /S /Transparency /I true /CS ' + gray + ' >>';
+    for (const useMarked of [false, true]) {
+        const label = useMarked ? 'mask-calibrated-marked' : 'mask-calibrated';
+        const fields = useMarked ? properties : '';
+        const keys = form + ' ' + blending + ' /Resources << ' + defaults + ' ' + fields + ' >>' +
+            (useMarked ? '' : ' /AF [4 0 R]');
+        const body = useMarked ? '/AF /Invoice BDC 0 0 1 1 re f EMC' : '0 0 1 1 re f';
+        const obj = stream(body, keys);
+        for (const invoke of [false, true]) {
+            const names = state + ' ' + defaults + (invoke ? ' ' + alias : '');
+            add(label + (invoke ? '-do' : ''), 'pass', paint + (invoke ? ' /Alias Do' : ''), {
+                vera: invoke ? 'pass' : 'fail',
+                entries: [[3, page(names, '8 0 R', blending)], [9, obj]],
+            });
+        }
     }
     add('type3', 'unknown', 'BT /F 10 Tf (A) Tj ET', { vera: 'skip', resources: '/Font << /F 9 0 R >>',
         entries: [[9, '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] ' +

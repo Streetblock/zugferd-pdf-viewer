@@ -2,7 +2,7 @@ PDF.js: Mozilla Foundation and contributors, Apache-2.0.
 Streetblock modifications (2026): read-only embedded-file and PDF/A structure inspection APIs.
 Bundled in worker: @streetblock/pdfa-validator 0.14.0, Apache-2.0.
 Validator source: https://github.com/Streetblock/pdfa-validator/tree/9aa743d9572a13d0189efc1cfa32fc3fca999481
-Source: https://github.com/Streetblock/pdf.js/tree/38532f0e5ff38eea756600541dc52846e8a32ad4
+Source: https://github.com/Streetblock/pdf.js/tree/46f5be5f94fc2d47dede6a5d5c807eec012a8b5c
 Build: git submodule update --init -- packages/pdfa-validator && npm ci && npx gulp generic-legacy
 Source map comments removed; no runtime edits.
 Adobe packed CMaps: see cmaps/LICENSE.

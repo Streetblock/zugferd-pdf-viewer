@@ -29,6 +29,26 @@ test('6.8-4 checks each effective file specification and each marked-content sco
                 assert.match(report.rules.find(r => r.id === '6.8-4').location, /Properties\/Invoice.*4 0 R/);
                 assert.equal(report.embeddedFileCounts.contentPathsUninspected, 0);
             }
+            if (/^af-(thumbnail|mask)/.test(name) && expect['6.8-4'] === 'pass') {
+                const counts = report.embeddedFileCounts;
+                assert.equal(counts.contentPathsUninspected, 0);
+                assert.equal(counts.associations, 1, 'Multiple paths to the same object must not duplicate its association');
+                assert.equal(counts.markedContentAssociations, Number(name.includes('marked')));
+                const { location } = report.rules.find(r => r.id === '6.8-4');
+                if (name.startsWith('af-thumbnail')) {
+                    assert.match(location, /\/Thumb \(9 0 R\)\/AF\[0\] \(4 0 R\)$/);
+                } else if (!/-alias|-do/.test(name)) {
+                    assert.match(location, /\/gs\/SMask\/G \(9 0 R\)\//);
+                    assert.match(location, name.includes('marked') ? /\/Properties\/Invoice .*\(4 0 R\)$/ : /\/AF\[0\] \(4 0 R\)$/);
+                }
+            }
+            if (/^af-mask(-marked)?\.pdf$/.test(name)) {
+                assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id).sort(), ['6.2.10-2', '6.2.4.3-4']);
+                assert.equal(report.status, 'invalid');
+            }
+            if (name.startsWith('af-mask-calibrated')) {
+                assert.deepEqual(report.rules.filter(r => r.status === 'fail'), []);
+            }
         });
     }
 });
