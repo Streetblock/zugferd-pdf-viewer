@@ -724,6 +724,39 @@ verschiedenen Bittiefen der Farbkanäle. Der
 [Vergleich mit veraPDF](../README.md#jpeg-2000-mit-verapdf-im-profil-3b-vergleichen)
 prüft auch diese Grenzen.
 
+##### Kalibrierung bei der Farbwahl
+
+Nach [ISO 19005-3:2012](https://www.iso.org/standard/57229.html), 6.2.4.1
+und 6.2.4.3, zählt bereits eine ausdrücklich gesetzte Gerätefarbe. Das
+klärt die ISO-Arbeitsgruppe in [TechNote 0010, A010, A011 und A015, S. 14–15](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=15).
+Für `6.2.4.3-2` (RGB), `-3` (CMYK) und `-4` (Grau) prüft der
+[Worker](https://github.com/Streetblock/pdf.js/commit/76210915487cebb4c382f5c351f4e22ae79a278e)
+den Standardfarbraum im Geltungsbereich der Auswahl und das Ausgabeprofil.
+Beispielsweise bleibt `q 1 0 0 rg Q` ohne RGB-Kalibrierung ein Verstoß.
+Das gilt auch bei einem leeren Pfad oder einer sofort überschriebenen Farbe.
+`colorCounts.deviceUses` zählt weiterhin die untersuchten Malvorgänge.
+
+Die Operatoren `g/G`, `rg/RG`, `k/K` und `cs/CS` wählen den Farbraum.
+Auch `sc/SC` und `scn/SCN` können im anfänglichen DeviceGray ausdrücklich
+einen Grauwert setzen. Eine leere Seite, eine bloße Ressourcendefinition und
+reine Deckkraftwerte lösen für sich keine Gerätefarbprüfung aus.
+Ist ein gewählter Farbraum unlesbar, bleibt seine Kalibrierung offen.
+Ein unabhängig nachweisbarer Verstoß bleibt im Bericht erhalten.
+
+Abschnitte 6.2.4.4 und 6.2.4.5 erstrecken die Prüfung auf Ersatzfarbräume von
+Separation und DeviceN, die Separationen unter `/Colorants` sowie die Basis
+von Indexed und Pattern. Das betrifft auch den deklarierten Ersatzfarbraum
+bei `/None`. Bei NChannel folgt die Prüfung außerdem `/Process/ColorSpace`
+gemäß [ISO 32000-1, Tabellen 71 und 72](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=170).
+Von den [34 ursprünglichen Gegenproben](../README.md#34-mögliche-pdfa-fehlbestätigungen-mit-verapdf-abgleichen)
+wechseln 25 wegen der Gerätefarbe zu `invalid`. Vier weitere
+[Sonderfarbentests](../tests/pdfa-color-rules.test.mjs) belegen einen
+unkalibrierten Ersatzfarbraum trotz offener Fragen zu Farbnamen oder
+Farbtonfunktion. Insgesamt wechseln 29 der 719 verglichenen Browser- und
+Node-Berichte von `partial` zu `invalid`.
+
+##### Sonderfarben und Überdruck
+
 Die [Farbprüfung](../README.md#sonderfarben-und-überdruck-mit-verapdf-im-profil-3b-vergleichen)
 folgt ausgewählten Farbräumen auf Seiten, in aufgerufenen Forms und
 Darstellungsströmen sowie in Bildern und verschachtelten Farbräumen.
@@ -755,6 +788,8 @@ Dictionary-Einträge. Unterstützt sind ungefilterte und einfach
 Flate-komprimierte Daten ohne wirksamen Prädiktor. Andere Filter, Zyklen
 und überschrittene Leselimits lassen den Vergleich offen. Ein belegter
 Unterschied in einem der beiden Bestandteile genügt für einen Verstoß.
+
+##### CID-Obergrenze und Signaturstruktur
 
 Die [Regel 6.1.13-10](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-10)
 begrenzt die Ziel-CID auf 65535. Der Worker untersucht eingebettete
@@ -816,6 +851,8 @@ betrifft die Struktur. Der Viewer prüft weder den kryptografischen Signaturwert
 noch Zertifikatsvertrauen, Sperrstatus oder Signaturzeitpunkt. Auch eine
 formal korrekte frühere Signatur belegt keine Freigabe späterer Änderungen.
 
+##### Vergleich der 13 Regeln mit den FeRD-Mustern
+
 In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)
 haben diese 13 Regeln bei allen 183 Originalen
 jeweils null Einzelprüfungen.
@@ -834,6 +871,25 @@ eine Sonderfarbe wählen. Für die drei Gegenproben mit `Tr` 0, 3 und 7 zählt
 veraPDF jeweils drei Einzelprüfungen für `6.2.4.4-2`.
 Die separate Textprüfung für BR-HYBRID-21 bleibt von der JPEG-2000-Prüfung
 unabhängig.
+
+##### Gesamtvergleich und offene Prüfungen
+
+Im Vergleich vom 25. Dezember 2026 mit veraPDF 1.30.2 zählen pro Prüfprofil
+identische SHA-256-Werte nur einmal. Die 1.557 Kombinationen aus Profil und
+Datei entsprechen dem [Ausgangsstand](https://github.com/Streetblock/zugferd-pdf-viewer/commit/a0298353ff952279472fe7b19c1e01b462c2ca61).
+
+| veraPDF | Viewer `invalid` | Viewer `partial` |
+| --- | ---: | ---: |
+| abgelehnt | 661 | 40 |
+| bestanden | 157 | 699 |
+
+Die anfangs 73 von veraPDF abgelehnten und lokal nur teilweise geprüften
+PDFs reduzieren sich durch vier Befunde bei `6.8-4` und 29 Farbentscheidungen
+auf 40. In 31 davon ist mindestens eine ISO-Regel offen. Die übrigen neun
+sind die [separat untersuchten Gegenproben](../README.md#34-mögliche-pdfa-fehlbestätigungen-mit-verapdf-abgleichen).
+Alle 183 FeRD-Originale bestehen bei veraPDF und bleiben lokal `partial`.
+Die Tabelle beschreibt diesen Testbestand einschließlich gezielt fehlerhafter
+Dateien. Aus ihr lässt sich keine Fehlerquote für eingehende Rechnungen ableiten.
 
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,

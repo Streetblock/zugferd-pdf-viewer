@@ -72,8 +72,23 @@ export function makePdfaColorFixture(xml, {
 export function makePdfaColorCases(xml) {
     const cases = [
         ['no output intent is needed for blank content', { paint: '' }, { 'PDF-OUTPUT-INTENT': 'not-applicable', '6.2.4.3-4': 'not-applicable' }],
-        ['setting DeviceRGB without painting does not use it', { paint: '1 0 0 rg' }, { '6.2.4.3-2': 'not-applicable' }],
-        ['an empty path does not paint the selected color', { paint: '1 0 0 rg 0 0 10 10 re n f' }, { '6.2.4.3-2': 'not-applicable' }],
+        // ISO 19005-3 §6.2.4.1 and TechNote 0010 A010/A011/A015.
+        ['setting DeviceRGB already requires calibration', { paint: '1 0 0 rg' }, { '6.2.4.3-2': 'fail' }],
+        ['discarding the path does not undo a color selection', { paint: '1 0 0 rg 0 0 10 10 re n f' }, { '6.2.4.3-2': 'fail' }],
+        ['overwritten stroke still needs calibration', { paint: '0 1 0 0 K 1 0 0 RG', intent: 'rgb' },
+            { '6.2.4.3-3': 'fail', '6.2.4.3-2': 'pass' }],
+        ['both gray shortcuts select DeviceGray', { paint: '0 G 1 g' }, { '6.2.4.3-4': 'fail' }],
+        ...['SC', 'SCN', 'sc', 'scn'].map(op => ['explicit initial gray via ' + op, { paint: '0.5 ' + op }, { '6.2.4.3-4': 'fail' }]),
+        ['initial gray has a local substitute', { paint: '0.5 SC', defaults: '/DefaultGray ' + calGray }, { '6.2.4.3-4': 'pass' }],
+        ['unselected device color in a resource is exempt', { paint: 'q Q', defaults: '/Unused /DeviceCMYK' },
+            { '6.2.4.3-3': 'not-applicable', '6.2.4.3-4': 'not-applicable' }],
+        ['selected named base has local calibration', { paint: '/P CS', defaults: '/P [/Pattern /DeviceRGB] /DefaultRGB ' + calRgb },
+            { '6.2.4.3-2': 'pass' }],
+        ['selected pattern base needs calibration', { paint: '/P cs', defaults: '/P [/Pattern /DeviceRGB]' }, { '6.2.4.3-2': 'fail' }],
+        ['a missing selection cannot prove absence', { paint: '/Missing CS' }, { '6.2.4.3-2': 'unknown', '6.2.2-2': 'fail' }],
+        ['a recursive named selection stays unresolved', { paint: '/Loop cs', defaults: '/Loop /Loop' }, { '6.2.4.3-3': 'unknown' }],
+        ['a device space cannot calibrate itself', { paint: '/DeviceRGB CS', defaults: '/DefaultRGB /DeviceRGB' },
+            { '6.2.4.3-2': 'fail' }],
         ['DeviceRGB paint requires matching calibration', {}, { '6.2.4.3-2': 'fail' }],
         ['initial DeviceGray also applies to actual path painting', { paint: rectangle }, { '6.2.4.3-4': 'fail' }],
         ['RGB output intent calibrates DeviceRGB', { intent: 'rgb' }, { 'PDF-OUTPUT-INTENT': 'pass', 'PDF-ICC-STRUCTURE': 'pass', '6.2.3-1': 'pass', '6.2.4.3-2': 'pass' }],
@@ -98,7 +113,7 @@ export function makePdfaColorCases(xml) {
         ['PDF/X output intent cannot use an external profile reference', { intent: 'external' }, { '6.2.3-3': 'fail' }],
         ['an invoked image uses its DeviceRGB color space', { image: true }, { '6.2.4.3-2': 'fail' }],
         ['a form can provide its own DefaultRGB', { form: true, defaults: '/DefaultRGB ' + calRgb }, { '6.2.4.3-2': 'pass' }],
-        ['restore uses the previous color state', { paint: 'q 1 0 0 rg Q ' + rectangle }, { '6.2.4.3-2': 'not-applicable', '6.2.4.3-4': 'fail' }],
+        ['restore preserves both selection evidence and previous paint', { paint: 'q 1 0 0 rg Q ' + rectangle }, { '6.2.4.3-2': 'fail', '6.2.4.3-4': 'fail' }],
         ['a page blend space does not calibrate DeviceRGB', { group: true }, { '6.2.4.3-2': 'fail' }],
     ];
     return cases.map(([name, options, expect]) => ({ name, bytes: makePdfaColorFixture(xml, options), expect }));

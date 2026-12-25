@@ -984,6 +984,36 @@ des Vergleichs von sechs Test-PDFs mit Mustang/PDFBox. Der Befehl schlägt
 fehl, wenn ein erforderlicher Test fehlt oder übersprungen wird.
 Der normale Viewer benötigt weder Java noch Mustang.
 
+### 34 mögliche PDF/A-Fehlbestätigungen mit veraPDF abgleichen
+
+Im [Ausgangsstand](https://github.com/Streetblock/zugferd-pdf-viewer/commit/a0298353ff952279472fe7b19c1e01b462c2ca61)
+lehnte veraPDF 34 PDFs ab, bei denen der Viewer keine fehlgeschlagene oder
+offene ISO-Einzelregel meldete. Das Gesamturteil lautete bereits damals
+`partial`. Das [Manifest](tests/fixtures/pdfa-critical.json) fixiert die
+Dateien mit SHA-256, dem jeweiligen Prüfprofil und den getrennten Erwartungen
+für Viewer und veraPDF 1.30.2. Die Tests erzeugen alle PDFs lokal.
+
+```sh
+node --test tests/pdfa-critical*.test.mjs
+npm run test:pdfa-critical -- "$VERAPDF"
+```
+
+Der [Abgleich](tools/compare-pdfa-critical.mjs) prüft für beide Seiten die
+vollständigen Fehlerlisten. Eine zusätzliche oder fehlende Ablehnung lässt
+ihn scheitern. Die Nummern entsprechen der Reihenfolge im Manifest.
+
+| Fälle | Befund des Viewers |
+| --- | --- |
+| 1–2 | Die beiden [Signaturen](docs/pdfa-struktur-gegenproben.md#abdeckung-der-signierten-revision) decken die Revision bis auf den eigenen Signaturwert ab. |
+| 3–27 | Alle 25 PDFs scheitern an der [Gerätefarbe](docs/zugferd-vollpruefung.md#kalibrierung-bei-der-farbwahl). 24 verwenden unkalibriertes Grau, drei unkalibriertes CMYK, zwei davon beides. |
+| 28–33 | Die [JPEG-2000-Gegenproben](docs/pdfa-jpx-gegenproben.md) bestätigen die Filterreihenfolge und unterscheiden Farbkanäle von Deckkraft. |
+| 34 | Der [rein unsichtbare Text](docs/pdfa-struktur-gegenproben.md#rein-unsichtbarer-text) benötigt keine Glyphenkontur. |
+
+Damit ergeben sich 25 Urteile `invalid` und neun `partial`. Die 16 abweichenden
+Einzelurteile umfassen auch drei zusätzliche Beanstandungen der Farbtonfunktion
+bei den Fällen 23–25. Die jeweiligen Funktionen stimmen nach Auflösen der
+Referenzen und Dekompression überein. Alle drei PDFs scheitern an der Gerätefarbe.
+
 ### Eingebettete Dateien mit veraPDF abgleichen
 
 Für den Vergleich von `6.8-4` die zwölf PDFs aus dem
@@ -1182,10 +1212,10 @@ stimmen 366 überein. Bei 32 bleibt die lokale Prüfung offen, beispielsweise
 wegen widersprüchlicher ICC-Angaben, unlesbarer Ressourcen oder der
 Farbwahl in Type-3-Zeichenprogrammen.
 
-Unter den bisherigen Fällen zur Anwendbarkeit ändert sich ein Gesamturteil.
 In `color-applicability-stroke.pdf` fehlt die Definition für die Sonderfarbe
 `/Ink`. Der Viewer meldet dafür wie veraPDF einen Verstoß gegen
-`6.2.4.4-1`. Das PDF wechselt von `partial` auf `invalid`.
+`6.2.4.4-1`. Die Kalibrierung der Gerätefarben ist eine
+[gesonderte Prüfung](#34-mögliche-pdfa-fehlbestätigungen-mit-verapdf-abgleichen).
 
 Bei sechs Einzelurteilen ergeben sich gegensätzliche Ergebnisse.
 
@@ -2056,9 +2086,10 @@ veraPDF 1.30.2 meldete im entsprechenden CID-Testfall keinen .notdef-Verstoß.
 Die Wiederherstellung des Textmodus bei q/Q folgt dem PDF-Grafikzustand. Auch
 hier ließ die Referenzversion einen gezielt erzeugten Einbettungsfehler durch.
 
-Die Farbprüfung verfolgt den Grafikzustand beim Zeichnen von Pfaden, Text,
-Bildern und Form-XObjects. Verwendete Gerätefarben werden mit den passenden
-Standardfarbräumen oder dem eingebetteten PDF/A-Output-Intent abgeglichen.
+Die Farbprüfung verfolgt den Grafikzustand bei der Farbauswahl und beim
+Zeichnen von Pfaden, Text, Bildern und Form-XObjects. Schon die explizite
+Auswahl einer Gerätefarbe erfordert einen passenden Standardfarbraum oder
+einen geeigneten eingebetteten PDF/A-Output-Intent.
 Die Prüfung liest ICC-Header und Tag-Verzeichnisse aus dem Original und prüft
 unter anderem Profilklasse, Farbraum, Version und die Komponentenzahl bei
 ICCBased-Farbräumen. Bei mehreren Output Intents wird der Verweis auf den
@@ -2411,8 +2442,9 @@ auch Zielwerte, die als Zeichenfolgen aus mehreren Unicode-Zeichen bestehen.
 Die Farbfälle verwenden das RGB-Profil aus dem folgenden veraPDF-Beispiel.
 Sie prüfen unter anderem passende und fehlende Output Intents, Standardfarbräume,
 gleichlautende Profile in getrennten Streams und gezielt beschädigte ICC-Profile.
-Im Vergleich meldete veraPDF 1.30.2 Gerätefarben teils bereits beim Setzen des
-Farbraums. Unsere Prüfung meldet sie beim Zeichnen. Bei ungültiger ICC-Signatur,
+Die [Gegenproben zur Farbauswahl](tests/pdfa-color-cases.mjs) decken auch
+das Überschreiben einer Farbe und die Wiederherstellung des Grafikzustands
+vor dem Zeichnen ab. Bei ungültiger ICC-Signatur,
 ungültigen Tag-Offsets und abweichender Komponentenzahl meldet die lokale
 Strukturprüfung Befunde, die veraPDF 1.30.2 in diesen Testfällen ausließ.
 Transparenzfälle prüfen unter anderem q/Q, Alpha-Konstanten, Blend-Listen,

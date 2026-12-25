@@ -44,6 +44,24 @@ test('DeviceN, Separation and overprint rules preserve independent findings and 
     }
 });
 
+test('Unresolved spot definitions do not hide an uncalibrated alternate', async () => {
+    for (const [label, openRule] of [
+        ['devicen-unresolved-names', '6.2.4.4-1'],
+        ['devicen-unresolved-name', '6.2.4.4-1'],
+        ['devicen-unclassified', '6.2.4.4-1'],
+        ['separation-unresolved-tint', '6.2.4.4-2'],
+    ]) {
+        const name = 'color-rules-' + label + '.pdf';
+        const { bytes, profile } = cases.find(item => item.name === name);
+        const report = await validatePdfA(bytes, { profile });
+        assert.equal(report.rules.find(r => r.id === openRule).status, 'unknown', name);
+        const failed = report.rules.filter(r => r.status === 'fail');
+        assert.deepEqual(failed.map(r => r.id), ['6.2.4.3-4'], name);
+        assert.match(failed[0].location, /\/Alternate$/);
+        assert.equal(report.status, 'invalid', name);
+    }
+});
+
 test('A damaged or missing worker result cannot prove colour conformance', () => {
     const bytes = makePdf(xml);
     const parser = { recoveryMode: false, xrefSectionsComplete: true };

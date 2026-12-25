@@ -157,6 +157,10 @@ export function makePdfaResourceCases(xml) {
             text: 'q /Fm Do Q', resources: `<< ${calibrated} /XObject << /Fm 10 0 R >> >>`,
             objects: [[10, form('0.6 g 0 0 2 2 re f', '')]],
         }, 'fail'],
+        ['selecting a page-only default in a Form already needs explicit resources', {
+            text: 'q /Fm Do Q', resources: `<< ${calibrated} /XObject << /Fm 10 0 R >> >>`,
+            objects: [[10, form('0.6 g', '')]],
+        }, 'fail'],
         ['a shown Type 3 glyph requires resources in its owning font', {
             text: 'q BT /F 12 Tf (A) Tj ET Q',
             resources: `<< ${calibrated} /Font << /F 10 0 R >> /XObject << /Inner 12 0 R >> >>`,
