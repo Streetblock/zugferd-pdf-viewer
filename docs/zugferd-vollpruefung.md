@@ -608,8 +608,8 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 #### Abdeckung der PDF/A-Regeln
 
 Der Viewer führt alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
-1.30.2 und alle 146 des 3b-Profils. Bei jeweils vier ermittelt er bislang
-nur die Anwendbarkeit. Für 144 bzw. 142 Regeln gibt es inhaltliche Prüfungen
+1.30.2 und alle 146 des 3b-Profils. Bei jeweils drei ermittelt er bislang
+nur die Anwendbarkeit. Für 145 bzw. 143 Regeln gibt es inhaltliche Prüfungen
 mit teils eingeschränkter Abdeckung. Die zwei Unicode-Regeln für 3u gelten
 bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
@@ -617,7 +617,7 @@ Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 
 | Bereich im Profil 3u | Kennungen im Profil | Inhaltliche Prüfung | Nur Anwendbarkeit |
 | --- | ---: | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 26 | 1 |
+| Dateistruktur (6.1) | 27 | 27 | 0 |
 | Grafik, Farben und Schriften (6.2) | 58 | 58 | 0 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 | 3 |
 | Aktionen (6.5) | 4 | 4 | 0 |
@@ -665,9 +665,9 @@ Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
-Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/a4ed1a219b08897e35ee0d97359b8a94e69577c8)
-ermittelt für die vier Farbregeln, fünf JPEG-2000-Regeln und vier noch
-offene Regeln das Feld `applicability`.
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/7e1af7e982981abcf1f3c7b8c84fdd0e94b3503a)
+ermittelt für die vier Farbregeln, fünf JPEG-2000-Regeln, die CID-Obergrenze
+und die drei Signaturregeln das Feld `applicability`.
 Ein gesicherter Fund genügt für `applicable`, auch wenn ein anderer
 Teilbaum unlesbar bleibt. Nur eine vollständige Suche ohne Fund liefert
 `not-applicable`. Bei offenen Pfaden, überschrittenen Prüflimits oder
@@ -731,12 +731,37 @@ Flate-komprimierte Daten ohne wirksamen Prädiktor. Andere Filter, Zyklen
 und überschrittene Leselimits lassen den Vergleich offen. Ein belegter
 Unterschied in einem der beiden Bestandteile genügt für einen Verstoß.
 
-Für die folgenden vier Regeln bleibt der Status bei einem Fund oder einer
+Die [Regel 6.1.13-10](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-10)
+begrenzt die Ziel-CID auf 65535. Der Worker untersucht eingebettete
+`/Encoding`-CMaps von Type-0-Schriften, sobald ein Textausgabeoperator die
+Schrift verwendet. Dazu zählen leere Zeichenfolgen und unsichtbarer Text.
+Ein bloßer Ressourcenverweis, `/Identity-H`, `/ToUnicode`, die
+`/CIDToGIDMap` oder ein hoher Eingabecode lösen die Prüfung allein nicht aus.
+
+In jeder solchen CMap zählen auch unbenutzte, später überschriebene und über
+`/UseCMap` geerbte Definitionen. Der Worker prüft die direkten Ziele von
+`cidchar` und `notdefchar`. Bei `cidrange` wächst die CID ab dem Startwert.
+Bei `notdefrange` bleibt sie für den ganzen Bereich konstant
+([Adobe TN 5014, S. 73–76](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf#page=73)).
+Eine nachgewiesene Überschreitung genügt für `fail`, auch bei weiteren
+unlesbaren Schriften. Eine fehlerhafte CMap liefert keinen Nachweis für
+die Glyphenzuordnung. Bei nicht auflösbaren Basen, unbekannten Filtern,
+dynamischen Zuordnungen oder erschöpftem Lesebudget bleibt die Regel ohne
+nachgewiesenen Verstoß offen.
+
+Für Bereiche, die mehrere führende Bytes überspannen, ist die Zählweise
+[Gegenstand einer offenen Auslegungsfrage](https://github.com/pdf-association/pdf-issues/issues/838).
+Der Worker berechnet die Grenzen ohne Aufzählung aller Eingabecodes. So
+endet `<0110> <0220> 65500` bei byteweiser Zählung mit CID 65533 und bei
+linearer Zählung mit CID 65772. In diesem Fall ergibt die
+[Grenzprüfung](../README.md#cid-obergrenze-mit-verapdf-im-profil-3u-vergleichen)
+`unknown`. Liefern beide Lesarten dasselbe Urteil, kann die Prüfung entscheiden.
+
+Für die folgenden drei Regeln bleibt der Status bei einem Fund oder einer
 ungeklärten Suche `unknown`. Ein sicherer Ausschluss ergibt `not-applicable`.
 
 | Regeln | Was die Prüfung auslöst | Noch zu prüfen |
 | --- | --- | --- |
-| `6.1.13-10` | Eingebetteter Encoding-CMap-Stream einer zur Textausgabe herangezogenen Type-0-Schrift, auch bei unsichtbarem Text. Ein Name wie Identity-H, eine ToUnicode-Tabelle oder eine CIDToGIDMap genügt dafür nicht. | Höchster CID-Wert bis 65535 |
 | `6.4.3-1…3` | Signaturfeld mit Signaturdictionary, einschließlich geerbter Feldwerte. Ein leeres Signaturfeld genügt nicht. | ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
 
 In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)

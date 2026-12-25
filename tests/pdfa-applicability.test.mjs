@@ -19,8 +19,7 @@ function scope(report) {
         assert.equal(r.clause, r.id.split('-')[0]);
         if (r.applicability === 'applicable') {
             assert.ok(r.evidence && r.location && r.location !== 'PDF-Dokument', r.id);
-            if ((r.id.startsWith('6.2.8.3-') || r.id.startsWith('6.2.4.') || r.id === '6.1.13-9')
-                && r.status !== 'unknown') {
+            if (!r.id.startsWith('6.4.3-') && r.status !== 'unknown') {
                 assert.ok(['pass', 'fail'].includes(r.status));
                 assert.match(r.detail, r.status === 'pass' ? /kein Verstoß/ : /– Verstoß festgestellt/);
             } else {
@@ -51,6 +50,10 @@ for (const { name, bytes, profile, expect, applicability } of cases) {
         for (const [id, status] of Object.entries(expect)) {
             assert.equal(report.rules.find(r => r.id === id)?.status, status, id);
         }
+        if (name === 'cmap-applicability-excessive-cid.pdf') {
+            assert.equal(report.status, 'invalid');
+            assert.deepEqual(report.rules.filter(r => r.status === 'fail').map(r => r.id), ['6.1.13-10']);
+        }
     });
 }
 
@@ -71,13 +74,19 @@ test('A complete search requires trusted cross-references, the right worker and 
     const trusted = { version: 1, parser, trailer: { hasEncrypt: false }, fonts: { checks: [no] } };
     const read = inspection => scope(assessPdfAFile(bytes, { inspection })).find(rule => rule.id === id);
     assert.equal(read(trusted).status, 'not-applicable');
+    for (const status of ['pass', 'fail']) {
+        const checked = { ...trusted, fonts: { checks: [{ ...yes, status }] } };
+        assert.equal(read(checked).status, status);
+        assert.equal(read({ ...checked, parser: { ...parser, recoveryMode: true } }).status, 'unknown');
+    }
     for (const inspection of [
         undefined, {}, { ...trusted, version: 2 }, { ...trusted, parser: undefined },
         { ...trusted, parser: { ...parser, recoveryMode: true } },
         { ...trusted, parser: { ...parser, xrefSectionsComplete: false } },
         { ...trusted, trailer: { hasEncrypt: true } }, { ...trusted, fonts: undefined, colors: trusted.fonts },
         ...[[], [no, no], [no, yes], [{ ...no, detail: '' }], [{ ...no, status: 'pass' }],
-            [{ ...yes, location: '' }], [{ ...yes, status: 'fail' }], [{ ...no, applicability: 'applicable' }],
+            [{ ...yes, location: '' }], [{ ...yes, applicability: 'unknown', status: 'fail' }],
+            [{ ...yes, status: 'pass', detail: ' ' }], [{ ...no, applicability: 'applicable' }],
         ].map(checks => ({ ...trusted, fonts: { checks } })),
     ]) {
         const rule = read(inspection);

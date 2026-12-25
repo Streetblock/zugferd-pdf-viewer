@@ -1047,10 +1047,9 @@ Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
 Für 13 Regeln zu Sonderfarben, ICCBased-CMYK, eingebetteten Kodierungs-CMaps,
 JPEG 2000 und Signaturen ermittelt der Viewer, ob Prüfobjekte vorkommen.
 Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-beschreibt die Grenzen. Für die vier Farbregeln und fünf JPEG-2000-Regeln
-gibt es auch inhaltliche Prüfungen. Bei der CID-Obergrenze in eingebetteten
-Kodierungs-CMaps und drei Signaturregeln bleibt die inhaltliche Bewertung
-nach einem Fund offen.
+beschreibt die Grenzen. Der Viewer prüft die vier Farbregeln, die fünf
+JPEG-2000-Regeln und die CID-Obergrenze auch inhaltlich. Bei den drei
+Signaturregeln bleibt die inhaltliche Bewertung nach einem Fund offen.
 
 Mit dem gleichen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
 lässt sich die Objektzählung reproduzieren.
@@ -1067,6 +1066,38 @@ prüft das Skript alle 988 Zähler aus `--success` gegen die Testvorgaben.
 Bestandene und fehlgeschlagene Einzelprüfungen zählen gleichermaßen.
 Ein fehlender Zähler oder ein vom Viewer ausgeschlossenes Prüfobjekt,
 das veraPDF geprüft hat, lässt den Abgleich scheitern.
+
+### CID-Obergrenze mit veraPDF im Profil 3u vergleichen
+
+Der [CID-Abgleich](tools/compare-cid-limit.mjs) prüft für `6.1.13-10` den
+[Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
+gegen die erwarteten Einzelurteile und Prüfzähler von veraPDF 1.30.2.
+
+```sh
+node tools/compare-cid-limit.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/cid-limit.json
+```
+
+Zu den [14 bisherigen CMap-Fällen](tests/pdfa-cmap-applicability-cases.mjs)
+kommen [70 Gegenproben](tests/pdfa-cid-limit-cases.mjs). Bei vier Dateien
+bricht veraPDF ab. Sie bleiben im Browser- und Node-Test. Für die übrigen
+80 Dateien enthält der Referenzbericht 84 Einzelprüfungen, da einige
+Dateien mehrere CMaps verwenden und andere keine.
+
+| Ergebnis für die CID-Obergrenze | Dateien |
+| --- | ---: |
+| Gleiches Urteil in beiden Validatoren | 56 |
+| Viewer lässt die Prüfung wegen unklarer Zuordnungen oder lückenhafter Suche offen | 20 |
+| Viewer meldet einen Verstoß, veraPDF besteht die Prüfung | 4 |
+
+Die vier zusätzlichen Fehler betreffen zwei Ersatz-CIDs über 65535
+(`notdefchar` und `notdefrange`), die CID 4294967297 und einen Bereich bis
+CID 2147483649. Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
+erklärt den Umgang mit mehrdeutigen Mehrbyte-Bereichen.
+
+Bei `cmap-applicability-excessive-cid.pdf` ist die Ziel-CID 65536
+der einzige nachgewiesene Verstoß. Das PDF wechselt mit der neuen Prüfung
+von `partial` auf `invalid`.
 
 ### Sonderfarben und Überdruck mit veraPDF im Profil 3b vergleichen
 
@@ -1785,7 +1816,7 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
   verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
   Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-  benennt die vier Regeln, für die der Viewer bisher nur die Anwendbarkeit
+  benennt die drei Signaturregeln, für die der Viewer bisher nur die Anwendbarkeit
   feststellt. Deren Status bleibt bei einem Fund oder einer unvollständigen
   Suche offen.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
@@ -2191,6 +2222,8 @@ PDF.js lokal decodieren. Als bloßer Name verletzt sie trotzdem die
 [Einbettungspflicht](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621133-1).
 Für die Basis einer Encoding-CMap in `/UseCMap` prüft der Worker
 [Regel 6.2.11.3.3-3](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621133-3).
+Die [CID-Obergrenze](#cid-obergrenze-mit-verapdf-im-profil-3u-vergleichen)
+gilt auch für ungenutzte und überschriebene Ziele in diesen eingebetteten CMaps.
 Die Unicode-Zuordnung bleibt ein eigener Befund.
 
 Ergänzende Namen aus der Adobe Glyph List stehen unter der mitgelieferten

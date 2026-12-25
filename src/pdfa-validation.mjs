@@ -335,7 +335,7 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
 // verdict only for the rules with a content check and a confirmed occurrence.
 const rulesWithApplicability = [
     ['6.1.13-9', 'colors', 'Höchstens 32 Farbkomponenten in DeviceN und NChannel', true],
-    ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps'],
+    ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps', true],
     ['6.2.4.2-2', 'colors', 'Kein Überdrucken im Modus 1 bei ICCBased-CMYK', true],
     ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel', true],
     ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen', true],

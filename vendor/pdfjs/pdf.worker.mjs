@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.227
- * pdfjsBuild = a4ed1a219
+ * pdfjsVersion = 6.4.228
+ * pdfjsBuild = 7e1af7e98
  */
 /******/ var __webpack_modules__ = ({
 
@@ -67718,6 +67718,7 @@ const MAX_CID_LOOKUPS = 2_000_000;
 const MAX_NAMED_PARENT_DEPTH = 8;
 const MAX_PACKED_CMAP_BYTES = 1024 * 1024;
 const CMAP_SECTIONS = new Set(["begincodespacerange", "begincidchar", "begincidrange", "beginnotdefchar", "beginnotdefrange"]);
+const CMAP_OPERATORS = new Set(["def", "dict", "dup", "readonly", "currentdict", "usefont", "true", "false", "null"]);
 function tokenizeCMap(bytes) {
   const text = bytesToString(bytes);
   const lexer = /[\0\t\n\f\r ]+|%[^\r\n]*|\((?:\\[\s\S]|[^\\()])*\)|<<|>>|<[\da-f\0\t\n\f\r ]+>|\[|\]|[^\0\t\n\f\r <>()%[\]{}]+/giy;
@@ -67935,7 +67936,26 @@ function readCMapCidSystemInfo(tokens, start, end) {
     supplement
   } : null;
 }
-function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
+function readCid(token) {
+  if (/^\+?\d+$/.test(token)) {
+    return Number(token);
+  }
+  const radix = /^(\d{1,2})#([\da-z]+)$/i.exec(token);
+  const base = Number(radix?.[1]);
+  if (!radix || base < 2 || base > 36) {
+    return null;
+  }
+  let value = 0;
+  for (const digit of radix[2]) {
+    const n = parseInt(digit, 36);
+    value = value * base + n;
+    if (n >= base || value > 0x7fffffff) {
+      return null;
+    }
+  }
+  return value;
+}
+function parseEncoding(bytes, parent, parentName, bounds) {
   const tokens = tokenizeCMap(bytes);
   const start = tokens?.indexOf("begincmap") ?? -1;
   const end = tokens?.indexOf("endcmap") ?? -1;
@@ -67950,6 +67970,8 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
   let writingMode;
   let dictionaryDepth = 0;
   let usesParent = false;
+  let validBase = true;
+  let usable = true;
   let seenSection = false;
   let seenMapping = false;
   for (let i = start + 1; i < end; i++) {
@@ -67963,7 +67985,9 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
     } else if (token === "begin" && !literalEnds.length) {
       dictionaryDepth++;
     } else if (token === "end" && !literalEnds.length) {
-      dictionaryDepth--;
+      if (--dictionaryDepth < 0) {
+        return null;
+      }
     } else if (token === "/WMode" && !literalEnds.length && !dictionaryDepth) {
       const value = tokens[i + 1];
       writingMode = writingMode === undefined && tokens[i + 2] === "def" && /^[+-]?\d+$/.test(value) ? Number(value) : null;
@@ -67977,13 +68001,14 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
       name = declared;
     } else if (token === "usecmap") {
       const base = readCMapName(tokens[i - 1]);
-      if (literalEnds.length || usesParent || seenSection || !parent || !base || base !== (parent.name ?? parentName) || parentName !== null && base !== parentName) {
+      if (literalEnds.length || usesParent || seenSection || !base) {
         return null;
       }
+      validBase = !!parent && base === (parent.name ?? parentName) && (parentName === null || base === parentName);
       usesParent = true;
     } else if (/^(?:begin|end)(?:codespacerange|bfchar|bfrange|cidchar|cidrange|notdef|rearrangedfont|usematrix)/.test(token)) {
       const codespace = token === "begincodespacerange";
-      if (literalEnds.length || !CMAP_SECTIONS.has(token) || codespace && (usesParent || seenMapping)) {
+      if (literalEnds.length || dictionaryDepth || !CMAP_SECTIONS.has(token) || codespace && (usesParent || seenMapping)) {
         return null;
       }
       seenSection = true;
@@ -67994,6 +68019,8 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
         return null;
       }
       const range = codespace || token.endsWith("range");
+      let lower = -1,
+        upper = -1;
       for (let row = 0; row < rows; row++) {
         const low = tokens[at++];
         const space = readCMapRange(low, range ? tokens[at++] : low);
@@ -68006,15 +68033,19 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
           }
           codespaces.push(space);
         } else {
-          const cid = /^\d+$/.test(tokens[at]) ? Number(tokens[at]) : -1;
-          at++;
-          const effective = parent?.codespaces ?? codespaces;
-          const covered = effective.some(boundary => boundary.length === space.length && codeInCMapRange(space.low, boundary) && codeInCMapRange(space.high, boundary));
-          const notdef = token.startsWith("beginnotdef");
-          const lastCid = notdef ? cid : cid + sourceOffset(space.high, space);
-          if (!covered || cid < 0 || lastCid > MAX_CID) {
+          const cid = readCid(tokens[at++]);
+          if (cid === null) {
             return null;
           }
+          const effective = parent?.codespaces ?? codespaces;
+          const covered = validBase && effective.some(boundary => boundary.length === space.length && codeInCMapRange(space.low, boundary) && codeInCMapRange(space.high, boundary));
+          const notdef = token.startsWith("beginnotdef");
+          const increment = !notdef && covered;
+          const lastCid = cid + (increment ? sourceOffset(space.high, space) : 0);
+          const linear = cid + (increment ? space.high - space.low : 0);
+          lower = Math.max(lower, lastCid);
+          upper = Math.max(upper, linear);
+          usable &&= covered && lastCid <= MAX_CID;
           if (!notdef) {
             mappings.push({
               ...space,
@@ -68026,22 +68057,61 @@ function readPdfAEncodingCMap(bytes, parent = null, parentName = null) {
       if (at >= end || tokens[at] !== `end${token.slice(5)}`) {
         return null;
       }
+      bounds.lower = Math.max(bounds.lower, lower);
+      bounds.upper = Math.max(bounds.upper, upper);
       i = at;
-    } else if (token === "usefont" && tokens[i - 1] !== "0") {
-      return null;
+    } else if (token === "usefont") {
+      if (tokens[i - 1] !== "0") {
+        return null;
+      }
+    } else if (!CMAP_OPERATORS.has(token) && !/^[/(<]/.test(token) && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
+      bounds.complete = false;
     }
   }
   const effective = parent?.codespaces ?? codespaces;
-  if (!effective.length || literalEnds.length || parent && codespaces.length && (codespaces.length !== effective.length || !codespaces.every(space => effective.some(inherited => inherited.length === space.length && inherited.low === space.low && inherited.high === space.high)))) {
+  if (!validBase || !usable || !effective.length || literalEnds.length || parent && codespaces.length && (codespaces.length !== effective.length || !codespaces.every(space => effective.some(inherited => inherited.length === space.length && inherited.low === space.low && inherited.high === space.high)))) {
     return null;
   }
   const lookup = makeEncodingLookup(effective, mappings, parent, name, parent?.ordering ?? null);
   lookup.declaredCidSystem = declaredCidSystem;
   if (dictionaryDepth) {
     writingMode = null;
+    bounds.complete = false;
   }
   lookup.writingMode = writingMode === undefined ? 0 : writingMode;
   return lookup;
+}
+function inspectPdfAEncodingCMap(bytes, parent = null, parentName = null) {
+  const bounds = {
+    lower: -1,
+    upper: -1,
+    complete: true
+  };
+  const map = parseEncoding(bytes, parent, parentName, bounds);
+  const {
+    lower,
+    upper
+  } = bounds;
+  if (lower > MAX_CID) {
+    const value = Number.isSafeInteger(lower) ? `at least ${lower}` : "above 65535";
+    return {
+      map: null,
+      status: "fail",
+      detail: `The Encoding CMap contains a CID ${value} (limit 65535).`
+    };
+  }
+  if (!map || !bounds.complete || upper > MAX_CID) {
+    return {
+      map,
+      status: "unknown",
+      detail: map && bounds.complete ? `The maximum CID may range from ${lower} to ${upper} across byte boundaries.` : "The CID mappings could not be fully established."
+    };
+  }
+  return {
+    map,
+    status: "pass",
+    detail: upper < 0 ? "No local CID mappings exceed 65535." : `The local CID values are at most ${upper} (limit 65535).`
+  };
 }
 function checkPdfACMapWMode(map, dictionaryMode) {
   const mode = dictionaryMode ?? 0;
@@ -73514,6 +73584,7 @@ const PROGRAM_SUBTYPE = "6.2.11.2-7";
 const CID_TO_GID = "6.2.11.3.2-1";
 const DICTIONARY_RULES = [FONT_TYPE, FONT_SUBTYPE, BASE_FONT, FIRST_CHAR, LAST_CHAR, WIDTHS, PROGRAM_SUBTYPE, CID_TO_GID, ...SUBSET_RULES];
 const CID_SYSTEM = "6.2.11.3.1-1";
+const CID_LIMIT = "6.1.13-10";
 const CMAP_EMBEDDED = "6.2.11.3.3-1";
 const CMAP_WMODE = "6.2.11.3.3-2";
 const CMAP_REFERENCE = "6.2.11.3.3-3";
@@ -73581,6 +73652,7 @@ class PdfAFontInspection {
     };
     this.unicodeMaps = new Map();
     this.encodingMaps = new Map();
+    this.fontEncodings = new Map();
     this.namedEncodingMaps = new Map();
     this.cidUnicodeTables = new Map();
     this.type1Budget = {
@@ -73597,7 +73669,7 @@ class PdfAFontInspection {
     };
     this.fonts = new Map();
     this.checkedDictionaries = new Set();
-    this.cidLimit = new PdfARuleApplicability(["6.1.13-10"], "No embedded encoding CMap was used by a Type 0 font.");
+    this.cidLimit = new PdfARuleApplicability([CID_LIMIT], "No embedded encoding CMap was used by a Type 0 font.");
     this.visits = 0;
     this.operators = 0;
     this.counts = {
@@ -74066,7 +74138,24 @@ class PdfAFontInspection {
     }
     return this.cidUnicodeTables.get(ordering);
   }
-  async cmap(stream, parse, cache, ancestors = new Set()) {
+  supportedEncodingParams(stream) {
+    if (!pdfa_font_inspection_absent(this.field(stream.dict, "DP"))) {
+      return false;
+    }
+    let params = this.field(stream.dict, "DecodeParms");
+    if (Array.isArray(params) && params.length === 1) {
+      params = this.resolve(params[0]);
+    }
+    if (pdfa_font_inspection_absent(params)) {
+      return true;
+    }
+    if (!(stream instanceof FlateStream) || !(params instanceof Dict)) {
+      return false;
+    }
+    const predictor = this.field(params, "Predictor");
+    return pdfa_font_inspection_absent(predictor) || predictor === 1;
+  }
+  async cmap(stream, encodingPath = null, ancestors = new Set()) {
     if (!(stream instanceof BaseStream) || !(stream.dict instanceof Dict) || ancestors.size > MAX_USE_CMAP_DEPTH) {
       return null;
     }
@@ -74074,11 +74163,12 @@ class PdfAFontInspection {
     if (ancestors.has(identity)) {
       return null;
     }
+    const isEncoding = encodingPath !== null;
+    const cache = isEncoding ? this.encodingMaps : this.unicodeMaps;
     if (cache.has(identity)) {
       const cached = cache.get(identity);
       return cached && ancestors.size + cached.depth <= MAX_USE_CMAP_DEPTH ? cached : null;
     }
-    const isEncoding = parse === readPdfAEncodingCMap;
     const parentStream = this.field(stream.dict, "UseCMap");
     let parent = null;
     let parentName = null;
@@ -74087,32 +74177,41 @@ class PdfAFontInspection {
         name
       } = parentStream;
       const map = await this.namedEncoding(name);
-      if (!map || ancestors.size >= MAX_USE_CMAP_DEPTH) {
-        return null;
+      if (map && ancestors.size < MAX_USE_CMAP_DEPTH) {
+        parent = {
+          map,
+          depth: 0
+        };
       }
-      parent = {
-        map,
-        depth: 0
-      };
       parentName = name;
     } else if (!pdfa_font_inspection_absent(parentStream)) {
       ancestors.add(identity);
-      parent = await this.cmap(parentStream, parse, cache, ancestors);
-      if (!parent) {
-        return null;
-      }
-      const name = pdfa_object_inspection_resolve(this.xref, parentStream.dict.getRaw("CMapName"));
-      if (name instanceof Name) {
-        parentName = name.name;
-      } else if (!pdfa_font_inspection_absent(name)) {
-        return null;
+      parent = await this.cmap(parentStream, isEncoding ? encodingPath + "/UseCMap" : null, ancestors);
+      if (parent) {
+        const name = pdfa_object_inspection_resolve(this.xref, parentStream.dict.getRaw("CMapName"));
+        if (name instanceof Name) {
+          parentName = name.name;
+        } else if (!pdfa_font_inspection_absent(name)) {
+          parent = null;
+        }
       }
     }
-    if (cache.size >= pdfa_font_inspection_MAX_VISITS) {
+    const missingParent = !pdfa_font_inspection_absent(parentStream) && !parent;
+    if (cache.size >= pdfa_font_inspection_MAX_VISITS || !isEncoding && missingParent) {
       return null;
     }
-    const bytes = this.usesSupportedFilter(stream) && (await this.bytes(stream, this.unicodeStreams));
-    const map = bytes && parse(bytes, parent?.map, parentName);
+    const bytes = this.usesSupportedFilter(stream) && (!isEncoding || this.supportedEncodingParams(stream)) && (await this.bytes(stream, this.unicodeStreams));
+    let map;
+    if (bytes && isEncoding) {
+      const finding = inspectPdfAEncodingCMap(bytes, parent?.map, parentName);
+      this.note(CID_LIMIT, finding.status, encodingPath, finding.detail);
+      if (missingParent) {
+        return null;
+      }
+      map = finding.map;
+    } else if (bytes) {
+      map = readPdfAUnicodeMap(bytes, parent?.map, parentName);
+    }
     const result = map ? {
       map,
       depth: parent ? parent.depth + 1 : 0
@@ -74138,7 +74237,7 @@ class PdfAFontInspection {
         needsExplicitMap
       };
     }
-    const result = await this.cmap(stream, readPdfAUnicodeMap, this.unicodeMaps);
+    const result = await this.cmap(stream);
     if (!result || width && result.map.codespaces.some(space => space.length !== width)) {
       return null;
     }
@@ -74264,13 +74363,20 @@ class PdfAFontInspection {
     const composite = isName(subtype, "Type0");
     const cidType2 = isName(subtype, "CIDFontType2");
     const correctRole = descendant ? cidType2 || isName(subtype, "CIDFontType0") : simple || composite;
-    if (!descendant && composite && !this.cidLimit.occurrence) {
+    if (!descendant && composite && !this.fontEncodings.has(font)) {
       const encoding = this.field(font, "Encoding");
+      const location = path + "/Encoding";
+      let result = null;
       if (encoding instanceof BaseStream) {
-        this.cidLimit.present(path + "/Encoding", "A used Type 0 font selects an embedded encoding CMap.");
+        this.cidLimit.present(location, "A used Type 0 font selects an embedded encoding CMap.");
+        result = await this.cmap(encoding, location);
+        if (!result) {
+          this.cidLimit.unknown(location, "The Encoding CMap or its base could not be fully inspected.");
+        }
       } else if (!(encoding instanceof Name)) {
-        this.cidLimit.unknown(path + "/Encoding", "The Type 0 encoding could not be identified.");
+        this.cidLimit.unknown(location, "The Type 0 encoding could not be identified.");
       }
+      this.fontEncodings.set(font, result);
     } else if (!descendant && !correctRole) {
       this.cidLimit.unknown(path + "/Subtype", "The used font subtype could not be established.");
     }
@@ -74332,7 +74438,7 @@ class PdfAFontInspection {
       if (!identity && encoding instanceof Name) {
         encodingMap = await this.namedEncoding(encoding.name);
       } else if (encoding instanceof BaseStream) {
-        const result = await this.cmap(encoding, readPdfAEncodingCMap, this.encodingMaps);
+        const result = this.fontEncodings.get(font);
         encodingMap = result?.map ?? null;
         encodingSystem = result?.cidSystem ?? null;
         cidDeclarationUnverified = result?.cidDeclarationUnverified ?? false;
@@ -75122,13 +75228,22 @@ class PdfAFontInspection {
     }
   }
   finish() {
+    const [scope] = this.cidLimit.checks();
+    const finding = this.checks.get(CID_LIMIT);
+    if (this.cidLimit.occurrence && finding) {
+      if (this.cidLimit.incomplete && finding.status === "pass") {
+        Object.assign(scope, this.cidLimit.incomplete);
+      } else {
+        Object.assign(scope, finding);
+      }
+    }
     return {
       checks: [...[...pdfa_font_inspection_ALL_RULES, REPERTOIRE].map(id => this.checks.get(id) || {
         id,
         status: "not-applicable",
         location: "",
         detail: "No applicable shown text in the inspected content."
-      }), ...this.cidLimit.checks()],
+      }), scope],
       counts: this.counts
     };
   }
@@ -86750,7 +86865,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.227";
+    const workerVersion = "6.4.228";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }
