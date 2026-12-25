@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.229
- * pdfjsBuild = 19ab09da2
+ * pdfjsVersion = 6.4.230
+ * pdfjsBuild = 38532f0e5
  */
 /******/ var __webpack_modules__ = ({
 
@@ -64072,8 +64072,8 @@ class PdfAResourceInspection {
       };
     }
   }
-  reference(scope, group, name, location) {
-    const key = `${group}/${name.name}`;
+  reference(scope, group, name, location, associatedFiles = false) {
+    const key = `${associatedFiles ? "AF" : group}/${name.name}`;
     if (scope.referenced.has(key)) {
       return;
     }
@@ -64091,7 +64091,7 @@ class PdfAResourceInspection {
     }
     if ([resources, category, value].includes(UNREADABLE)) {
       this.note(scope, "unknown", location, `${path} could not be resolved.`);
-    } else if (!isResource(group, value)) {
+    } else if (associatedFiles ? !Array.isArray(value) : !isResource(group, value)) {
       this.note(scope, "fail", location, `No resource of the expected type is defined locally at ${path}.`);
     } else {
       this.note(scope, "pass", location, `Resource ${path} is defined locally.`);
@@ -64129,7 +64129,7 @@ class PdfAResourceInspection {
         scope.xobjects.set(UNREADABLE, location);
       }
     } else if (name instanceof Name && (group !== "ColorSpace" || !DEVICE_COLOR_SPACES.has(name.name) && name.name !== "Pattern")) {
-      this.reference(scope, group, name, location);
+      this.reference(scope, group, name, location, operator === "BDC" && isName(operands[0], "AF"));
     }
   }
   inlineImage(scope, dict, location) {
@@ -65548,6 +65548,7 @@ class PdfAContentLexer extends PdfAScalarLexer {
       end
     } = this.stream;
     this.previousTokenStart = this.lastTokenStart;
+    this.previousTokenEnd = this.tokenEnd;
     this.lastTokenStart = skipWhite(bytes, this.tokenEnd, end);
     return super.getObj();
   }
@@ -65556,7 +65557,8 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, {
   onHexString,
   onScalarFinding,
   onOperator,
-  onInlineImage
+  onInlineImage,
+  boundaries
 } = {}) {
   let tokens = 0,
     images = 0,
@@ -65565,6 +65567,8 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, {
     open,
     failure;
   const operands = [];
+  let boundary = 0,
+    splitOperand = false;
   try {
     const lexer = new PdfAContentLexer(new Stream(bytes), null, onHexString, onScalarFinding);
     const parser = new Parser({
@@ -65606,6 +65610,10 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, {
       }
       tokens++;
       const operator = parser.buf1 instanceof Cmd ? parser.buf1.cmd : null;
+      while (boundaries && boundaries[boundary] <= lexer.previousTokenStart) {
+        boundary++;
+      }
+      const split = !!boundaries && boundaries[boundary] < lexer.previousTokenEnd;
       atImage = operator === "BI";
       if (atImage && operands.length) {
         throw new Error("An inline image cannot have content operands.");
@@ -65618,7 +65626,7 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, {
         if (offset > 0 && !isDelimiter(bytes[offset - 1])) {
           throw new Error("A content operator has no leading token boundary.");
         }
-        onOperator?.(operator, offset, operands);
+        onOperator?.(operator, offset, operands, split || splitOperand);
       }
       const token = parser.getObj();
       if (token instanceof Ref) {
@@ -65626,7 +65634,9 @@ function inspectPdfAInlineImageFilters(bytes, remainingTokens = MAX_TOKENS, {
       }
       if (atImage || token instanceof Cmd) {
         operands.length = 0;
+        splitOperand = false;
       } else {
+        splitOperand ||= split;
         operands.push(token);
       }
     }
@@ -65693,9 +65703,42 @@ const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 const TOTAL_CONTENT_BYTES = 16 * 1024 * 1024;
 const pdfa_content_inspection_MAX_TOKENS = 250_000;
 const pdfa_content_inspection_absent = value => value === undefined || value === null;
+class AssociatedContent {
+  depth = 0;
+  complete = true;
+  names = new Set();
+  operator(operator, operands, split) {
+    if (operator === "EMC") {
+      this.depth--;
+      if (split || operands.length || this.depth < 0) {
+        this.complete = false;
+      }
+      return;
+    }
+    if (operator !== "BDC" && operator !== "BMC") {
+      return;
+    }
+    this.depth++;
+    const [tag, property] = operands;
+    if (!(tag instanceof Name) || operands.length !== (operator === "BDC" ? 2 : 1)) {
+      this.complete = false;
+    } else if (isName(tag, "AF")) {
+      if (property instanceof Name) {
+        if (!split) {
+          this.names.add(property.name);
+        }
+      } else {
+        this.complete = false;
+      }
+    } else if (operator === "BDC" && !(property instanceof Name) && (!(property instanceof Dict) || property.has("AF"))) {
+      this.complete = false;
+    }
+  }
+}
 class PdfAContentInspection {
-  constructor(xref, usedForms, usedGlyphs) {
+  constructor(xref, usedForms, usedGlyphs, associatedContent) {
     this.xref = xref;
+    this.associatedContent = associatedContent;
     this.usedForms = usedForms;
     this.usedGlyphs = usedGlyphs;
     this.xobjects = new PdfAXObjectInspection(this);
@@ -65919,6 +65962,7 @@ class PdfAContentInspection {
       return;
     }
     const parts = [];
+    let contentOwner = null;
     let length = 0;
     for (const raw of refs) {
       if (this.visits-- <= 0) {
@@ -65938,6 +65982,7 @@ class PdfAContentInspection {
       }
       const resourceOwner = owner || font || stream.dict;
       const ownerIdentity = resourceOwner.objId || resourceOwner;
+      contentOwner = ownerIdentity;
       if (!resourceScope) {
         const used = font ? this.usedGlyphs.get(ownerIdentity)?.has(identity) : usageEstablished;
         resourceScope = this.resources.scope(resourceOwner, used, !!font);
@@ -65968,12 +66013,19 @@ class PdfAContentInspection {
       length += bytes.length;
     }
     if (!length) {
+      if (contentOwner && !font) {
+        this.associatedContent.set(contentOwner, new Set());
+      }
       return;
     }
     const data = parts.length === 1 ? parts[0] : new Uint8Array(length);
+    const boundaries = parts.length > 1 ? [] : null;
     if (parts.length > 1) {
       let offset = 0;
       for (const bytes of parts) {
+        if (offset) {
+          boundaries.push(offset);
+        }
         data.set(bytes, offset);
         offset += bytes.length;
       }
@@ -65981,7 +66033,9 @@ class PdfAContentInspection {
     const tokenLocation = offset => `${path}, dekodiertes Byte ${offset}`;
     const noteToken = (id, status, offset, detail) => this.note(id, status, tokenLocation(offset), detail);
     let depth = 0;
+    const marked = font ? null : new AssociatedContent();
     const scanned = inspectPdfAInlineImageFilters(data, this.tokens, {
+      boundaries,
       onHexString: token => inspectPdfAHexString(token, noteToken),
       onScalarFinding: noteToken,
       onInlineImage: (dict, offset) => {
@@ -65989,7 +66043,8 @@ class PdfAContentInspection {
         this.resources.inlineImage(resourceScope, dict, location);
         this.xobjects.inline(resourceScope, dict, location);
       },
-      onOperator: (operator, offset, operands) => {
+      onOperator: (operator, offset, operands, split) => {
+        marked?.operator(operator, operands, split);
         if (!EvaluatorPreprocessor.opMap[operator]) {
           noteToken(DEFINED_OPERATORS, operatorUseEstablished ? "fail" : "unknown", offset, operatorUseEstablished ? `Undefined PDF content operator ${JSON.stringify(operator)}.` : `The use of a resource with operator ${JSON.stringify(operator)} could not be established.`);
         } else {
@@ -66005,6 +66060,9 @@ class PdfAContentInspection {
       }
     });
     this.tokens -= scanned.tokens;
+    if (scanned.complete && marked?.complete && !marked.depth) {
+      this.associatedContent.set(contentOwner, marked.names);
+    }
     this.counts.inlineImages += scanned.images;
     const {
       id,
@@ -66022,6 +66080,11 @@ class PdfAContentInspection {
   }
   async finish(readJpx) {
     const evidence = this.resources.finish();
+    for (const [owner, names] of this.associatedContent) {
+      if (names.size && !this.resources.used.has(owner)) {
+        this.associatedContent.delete(owner);
+      }
+    }
     this.resources.graphics.finish(this.resources, this.note.bind(this));
     this.xobjects.finish(this.resources);
     if (evidence) {
@@ -66037,8 +66100,8 @@ class PdfAContentInspection {
     };
   }
 }
-function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = new Map(), resourceDefaults = [], readJpx) {
-  const inspection = new PdfAContentInspection(xref, usedForms, usedGlyphs);
+function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = new Map(), resourceDefaults = [], readJpx, associatedContent = new Map()) {
+  const inspection = new PdfAContentInspection(xref, usedForms, usedGlyphs, associatedContent);
   if (trusted && !xref.encrypt) {
     inspection.visit(xref.trailer.getRaw("Root"), "/Root", 0);
   } else {
@@ -67875,8 +67938,9 @@ function pdfa_embedded_file_inspection_isAbsent(value) {
   return value === undefined || value === null;
 }
 class PdfAEmbeddedFileInspection {
-  constructor(xref) {
+  constructor(xref, associatedContent) {
     this.xref = xref;
+    this.associatedContent = associatedContent;
     this.checks = new Map();
     this.files = new Map();
     this.streams = new Set();
@@ -67887,6 +67951,7 @@ class PdfAEmbeddedFileInspection {
       fileSpecifications: 0,
       streams: 0,
       associations: 0,
+      markedContentAssociations: 0,
       contentPathsUninspected: 0
     };
   }
@@ -67992,15 +68057,20 @@ class PdfAEmbeddedFileInspection {
       return;
     }
     const identity = raw instanceof Ref ? raw.toString() : dict.objId || dict;
+    if (ef instanceof Dict && !(raw instanceof Ref) && !dict.objId) {
+      const detail = "A file specification with /EF must be indirectly referenced.";
+      this.note("PDF-EMBEDDED-FILE", "fail", path, detail);
+      this.note("6.8-4", "fail", path, detail);
+    }
     if (this.files.has(identity)) {
       if (associated) {
-        this.files.get(identity).associated = true;
+        this.files.get(identity).associationPath ??= path;
       }
       return;
     }
     this.files.set(identity, {
       path,
-      associated
+      associationPath: associated ? path : null
     });
     if (!(ef instanceof Dict)) {
       this.note("PDF-EMBEDDED-FILE", ef === pdfa_embedded_file_inspection_UNREADABLE ? "unknown" : "fail", `${path}/EF`, "Expected a readable embedded file dictionary.");
@@ -68037,7 +68107,9 @@ class PdfAEmbeddedFileInspection {
     if (pdfa_embedded_file_inspection_isAbsent(raw)) {
       return;
     }
-    const afPath = `${path}/AF`;
+    this.associationArray(raw, `${path}/AF`);
+  }
+  associationArray(raw, afPath, marked = false) {
     const array = this.resolve(raw);
     if (!Array.isArray(array)) {
       if (array === pdfa_embedded_file_inspection_UNREADABLE) {
@@ -68053,7 +68125,42 @@ class PdfAEmbeddedFileInspection {
         break;
       }
       this.counts.associations++;
+      if (marked) {
+        this.counts.markedContentAssociations++;
+      }
       this.file(array[index], `${afPath}[${index}]`, true, true);
+    }
+  }
+  markedContent(dict, path, resources) {
+    const names = this.associatedContent.get(dict.objId || dict);
+    if (!names) {
+      this.counts.contentPathsUninspected++;
+      return;
+    }
+    if (!names.size) {
+      return;
+    }
+    const scope = this.resolve(resources);
+    if (pdfa_embedded_file_inspection_isAbsent(scope) && isName(this.resolve(dict.getRaw("Subtype")), "Form")) {
+      this.counts.contentPathsUninspected++;
+      return;
+    }
+    const properties = scope instanceof Dict ? this.resolve(scope.getRaw("Properties")) : null;
+    if (scope === pdfa_embedded_file_inspection_UNREADABLE || properties === pdfa_embedded_file_inspection_UNREADABLE) {
+      this.unknown(path, "The marked-content resources could not be read.");
+      return;
+    }
+    if (!(properties instanceof Dict)) {
+      return;
+    }
+    for (const name of names) {
+      if (!this.take(path)) {
+        return;
+      }
+      const raw = properties.getRaw(name);
+      if (!pdfa_embedded_file_inspection_isAbsent(raw)) {
+        this.associationArray(raw, `${path}/Resources/Properties/${name.slice(0, 64)} (AF BDC)`, true);
+      }
     }
   }
   dictionary(raw, path, depth, kind) {
@@ -68159,24 +68266,25 @@ class PdfAEmbeddedFileInspection {
       }
     }
   }
-  page(raw, path, depth) {
+  page(raw, path, depth, inheritedResources = null) {
     const dict = this.dictionary(raw, path, depth, "page tree");
     if (!dict) {
       return;
     }
     const type = this.resolve(dict.getRaw("Type"));
+    const resources = dict.getRaw("Resources") ?? inheritedResources;
     if (isName(type, "Page")) {
       this.associations(dict, path);
       this.array(dict.getRaw("Annots"), `${path}/Annots`, (annotation, annotationPath) => this.annotation(annotation, annotationPath));
       const contents = dict.getRaw("Contents");
       if (!pdfa_embedded_file_inspection_isAbsent(contents) && !(Array.isArray(contents) && !contents.length)) {
-        this.counts.contentPathsUninspected++;
+        this.markedContent(dict, path, resources);
       }
     } else if (isName(type, "Pages")) {
       if (pdfa_embedded_file_inspection_isAbsent(dict.getRaw("Kids"))) {
         this.unknown(`${path}/Kids`, "Page-tree children could not be established.");
       }
-      this.array(dict.getRaw("Kids"), `${path}/Kids`, (kid, kidPath) => this.page(kid, kidPath, depth + 1));
+      this.array(dict.getRaw("Kids"), `${path}/Kids`, (kid, kidPath) => this.page(kid, kidPath, depth + 1, resources));
     } else {
       this.unknown(path, "Page type is unreadable or invalid.");
     }
@@ -68216,9 +68324,7 @@ class PdfAEmbeddedFileInspection {
       this.unknown(path, "A potential XObject association is unreadable.");
       return;
     }
-    const {
-      dict
-    } = stream;
+    const dict = this.streamOwners.get(stream.dict.objId) || stream.dict;
     if (!this.enter("XObject", dict)) {
       return;
     }
@@ -68226,7 +68332,7 @@ class PdfAEmbeddedFileInspection {
     if (isName(subtype, "Form") || isName(subtype, "Image")) {
       this.associations(dict, path);
       if (isName(subtype, "Form")) {
-        this.counts.contentPathsUninspected++;
+        this.markedContent(dict, path, dict.getRaw("Resources"));
         this.resources(dict.getRaw("Resources"), `${path}/Resources`, depth);
       } else {
         for (const key of ["Mask", "SMask"]) {
@@ -68287,8 +68393,9 @@ class PdfAEmbeddedFileInspection {
       this.structure(value.getRaw("K"), `${path}/K`, depth + 1);
     }
   }
-  inspect(trusted) {
-    if (!trusted) {
+  inspect(trusted, fileInventory) {
+    this.streamOwners = fileInventory.streamOwners;
+    if (!trusted || this.xref.encrypt) {
       this.unknown("/Root", "Recovered or incomplete cross-references do not establish embedded file evidence.");
       return;
     }
@@ -68307,8 +68414,41 @@ class PdfAEmbeddedFileInspection {
     }
     this.page(catalog.getRaw("Pages"), "/Root/Pages", 0);
     this.structure(catalog.getRaw("StructTreeRoot"), "/Root/StructTreeRoot", 0);
-    if (!pdfa_embedded_file_inspection_isAbsent(catalog.getRaw("AcroForm"))) {
+    const form = this.resolve(catalog.getRaw("AcroForm"));
+    if (!pdfa_embedded_file_inspection_isAbsent(form)) {
+      const fields = form instanceof Dict && this.resolve(form.getRaw("Fields"));
+      if (!Array.isArray(fields) || fields.length || !pdfa_embedded_file_inspection_isAbsent(form.getRaw("XFA"))) {
+        this.counts.contentPathsUninspected++;
+      } else {
+        this.resources(form.getRaw("DR"), "/Root/AcroForm/DR", 0);
+      }
+    }
+    if (fileInventory.hasCharProcs) {
       this.counts.contentPathsUninspected++;
+    }
+    for (const [id, dict] of this.streamOwners) {
+      if (this.visited.get("XObject")?.has(dict)) {
+        continue;
+      }
+      if (dict.has("AF") || isName(this.resolve(dict.getRaw("Subtype")), "Form") && this.associatedContent.get(id)?.size !== 0) {
+        this.counts.contentPathsUninspected++;
+      }
+    }
+    if (fileInventory.incomplete) {
+      this.unknown("/Root", "The active file specification inventory is incomplete.");
+    }
+    for (const {
+      raw,
+      path
+    } of fileInventory.entries) {
+      if (this.visits >= pdfa_embedded_file_inspection_MAX_VISITS) {
+        this.unknown(path, "File specification inventory limit exceeded.");
+        break;
+      }
+      const identity = raw instanceof Ref ? raw.toString() : raw.objId || raw;
+      if (!this.files.has(identity)) {
+        this.file(raw, path, false, false);
+      }
     }
   }
   finish() {
@@ -68318,10 +68458,10 @@ class PdfAEmbeddedFileInspection {
     }
     for (const {
       path,
-      associated
+      associationPath
     } of this.files.values()) {
-      if (associated) {
-        this.note("6.8-4", "pass", path, "An association was found in a permitted /AF location.");
+      if (associationPath) {
+        this.note("6.8-4", "pass", associationPath, "An association was found in a permitted /AF location.");
       } else if (incompleteAssociation) {
         this.note("6.8-4", "unknown", path, "No inspected /AF association was found. Other possible association paths remain open.");
       } else {
@@ -68341,9 +68481,9 @@ class PdfAEmbeddedFileInspection {
     };
   }
 }
-function inspectPdfAEmbeddedFiles(xref, trusted) {
-  const inspector = new PdfAEmbeddedFileInspection(xref);
-  inspector.inspect(trusted);
+function inspectPdfAEmbeddedFiles(xref, trusted, associatedContent, fileInventory) {
+  const inspector = new PdfAEmbeddedFileInspection(xref, associatedContent);
+  inspector.inspect(trusted, fileInventory);
   return inspector.finish();
 }
 
@@ -79342,6 +79482,12 @@ class NameInspection {
     this.objects = new Set();
     this.fonts = new Set();
     this.descriptors = new Map();
+    this.fileInventory = {
+      entries: [],
+      streamOwners: new Map(),
+      hasCharProcs: false,
+      incomplete: false
+    };
     this.inventoryError = null;
     this.resourcesSeen = new Set();
     this.patternsSeen = new Set();
@@ -79384,6 +79530,7 @@ class NameInspection {
     }
   }
   incomplete(path, detail) {
+    this.fileInventory.incomplete = true;
     this.note("unknown", path, detail);
     this.noteFlags(path, null, detail);
   }
@@ -79709,6 +79856,7 @@ class NameInspection {
     }
     const value = this.resolve(raw, path);
     if (value === undefined && raw instanceof Ref && this.xref.getEntry(raw.num)) {
+      this.fileInventory.incomplete = true;
       this.noteFlags(path, null, "An active object could not be inspected.");
     }
     const stream = value instanceof BaseStream;
@@ -79723,6 +79871,21 @@ class NameInspection {
     this.objects.add(object);
     const location = raw instanceof Ref ? `Objekt ${raw.num} ${raw.gen} R` : path;
     if (object instanceof Dict) {
+      if (stream && object.objId && (object.has("AF") || object.has("Resources"))) {
+        this.fileInventory.streamOwners.set(object.objId, object);
+      }
+      if (!stream && object.has("CharProcs")) {
+        this.fileInventory.hasCharProcs = true;
+      }
+      if (!stream && object.has("EF")) {
+        const type = this.resolve(object.getRaw("Type"), location);
+        if (isName(type, "Filespec") || pdfa_name_inspection_absent(type) && (object.has("F") || object.has("UF"))) {
+          this.fileInventory.entries.push({
+            raw,
+            path: location
+          });
+        }
+      }
       this.dictionary(object, stream, location, depth);
     }
     const entries = Array.isArray(object) ? object.entries() : object.getRawEntries();
@@ -79760,6 +79923,7 @@ function inspectPdfANamesAndFontFlags(xref, trusted) {
       counts: inspection.counts
     },
     fontFlags: inspection.fontFlags,
+    fileInventory: inspection.fileInventory,
     fontInventory: {
       descriptors: inspection.descriptors,
       incomplete: inspection.inventoryError
@@ -82672,10 +82836,10 @@ class PDFDocument {
     const {
       names,
       fontFlags,
-      fontInventory
+      fontInventory,
+      fileInventory
     } = inspectPdfANamesAndFontFlags(this.xref, trusted);
     const metadata = inspectPdfAMetadata(this.xref, trusted);
-    const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted);
     const usedGlyphs = new Map();
     const cmaps = {
       builtInCMapCache: this.catalog.builtInCMapCache,
@@ -82691,7 +82855,9 @@ class PDFDocument {
       resourceDefaults,
       readJpx
     } = await inspectPdfAGraphics(this.xref, trusted);
-    const content = await inspectPdfAContent(this.xref, trusted, usedForms, usedGlyphs, resourceDefaults, readJpx);
+    const associatedContent = new Map();
+    const content = await inspectPdfAContent(this.xref, trusted, usedForms, usedGlyphs, resourceDefaults, readJpx, associatedContent);
+    const embeddedFiles = inspectPdfAEmbeddedFiles(this.xref, trusted, associatedContent, fileInventory);
     if (!trusted) {
       return {
         version: 1,
@@ -87523,7 +87689,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.229";
+    const workerVersion = "6.4.230";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

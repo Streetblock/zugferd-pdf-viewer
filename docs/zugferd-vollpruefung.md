@@ -860,6 +860,36 @@ im Browser.
 [veraPDF-Berichtsformat](https://docs.verapdf.org/cli/validation/) ·
 [veraPDF-Testkorpus](https://github.com/veraPDF/veraPDF-corpus)
 
+#### Zuordnung eingebetteter Dateien
+
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/38532f0e5ff38eea756600541dc52846e8a32ad4)
+prüft für `6.8-4` die aktiven Dateispezifikationen mit `/EF`, auch außerhalb
+des Namensbaums. Nach [Klarstellung A027, S. 28](https://pdfa.org/wp-content/uploads/2017/07/TechNote0010.pdf#page=28)
+muss jede davon mindestens einmal zulässig zugeordnet sein. Zwei
+Dateispezifikationen für denselben Datenstrom brauchen jeweils einen
+Nachweis. Eine Spezifikation darf mehreren Objekten zugeordnet sein.
+[ISO 32000-1, Tabelle 44](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=111)
+verlangt bei `/EF` eine indirekte Referenz.
+
+Bei markiertem Seiten- oder Form-Inhalt löst der Worker etwa
+`/AF /Invoice BDC … EMC` über `/Resources/Properties/Invoice` im jeweiligen
+Geltungsbereich auf. Der Bericht nennt den gefundenen Pfad. Ein ungenutzter
+Ressourceneintrag, Zeichen in Bilddaten, Kommentaren oder Text und ein
+mitten im Namen oder Operator getrennter Verweis reichen nicht aus
+([Tabelle 30](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf#page=86)).
+Eine solche Inhaltszuordnung ersetzt für `BR-HYBRID-12` niemals das
+`/AF` im Dokumentkatalog.
+
+Ein leeres Formular mit leerem `/Fields`-Array ohne XFA lässt die Suche
+abschließen. Unlesbare Referenzen, unvollständige Inhalte und Leselimits
+können die Prüfung offenlassen. Bei noch ungeklärten Pfaden in Formularen,
+Mustern oder Type-3-Zeichen bleibt eine fehlende Zuordnung ebenfalls offen.
+In drei gezielten Gegenproben mit Seitenminiatur oder Soft-Mask-Form meldet
+veraPDF 1.30.2 einen Verstoß. Der Worker erkennt dort einen möglichen Verweis,
+kann dessen Rolle aber noch nicht abschließend belegen und meldet `unknown`.
+Diese Unterschiede werden beim [Referenzlauf](../README.md#eingebettete-dateien-mit-verapdf-abgleichen)
+separat ausgewiesen.
+
 #### StandardEncoding bei TrueType
 
 Bei zwölf der 246 synthetischen Testdateien bricht veraPDF 1.30.2 beim

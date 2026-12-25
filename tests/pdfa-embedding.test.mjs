@@ -3,8 +3,35 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
 import { makePdfaEmbeddingCases } from './pdfa-embedding-cases.mjs';
+import { makePdfaAssociatedFilesCases } from './pdfa-associated-files-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
+
+test('6.8-4 checks each effective file specification and each marked-content scope', async t => {
+    for (const { name, bytes, expect } of makePdfaAssociatedFilesCases(xml)) {
+        await t.test(name, async () => {
+            const report = await validatePdfA(bytes);
+            assert.equal(report.sourceSha256, await sha256(bytes));
+            for (const [id, status] of Object.entries(expect)) {
+                const finding = report.rules.find(rule => rule.id === id);
+                assert.equal(finding.status, status, JSON.stringify(finding));
+                if (status === 'fail') assert.equal(report.status, 'invalid');
+            }
+            if (name === 'af-shared-stream-per-page.pdf') {
+                assert.equal(report.embeddedFileCounts.fileSpecifications, 2);
+                assert.equal(report.embeddedFileCounts.markedContentAssociations, 2);
+            }
+            if (name === 'af-form-direct-spec.pdf') {
+                assert.equal(report.embeddedFileCounts.fileSpecifications, 2);
+                assert.match(report.rules.find(r => r.id === '6.8-4').evidence, /indirectly referenced/);
+            }
+            if (name === 'af-named.pdf') {
+                assert.match(report.rules.find(r => r.id === '6.8-4').location, /Properties\/Invoice.*4 0 R/);
+                assert.equal(report.embeddedFileCounts.contentPathsUninspected, 0);
+            }
+        });
+    }
+});
 
 test('PDF/A attachment and XMP rules keep known errors distinct from an open inspection', async t => {
     for (const { name, bytes, expect } of makePdfaEmbeddingCases(xml)) {

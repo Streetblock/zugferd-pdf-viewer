@@ -42,6 +42,7 @@ import { makePdfaLexicalCases, makePdfaLexicalReferenceCases } from '../tests/pd
 import { makePdfaObjectBoundaryNameCases, makePdfaObjectBoundaryNameReferenceCases } from '../tests/pdfa-object-boundary-name-cases.mjs';
 import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from '../tests/pdfa-scalar-limit-cases.mjs';
 import { makePdfaEmbeddingCases } from '../tests/pdfa-embedding-cases.mjs';
+import { makePdfaAssociatedFilesCases } from '../tests/pdfa-associated-files-cases.mjs';
 import {
     makePdfaCjkBoundaryCases, makePdfaCjkReferenceCases, makePdfaCMapBoundaryCases,
     makePdfaCMapReferenceCases, makePdfaEncodingBoundaryCases,
@@ -722,6 +723,7 @@ try {
         ...makePdfaScalarLimitCases(xml),
         ...scalarLimitCases,
         ...makePdfaEmbeddingCases(xml),
+        ...makePdfaAssociatedFilesCases(xml),
         ...makePdfaFontCases(xml),
         ...[...cmapCases, ...makePdfaCMapBoundaryCases(xml), ...encodingCases, ...makePdfaEncodingBoundaryCases(xml)]
             .map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),

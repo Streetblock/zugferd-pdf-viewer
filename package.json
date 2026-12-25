@@ -33,6 +33,7 @@
     "test:historical-browser": "node tools/test-historical-browser.mjs",
     "test:pdf-browser": "node tools/test-pdf-browser.mjs",
     "test:pdfjs-extras": "node tools/test-pdfjs-extras.mjs",
+    "test:pdfa-embedded": "node tools/compare-embedded-files.mjs",
     "test:pdfa-reference": "node tools/test-pdfa-reference.mjs"
   },
   "engines": {

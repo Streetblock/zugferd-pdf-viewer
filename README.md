@@ -984,6 +984,24 @@ des Vergleichs von sechs Test-PDFs mit Mustang/PDFBox. Der Befehl schlägt
 fehl, wenn ein erforderlicher Test fehlt oder übersprungen wird.
 Der normale Viewer benötigt weder Java noch Mustang.
 
+### Eingebettete Dateien mit veraPDF abgleichen
+
+Für den Vergleich von `6.8-4` die zwölf PDFs aus dem
+[veraPDF-Korpus für PDF/A-3b](https://github.com/veraPDF/veraPDF-corpus/tree/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_A-3b/6.8%20Embedded%20files)
+außerhalb des Repos bereithalten. Das
+[Manifest](tests/fixtures/pdfa-embedded-files.json) legt die SHA-256-Werte,
+die erwarteten Befunde und veraPDF 1.30.2 fest.
+
+```sh
+npm run test:pdfa-embedded -- "/pfad/zu/6.8 Embedded files" "$VERAPDF" --generated
+```
+
+Ohne `--generated` läuft nur der Originalkorpus. Mit dem Schalter kommen
+gezielte [Gegenproben](tests/pdfa-associated-files-cases.mjs) hinzu.
+`differences` weist abweichende Regelurteile aus. `localOnly` nennt die
+zusätzlichen Fälle, die nur die lokale Fehlerbehandlung testen.
+Details zu den [Grenzen der Zuordnungsprüfung](docs/zugferd-vollpruefung.md#zuordnung-eingebetteter-dateien).
+
 ### Vollständige PDF/A-Berichte vor und nach einem Umbau vergleichen
 
 Für den Vergleich müssen beide [FeRD-Archive](#ferd-regression-mit-originalmustern)
@@ -1932,8 +1950,10 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   [veraPDF-Regelreferenz](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-631-1).
   Die Regeln 6.8-1 bis 6.8-4 prüfen PDF/A-3-Anhänge allgemein, einschließlich
   zusätzlicher Dateien neben dem Rechnungs-XML. Sie untersuchen MIME-Typ,
-  /F, /UF, /AFRelationship und die Zuordnung über /AF. Eine Zuordnung etwa
-  zur Seite kann diese PDF/A-Regel erfüllen. Die ZUGFeRD-Basisprüfung
+  `/F`, `/UF`, `/AFRelationship` und die Zuordnung über `/AF`. Jede
+  Dateispezifikation braucht eine eigene Zuordnung. Eine Zuordnung zur
+  Seite oder zu markiertem Inhalt kann diese PDF/A-Regel erfüllen.
+  Die ZUGFeRD-Basisprüfung
   kontrolliert separat die Einbettung des Rechnungs-XML im Dokumentkatalog.
   Für XMP werden Erweiterungsdeklarationen, ihre RDF-Container und
   Pflichtfelder, definierte Eigenschaften und unterstützte Wertetypen geprüft.

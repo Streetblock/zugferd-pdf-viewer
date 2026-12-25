@@ -4,6 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { extractInvoice, sha256 } from '../src/pdf-validation.mjs';
 import { appendPdfRevision, makeHybridPdf, xmpFor } from './pdf-fixtures.mjs';
+import { makePdfaAssociatedFilesCases } from './pdfa-associated-files-cases.mjs';
 
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 dom.window.TextDecoder = TextDecoder;
@@ -69,6 +70,7 @@ test('BR-HYBRID-12 requires document AF, the EmbeddedFiles tree and the standard
     for (const [name, input, issue] of [
         ['name tree only', makeHybridPdf(xml, { missingAF: true }), 'PDF-AF'],
         ['page AF', makeHybridPdf(xml, { missingAF: true, pageAF: true }), 'PDF-AF'],
+        ['marked page content only', makePdfaAssociatedFilesCases(xml).find(c => c.name === 'af-named.pdf').bytes, 'PDF-AF'],
         ['catalog only', makeHybridPdf(xml, { afOnly: true }), 'PDF-NAME-TREE'],
         ['different Filespec in AF', revision([1, catalog('8 0 R')], [8, spec('other.txt', '/F 9 0 R')],
             [9, '<< /Type /EmbeddedFile /Subtype /text#2fplain /Length 1 >>\nstream\na\nendstream']), 'PDF-AF'],

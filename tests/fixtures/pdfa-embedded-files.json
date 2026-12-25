@@ -1,0 +1,92 @@
+{
+  "source": "https://github.com/veraPDF/veraPDF-corpus/tree/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_A-3b/6.8%20Embedded%20files",
+  "profile": "3b",
+  "veraPdfVersion": "1.30.2",
+  "cases": [
+    {
+      "file": "veraPDF test suite 6-8-t01-fail-a.pdf",
+      "sha256": "a9d78484a1e494528b43848e08e99dabd50b04dcc1cfee4a81107bb51cef848d",
+      "rules": {
+        "6.8-3": "fail",
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-fail-a.pdf",
+      "sha256": "0dc9b74e825a504226bf95a768eb171cf11b9c880a43cfc275f49c2a934312e4",
+      "rules": {
+        "6.8-4": "fail"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-fail-b.pdf",
+      "sha256": "7aedfaa20aae61ff1859bb8be7bacecd55be5f07f9efbbe78b74227ead678f89",
+      "rules": {
+        "6.8-4": "fail"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-fail-c.pdf",
+      "sha256": "f66489091d31baf7919da37b934f8445d0a5948fbc19ac4995b4b47294290000",
+      "rules": {
+        "6.8-4": "fail"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-fail-d.pdf",
+      "sha256": "45bf32985c5ec5828ee9c0d47e1339956591c53812199c26b723edfe89c556cd",
+      "rules": {
+        "6.8-4": "fail"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-a.pdf",
+      "sha256": "5b8fdee7090f0a0fb7266d10dd0f6f1f8a37d286e3c06b1aa82e01d6d4f0a8a4",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-b.pdf",
+      "sha256": "a30ffd89591ff9fcc95ab351528330c2d41b593ff642104b63018197091ad99a",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-c.pdf",
+      "sha256": "55c7cf316f78726f83c8a8545ff9a9be7d8628a47867aebec7bf4841d6cdb0dc",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-d.pdf",
+      "sha256": "962de45519e5572f274ff12039dd3f33edd858494feb827e1b29247ce5fef5a8",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-e.pdf",
+      "sha256": "0d5ec648a2b3f9acd6fe8399aa9edf7bffb200dbfa1fd63ff85ae6c86c16a94c",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-f.pdf",
+      "sha256": "b51456c71447b4472ffe453f1088c0d1e8599b05763120ffa01a13709f4c48a8",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    },
+    {
+      "file": "veraPDF test suite 6-8-t02-pass-g.pdf",
+      "sha256": "8cb6da4ee8c248d9383a6950314b7aa676fbaf9f480ef7ce47d8ba95b362d9fb",
+      "rules": {
+        "6.8-4": "pass"
+      }
+    }
+  ]
+}
