@@ -200,7 +200,7 @@ export async function inspectXmpSerialization({ packets = [], complete = false }
         note(SERIALIZATION, serialization.status, path, serialization.detail);
         if (decoded?.utf8 === false) {
             note(ENCODING, 'fail', path, 'Das Paket enthält eine unzulässige Bytefolge oder weist eine andere Kodierung als UTF-8 aus.');
-        } else if (decoded?.utf8 === true && serialization.status === 'pass') {
+        } else if (decoded?.utf8 === true && (serialization.status === 'pass' || serialization.readableGraphs)) {
             note(ENCODING, 'pass', path, 'Das lesbare XMP-Paket ist als UTF-8 kodiert.');
         } else if (decoded?.utf8 === true && typeof decoded.text === 'string' && serialization.status === 'fail') {
             note(ENCODING, 'unknown', path, 'Die Bytes dieses Pakets sind gültiges UTF-8. Die XMP-Serialisierung ist fehlerhaft.');

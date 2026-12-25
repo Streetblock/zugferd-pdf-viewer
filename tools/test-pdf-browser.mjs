@@ -13,6 +13,9 @@ import { makeHybridPdf as makePdf, makeXRechnungPdf, xmpFor } from '../tests/pdf
 import { makeTextPdf } from '../tests/hybrid-text-fixtures.mjs';
 import { pdfaCases } from '../tests/pdfa-cases.mjs';
 import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
+import { makePdfaPermissionsGraphicsCases } from '../tests/pdfa-permissions-graphics-cases.mjs';
+import { makePdfaXObjectCases } from '../tests/pdfa-xobject-cases.mjs';
+import { makePdfaFontDictionaryCases } from '../tests/pdfa-font-dictionary-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from '../tests/pdfa-form-cases.mjs';
 import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from '../tests/pdfa-operator-cases.mjs';
@@ -644,6 +647,9 @@ try {
     const standaloneCases = [
         ...pdfaCases.map(([name, bytes]) => ({ name, bytes })),
         ...makePdfaStructureCases(xml),
+        ...makePdfaPermissionsGraphicsCases(xml),
+        ...makePdfaXObjectCases(xml),
+        ...makePdfaFontDictionaryCases(xml),
         ...makePdfaDocumentCases(xml),
         ...makePdfaFormCases(xml),
         ...formCases,

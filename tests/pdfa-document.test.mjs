@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sha256, validatePdfA } from '../src/pdfa-validation.mjs';
+import { makePdfaPermissionsGraphicsCases } from './pdfa-permissions-graphics-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentReferenceCases } from './pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from './pdfa-form-cases.mjs';
 import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from './pdfa-operator-cases.mjs';
@@ -24,7 +25,8 @@ import { makePdfaScalarLimitCases, makePdfaScalarLimitReferenceCases } from './p
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
 test('PDF/A document findings remain distinct from full conformity', async t => {
-    const cases = [...makePdfaDocumentCases(xml), ...makePdfaDocumentReferenceCases(xml),
+    const cases = [...makePdfaPermissionsGraphicsCases(xml),
+        ...makePdfaDocumentCases(xml), ...makePdfaDocumentReferenceCases(xml),
         ...makePdfaFormCases(xml), ...makePdfaFormReferenceCases(xml),
         ...makePdfaOperatorCases(xml), ...makePdfaOperatorReferenceCases(xml),
         ...makePdfaResourceCases(xml), ...makePdfaResourceReferenceCases(xml),

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inspectXmpPacketHeaders } from '../src/pdfa-xmp-packet.mjs';
-import { inspectXmpSerialization } from '../src/pdfa-xml.mjs';
+import { inspectXmpBytes, inspectXmpSerialization } from '../src/pdfa-xml.mjs';
+import { xmpFor } from './pdf-fixtures.mjs';
 
 const rdf = '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>';
 const head = attributes => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"${attributes}?>`;
@@ -97,4 +98,57 @@ test('An actual UTF-8 failure takes precedence over an invalid XMP structure in 
         assert.equal(encoding.location, invalid.path);
         assert.match(encoding.detail, /unzulässige Bytefolge/);
     }
+});
+
+const idFields = 'xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="3" pdfaid:conformance="B"';
+const idGraph = rdf.replace('/>', '><rdf:Description rdf:about="" ' + idFields + '/></rdf:RDF>');
+const extensionGraph = xmpFor().replace(idFields, '').match(/<rdf:RDF.*<\/rdf:RDF>/s)[0];
+const wrap = (...graphs) => '<x:xmpmeta xmlns:x="adobe:ns:meta/">' + graphs.join('\n') + '</x:xmpmeta>';
+const serialization = async text => (await inspectXmpSerialization({ packets: [packet(text)], complete: true })).map(rule => rule.status);
+
+test('Separate document RDF graphs prove individual XMP properties and encoding, leaving the wrapper open', async () => {
+    for (const text of [wrap(idGraph, extensionGraph), wrap(extensionGraph, idGraph)]) {
+        assert.deepEqual(await serialization(text), ['unknown', 'pass']);
+        const { checks, counts } = await inspectXmpBytes(encode(text), '3b');
+        assert.deepEqual(counts, { schemas: 1, properties: 4, valueTypes: 0, fields: 0 });
+        assert.ok(checks.every(c => ['pass', 'not-applicable'].includes(c.status)));
+        for (const id of ['6.6.4-2', '6.6.4-3', '6.6.2.3.1-1', '6.6.2.3.1-2', '6.6.2.3.3-1']) {
+            assert.equal(checks.find(c => c.id === id).status, 'pass', id);
+        }
+    }
+});
+
+test('A later RDF graph cannot hide broken RDF syntax, a wrong PDF/A part or an invalid extension', async () => {
+    const invalid = extensionGraph.replace('parseType="Resource"', 'parseType="Bogus"');
+    for (const text of [wrap(idGraph, invalid), wrap(invalid, idGraph)]) {
+        assert.deepEqual(await serialization(text), ['fail', 'unknown']);
+    }
+    const wrongPart = idGraph.replace('part="3"', 'part="2"');
+    const wrongCategory = extensionGraph.replace('>external<', '>none<');
+    const { checks } = await inspectXmpBytes(encode(wrap(wrongPart, wrongCategory)), '3b');
+    for (const id of ['6.6.4-2', '6.6.2.3.3-9']) assert.equal(checks.find(c => c.id === id).status, 'fail', id);
+    assert.match(checks.find(c => c.id === '6.6.2.3.3-9').location, /rdf:RDF\[2\]/);
+});
+
+test('RDF graphs cannot lend one another identifiers, extension schemas or subject identities', async () => {
+    const splitExtension = extensionGraph.replace('</rdf:Description>', '</rdf:Description></rdf:RDF>' + rdf.replace('/>', '>'));
+    for (const text of [
+        wrap(idGraph, idGraph), wrap(idGraph, extensionGraph, extensionGraph),
+        wrap(idGraph.replace(' pdfaid:part="3"', ''), idGraph.replace(' pdfaid:conformance="B"', '')),
+        wrap(idGraph, splitExtension),
+        wrap(idGraph, extensionGraph.replace('rdf:about=""', 'rdf:about="urn:other"')),
+        wrap(idGraph, extensionGraph.replace('rdf:about=""', '')),
+        wrap(idGraph, extensionGraph.replace('rdf:about=""', 'rdf:about="" xml:base="https://example.org/"')),
+        wrap(idGraph, '<other/>', extensionGraph),
+    ]) {
+        const { checks } = await inspectXmpBytes(encode(text), '3b');
+        assert.ok(checks.every(c => c.status === 'unknown'));
+    }
+});
+
+test('Sibling graphs share one RDF inspection budget', async () => {
+    const text = wrap(idGraph, rdf.repeat(8192));
+    assert.deepEqual(await serialization(text), ['unknown', 'unknown']);
+    const { checks } = await inspectXmpBytes(encode(text), '3b');
+    assert.ok(checks.every(c => c.status === 'unknown'));
 });

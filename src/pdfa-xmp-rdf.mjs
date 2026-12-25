@@ -87,8 +87,17 @@ class RdfInspection {
             const wrapper = this.content(root, 0);
             if (!wrapper) return;
             const { elements, significantText } = wrapper;
-            if (elements.length === 1 && isRdf(elements[0], 'RDF') && !significantText) {
-                this.graph(elements[0]);
+            if (elements.length && elements.every(element => isRdf(element, 'RDF')) && !significantText) {
+                for (const element of elements) {
+                    this.graph(element);
+                    if (this.remaining < 0) break;
+                }
+                // XMP 2005, pp. 21–22, describes a single rdf:RDF. Independent
+                // readable graphs prove the encoding, not the combined structure.
+                if (elements.length > 1 && this.finding.status === 'pass') {
+                    this.note('unknown', 'Die einzelnen RDF-Blöcke sind lesbar. Ihre gemeinsame XMP-Struktur bleibt offen.');
+                    this.finding.readableGraphs = true;
+                }
                 return;
             }
         }

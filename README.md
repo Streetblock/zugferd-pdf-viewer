@@ -1009,6 +1009,34 @@ und der Worker aus `f7fcc42ae` bytegleiche Berichte. Die 1.046 regulären Fälle
 unterschiedlichen Eingabedateien. Der Vergleich belegt unveränderte Befunde
 für diese Testmenge. Die PDF/A-Regelabdeckung bleibt unvollständig.
 
+### PDF/A-Dictionaries mit veraPDF vergleichen
+
+Mit einem aktuellen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
+lassen sich die Prüfungen für Berechtigungen, Grafikzustände, Halbtonraster,
+Bild- und Form-XObjects sowie Schriftangaben reproduzieren.
+
+```sh
+node tools/compare-pdfa-dictionaries.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/pdfa-dictionaries.json
+```
+
+Chromium und Node prüfen alle 140 neuen Gegenproben. Der Vergleich mit
+veraPDF 1.30.2 umfasst 82 Dateien im Profil 3b und 57 im Profil 3u. Bei
+`font-dictionary-cid-no-base.pdf` bricht diese veraPDF-Version intern ab,
+wenn sie den fehlenden Schriftnamen des CID-Descendants auswertet.
+Der lokale Test verlangt für diese Datei den Fehler `6.2.11.2-3`.
+
+Bei 115 der 139 vergleichbaren Dateien stimmen die Fehlerlisten überein.
+Für die übrigen 24 legt das Skript die jeweiligen Differenzen pro Datei
+und Richtung fest. Dazu zählen leere Signaturplatzhalter, bei denen veraPDF
+zusätzlich Zertifikat und SignerInfo beanstandet, und Schriftbreiten, die
+der Viewer noch nicht mit dem Originalprogramm vergleicht. Der Viewer
+beanstandet unter anderem direkt gezeichnete 8-Bit-Schablonen sowohl im
+Bildstream als auch im Inline-Bild. Nach
+[ISO 32000-1, Tabelle 89](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=215)
+ist für eine Schablone bei angegebener Bittiefe nur ein Bit zulässig.
+Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
+
 ### JPEG 2000 mit veraPDF im Profil 3b vergleichen
 
 Der PDF/A-3u-Referenzsatz enthält keine JPX-Bildstreams. Für den separaten
@@ -1110,6 +1138,10 @@ sämtliche Schriftregeln (`6.2.11.*`, `PDF-FONT-FLAGS`,
 `PDF-FONT-FLAGS-RESERVED` und `PDF-FONT-REPERTOIRE`) mit Status `unknown`, einschließlich
 Fundstelle und verfügbarer Begründung. Ein neuer, entfallener oder anders
 bewerteter offener Befund erfordert eine Überprüfung des Manifests.
+Bei 36 der 388 Hauptfälle ist wegen eingeschränkt lesbarer Inhalte,
+Inline-Bilder, Anmerkungen oder Muster die Schriftverwendung offen.
+Das Manifest hält dort neben den elf bisherigen Schriftregeln auch die
+acht neuen Befunde für Schriftdictionaries als `unknown` fest.
 Die Zusammenfassung `summary` zählt die betroffenen Fälle insgesamt (`all`),
 unter den von veraPDF akzeptierten Dateien (`referenceCompliant`) und unter
 den Dateien mit Viewer-Status `partial` (`browserPartial`). Innerhalb jeder
@@ -1643,6 +1675,11 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   Binärkommentar, Datei-ID, den verbotenen Trailer-Eintrag /Encrypt und zusätzliche
   Daten nach dem letzten erkennbaren EOF. Der Bericht enthält die Regelnummern
   6.1.2-1, 6.1.2-2 und 6.1.3-1 bis 6.1.3-3 mit Fundstelle und Status.
+  Hinzu kommen `/Perms`, Signaturreferenzen bei `/DocMDP`, die Anzahl
+  der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
+  verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
+  Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
+  führt die 18 noch fehlenden Kennungen für PDF/A-3u und -3b auf.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
   die PDF/A-Teilnummer und die deklarierte Stufe mit dem gewählten Prüfprofil.
   Die Regeln 6.6.4-4 bis 6.6.4-7 prüfen das Präfix von `part`, `conformance`,
@@ -1653,6 +1690,9 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   erreichbarer PDF-Objekte. Regeln 6.6.2.1-4 und 6.6.2.1-5 prüfen XML,
   die unterstützten XMP/RDF-Formen und die UTF-8-Kodierung der ursprünglichen
   Paketbytes. Nicht ausgewertete RDF-Formen und DTDs lassen den Befund offen.
+  Bei mehreren lesbaren RDF-Blöcken prüft der Viewer eindeutige,
+  voneinander unabhängige Eigenschaften und die Kodierung separat.
+  Die gemeinsame Serialisierung bleibt offen.
   Die Regeln 6.9-1 bis 6.9-4 prüfen nichtleere,
   eindeutige Namen der Ebenenkonfigurationen, die Gruppenreferenzen in
   vorhandenen `/Order`-Listen und das Verbot des `/AS`-Schlüssels.

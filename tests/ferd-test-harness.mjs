@@ -249,9 +249,17 @@ export const checkStatus = (report, id) => report.checks.find(check => check.id 
 
 // All three archives still have outstanding PDF/A checks. Expected fatal
 // findings come from the individual samples, independently of the rule list.
-export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false }) {
+export function assertHybridRatings(report, { rejectBoth = false, rejectModern = false, multipleRdf = false }) {
     const { domesticDE, versions } = report.hybrid;
     assert.equal(report.pdfA.status, 'partial');
+    const pdfRules = new Map(report.pdfA.rules.map(rule => [rule.id, rule.status]));
+    assert.equal(pdfRules.size, report.pdfA.rules.length, 'Unique PDF rule IDs');
+    assert.deepEqual([...pdfRules].filter(([, status]) => status === 'unknown').map(([id]) => id).sort(),
+        multipleRdf ? ['6.6.2.1-4', 'PDF-FONT-REPERTOIRE'] : ['PDF-FONT-REPERTOIRE']);
+    for (const id of ['6.1.13-7', '6.2.11.2-1', '6.2.11.2-2', '6.2.11.2-3', '6.2.11.2-7',
+        '6.2.11.3.2-1', '6.6.2.1-5', '6.6.4-1', '6.6.4-2', '6.6.4-3']) {
+        assert.equal(pdfRules.get(id), 'pass', id);
+    }
     assert.equal(checkStatus(report, 'pdf'), 'unknown');
     for (const release of ['2.5.2', '2.6.0']) {
         const modern = release === '2.6.0';

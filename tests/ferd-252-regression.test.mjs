@@ -90,6 +90,7 @@ test('FNFE DE 2.5.2: standalone XML and original invoice PDFs', async t => {
             // All 53 regular invoices have XMP errors under 2.5.2 and
             // incompatible /Data or missing XMP under 2.6.0.
             assertHybridRatings(pdfReport, {
+                multipleRdf: /\/(?:E04_01_Betriebskostenabrechnung_NEU|E14_01_Kraftfahrversicherung)_fx\.pdf$/.test(sample.name),
                 rejectBoth: supportedProfiles.has(sample.profile) || sample.profile === 'BASIC-WL',
                 rejectModern: sample.name.endsWith('/XRECHNUNG_Elektron_fx.pdf'),
             });

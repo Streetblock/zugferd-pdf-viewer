@@ -103,6 +103,18 @@ test('Anonymous descriptions cannot be merged to prove the invoice metadata', as
     for (const id of ['03', '04', '05', '06', '07', '09']) assert.deepEqual(statuses(report, id), ['unknown', 'unknown']);
 });
 
+test('Separate PDF/A and invoice RDF graphs keep the structural warning and independent field results', async () => {
+    const id = 'xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="3" pdfaid:conformance="B"';
+    const metadata = xmp.replace(id, '').replace(/<rdf:RDF [^>]+>/,
+        '$&<rdf:Description rdf:about="" ' + id + '/></rdf:RDF>$&');
+    const report = await inspect(metadata);
+    assert.ok(report.issues.some(i => i.rule === 'XMP-RDF-MULTIPLE' && i.severity === 'warning'));
+    for (const id of ['03', '04', '05', '06', '07', '09']) assert.deepEqual(statuses(report, id), ['pass', 'pass']);
+    const status = id => report.pdfA.rules.find(rule => rule.id === id).status;
+    assert.equal(status('6.6.2.1-4'), 'unknown');
+    for (const id of ['6.6.2.1-5', '6.6.4-2', '6.6.4-3', '6.6.2.3.1-1', '6.6.2.3.1-2']) assert.equal(status(id), 'pass', id);
+});
+
 test('A foreign RDF graph or unreadable XMP cannot yield positive FX findings', async () => {
     for (const input of ['<other/>', xmp.replace(/<rdf:RDF.*<\/rdf:RDF>/s, '$&$&')]) {
         const report = await inspect(input);

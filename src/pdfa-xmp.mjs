@@ -61,6 +61,38 @@ const predefined = new Map([
 const expandedName = node => '{' + (node.namespaceURI || '') + '}' + node.localName;
 const absoluteNamespaceUri = value => /^[a-z][a-z0-9+.-]*:[^\s<>"\\]*$/i.test(value) && !/%(?![0-9a-f]{2})/i.test(value);
 
+// Some producers put the PDF/A identification and the extension metadata
+// in separate rdf:RDF siblings. Inspect only disjoint document properties.
+// Neither the identification nor a custom value and its schema may be
+// pieced together from different graphs.
+function independentGraphs(root, graphs) {
+    if (graphs.length > MAX_ITEMS || graphs.length !== children(root).length ||
+        significantText(root) || root.hasAttributeNS(XML, 'base')) return false;
+    const names = new Set();
+    let remaining = MAX_ITEMS;
+    let identification, extension;
+    for (const graph of graphs) {
+        if (significantText(graph) || graph.hasAttributeNS(XML, 'base')) return false;
+        for (const description of children(graph)) {
+            if (--remaining < 0 || !is(description, RDF, 'Description') || description.getAttributeNS(RDF, 'about') !== '' ||
+                description.hasAttributeNS(XML, 'base') || ['nodeID', 'ID'].some(key => description.hasAttributeNS(RDF, key))) return false;
+            for (const property of properties(description)) {
+                const name = expandedName(property);
+                if (--remaining < 0 || names.has(name)) return false;
+                names.add(name);
+                if (property.namespaceURI === ID) {
+                    if (identification && identification !== graph) return false;
+                    identification = graph;
+                } else if (!Object.hasOwn(predefined.get(property.namespaceURI) ?? {}, property.localName)) {
+                    if (extension && extension !== graph) return false;
+                    extension = graph;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 function standardNamespace(ns) {
     return predefined.has(ns) || /^https?:\/\/(?:ns\.adobe\.com\/|purl\.org\/dc\/|iptc\.org\/|www\.aiim\.org\/pdfa\/ns\/|ns\.useplus\.org\/)/i.test(ns);
 }
@@ -413,15 +445,15 @@ class XmpInspection {
         const root = doc?.documentElement;
         const roots = is(root, RDF, 'RDF') ? [root] : is(root, XMP_META, 'xmpmeta') || is(root, XMP_META, 'xapmeta')
             ? children(root).filter(child => is(child, RDF, 'RDF')) : [];
-        if (roots.length !== 1) {
+        if (!roots.length || (roots.length > 1 && !independentGraphs(root, roots))) {
             this.unknown(ruleIds, '/Metadata', 'No unambiguous document XMP RDF packet could be inspected.');
             return;
         }
         const values = [];
         const subjects = new Set();
         let readableIdentification = true;
-        for (const [index, description] of children(roots[0]).entries()) {
-            const path = '/Metadata/rdf:RDF/Description[' + (index + 1) + ']';
+        for (const [group, graph] of roots.entries()) for (const [index, description] of children(graph).entries()) {
+            const path = '/Metadata/rdf:RDF' + (roots.length > 1 ? '[' + (group + 1) + ']' : '') + '/Description[' + (index + 1) + ']';
             if (!this.take(path)) return;
             if (!is(description, RDF, 'Description') ||
                 ['nodeID', 'ID'].some(key => description.hasAttributeNS(RDF, key))) {

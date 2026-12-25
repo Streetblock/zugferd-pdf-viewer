@@ -19,8 +19,24 @@ const lexicalRules = [
     { id: '6.1.13-8', clause: '6.1.13', label: 'Höchstens 28 verschachtelte Grafikzustände (q/Q)' },
     { id: '6.2.2-1', clause: '6.2.2', label: 'Nur definierte PDF-Operatoren in Inhaltsströmen' },
     { id: '6.2.2-2', clause: '6.2.2', label: 'Verwendete Ressourcen im lokal zugeordneten /Resources-Dictionary' },
+    { id: '6.2.5-1', clause: '6.2.5', label: 'Kein /TR im Grafikzustand' },
+    { id: '6.2.5-2', clause: '6.2.5', label: 'Nur /Default als /TR2 im Grafikzustand' },
+    { id: '6.2.5-3', clause: '6.2.5', label: 'Kein /HTP im Grafikzustand' },
+    { id: '6.2.5-4', clause: '6.2.5', label: 'Nur Halbtonraster vom Typ 1 oder 5' },
+    { id: '6.2.5-5', clause: '6.2.5', label: 'Keine benannten Halbtonraster (/HalftoneName)' },
+    { id: '6.2.5-6', clause: '6.2.5', label: 'Transferfunktion passend zum Farbmittel des Halbtonrasters' },
+    { id: '6.2.6-1', clause: '6.2.6', label: 'Zulässige Farbwiedergabeabsicht (Rendering Intent)' },
+    { id: '6.2.8-1', clause: '6.2.8', label: 'Keine alternativen Bilddarstellungen (/Alternates)' },
+    { id: '6.2.8-2', clause: '6.2.8', label: 'Keine OPI-Daten in Bildern' },
+    { id: '6.2.8-3', clause: '6.2.8', label: 'Keine aktivierte Bildinterpolation' },
+    { id: '6.2.8-4', clause: '6.2.8', label: 'Zulässige Bittiefe von Bildern' },
+    { id: '6.2.8-5', clause: '6.2.8', label: 'Ein Bit pro Komponente bei Bildmasken' },
+    { id: '6.2.9-1', clause: '6.2.9', label: 'Keine PostScript- oder OPI-Einträge in Form-XObjects' },
+    { id: '6.2.9-2', clause: '6.2.9', label: 'Keine externen Referenzen in Form-XObjects' },
+    { id: '6.2.9-3', clause: '6.2.9', label: 'Keine PostScript-XObjects' },
 ];
 const xrefRules = [
+    { id: '6.1.13-7', clause: '6.1.13', label: 'Höchstens 8.388.607 indirekte Objekte' },
     { id: '6.1.4-2', specification: PDF_A_SPEC, clause: '6.1.4',
         label: 'Zeilenumbruch nach dem xref-Schlüsselwort' },
     { id: '6.1.7.1-1', clause: '6.1.7.1', label: 'Deklarierte Byteanzahl der kodierten PDF-Streams' },
@@ -42,6 +58,8 @@ const xrefRules = [
         label: 'Kopf und Zuordnung komprimierter Objekte in Objektstreams' },
 ];
 const documentRules = [
+    { id: '6.1.12-1', clause: '6.1.12', label: 'Nur /DocMDP und /UR3 im Berechtigungsdictionary' },
+    { id: '6.1.12-2', clause: '6.1.12', label: 'Keine Digest-Einträge in Signaturreferenzen bei /DocMDP' },
     { id: 'PDF-CATALOG', specification: PDF_SPEC, clause: '7.7.2', label: 'Dokumentkatalog und Verweis auf den Seitenbaum' },
     { id: 'PDF-PAGE-TREE', specification: PDF_SPEC, clause: '7.7.3', label: 'Seitenbaum mit Kind- und Elternverweisen sowie Seitenanzahl' },
     { id: '6.1.13-11', clause: '6.1.13', label: 'Seitenrahmen von 3 bis 14.400 PDF-Einheiten je Achse' },
@@ -79,6 +97,14 @@ const embeddedFileRules = [
     { id: '6.8-4', clause: '6.8', label: 'Zuordnung eingebetteter Dateien zum Dokument oder einem PDF-Objekt' },
 ];
 const fontRules = [
+    { id: '6.2.11.2-1', clause: '6.2.11.2', label: 'Schriftdictionary mit /Type /Font' },
+    { id: '6.2.11.2-2', clause: '6.2.11.2', label: 'Zulässiger Schriftuntertyp' },
+    { id: '6.2.11.2-3', clause: '6.2.11.2', label: 'Schriftname für Schriften außer Type 3' },
+    { id: '6.2.11.2-4', clause: '6.2.11.2', label: 'Erster Zeichencode (/FirstChar) einfacher Schriften' },
+    { id: '6.2.11.2-5', clause: '6.2.11.2', label: 'Letzter Zeichencode (/LastChar) einfacher Schriften' },
+    { id: '6.2.11.2-6', clause: '6.2.11.2', label: 'Numerische Zeichenbreiten passend zum Zeichencodebereich' },
+    { id: '6.2.11.2-7', clause: '6.2.11.2', label: 'Zulässiger /Subtype eingebetteter Schriftprogramme' },
+    { id: '6.2.11.3.2-1', clause: '6.2.11.3.2', label: 'CID-zu-Glyphen-Zuordnung eingebetteter CIDFontType2-Schriften' },
     { id: 'PDF-FONT-FLAGS', specification: PDF_SPEC, clause: '9.8.2, Tabelle 123',
         label: 'Im Schriftdeskriptor muss genau eines der Kennzeichen Symbolic und Nonsymbolic gesetzt sein' },
     { id: 'PDF-FONT-FLAGS-RESERVED', specification: PDF_SPEC, clause: '9.8.2, Tabelle 123',

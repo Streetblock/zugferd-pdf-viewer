@@ -6,6 +6,22 @@ import { makePdfaStructureCases } from './pdfa-structure-cases.mjs';
 
 const xml = await readFile(new URL('fixtures/invoice.xml', import.meta.url), 'utf8');
 
+test('indirect object inventory excludes free and superseded entries and includes compressed objects', async () => {
+    const counts = new Map([
+        ['classic table', 7], ['incremental table update', 7], ['xref and object stream', 9],
+        ['incremental xref stream update', 11], ['hybrid incremental update', 10],
+    ]);
+    for (const { name, bytes } of makePdfaStructureCases(xml)) {
+        if (!counts.has(name)) continue;
+        const report = await validatePdfA(bytes);
+        const rule = report.rules.find(r => r.id === '6.1.13-7');
+        assert.equal(rule.status, 'pass', name);
+        assert.equal(Number.parseInt(rule.evidence, 10), counts.get(name), name);
+        counts.delete(name);
+    }
+    assert.equal(counts.size, 0);
+});
+
 test('PDF/A reports distinguish structural violations from an incomplete full inspection', async t => {
     for (const { name, bytes, expect } of makePdfaStructureCases(xml)) {
         await t.test(name, async () => {

@@ -1,6 +1,6 @@
 # Vollständige technische ZUGFeRD-Prüfung
 
-Stand der PDF/A-Prüfung vom 24. Dezember 2026 auf
+Stand der PDF/A-Prüfung vom 25. Dezember 2026 auf
 [`feat/local-pdf-inspection`](https://github.com/Streetblock/zugferd-pdf-viewer/tree/feat/local-pdf-inspection).
 Das erste Ziel ist eine vollständige technische Prüfung von ZUGFeRD 2.5.2 und 2.6.0
 im Profil EN16931.
@@ -17,7 +17,7 @@ im Profil EN16931.
 [XML-Profilregister](../src/xml-validator/profiles.mjs) ·
 [Herkunft der XML-Regeln](../rules/en16931/PROVENANCE.md) ·
 [Versionsabhängige Hybridregeln](../src/hybrid-validation.mjs) ·
-[PDF/A-Bericht im PDF-Zweig](https://github.com/Streetblock/zugferd-pdf-viewer/blob/a3d83b2d084626feb3ad84bb5069bfb421860b2a/src/pdfa-validation.mjs#L228-L255)
+[PDF/A-Bericht im PDF-Zweig](../src/pdfa-validation.mjs)
 
 ### Muster und Regelabgleich
 
@@ -352,8 +352,16 @@ der Viewer die Kodierung offen, sofern weder Bytes noch Deklaration eine
 abweichende Kodierung belegen. veraPDF 1.30.2 meldet hier teils beide Regeln
 als Verstoß und akzeptiert in anderen Fällen nach einer Reparatur auch
 ungültige UTF-8-Bytes. Alle 57 FeRD/AWV-Rechnungs-PDFs bestehen beide Regeln.
-Bei zwei älteren FNFE-Mustern mit mehreren `rdf:RDF`-Elementen bleiben
-beide Befunde offen.
+Bei E04 und E14 aus dem FNFE-Archiv 2.5.2 enthält dasselbe XMP-Paket zwei
+benachbarte `rdf:RDF`-Elemente. Beide Blöcke sind lesbar und die UTF-8-Kodierung
+ist belegt. Von 30 zuvor offenen XMP-Befunden bleibt jeweils die gemeinsame
+Serialisierung (`6.6.2.1-4`) offen. Der Viewer prüft beide Blöcke auf Fehler.
+Die Eigenschaften müssen eindeutig sein und dasselbe Dokument betreffen.
+Er setzt weder eine PDF/A-Kennung noch eine Erweiterung mit ihrer Definition
+aus verschiedenen Blöcken zusammen. Die Warnung der Hybridprüfung bleibt erhalten.
+Bei Gegenproben mit ungültiger Kategorie oder ungültigem `rdf:parseType` im
+zweiten Block meldete veraPDF 1.30.2 den Fehler erst nach Zusammenführung
+der beiden Blöcke. Der Viewer erkennt ihn bereits im Originalaufbau.
 [XML 1.0, Abschnitt 4.3.3](https://www.w3.org/TR/2004/REC-xml-20040204/#charencoding) ·
 [RDF/XML-Grammatik](https://www.w3.org/TR/2004/REC-rdf-syntax-grammar-20040210/#section-grammar) ·
 [Adobe XMP für PDF](https://printtechnologies.org/standards/files/xmp-specification-sep05.pdf#page=100)
@@ -597,23 +605,53 @@ Gegenprobe verwendet veraPDF eine PDF-`/Encoding`-Angabe zur Unicode-Zuordnung
 einer symbolischen Schrift und beanstandet das Feld zugleich nach
 `6.2.11.6-3`. Der Viewer verlangt in diesem Fall `ToUnicode`.
 
-Im 3u-Prüfprofil der veraPDF-Version 1.30.2 stehen 148 ISO-Regelkennungen.
-Der Viewer gibt derzeit 104 davon als eigene Befunde aus. Dieser Abgleich
-zählt Regelkennungen. Ihre vollständige Umsetzung und die Abdeckung der
-jeweiligen Ausnahmen sind separat zu prüfen.
+#### Abdeckung der PDF/A-Regeln
+
+Im 3u-Prüfprofil von veraPDF 1.30.2 führt der Viewer 130 von 148
+ISO-Regelkennungen, im Profil 3b 128 von 146. Die zwei Unicode-Regeln
+für 3u gelten bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa
+Querverweise und Schriftkennzeichen. Die Zahlen messen vorhandene
+Regelkennungen. Sie belegen weder eine vollständige Umsetzung jeder
+Regel noch die Konformität einer konkreten Datei.
 
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 22 |
-| Grafik, Farben und Schriften (6.2) | 58 | 22 |
+| Dateistruktur (6.1) | 27 | 25 |
+| Grafik, Farben und Schriften (6.2) | 58 | 45 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |
 | Eingebettete Dateien (6.8) | 4 | 4 |
 | Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 |
 
-In Abschnitt 6.1 bleiben unter anderem Berechtigungsdictionaries und
-Grenzwerte für Objektanzahl, Farbmittel und CID-Werte offen.
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/e1a333d8080db39efd96779045b60d20f74de055)
+ergänzt 26 Regeln aus dem [veraPDF-Profil](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules).
+
+| Regeln | Gegenstand und Grenzen |
+| --- | --- |
+| `6.1.12-1/-2` | Im Katalog unter `/Perms` sind nur `/UR3` und `/DocMDP` erlaubt. Bei `/DocMDP` prüft der Worker auch Signaturreferenzen in weiteren Signaturfeldern auf verbotene Digest-Einträge. Die Echtheit der Signatur bleibt ungeprüft. |
+| `6.1.13-7` | Die Grenze beträgt 8.388.607 aktive indirekte Objekte. Der Worker berücksichtigt Revisionen und komprimierte Objekte und lässt freie sowie ersetzte Einträge außer Betracht. Die maximale Objektnummer und `/Size` wären ungeeignet. Oberhalb des Leselimits von 100.000 Querverweiseinträgen bleibt die Prüfung offen. |
+| `6.2.5-1…6`, `6.2.6-1` | Grafikzustände, Halbtonraster einschließlich Prozess- und Sonderfarben sowie Farbwiedergabeabsichten in `ri`, `/RI` und Bildern. Das Verbot von `/TR` auf der Ebene des Grafikzustands betrifft keine Transferfunktion innerhalb einer Soft Mask. |
+| `6.2.8-1…5`, `6.2.9-1…3` | Verwendete Bilder und Masken, Inline-Bilder, Form- und PostScript-XObjects. Geprüft werden unter anderem Bittiefe, Interpolation, OPI, alternative Bilder und externe Form-Referenzen. Unbenutzte benannte Ressourcen lösen allein keinen Fehler aus. |
+| `6.2.11.2-1…7`, `6.2.11.3.2-1` | Typ, Untertyp, Schriftname, einfacher Codebereich und Breitenarray, Schriftprogramm-Untertyp und explizite Zuordnung bei eingebetteten CIDFontType2-Schriften. Die Ausnahmen für Standardschriften gelten nur für die 14 kanonischen Type-1-Namen. Eine Schrift muss tatsächlich zur Textausgabe herangezogen werden. |
+
+Die 183 Originale (171 × 3u, 12 × 3b) erhalten weiterhin `partial`.
+Bei allen bleibt die zusätzliche Prüfung `PDF-FONT-REPERTOIRE` für
+Adobe-Identity offen. Extraktionstext allein beweist die ursprünglichen
+Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
+Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
+die genaue Liste dieser offenen Befunde.
+
+Für beide Profile fehlen noch dieselben 18 Kennungen.
+
+| Bereich | Ausstehende Regeln |
+| --- | --- |
+| Grenzwerte | `6.1.13-9/-10` für DeviceN-Farbmittel und CID-Werte |
+| Farben | `6.2.4.2-2` für Überdrucken bei ICCBased-CMYK und `6.2.4.4-1/-2` für DeviceN und Separation |
+| JPEG 2000 | `6.2.8.3-1…5` für Farbkanäle, Farbspezifikation und Bittiefe |
+| Schriften | `6.2.11.3.3-2` für WMode, `6.2.11.4.2-1/-2` für CharSet und CIDSet, `6.2.11.5-1` für die Breiten im Schriftprogramm und `6.2.11.6-1` für nichtsymbolische TrueType-cmaps |
+| Signaturen | `6.4.3-1…3` für ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
+
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,
 nicht mitgelieferte CMaps und `bfrange`-Quellbereiche über eine Bytegrenze.
