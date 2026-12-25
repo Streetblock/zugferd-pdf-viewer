@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.226
- * pdfjsBuild = 0f7dbee22
+ * pdfjsVersion = 6.4.227
+ * pdfjsBuild = a4ed1a219
  */
 /******/ var __webpack_modules__ = ({
 
@@ -75153,6 +75153,289 @@ async function inspectPdfAFonts(xref, trusted, usedGlyphs, fetchBuiltInCMap, fon
 ;// ./node_modules/core-js/modules/esnext.array.group.js
 esnext_array_group_namespaceFn();
 
+;// ./src/core/pdfa_spot_inspection.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const LIMIT = "6.1.13-9",
+  COLORANTS = "6.2.4.4-1",
+  CONSISTENCY = "6.2.4.4-2";
+const pdfa_spot_inspection_RANK = {
+  pass: 1,
+  unknown: 2,
+  fail: 3
+};
+const NON_SPOT = new Set(["None", "Cyan", "Magenta", "Yellow", "Black"]);
+const ENCODING_KEYS = new Set(["Length", "Filter", "DecodeParms", "DL"]);
+const COMPONENTS = new Map([["DeviceGray", 1], ["DeviceRGB", 3], ["DeviceCMYK", 4], ["CalGray", 1], ["CalRGB", 3], ["Lab", 3]]);
+const pdfa_spot_inspection_absent = value => value === undefined || value === null;
+function equal(left, right) {
+  if (left === right) {
+    return true;
+  }
+  if (left instanceof Uint8Array && right instanceof Uint8Array) {
+    return isArrayEqual(left, right);
+  }
+  return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => equal(item, right[index]));
+}
+class PdfASpotInspection {
+  constructor(host, unknown) {
+    this.host = host;
+    this.unknown = unknown;
+    this.results = new Map();
+    this.definitions = new Map();
+    this.items = 65536;
+    this.characters = 4 * 1024 * 1024;
+    this.streamBytes = 16 * 1024 * 1024;
+  }
+  checks() {
+    return [...this.results.values()];
+  }
+  note(id, status, location, detail) {
+    if (pdfa_spot_inspection_RANK[status] > (pdfa_spot_inspection_RANK[this.results.get(id)?.status] ?? 0)) {
+      this.results.set(id, {
+        id,
+        status,
+        location,
+        detail
+      });
+    }
+  }
+  processNames(attributes) {
+    const {
+      host
+    } = this;
+    if (!pdfa_spot_inspection_absent(attributes) && !(attributes instanceof Dict)) {
+      return null;
+    }
+    const process = host.get(attributes, "Process");
+    if (pdfa_spot_inspection_absent(process)) {
+      return new Set();
+    }
+    if (!(process instanceof Dict)) {
+      return null;
+    }
+    const names = host.get(process, "Components");
+    const space = host.get(process, "ColorSpace");
+    const type = Array.isArray(space) ? host.resolve(space[0]) : space;
+    if (!(type instanceof Name) || !Array.isArray(names)) {
+      return null;
+    }
+    let count = COMPONENTS.get(type.name);
+    if (type.name === "ICCBased" && Array.isArray(space)) {
+      const profile = host.resolve(space[1]);
+      if (profile instanceof BaseStream) {
+        count = host.get(profile.dict, "N");
+      }
+    }
+    if (![1, 3, 4].includes(count) || count !== names.length) {
+      return null;
+    }
+    const result = new Set();
+    for (const raw of names) {
+      const item = host.resolve(raw);
+      if (!(item instanceof Name) || result.has(item.name)) {
+        return null;
+      }
+      result.add(item.name);
+    }
+    return result;
+  }
+  deviceN(space, path) {
+    const {
+      host
+    } = this;
+    const names = host.resolve(space[1]);
+    if (!Array.isArray(names) || !names.length) {
+      for (const id of [LIMIT, COLORANTS]) {
+        this.note(id, "unknown", path, "The DeviceN names array is unavailable or empty.");
+      }
+      return;
+    }
+    this.note(LIMIT, names.length > 32 ? "fail" : "pass", path, "The DeviceN names array contains " + names.length + " components (maximum 32).");
+    if ((this.items -= names.length) < 0) {
+      this.note(COLORANTS, "unknown", path, "The colourant inspection limit was reached.");
+      return;
+    }
+    const attributes = host.resolve(space[4]);
+    const process = this.processNames(attributes);
+    const entries = attributes instanceof Dict || pdfa_spot_inspection_absent(attributes) ? host.get(attributes, "Colorants") : this.unknown;
+    for (const raw of names) {
+      const name = host.resolve(raw);
+      if (!(name instanceof Name) || name.name === "All") {
+        this.note(COLORANTS, "unknown", path, "A DeviceN component could not be classified.");
+        continue;
+      }
+      if (NON_SPOT.has(name.name) || process?.has(name.name)) {
+        continue;
+      }
+      const location = path + "/Colorants/" + escapePDFName(name.name.slice(0, 127));
+      const value = entries instanceof Dict ? host.get(entries, name.name) : entries;
+      const family = Array.isArray(value) ? host.resolve(value[0]) : null;
+      const key = Array.isArray(value) ? host.resolve(value[1]) : null;
+      if ([value, family, key].includes(this.unknown)) {
+        this.note(COLORANTS, "unknown", location, "A colourant definition could not be resolved.");
+      } else if (!(entries instanceof Dict) || !isName(family, "Separation") || !isName(key, name.name) || value.length !== 4) {
+        this.note(COLORANTS, process ? "fail" : "unknown", location, process ? "A spot colour has no matching Separation entry in Colorants." : "The process colour components could not be established.");
+      }
+    }
+    this.note(COLORANTS, "pass", path, "All required spot colour definitions are present.");
+  }
+  async decoded(stream) {
+    const {
+      host
+    } = this;
+    const {
+      dict
+    } = stream;
+    if (!(dict instanceof Dict) || !pdfa_spot_inspection_absent(host.get(dict, "DP"))) {
+      return null;
+    }
+    let filter = host.get(dict, "Filter");
+    let params = host.get(dict, "DecodeParms");
+    if (Array.isArray(filter) && filter.length === 1) {
+      filter = host.resolve(filter[0]);
+    }
+    if (Array.isArray(params) && params.length === 1) {
+      params = host.resolve(params[0]);
+    }
+    if (pdfa_spot_inspection_absent(filter)) {
+      if (!(stream instanceof Stream) || !pdfa_spot_inspection_absent(params)) {
+        return null;
+      }
+    } else {
+      if (!isName(filter, "FlateDecode") || !(stream instanceof FlateStream)) {
+        return null;
+      }
+      if (!pdfa_spot_inspection_absent(params)) {
+        if (!(params instanceof Dict)) {
+          return null;
+        }
+        const predictor = host.get(params, "Predictor");
+        if (!pdfa_spot_inspection_absent(predictor) && predictor !== 1) {
+          return null;
+        }
+      }
+    }
+    const bytes = await host.bytes(stream);
+    return bytes && (this.streamBytes -= bytes.length) >= 0 ? bytes : null;
+  }
+  async snapshot(raw, depth = 0) {
+    const {
+      host,
+      unknown
+    } = this;
+    if (depth > 24 || --this.items < 0) {
+      return unknown;
+    }
+    const value = host.resolve(raw);
+    if (value === null || typeof value === "boolean" || Number.isFinite(value)) {
+      return value;
+    }
+    if (value instanceof Name || typeof value === "string") {
+      const name = value instanceof Name;
+      const text = name ? value.name : value;
+      if ((this.characters -= text.length) < 0) {
+        return unknown;
+      }
+      return name ? ["name", text] : text;
+    }
+    if (Array.isArray(value)) {
+      if (value.length > this.items) {
+        return unknown;
+      }
+      const parts = ["array"];
+      for (const item of value) {
+        const part = await this.snapshot(item, depth + 1);
+        if (part === unknown) {
+          return unknown;
+        }
+        parts.push(part);
+      }
+      return parts;
+    }
+    const stream = value instanceof BaseStream;
+    const dict = stream ? value.dict : value;
+    if (!(dict instanceof Dict) || dict.size > this.items) {
+      return unknown;
+    }
+    const parts = [stream ? "stream" : "dict"];
+    if (stream) {
+      const bytes = await this.decoded(value);
+      if (!bytes) {
+        return unknown;
+      }
+      parts.push(bytes);
+    }
+    for (const key of [...dict.getKeys()].sort()) {
+      if (stream && ENCODING_KEYS.has(key)) {
+        continue;
+      }
+      if ((this.characters -= key.length) < 0) {
+        return unknown;
+      }
+      const part = await this.snapshot(dict.getRaw(key), depth + 1);
+      if (part === unknown) {
+        return unknown;
+      }
+      if (part !== null) {
+        parts.push(key, part);
+      }
+    }
+    return parts;
+  }
+  async separation(space, path) {
+    const {
+      host,
+      unknown
+    } = this;
+    const name = host.resolve(space[1]);
+    if (!(name instanceof Name) || space.length !== 4 || --this.items < 0) {
+      this.note(CONSISTENCY, "unknown", path, "The Separation array could not be established within the inspection limits.");
+      return;
+    }
+    const reference = this.definitions.get(name.name) ?? {};
+    this.definitions.set(name.name, reference);
+    for (const [index, key] of [[2, "alternateSpace"], [3, "tintTransform"]]) {
+      const value = host.resolve(space[index]);
+      const usable = index === 2 ? value instanceof Name || Array.isArray(value) : value instanceof Dict || value instanceof BaseStream;
+      const part = usable ? await this.snapshot(value) : unknown;
+      if (part === unknown) {
+        this.note(CONSISTENCY, "unknown", path, "The Separation " + key + " could not be compared.");
+      } else if (reference[key] === undefined) {
+        reference[key] = {
+          part,
+          path
+        };
+      } else if (!equal(reference[key].part, part)) {
+        this.note(CONSISTENCY, "fail", path, `Separation /${escapePDFName(name.name.slice(0, 127))} has a different ${key} than at ${reference[key].path}.`);
+      }
+    }
+    this.note(CONSISTENCY, "pass", path, "No conflicting Separation definitions were found.");
+  }
+}
+
 ;// ./packages/pdfa-validator/calculator.js
 
 
@@ -77008,12 +77291,15 @@ const DEVICES_COMPONENTS = {
 
 
 
+
+
 const pdfa_color_inspection_INTENT = "PDF-OUTPUT-INTENT",
   ICC = "PDF-ICC-STRUCTURE";
 const OUTPUT = "6.2.3-1",
   pdfa_color_inspection_SHARED = "6.2.3-2",
   EXTERNAL = "6.2.3-3";
 const INPUT = "6.2.4.2-1";
+const OVERPRINT = "6.2.4.2-2";
 const pdfa_color_inspection_DEVICES = new Map([["DeviceRGB", {
   id: "6.2.4.3-2",
   signature: "RGB ",
@@ -77107,16 +77393,73 @@ function profileHeader(bytes) {
     major: bytes[8]
   };
 }
-class ColorApplicability {
+class ColorRules {
   constructor(host) {
     this.host = host;
     this.remaining = MAX_OPS;
+    this.spots = new PdfASpotInspection(host, pdfa_color_inspection_UNKNOWN);
+    this.overprint = null;
     this.deviceN = new PdfARuleApplicability(["6.1.13-9", "6.2.4.4-1"], "No DeviceN colour space was encountered.");
     this.separation = new PdfARuleApplicability(["6.2.4.4-2"], "No Separation colour space was encountered.");
-    this.cmyk = new PdfARuleApplicability(["6.2.4.2-2"], "No ICCBased CMYK colour space was encountered.");
+    this.cmyk = new PdfARuleApplicability([OVERPRINT], "No ICCBased CMYK colour space was encountered.");
   }
   checks() {
-    return [...this.deviceN.checks(), ...this.separation.checks(), ...this.cmyk.checks()];
+    const results = new Map(this.spots.checks().map(item => [item.id, item]));
+    if (this.overprint) {
+      results.set(OVERPRINT, this.overprint);
+    }
+    return [this.deviceN, this.separation, this.cmyk].flatMap(scope => scope.checks().map(item => {
+      const finding = results.get(item.id);
+      if (!scope.occurrence || !finding) {
+        return item;
+      }
+      if (scope.incomplete && finding.status === "pass") {
+        return {
+          ...item,
+          ...scope.incomplete
+        };
+      }
+      return {
+        ...finding,
+        applicability: "applicable"
+      };
+    }));
+  }
+  graphicsState(gs, state) {
+    const stroke = this.host.get(gs, "OP");
+    const fill = this.host.get(gs, "op") ?? stroke;
+    const mode = this.host.get(gs, "OPM");
+    if (!pdfa_color_inspection_absent(stroke)) {
+      state.strokeOverprint = typeof stroke === "boolean" ? stroke : pdfa_color_inspection_UNKNOWN;
+    }
+    if (!pdfa_color_inspection_absent(fill)) {
+      state.fillOverprint = typeof fill === "boolean" ? fill : pdfa_color_inspection_UNKNOWN;
+    }
+    if (!pdfa_color_inspection_absent(mode)) {
+      state.overprintMode = mode === 0 || mode === 1 ? mode : pdfa_color_inspection_UNKNOWN;
+    }
+  }
+  paint(state, kind, path) {
+    if (!state[kind + "CMYK"] || state.ignoreColors) {
+      return;
+    }
+    const flag = state[kind + "Overprint"];
+    const mode = state.overprintMode;
+    if (flag === false || mode === 0) {
+      return;
+    }
+    if (flag === true && mode === 1) {
+      if (this.overprint?.status !== "fail") {
+        this.overprint = {
+          id: OVERPRINT,
+          status: "fail",
+          location: path,
+          detail: `ICCBased CMYK ${kind} uses overprinting with OPM 1.`
+        };
+      }
+    } else {
+      this.cmyk.unknown(path, `The ${kind} overprint flag or mode is unresolved.`);
+    }
   }
   unknown(path, detail = "A used colour space could not be resolved.") {
     this.deviceN.unknown(path, detail);
@@ -77141,32 +77484,36 @@ class ColorApplicability {
     const name = device.substitute;
     const value = this.host.resource(resources, "ColorSpace", name);
     if (!pdfa_color_inspection_absent(value)) {
-      await this.use(value, resources, pdfa_color_inspection_at(path, name), depth + 1);
+      const cmyk = await this.use(value, resources, pdfa_color_inspection_at(path, name), depth + 1);
+      if (cmyk && device.signature !== "CMYK") {
+        this.cmyk.unknown(path, "The default colour space has the wrong number of components.");
+        return false;
+      }
+      return cmyk;
     }
+    return false;
   }
   async use(raw, resources, path, depth = 0) {
     if (--this.remaining < 0 || depth > pdfa_color_inspection_MAX_DEPTH) {
       this.unknown(path, "The colour space traversal limit was reached.");
-      return;
+      return false;
     }
     const host = this.host;
     const space = host.resolve(raw);
     if (space instanceof Name) {
       if (space.name === "Pattern") {
-        return;
+        return false;
       }
       const device = pdfa_color_inspection_DEVICES.get(space.name);
       if (device) {
-        await this.device(device, resources, path, depth);
-      } else {
-        const target = host.resource(resources, "ColorSpace", space.name);
-        await this.use(target, resources, path, depth + 1);
+        return this.device(device, resources, path, depth);
       }
-      return;
+      const target = host.resource(resources, "ColorSpace", space.name);
+      return this.use(target, resources, pdfa_color_inspection_at(path, escapePDFName(space.name.slice(0, 127))), depth + 1);
     }
     if (!Array.isArray(space)) {
       this.unknown(path);
-      return;
+      return false;
     }
     const type = host.resolve(space[0]);
     const nested = (value, key) => this.use(value, resources, pdfa_color_inspection_at(path, key), depth + 1);
@@ -77191,17 +77538,26 @@ class ColorApplicability {
           if (!CHANNELS.has(header?.space) || n !== CHANNELS.get(header.space)) {
             this.cmyk.unknown(path, "The ICC data colour space and component count could not be confirmed.");
           } else if (header.space === "CMYK") {
-            this.cmyk.present(path, "ICCBased CMYK is used. Overprint mode remains unchecked.");
+            this.cmyk.present(path, "ICCBased CMYK is used.");
+            this.overprint ??= {
+              id: OVERPRINT,
+              status: "pass",
+              location: path,
+              detail: "No ICCBased CMYK paint with enabled overprinting and OPM 1 was found."
+            };
+            return true;
           }
           break;
         }
       case "Separation":
-        this.separation.present(path, "A Separation colour space is used. Tint and alternate consistency remain unchecked.");
+        this.separation.present(path, "A Separation colour space is used.");
+        await this.spots.separation(space, path);
         await nested(space[2], "Alternate");
         break;
       case "DeviceN":
         {
-          this.deviceN.present(path, "A DeviceN colour space is used. Colourant limits and definitions remain unchecked.");
+          this.deviceN.present(path, "A DeviceN colour space is used.");
+          await this.spots.deviceN(space, path);
           await nested(space[2], "Alternate");
           const attributes = host.resolve(space[4]);
           if (pdfa_color_inspection_absent(attributes)) {
@@ -77232,6 +77588,7 @@ class ColorApplicability {
       default:
         this.unknown(path);
     }
+    return false;
   }
 }
 class ColorInspection {
@@ -77254,7 +77611,7 @@ class ColorInspection {
     this.resourceNodes = new Set();
     this.forms = new Set();
     this.usedForms = new Set();
-    this.applicability = new ColorApplicability(this);
+    this.colorRules = new ColorRules(this);
     this.output = null;
     this.pageUse = null;
     this.transparency = new TransparencyInspection(this, pdfa_color_inspection_UNKNOWN);
@@ -77284,7 +77641,7 @@ class ColorInspection {
     }
   }
   unavailable(path, detail) {
-    this.applicability.unknown(path, detail);
+    this.colorRules.unknown(path, detail);
     this.unknown(path, detail);
     this.transparency.unknown(path, detail, !this.pageUse);
     this.useTransparency(pdfa_color_inspection_UNKNOWN, path);
@@ -77293,7 +77650,7 @@ class ColorInspection {
     if (depth <= pdfa_color_inspection_MAX_DEPTH && this.items-- > 0) {
       return true;
     }
-    this.applicability.unknown(path, "The color inspection reached its traversal limit.");
+    this.colorRules.unknown(path, "The color inspection reached its traversal limit.");
     this.unknown(path, "The color inspection reached its traversal limit.");
     return false;
   }
@@ -77613,7 +77970,7 @@ class ColorInspection {
     const raw = this.resource(resources, "ColorSpace", device.substitute);
     const alternative = pdfa_color_inspection_absent(raw) ? null : await this.color(raw, resources, pdfa_color_inspection_at(path, device.substitute));
     if (!pdfa_color_inspection_absent(raw)) {
-      await this.applicability.use(raw, resources, pdfa_color_inspection_at(path, device.substitute));
+      await this.colorRules.use(raw, resources, pdfa_color_inspection_at(path, device.substitute));
     }
     const hasDefault = !alternative?.forbiddenDefault && alternative?.components === device.components;
     const hasOutput = typeof this.output === "string" && (device.signature === "GRAY" || this.output === device.signature);
@@ -77647,6 +78004,7 @@ class ColorInspection {
     }
   }
   async paintObject(state, kind, path, depth) {
+    this.colorRules.paint(state, kind, path);
     await this.composite(state, kind, path, depth);
     if (!state.ignoreColors || state[kind]?.pattern) {
       await this.paint(state[kind], path, state.inheritedResources);
@@ -77662,23 +78020,28 @@ class ColorInspection {
     if (isName(type, "Image")) {
       const mask = this.get(obj.dict, "ImageMask");
       if (mask !== true) {
-        await this.applicability.use(this.get(obj.dict, "ColorSpace"), resources, pdfa_color_inspection_at(path, "ColorSpace"));
+        await this.colorRules.use(this.get(obj.dict, "ColorSpace"), resources, pdfa_color_inspection_at(path, "ColorSpace"));
+        if (!pdfa_color_inspection_absent(mask) && mask !== false) {
+          this.colorRules.unknown(pdfa_color_inspection_at(path, "ImageMask"));
+        }
+      } else {
+        this.colorRules.paint(state, "fill", path);
       }
       const softMask = this.get(obj.dict, "SMask");
       if (softMask instanceof BaseStream) {
         const color = this.get(softMask.dict, "ColorSpace");
         if (!isName(color, "DeviceGray")) {
-          await this.applicability.use(color, resources, pdfa_color_inspection_at(path, "SMask/ColorSpace"));
+          await this.colorRules.use(color, resources, pdfa_color_inspection_at(path, "SMask/ColorSpace"));
         }
       }
       if (mask === pdfa_color_inspection_UNKNOWN || !pdfa_color_inspection_absent(this.get(obj.dict, "Alternates")) || !pdfa_color_inspection_absent(softMask) && (!(softMask instanceof BaseStream) || !pdfa_color_inspection_absent(this.get(softMask.dict, "SMask")))) {
-        this.applicability.unknown(path, "The image mask or alternate images could not be fully inspected.");
+        this.colorRules.unknown(path, "The image mask or alternate images could not be fully inspected.");
       }
       const ownMask = await this.transparency.image(obj.dict, resources, path, obj);
       const hardMask = this.get(obj.dict, "Mask");
       this.useTransparency(ownMask, path);
       if (hardMask === pdfa_color_inspection_UNKNOWN || hardMask instanceof BaseStream && this.get(hardMask.dict, "ImageMask") !== true) {
-        this.applicability.unknown(pdfa_color_inspection_at(path, "Mask"));
+        this.colorRules.unknown(pdfa_color_inspection_at(path, "Mask"));
       }
       if (hardMask === pdfa_color_inspection_UNKNOWN) {
         this.useTransparency(pdfa_color_inspection_UNKNOWN, path);
@@ -77716,7 +78079,7 @@ class ColorInspection {
       } else if (state.maskSubtype === "Luminosity") {
         kind = "luminosity-mask";
       }
-      await this.applicability.group(obj.dict, local, path);
+      await this.colorRules.group(obj.dict, local, path);
       const group = await this.transparency.group(obj.dict, local, path, kind);
       const child = {
         ...state,
@@ -77793,21 +78156,27 @@ class ColorInspection {
           state = stack.pop();
         } else if (Object.hasOwn(SHORTCUTS, op)) {
           const kind = op === op.toUpperCase() ? "stroke" : "fill";
-          await this.applicability.device(pdfa_color_inspection_DEVICES.get(SHORTCUTS[op]), resources, location);
-          state[kind] = args.every(Number.isFinite) ? {
+          const cmyk = await this.colorRules.device(pdfa_color_inspection_DEVICES.get(SHORTCUTS[op]), resources, location);
+          const valid = args.every(Number.isFinite);
+          if (!valid) {
+            this.colorRules.unknown(location, "The device colour operands are invalid.");
+          }
+          state[kind + "CMYK"] = cmyk && valid;
+          state[kind] = valid ? {
             device: pdfa_color_inspection_DEVICES.get(SHORTCUTS[op]),
             resources,
             inheritedResources: state.inheritedResources
           } : pdfa_color_inspection_UNKNOWN;
         } else if (op === "cs" || op === "CS") {
-          await this.applicability.use(args[0], resources, location);
+          const kind = op === "cs" ? "fill" : "stroke";
+          state[kind + "CMYK"] = await this.colorRules.use(args[0] instanceof Name ? args[0] : pdfa_color_inspection_UNKNOWN, resources, location);
           const color = await this.color(args[0], resources, location);
-          state[op === "cs" ? "fill" : "stroke"] = color?.device ? {
+          state[kind] = color?.device ? {
             ...color,
             inheritedResources: state.inheritedResources
           } : color;
         } else if ((op === "scn" || op === "SCN") && args.at(-1) instanceof Name) {
-          this.applicability.unknown(location, "Pattern content is outside this inspection.");
+          this.colorRules.unknown(location, "Pattern content is outside this inspection.");
         } else if (["m", "l", "c", "v", "y", "re"].includes(op)) {
           hasPath = true;
         } else if (op === "n" || FILL.has(op) || STROKE.has(op)) {
@@ -77825,7 +78194,7 @@ class ColorInspection {
           await this.composite(state, "fill", location, depth);
           const shading = args[0] instanceof Name ? this.resource(resources, "Shading", args[0].name) : pdfa_color_inspection_UNKNOWN;
           const dict = shading instanceof BaseStream ? shading.dict : shading;
-          await this.applicability.use(dict instanceof Dict ? this.get(dict, "ColorSpace") : pdfa_color_inspection_UNKNOWN, resources, pdfa_color_inspection_at(location, "ColorSpace"));
+          await this.colorRules.use(dict instanceof Dict ? this.get(dict, "ColorSpace") : pdfa_color_inspection_UNKNOWN, resources, pdfa_color_inspection_at(location, "ColorSpace"));
           this.unknown(location, "Shading colors are outside this inspection.");
         } else if (op === "BT" || op === "ET") {
           if (inText === (op === "BT")) {
@@ -77841,6 +78210,9 @@ class ColorInspection {
           if (!(gs instanceof Dict)) {
             Object.assign(state, {
               font: pdfa_color_inspection_UNKNOWN,
+              fillOverprint: pdfa_color_inspection_UNKNOWN,
+              strokeOverprint: pdfa_color_inspection_UNKNOWN,
+              overprintMode: pdfa_color_inspection_UNKNOWN,
               blend: pdfa_color_inspection_UNKNOWN,
               fillAlpha: pdfa_color_inspection_UNKNOWN,
               strokeAlpha: pdfa_color_inspection_UNKNOWN,
@@ -77848,6 +78220,7 @@ class ColorInspection {
             });
             this.unavailable(location, "The graphics state could not be inspected.");
           } else {
+            this.colorRules.graphicsState(gs, state);
             const font = this.get(gs, "Font");
             if (!pdfa_color_inspection_absent(font)) {
               state.font = Array.isArray(font) ? this.resolve(font[0]) : pdfa_color_inspection_UNKNOWN;
@@ -77855,7 +78228,7 @@ class ColorInspection {
             const delta = await this.transparency.graphicsState(gs, state.pageResources, location);
             const mask = delta.mask;
             if (mask === pdfa_color_inspection_UNKNOWN) {
-              this.applicability.unknown(pdfa_color_inspection_at(location, "SMask"));
+              this.colorRules.unknown(pdfa_color_inspection_at(location, "SMask"));
             }
             if (mask && mask !== pdfa_color_inspection_UNKNOWN) {
               mask.sourceState = {
@@ -77878,7 +78251,7 @@ class ColorInspection {
             const subtype = font instanceof Dict ? this.get(font, "Subtype") : null;
             if (state.mode === 3 || state.mode === 7) {
               if (!(subtype instanceof Name) || isName(subtype, "Type3")) {
-                this.applicability.unknown(location, "Type 3 colour operations could not be excluded.");
+                this.colorRules.unknown(location, "Type 3 colour operations could not be excluded.");
               }
             } else if (state.mode === pdfa_color_inspection_UNKNOWN || !(subtype instanceof Name) || isName(subtype, "Type3")) {
               this.unknownInheritedDefaults(state.inheritedResources, location);
@@ -77948,7 +78321,7 @@ class ColorInspection {
       masks: new Set()
     };
     try {
-      await this.applicability.group(node, resources, path);
+      await this.colorRules.group(node, resources, path);
       const group = await this.transparency.group(node, resources, path, "page");
       if (group.hasColor === true) {
         this.checkGroupDefault(node, inheritedResources, path);
@@ -77971,6 +78344,11 @@ class ColorInspection {
       ...OPAQUE,
       fill: gray,
       stroke: gray,
+      fillCMYK: false,
+      strokeCMYK: false,
+      fillOverprint: false,
+      strokeOverprint: false,
+      overprintMode: 0,
       mode: 0,
       font: null,
       pageResources,
@@ -78017,7 +78395,7 @@ class ColorInspection {
       return;
     }
     if (!pdfa_color_inspection_absent(this.get(ap, "R")) || !pdfa_color_inspection_absent(this.get(ap, "D"))) {
-      this.applicability.unknown(path, "Additional annotation appearances are outside this inspection.");
+      this.colorRules.unknown(path, "Additional annotation appearances are outside this inspection.");
     }
     const normal = this.get(ap, "N");
     path = pdfa_color_inspection_at(path, "N");
@@ -78097,7 +78475,7 @@ class ColorInspection {
         status: "not-applicable",
         location: "",
         detail: "No applicable color evidence in the inspected scope."
-      }), ...this.applicability.checks()],
+      }), ...this.colorRules.checks()],
       counts: this.counts
     };
   }
@@ -78110,7 +78488,7 @@ async function inspectPdfAGraphics(xref, trusted) {
   const inspection = new ColorInspection(xref);
   const catalog = trusted && !xref.encrypt ? inspection.get(xref.trailer, "Root") : null;
   if (!(catalog instanceof Dict)) {
-    inspection.applicability.unknown("/Root", "The original document color objects could not be established.");
+    inspection.colorRules.unknown("/Root", "The original document color objects could not be established.");
     inspection.unknown("/Root", "The original document color objects could not be established.", pdfa_color_inspection_RULES);
     inspection.transparency.unknown("/Root", "The original transparency objects could not be established.", true);
   } else {
@@ -86372,7 +86750,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.226";
+    const workerVersion = "6.4.227";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

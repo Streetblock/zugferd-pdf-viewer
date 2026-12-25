@@ -19,7 +19,8 @@ function scope(report) {
         assert.equal(r.clause, r.id.split('-')[0]);
         if (r.applicability === 'applicable') {
             assert.ok(r.evidence && r.location && r.location !== 'PDF-Dokument', r.id);
-            if (r.id.startsWith('6.2.8.3-') && r.status !== 'unknown') {
+            if ((r.id.startsWith('6.2.8.3-') || r.id.startsWith('6.2.4.') || r.id === '6.1.13-9')
+                && r.status !== 'unknown') {
                 assert.ok(['pass', 'fail'].includes(r.status));
                 assert.match(r.detail, r.status === 'pass' ? /kein Verstoß/ : /– Verstoß festgestellt/);
             } else {

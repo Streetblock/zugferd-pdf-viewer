@@ -608,8 +608,8 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 #### Abdeckung der PDF/A-Regeln
 
 Der Viewer führt alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
-1.30.2 und alle 146 des 3b-Profils. Bei jeweils acht ermittelt er bislang
-nur die Anwendbarkeit. Für 140 bzw. 138 Regeln gibt es inhaltliche Prüfungen
+1.30.2 und alle 146 des 3b-Profils. Bei jeweils vier ermittelt er bislang
+nur die Anwendbarkeit. Für 144 bzw. 142 Regeln gibt es inhaltliche Prüfungen
 mit teils eingeschränkter Abdeckung. Die zwei Unicode-Regeln für 3u gelten
 bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
@@ -617,8 +617,8 @@ Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 
 | Bereich im Profil 3u | Kennungen im Profil | Inhaltliche Prüfung | Nur Anwendbarkeit |
 | --- | ---: | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 25 | 2 |
-| Grafik, Farben und Schriften (6.2) | 58 | 55 | 3 |
+| Dateistruktur (6.1) | 27 | 26 | 1 |
+| Grafik, Farben und Schriften (6.2) | 58 | 58 | 0 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 | 3 |
 | Aktionen (6.5) | 4 | 4 | 0 |
 | Metadaten (6.6) | 33 | 33 | 0 |
@@ -665,9 +665,9 @@ Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
-Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/0f7dbee229807e1884713c4f59bc91ce287eb3ff)
-ermittelt für die fünf JPEG-2000-Regeln und die acht noch offenen Regeln
-das Feld `applicability`.
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/a4ed1a219b08897e35ee0d97359b8a94e69577c8)
+ermittelt für die vier Farbregeln, fünf JPEG-2000-Regeln und vier noch
+offene Regeln das Feld `applicability`.
 Ein gesicherter Fund genügt für `applicable`, auch wenn ein anderer
 Teilbaum unlesbar bleibt. Nur eine vollständige Suche ohne Fund liefert
 `not-applicable`. Bei offenen Pfaden, überschrittenen Prüflimits oder
@@ -699,19 +699,48 @@ verschiedenen Bittiefen der Farbkanäle. Der
 [Vergleich mit veraPDF](../README.md#jpeg-2000-mit-verapdf-im-profil-3b-vergleichen)
 prüft auch diese Grenzen.
 
-Für die folgenden acht Regeln bleibt der Status bei einem Fund oder einer
+Die [Farbprüfung](../README.md#sonderfarben-und-überdruck-mit-verapdf-im-profil-3b-vergleichen)
+folgt ausgewählten Farbräumen auf Seiten, in aufgerufenen Forms und
+Darstellungsströmen sowie in Bildern und verschachtelten Farbräumen.
+Die Auswahl mit `cs` oder `CS` genügt für den Fund. Ungenutzte Einträge
+eines Ressourcenverzeichnisses lösen allein keine Prüfung aus.
+
+| Regel | Inhaltliche Prüfung |
+| --- | --- |
+| [`6.1.13-9`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6113-9) | Das Namensarray von DeviceN oder NChannel hat höchstens 32 Komponenten. Auch wiederholte `/None`-Platzhalter zählen. |
+| [`6.2.4.2-2`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6242-2) | Beim Malen mit ICCBased-CMYK darf der Überdruck für die betreffende Kontur oder Füllung bei `/OPM 1` nicht eingeschaltet sein. Das gilt auch bei wirksamer `/DefaultCMYK`-Ersetzung. |
+| [`6.2.4.4-1`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6244-1) | Jede Sonderfarbe benötigt einen gleichnamigen Separation-Eintrag in `/Colorants`. Die CMYK-Prozessfarben, weitere belegte Prozesskomponenten und `/None` sind ausgenommen. |
+| [`6.2.4.4-2`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-6244-2) | Bei gleichnamigen Separationen müssen Ersatzfarbraum und Farbtonfunktion dokumentweit übereinstimmen, einschließlich der Einträge in `/Colorants`. Maßgeblich sind die PDF-Objekte, auch wenn verschiedene Funktionen rechnerisch dasselbe Ergebnis liefern. |
+
+[ISO 32000-1, Tabelle 58](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=137)
+legt die Übernahme von `/OP` für die Füllung fest, wenn derselbe Grafikzustand
+kein eigenes `/op` angibt. Entscheidend ist der Zustand beim Malen nach
+`gs`, `q` und `Q`. Jeder Formaufruf erbt den dann aktuellen Zustand.
+Nach [Abschnitt 8.6.7](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=179)
+betrifft OPM 1 die aktuelle Farbe. Reguläre Bilddaten und berechnete
+Verlaufsfarben fallen damit heraus. Eine direkt gemalte
+[Bildmaske](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=221)
+verwendet dagegen die aktuelle Füllfarbe.
+
+Für Sonderfarben gelten die [Tabellen 71 und 72](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=170).
+Der Vergleich löst indirekte Objekte rekursiv auf, berücksichtigt die
+Reihenfolge in Arrays und ignoriert die Schlüsselreihenfolge in Dictionaries.
+Bei Streams vergleicht er die dekodierten Bytes und die inhaltlichen
+Dictionary-Einträge. Unterstützt sind ungefilterte und einfach
+Flate-komprimierte Daten ohne wirksamen Prädiktor. Andere Filter, Zyklen
+und überschrittene Leselimits lassen den Vergleich offen. Ein belegter
+Unterschied in einem der beiden Bestandteile genügt für einen Verstoß.
+
+Für die folgenden vier Regeln bleibt der Status bei einem Fund oder einer
 ungeklärten Suche `unknown`. Ein sicherer Ausschluss ergibt `not-applicable`.
 
 | Regeln | Was die Prüfung auslöst | Noch zu prüfen |
 | --- | --- | --- |
-| `6.1.13-9`, `6.2.4.4-1` | Ausgewählter DeviceN- oder NChannel-Farbraum, auch vor der ersten Maloperation | Höchstens 32 Farbmittel und erforderliche Colorants-Einträge |
 | `6.1.13-10` | Eingebetteter Encoding-CMap-Stream einer zur Textausgabe herangezogenen Type-0-Schrift, auch bei unsichtbarem Text. Ein Name wie Identity-H, eine ToUnicode-Tabelle oder eine CIDToGIDMap genügt dafür nicht. | Höchster CID-Wert bis 65535 |
-| `6.2.4.2-2` | Verwendeter ICCBased-CMYK-Farbraum mit stimmiger Komponentenanzahl und Profilkennung | Überdruckmodus |
-| `6.2.4.4-2` | Verwendete Separation, auch über Colorants oder einen verschachtelten Farbraum | Gleiche Ersatzfarbräume und Farbtonfunktionen bei gleichem Namen |
 | `6.4.3-1…3` | Signaturfeld mit Signaturdictionary, einschließlich geerbter Feldwerte. Ein leeres Signaturfeld genügt nicht. | ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
 
 In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)
-haben die acht offenen und fünf JPEG-2000-Regeln bei allen 183 Originalen
+haben diese 13 Regeln bei allen 183 Originalen
 jeweils null Einzelprüfungen.
 Für den Breitenvergleich zählt veraPDF dagegen 21.403 Einzelprüfungen.
 Die FeRD-Tests verlangen bei allen 183 Originalen jeweils 13 sichere

@@ -49,6 +49,7 @@ import {
     makePdfaType1OtherSubrProofCases,
     makePdfaType1OutlineCases,
 } from '../tests/pdfa-font-cases.mjs';
+import { makePdfaColorRulesCases } from '../tests/pdfa-color-rules-cases.mjs';
 import { makePdfaColorCases, makePdfaColorFixture } from '../tests/pdfa-color-cases.mjs';
 import { makePdfaTransparencyCases, makePdfaTransparencyFixture } from '../tests/pdfa-transparency-cases.mjs';
 import { makePdfaAnnotationTransparencyCases, makePdfaAnnotationTransparencyFixture } from '../tests/pdfa-annotation-transparency-cases.mjs';
@@ -701,6 +702,7 @@ try {
         ...[...type1BoundsCases, ...type1OtherSubrProofCases].map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...type1ConditionalOtherSubrCases.map(({ name, bytes, profile }) => ({ name, bytes, comparisonProfile: profile })),
         ...makePdfaColorCases(xml),
+        ...makePdfaColorRulesCases(xml),
         ...makePdfaTransparencyCases(xml),
         ...makePdfaAnnotationTransparencyCases(xml),
         ...makePdfaMaskTransferCases(xml),

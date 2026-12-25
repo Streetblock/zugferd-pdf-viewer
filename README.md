@@ -1047,9 +1047,10 @@ Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
 Für 13 Regeln zu Sonderfarben, ICCBased-CMYK, eingebetteten Kodierungs-CMaps,
 JPEG 2000 und Signaturen ermittelt der Viewer, ob Prüfobjekte vorkommen.
 Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-beschreibt die Grenzen. Bei fünf JPEG-2000-Regeln prüft der Viewer auch
-den Bildinhalt auf Ebene der JP2-Header. Bei den übrigen acht Regeln
-bleibt die inhaltliche Bewertung nach einem Fund offen.
+beschreibt die Grenzen. Für die vier Farbregeln und fünf JPEG-2000-Regeln
+gibt es auch inhaltliche Prüfungen. Bei der CID-Obergrenze in eingebetteten
+Kodierungs-CMaps und drei Signaturregeln bleibt die inhaltliche Bewertung
+nach einem Fund offen.
 
 Mit dem gleichen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
 lässt sich die Objektzählung reproduzieren.
@@ -1066,6 +1067,43 @@ prüft das Skript alle 988 Zähler aus `--success` gegen die Testvorgaben.
 Bestandene und fehlgeschlagene Einzelprüfungen zählen gleichermaßen.
 Ein fehlender Zähler oder ein vom Viewer ausgeschlossenes Prüfobjekt,
 das veraPDF geprüft hat, lässt den Abgleich scheitern.
+
+### Sonderfarben und Überdruck mit veraPDF im Profil 3b vergleichen
+
+Der [Farbvergleich](tools/compare-color-rules.mjs) verwendet den vollständigen
+[Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
+und die lokale veraPDF-CLI 1.30.2. Er prüft für jede Datei die vier
+Einzelurteile beider Validatoren. Null Prüfobjekte sind ein eigener Befund.
+
+```sh
+node tools/compare-color-rules.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/color-rules.json
+```
+
+Zu den [24 Fällen zur Anwendbarkeit](tests/pdfa-color-applicability-cases.mjs)
+kommen [77 Gegenproben](tests/pdfa-color-rules-cases.mjs). Von 404 Regelpaaren
+stimmen 366 überein. Bei 32 bleibt die lokale Prüfung offen, beispielsweise
+wegen widersprüchlicher ICC-Angaben, unlesbarer Ressourcen oder der
+Farbwahl in Type-3-Zeichenprogrammen.
+
+Unter den bisherigen Fällen zur Anwendbarkeit ändert sich ein Gesamturteil.
+In `color-applicability-stroke.pdf` fehlt die Definition für die Sonderfarbe
+`/Ink`. Der Viewer meldet dafür wie veraPDF einen Verstoß gegen
+`6.2.4.4-1`. Das PDF wechselt von `partial` auf `invalid`.
+
+Bei sechs Einzelurteilen ergeben sich gegensätzliche Ergebnisse.
+
+| Fall | Viewer | veraPDF 1.30.2 |
+| --- | --- | --- |
+| Eine Form malt beim zweiten Aufruf mit geändertem Überdruckzustand | Verstoß | bestanden |
+| Eine direkt gemalte Bildmaske verwendet die aktuelle ICCBased-CMYK-Füllfarbe mit aktiviertem Überdruck und Modus 1 | Verstoß | bestanden |
+| Der Schlüssel in `/Colorants` stimmt, der Farbname im zugehörigen Separation-Array weicht ab | Verstoß | bestanden |
+| Gleiche Farbtonfunktion als direktes oder indirektes Objekt, auch bei einer verschachtelten Referenz (zwei Fälle) | bestanden | Verstoß |
+| Gleiche Funktionsdaten im ungefilterten und im Flate-komprimierten Stream | bestanden | Verstoß |
+
+Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
+erklärt die Entscheidungen. Ändert sich einer der hinterlegten Befunde,
+schlägt der Vergleich fehl.
 
 ### JPEG 2000 mit veraPDF im Profil 3b vergleichen
 
@@ -1747,7 +1785,7 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
   verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
   Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-  benennt die acht Regeln, für die der Viewer bisher nur die Anwendbarkeit
+  benennt die vier Regeln, für die der Viewer bisher nur die Anwendbarkeit
   feststellt. Deren Status bleibt bei einem Fund oder einer unvollständigen
   Suche offen.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
@@ -1832,7 +1870,7 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   die Nutzung von .notdef
   ([Schriftregeln in veraPDF](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-1)).
   Die Farbprüfung untersucht Output Intents, die Struktur eingebetteter
-  ICC-Profile und verwendete Gerätefarbräume
+  ICC-Profile, verwendete Gerätefarbräume, CMYK-Überdruck und Sonderfarben
   ([Regeln 6.2.3 und 6.2.4](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-623-1)).
   Die Transparenzprüfung kontrolliert Blend-Modi, Transparenzgruppen,
   Soft Masks und Deckkraft. Bei transparenter Seitendarstellung prüft sie auf
@@ -1921,7 +1959,10 @@ Standardfarbräumen oder dem eingebetteten PDF/A-Output-Intent abgeglichen.
 Die Prüfung liest ICC-Header und Tag-Verzeichnisse aus dem Original und prüft
 unter anderem Profilklasse, Farbraum, Version und die Komponentenzahl bei
 ICCBased-Farbräumen. Bei mehreren Output Intents wird der Verweis auf den
-gemeinsamen Profilstream geprüft. Der JSON-Bericht enthält colorCounts.
+gemeinsamen Profilstream geprüft. Die [vier Farbregeln](#sonderfarben-und-überdruck-mit-verapdf-im-profil-3b-vergleichen)
+prüfen außerdem die Komponentenanzahl, die Zuordnung der Sonderfarben,
+die Konsistenz gleichnamiger Separationen und den Überdruck beim Malen.
+Der JSON-Bericht enthält colorCounts.
 ICC-Transformationen und weitere ICC-Anforderungen bleiben offen. Das gilt
 auch für Farbnutzung in Mustern, Schattierungen, Inline-Bildern, Type-3-Glyphen
 und vom Viewer erzeugten Anmerkungsdarstellungen.

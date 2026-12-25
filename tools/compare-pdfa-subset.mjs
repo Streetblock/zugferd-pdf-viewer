@@ -110,3 +110,46 @@ export async function comparePdfASubset({ inputs: fixtures, snapshot, veraPdf, p
         await rm(dir, { recursive: true, force: true });
     }
 }
+
+// Compare both validators with their own prescribed rule outcomes. A zero
+// count in veraPDF's --success report is distinct from a successful check.
+export async function comparePdfARulePairs({ inputs, snapshot, veraPdf, profile, ids }) {
+    assert.deepEqual([...new Set(ids)].sort(), ids, 'Sorted unique rule IDs');
+    assert.equal(new Set(inputs.map(input => input.name)).size, inputs.length, 'Unique PDF/A fixtures');
+    const cases = [];
+    const differences = [];
+    let comparedRules = 0;
+    // --success includes every other PDF/A rule in the XML as well. Split the
+    // inputs so each individual report fits the comparison tool's output limit.
+    const batchSize = 35;
+    for (let start = 0; start < inputs.length; start += batchSize) {
+        const batch = inputs.slice(start, start + batchSize);
+        const report = await comparePdfASubset({ inputs: batch, snapshot, veraPdf, profile,
+            countChecks: true, includeRule: id => ids.includes(id) });
+        for (const [index, item] of report.cases.entries()) {
+            const { name, expect, reference, referenceCounts } = batch[index];
+            assert.equal(item.name, name);
+            assert.deepEqual(Object.keys(item.veraPdf.checks).sort(), ids, name);
+            for (const id of ids) {
+                const label = name + ' ' + id;
+                const found = item.viewer.findings.filter(rule => rule.id === id);
+                assert.equal(found.length, 1, label);
+                const viewer = found[0].status;
+                assert.equal(viewer, expect[id], label);
+                const count = item.veraPdf.checks[id];
+                if (referenceCounts) assert.equal(count, referenceCounts[id], label);
+                const failed = item.veraPdf.failed.includes(id);
+                if (failed) assert.ok(count > 0, label);
+                const result = failed ? 'fail' : count > 0 ? 'pass' : 'not-applicable';
+                assert.equal(result, reference[id], label);
+                if (viewer !== result) differences.push({ name, id, viewer, veraPdf: result });
+                comparedRules++;
+            }
+            cases.push(item);
+        }
+    }
+    assert.equal(comparedRules, inputs.length * ids.length);
+    return { compared: cases.length, comparedRules, differingRules: differences.length,
+        differingFiles: new Set(differences.map(entry => entry.name)).size,
+        profile, veraPdfVersion: '1.30.2', differences, cases };
+}

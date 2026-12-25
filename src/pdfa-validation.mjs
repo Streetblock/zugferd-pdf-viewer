@@ -334,11 +334,11 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
 // These rules carry explicit applicability evidence. Accept a conformance
 // verdict only for the rules with a content check and a confirmed occurrence.
 const rulesWithApplicability = [
-    ['6.1.13-9', 'colors', 'Höchstens 32 Farbmittel in DeviceN'],
+    ['6.1.13-9', 'colors', 'Höchstens 32 Farbkomponenten in DeviceN und NChannel', true],
     ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps'],
-    ['6.2.4.2-2', 'colors', 'Überdruckmodus bei ICCBased-CMYK'],
-    ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel'],
-    ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen'],
+    ['6.2.4.2-2', 'colors', 'Kein Überdrucken im Modus 1 bei ICCBased-CMYK', true],
+    ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel', true],
+    ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen', true],
     ['6.2.8.3-1', 'content', 'JPEG 2000 mit einem, drei oder vier Farbkanälen', true],
     ['6.2.8.3-2', 'content', 'Eindeutige Farbraumauswahl in JPEG 2000 über colr und APPROX', true],
     ['6.2.8.3-3', 'content', 'JPEG-2000-Farbraummethode METH 1, 2 oder 3', true],

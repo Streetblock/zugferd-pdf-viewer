@@ -34,25 +34,26 @@ export function makePdfaColorApplicabilityCases(xml) {
     // The local trigger and the number of veraPDF checks are independent.
     // In particular an unreadable branch cannot prove absence here.
     function add(label, { space = '/DeviceGray', ops = '/C cs', resources = '', page = '', objects = [] },
-        { n = 0, sep = 0, iccCount = 0, uncertain = [] } = {}) {
+        { n = 0, sep = 0, iccCount = 0, uncertain = [], incomplete = false, missingInk = false } = {}) {
         const entries = new Map([
             [3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources <<
                 /ColorSpace << /C ${space} >> ${resources} >> /Contents 8 0 R ${page} >>`],
             [8, stream(ops)], ...objects,
         ]);
         const referenceCounts = { [deviceN]: n, [colorants]: n, [separation]: sep, [cmyk]: iccCount };
-        const expect = {}, applicability = {};
+        const expect = {}, applicability = {}, reference = {};
         for (const id of ids) {
             applicability[id] = uncertain.includes(id) ? 'unknown' : referenceCounts[id] ? 'applicable' : 'not-applicable';
-            expect[id] = applicability[id] === 'not-applicable' ? 'not-applicable' : 'unknown';
+            reference[id] = !referenceCounts[id] ? 'not-applicable' : missingInk && id === colorants ? 'fail' : 'pass';
+            expect[id] = incomplete || uncertain.includes(id) ? 'unknown' : reference[id];
         }
         cases.push({ name: 'color-applicability-' + label + '.pdf', bytes: appendPdfRevision(makePdf(xml), entries),
-            profile: '3b', comparisonProfile: '3b', expect, applicability, referenceCounts });
+            profile: '3b', comparisonProfile: '3b', expect, applicability, reference, referenceCounts });
     }
 
     add('unused', { space: channel, ops: 'q Q' });
     add('selected', { space: ink }, { sep: 1 });
-    add('stroke', { space: multi + ']', ops: '/C CS' }, { n: 1 });
+    add('stroke', { space: multi + ']', ops: '/C CS' }, { n: 1, missingInk: true });
     add('nchannel', { space: channel }, { n: 1, sep: 1 });
     add('indexed', { space: '[/Indexed ' + ink + ' 0 <FF>]' }, { sep: 1 });
     add('indirect', { space: '9 0 R', objects: [[9, ink]] }, { sep: 1 });
@@ -79,9 +80,9 @@ export function makePdfaColorApplicabilityCases(xml) {
     add('contradictory-icc', { space: icc, objects: [[10, profile('RGB ', 4)]] }, { iccCount: 1, uncertain: [cmyk] });
     add('missing-resource', { ops: '/Missing cs' }, { uncertain: ids });
     add('incomplete-after-selection', { space: ink, ops: '/C cs /Missing cs' },
-        { sep: 1, uncertain: [deviceN, colorants, cmyk] });
+        { sep: 1, uncertain: [deviceN, colorants, cmyk], incomplete: true });
     add('incomplete-before-selection', { space: channel, ops: '/Missing cs /C cs' },
-        { n: 1, sep: 1, uncertain: [cmyk] });
+        { n: 1, sep: 1, uncertain: [cmyk], incomplete: true });
     // A Type 3 glyph may select special colours even with invisible or
     // clipping-only rendering mode. Its colour program is outside our scan.
     for (const mode of [0, 3, 7]) {
@@ -92,7 +93,8 @@ export function makePdfaColorApplicabilityCases(xml) {
         if (mode === 3) applicability['6.1.13-10'] = 'unknown';
         const referenceCounts = Object.fromEntries(Object.keys(applicability).map(id => [id, id === separation ? 3 : 0]));
         cases.push({ name: 'color-applicability-type3-' + mode + '.pdf', bytes, profile: '3b', comparisonProfile: '3b',
-            applicability, referenceCounts, expect: { ...applicability } });
+            applicability, referenceCounts, expect: { ...applicability },
+            reference: Object.fromEntries(ids.map(id => [id, id === separation ? 'pass' : 'not-applicable'])) });
     }
     return cases;
 }
