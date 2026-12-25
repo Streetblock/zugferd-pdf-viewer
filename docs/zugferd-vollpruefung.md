@@ -607,23 +607,22 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 
 #### Abdeckung der PDF/A-Regeln
 
-Der Viewer führt alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
-1.30.2 und alle 146 des 3b-Profils. Bei jeweils drei ermittelt er bislang
-nur die Anwendbarkeit. Für 145 bzw. 143 Regeln gibt es inhaltliche Prüfungen
-mit teils eingeschränkter Abdeckung. Die zwei Unicode-Regeln für 3u gelten
-bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa Querverweise und
+Der Viewer hat für alle 148 ISO-Regelkennungen des 3u-Profils von veraPDF
+1.30.2 und alle 146 des 3b-Profils inhaltliche Prüfungen. Die Abdeckung
+einzelner Regeln ist eingeschränkt. Die zwei Unicode-Regeln für 3u gelten
+bei 3b nicht. Weitere 21 eigene Befunde betreffen etwa Querverweise und
 Schriftkennzeichen. Die Gesamtbewertung bleibt bei nachgewiesenen Verstößen
 `invalid`, andernfalls `partial`.
 
-| Bereich im Profil 3u | Kennungen im Profil | Inhaltliche Prüfung | Nur Anwendbarkeit |
-| --- | ---: | ---: | ---: |
-| Dateistruktur (6.1) | 27 | 27 | 0 |
-| Grafik, Farben und Schriften (6.2) | 58 | 58 | 0 |
-| Anmerkungen und Formulare (6.3–6.4) | 15 | 12 | 3 |
-| Aktionen (6.5) | 4 | 4 | 0 |
-| Metadaten (6.6) | 33 | 33 | 0 |
-| Eingebettete Dateien (6.8) | 4 | 4 | 0 |
-| Weitere Dokumentmerkmale (6.9–6.11) | 7 | 7 | 0 |
+| Bereich im Profil 3u | Kennungen mit inhaltlicher Prüfung |
+| --- | ---: |
+| Dateistruktur (6.1) | 27 |
+| Grafik, Farben und Schriften (6.2) | 58 |
+| Anmerkungen und Formulare (6.3–6.4) | 15 |
+| Aktionen (6.5) | 4 |
+| Metadaten (6.6) | 33 |
+| Eingebettete Dateien (6.8) | 4 |
+| Weitere Dokumentmerkmale (6.9–6.11) | 7 |
 
 Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/e1a333d8080db39efd96779045b60d20f74de055)
 ergänzt 26 Regeln aus dem [veraPDF-Profil](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules).
@@ -665,7 +664,7 @@ Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
-Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/7e1af7e982981abcf1f3c7b8c84fdd0e94b3503a)
+Der [PDF.js-Worker](https://github.com/Streetblock/pdf.js/commit/19ab09da2faf0b98292aa2b66a17deffaaafff0a)
 ermittelt für die vier Farbregeln, fünf JPEG-2000-Regeln, die CID-Obergrenze
 und die drei Signaturregeln das Feld `applicability`.
 Ein gesicherter Fund genügt für `applicable`, auch wenn ein anderer
@@ -757,12 +756,39 @@ linearer Zählung mit CID 65772. In diesem Fall ergibt die
 [Grenzprüfung](../README.md#cid-obergrenze-mit-verapdf-im-profil-3u-vergleichen)
 `unknown`. Liefern beide Lesarten dasselbe Urteil, kann die Prüfung entscheiden.
 
-Für die folgenden drei Regeln bleibt der Status bei einem Fund oder einer
-ungeklärten Suche `unknown`. Ein sicherer Ausschluss ergibt `not-applicable`.
+Die [drei Signaturregeln](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-643-1)
+gelten für Signaturfelder mit einem Signaturdictionary. Der Worker berücksichtigt
+geerbte Feldtypen und Werte. Ein leeres Feld löst keine Prüfung aus. Jede Regel
+hat ein eigenes Urteil über alle gefundenen Signaturen. Ein belegter Fehler bleibt
+auch bei einem unlesbaren weiteren Feld erhalten. Eine unvollständige Suche
+verhindert ein positives Urteil.
 
-| Regeln | Was die Prüfung auslöst | Noch zu prüfen |
-| --- | --- | --- |
-| `6.4.3-1…3` | Signaturfeld mit Signaturdictionary, einschließlich geerbter Feldwerte. Ein leeres Signaturfeld genügt nicht. | ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
+| Regel | Was der Viewer prüft |
+| --- | --- |
+| `6.4.3-1` | Die ganzzahligen Paare aus Start und Länge in `/ByteRange` decken die signierte Revision ab Byte null lückenlos und in Reihenfolge ab. Ausgenommen ist genau der eigene `/Contents`-String einschließlich seiner Begrenzer. Bei einer früheren Revision muss die Endmarke zu einem Abschnitt der aktiven Querverweiskette gehören. |
+| `6.4.3-2` | Das DER-kodierte SignedData enthält für jeden Unterzeichner ein passendes X.509-Zertifikat. Maßgeblich sind [Aussteller und Seriennummer](https://www.rfc-editor.org/rfc/rfc2315#section-9.2) oder die [CMS-Schlüsselkennung](https://www.rfc-editor.org/rfc/rfc5652#section-5.3). Ein externes `/Cert` genügt nicht. |
+| `6.4.3-3` | Im äußeren SignedData steht genau ein SignerInfo-Eintrag. Zusätzliche Zertifikate, verschachtelte Zeitstempel und Gegensignaturen erhöhen die Zahl nicht. |
+
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/9aa743d9572a13d0189efc1cfa32fc3fca999481#pdf-signature-contents-api-v1)
+akzeptiert nach dem DER-Objekt nur Nullbytes. Bei fehlendem oder strukturell
+defektem SignedData scheitern beide Inhaltsprüfungen. Ein fehlendes Zertifikat
+allein lässt den Befund zur Zahl der Unterzeichner unberührt. Unklare
+Namensgleichheit, indirekte oder reparierte Zeichenketten und überschrittene
+Leselimits können einzelne Befunde offenlassen. Der Worker begrenzt die
+Untersuchung auf 128 Bereichspaare, 256 KiB pro Signaturobjekt und 4 MiB pro
+früherem Querverweisabschnitt bei 16 MiB gemeinsamem Lesebudget.
+
+Der separate PDF-Befund `PDF-SIGNATURE-HEX` prüft die Schreibweise nach
+[ISO 32000-1, Tabelle 252](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=476).
+Bei vorhandenem `/ByteRange` muss `/Contents` ein Hexadezimalstring sein.
+Ein Literalstring kann dieselben Bytes darstellen und alle drei obigen
+Prüfungen bestehen. Der Viewer meldet dann den Formfehler und setzt die
+Gesamtbewertung auf `invalid`.
+
+Der [Signaturvergleich](../README.md#signaturregeln-mit-verapdf-im-profil-3u-vergleichen)
+betrifft die Struktur. Der Viewer prüft weder den kryptografischen Signaturwert
+noch Zertifikatsvertrauen, Sperrstatus oder Signaturzeitpunkt. Auch eine
+formal korrekte frühere Signatur belegt keine Freigabe späterer Änderungen.
 
 In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)
 haben diese 13 Regeln bei allen 183 Originalen

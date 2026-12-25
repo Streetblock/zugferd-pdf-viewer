@@ -25,10 +25,10 @@ if (await git('status', '--porcelain', '--ignore-submodules=none')) {
 const { name, version, pdfa } = JSON.parse(await readFile(path.join(source, packageRoot, 'package.json')));
 const requiredChecks = [
     'type4Calculator', 'cidSystem', 'fontFlags', 'jpxAlpha', 'jpxCodestream', 'jpxPdfA', 'trueType',
-    'type1Geometry', 'type1CounterControl', 'type1OtherSubrs',
+    'type1Geometry', 'type1CounterControl', 'type1OtherSubrs', 'signatureContents',
 ];
 if (name !== '@streetblock/pdfa-validator' || pdfa?.apiVersion !== 1 || !requiredChecks.every(id => pdfa.checks?.[id])) {
-    throw new Error('Expected the Streetblock PDF/A validator API v1 with Type 4, CID, font flags, JPEG 2000, TrueType and Type 1 checks');
+    throw new Error('Expected the Streetblock PDF/A validator API v1 with Type 4, CID, font flags, JPEG 2000, TrueType, Type 1 and signature checks');
 }
 // A clean checkout alone does not establish which checks went into the worker.
 // Verify the bundled sources before updating any of the distributed files.

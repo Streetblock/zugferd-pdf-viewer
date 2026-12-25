@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 6.4.228
- * pdfjsBuild = 7e1af7e98
+ * pdfjsVersion = 6.4.229
+ * pdfjsBuild = 19ab09da2
  */
 /******/ var __webpack_modules__ = ({
 
@@ -292,7 +292,7 @@ module.exports = function (METHOD_NAME) {
 
 /***/ },
 
-/***/ 291
+/***/ 672
 (module, __unused_webpack_exports, __webpack_require__) {
 
 
@@ -313,7 +313,7 @@ module.exports = function (argument) {
 (module, __unused_webpack_exports, __webpack_require__) {
 
 
-var toIntegerOrInfinity = __webpack_require__(291);
+var toIntegerOrInfinity = __webpack_require__(672);
 
 var min = Math.min;
 
@@ -348,7 +348,7 @@ module.exports = function (argument) {
 (module, __unused_webpack_exports, __webpack_require__) {
 
 
-var toIntegerOrInfinity = __webpack_require__(291);
+var toIntegerOrInfinity = __webpack_require__(672);
 
 var $RangeError = RangeError;
 
@@ -3433,7 +3433,7 @@ module.exports = function (it) {
 
 // EXTERNAL MODULE: ./node_modules/core-js/internals/to-integer-or-infinity.js
 var to_integer_or_infinity_namespaceFn = () => {
-	return __webpack_require__(291);
+	return __webpack_require__(672);
 };
 
 // EXTERNAL MODULE: ./node_modules/core-js/internals/to-length.js
@@ -66058,7 +66058,602 @@ function inspectPdfAContent(xref, trusted, usedForms = new Set(), usedGlyphs = n
 ;// ./node_modules/core-js/modules/es.iterator.take.js
 es_iterator_take_namespaceFn();
 
+;// ./packages/pdfa-validator/signature.js
+
+
+
+
+
+
+
+
+
+
+
+
+const CERTIFICATE = "6.4.3-2";
+const SIGNERS = "6.4.3-3";
+const SIGNED_DATA = [42, 134, 72, 134, 247, 13, 1, 7, 2];
+const DATA = [42, 134, 72, 134, 247, 13, 1, 7, 1];
+const CONTENT_TYPE = [42, 134, 72, 134, 247, 13, 1, 9, 3];
+const MESSAGE_DIGEST = [42, 134, 72, 134, 247, 13, 1, 9, 4];
+const SUBJECT_KEY_ID = [85, 29, 14];
+const INVALID = Symbol("invalid DER");
+const LIMIT = Symbol("unsupported or over budget");
+const MAX_BYTES = 2 * 1024 * 1024;
+function requireValue(condition) {
+  if (!condition) {
+    throw INVALID;
+  }
+}
+function signature_same(a, b) {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+}
+function readDer(bytes, budget, at = 0, end = bytes.length, depth = 0) {
+  if (depth > 32 || --budget.nodes < 0) {
+    throw LIMIT;
+  }
+  requireValue(at + 2 <= end);
+  const start = at;
+  const tag = bytes[at++];
+  requireValue(tag !== 0);
+  if ((tag & 31) === 31) {
+    throw LIMIT;
+  }
+  let length = bytes[at++];
+  if (length >= 128) {
+    const count = length - 128;
+    requireValue(count > 0 && count <= 3 && at + count <= end && bytes[at] !== 0);
+    length = 0;
+    for (let i = 0; i < count; i++) {
+      length = length * 256 + bytes[at++];
+    }
+    requireValue(length >= 128);
+  }
+  const stop = at + length;
+  requireValue(stop <= end);
+  const data = bytes.subarray(at, stop);
+  const parts = [];
+  if (tag & 32) {
+    requireValue(tag >= 64 || tag === 0x30 || tag === 0x31);
+    while (at < stop) {
+      const part = readDer(bytes, budget, at, stop, depth + 1);
+      parts.push(part);
+      at += part.encoded.length;
+    }
+  } else if (tag === 2) {
+    requireValue(length > 0 && !(length > 1 && (data[0] === 0 && data[1] < 128 || data[0] === 255 && data[1] >= 128)));
+  } else if (tag === 6) {
+    requireValue(length > 0 && data[length - 1] < 128);
+    for (let i = 0; i < length; i++) {
+      requireValue(data[i] !== 128 || i > 0 && data[i - 1] >= 128);
+    }
+  } else if (tag === 3) {
+    requireValue(length > 0 && data[0] < 8 && (length > 1 || data[0] === 0) && !(data[length - 1] & (1 << data[0]) - 1));
+  } else if (tag === 1) {
+    requireValue(length === 1 && (data[0] === 0 || data[0] === 255));
+  } else if (tag === 5) {
+    requireValue(length === 0);
+  }
+  return {
+    tag,
+    data,
+    parts,
+    encoded: bytes.subarray(start, stop)
+  };
+}
+function signature_value(item, tag) {
+  requireValue(item?.tag === tag);
+  return item.data;
+}
+function signature_sequence(item, min, max = min, tag = 0x30) {
+  requireValue(item?.tag === tag && item.parts.length >= min && item.parts.length <= max);
+  return item.parts;
+}
+function signature_ordered(items) {
+  for (let i = 1; i < items.length; i++) {
+    const a = items[i - 1].encoded,
+      b = items[i].encoded;
+    let j = 0;
+    while (j < a.length && j < b.length && a[j] === b[j]) j++;
+    requireValue(j === a.length || j < b.length && a[j] < b[j]);
+  }
+  return items;
+}
+function signature_version(item) {
+  const data = signature_value(item, 2);
+  requireValue(data.length === 1);
+  return data[0];
+}
+function serial(item) {
+  const data = signature_value(item, 2);
+  requireValue(data[0] < 128);
+  return data;
+}
+function signature_algorithm(item) {
+  const [oid] = signature_sequence(item, 1, 2);
+  return signature_value(oid, 6);
+}
+function signature_name(item, allowEmpty = false) {
+  for (const rdn of signature_sequence(item, allowEmpty ? 0 : 1, Infinity)) {
+    for (const pair of signature_ordered(signature_sequence(rdn, 1, Infinity, 0x31))) {
+      const [oid] = signature_sequence(pair, 2);
+      signature_value(oid, 6);
+    }
+  }
+  return item;
+}
+function attributes(item, contentType = null) {
+  requireValue(item.parts.length > 0);
+  let type = false,
+    digest = false;
+  for (const attribute of signature_ordered(item.parts)) {
+    const [oid, values] = signature_sequence(attribute, 2);
+    const id = signature_value(oid, 6);
+    const entries = signature_ordered(signature_sequence(values, 1, Infinity, 0x31));
+    if (signature_same(id, CONTENT_TYPE)) {
+      requireValue(contentType && !type && entries.length === 1 && signature_same(signature_value(entries[0], 6), contentType));
+      type = true;
+    } else if (signature_same(id, MESSAGE_DIGEST)) {
+      requireValue(contentType && !digest && entries.length === 1 && signature_value(entries[0], 4).length > 0);
+      digest = true;
+    }
+  }
+  if (contentType) requireValue(type && digest);
+}
+function signer(item, contentType) {
+  const fields = signature_sequence(item, 5, 7);
+  const v = signature_version(fields[0]);
+  const sid = fields[1];
+  let identity;
+  if (v === 1) {
+    const [issuer, number] = signature_sequence(sid, 2);
+    identity = {
+      issuer: signature_name(issuer),
+      serial: serial(number)
+    };
+  } else {
+    requireValue(v === 3 && signature_value(sid, 0x80).length > 0);
+    identity = {
+      key: sid.data
+    };
+  }
+  signature_algorithm(fields[2]);
+  let i = 3;
+  if (fields[i]?.tag === 0xa0) attributes(fields[i++], contentType);else requireValue(signature_same(contentType, DATA));
+  signature_algorithm(fields[i++]);
+  requireValue(signature_value(fields[i++], 4).length > 0);
+  if (fields[i]?.tag === 0xa1) attributes(fields[i++]);
+  requireValue(i === fields.length);
+  return identity;
+}
+function checkTime(time) {
+  const utc = time.tag === 0x17;
+  const {
+    data
+  } = time;
+  requireValue((utc || time.tag === 0x18) && data.length === (utc ? 13 : 15) && data.at(-1) === 90 && data.subarray(0, -1).every(b => b >= 48 && b <= 57));
+  const parts = String.fromCharCode(...data).match(/\d\d/g).map(Number);
+  let year = parts.shift();
+  year = utc ? year + (year < 50 ? 2000 : 1900) : 100 * year + parts.shift();
+  const [month, day, hour, minute, second] = parts;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  requireValue(day >= 1 && day <= days[month - 1] && hour < 24 && minute < 60 && second < 60);
+}
+function certificate(item, budget) {
+  const [tbs, signature, bits] = signature_sequence(item, 3);
+  const fields = signature_sequence(tbs, 6, 10);
+  let i = 0,
+    v = 0;
+  if (fields[0].tag === 0xa0) {
+    v = signature_version(signature_sequence(fields[i++], 1, 1, 0xa0)[0]);
+    requireValue(v === 1 || v === 2);
+  }
+  const number = serial(fields[i++]);
+  const sig = fields[i++];
+  signature_algorithm(sig);
+  requireValue(signature_same(sig.encoded, signature.encoded) && signature_value(bits, 3).length > 1);
+  const issuer = signature_name(fields[i++]);
+  signature_sequence(fields[i++], 2).forEach(checkTime);
+  signature_name(fields[i++], true);
+  const [keyType, publicKey] = signature_sequence(fields[i++], 2);
+  signature_algorithm(keyType);
+  requireValue(signature_value(publicKey, 3).length > 1);
+  let key;
+  if (v >= 1 && fields[i]?.tag === 0x81) i++;
+  if (v >= 1 && fields[i]?.tag === 0x82) i++;
+  if (v === 2 && fields[i]?.tag === 0xa3) {
+    const [extensions] = signature_sequence(fields[i++], 1, 1, 0xa3);
+    for (const ext of signature_sequence(extensions, 1, Infinity)) {
+      const parts = signature_sequence(ext, 2, 3);
+      if (parts.length === 3) requireValue(signature_value(parts[1], 1)[0] === 255);
+      const data = signature_value(parts.at(-1), 4);
+      if (signature_same(signature_value(parts[0], 6), SUBJECT_KEY_ID)) {
+        const octets = readDer(data, budget);
+        requireValue(!key && octets.encoded.length === data.length && signature_value(octets, 4).length);
+        key = octets.data;
+      }
+    }
+  }
+  requireValue(i === fields.length);
+  return {
+    issuer,
+    serial: number,
+    key
+  };
+}
+function matches(sid, cert) {
+  if (sid.key) return !!cert.key && signature_same(sid.key, cert.key);
+  if (!signature_same(sid.serial, cert.serial)) return false;
+  if (signature_same(sid.issuer.encoded, cert.issuer.encoded)) return true;
+  const a = sid.issuer.parts,
+    b = cert.issuer.parts;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].parts.length !== b[i].parts.length) return false;
+    if (a[i].parts.length !== 1) continue;
+    const [oid, x] = a[i].parts[0].parts;
+    const [other, y] = b[i].parts[0].parts;
+    if (!signature_same(oid.data, other.data)) return false;
+    const ascii = part => [12, 19, 22].includes(part.tag) && part.data.length <= 1024 && part.data.every(n => n >= 32 && n <= 126);
+    const normalized = part => String.fromCharCode(...part.data).toLowerCase().trim().replace(/ +/g, " ");
+    if (ascii(x) && ascii(y) && normalized(x) !== normalized(y)) return false;
+  }
+  return null;
+}
+function checkCertificates(items, signers, budget) {
+  if (!signers.length || !items.length) return "fail";
+  if (items.length > 256 || signers.length > 32) throw LIMIT;
+  const certs = [];
+  for (const entry of signature_ordered(items)) {
+    if (entry.tag === 0x30) certs.push(certificate(entry, budget));else if (![0xa0, 0xa1, 0xa2, 0xa3].includes(entry.tag)) throw INVALID;
+  }
+  let status = "pass";
+  for (const sid of signers) {
+    const results = certs.map(cert => matches(sid, cert));
+    if (results.includes(true)) continue;
+    if (!results.includes(null)) return "fail";
+    status = "unknown";
+  }
+  return status;
+}
+function signature_result(id, status, detail) {
+  return {
+    id,
+    status,
+    detail
+  };
+}
+function problem(reason) {
+  if (reason !== LIMIT && reason !== INVALID) throw reason;
+  return reason === LIMIT ? {
+    status: "unknown",
+    detail: "The signature structure exceeds the inspection limits or uses unsupported ASN.1."
+  } : {
+    status: "fail",
+    detail: "Contents does not contain a well-formed DER SignedData object."
+  };
+}
+function checkSignatureContents(bytes) {
+  const budget = {
+    nodes: 32768
+  };
+  let certificates, signers;
+  try {
+    if (!(bytes instanceof Uint8Array) || bytes.length > MAX_BYTES) throw LIMIT;
+    requireValue(bytes[0] === 0x30);
+    const root = readDer(bytes, budget);
+    requireValue(bytes.subarray(root.encoded.length).every(b => b === 0));
+    const [type, content] = signature_sequence(root, 2);
+    requireValue(signature_same(signature_value(type, 6), SIGNED_DATA));
+    const [signed] = signature_sequence(content, 1, 1, 0xa0);
+    const fields = signature_sequence(signed, 4, 6);
+    const v = signature_version(fields[0]);
+    requireValue([1, 3, 4, 5].includes(v));
+    signature_ordered(signature_sequence(fields[1], 0, Infinity, 0x31)).forEach(signature_algorithm);
+    const info = signature_sequence(fields[2], 1, 2);
+    const contentType = signature_value(info[0], 6);
+    if (info.length === 2) signature_value(signature_sequence(info[1], 1, 1, 0xa0)[0], 4);
+    let i = 3;
+    certificates = fields[i]?.tag === 0xa0 ? fields[i++].parts : [];
+    if (fields[i]?.tag === 0xa1) i++;
+    requireValue(i === fields.length - 1);
+    signers = signature_ordered(signature_sequence(fields[i], 0, Infinity, 0x31)).map(item => signer(item, contentType));
+    requireValue(v !== 1 || !signers.some(sid => sid.key));
+  } catch (reason) {
+    const {
+      status,
+      detail
+    } = problem(reason);
+    return [signature_result(CERTIFICATE, status, detail), signature_result(SIGNERS, status, detail)];
+  }
+  const count = signers.length;
+  const one = signature_result(SIGNERS, count === 1 ? "pass" : "fail", `SignedData contains ${count} top-level SignerInfo entries (expected one).`);
+  try {
+    const status = checkCertificates(certificates, signers, budget);
+    return [signature_result(CERTIFICATE, status, {
+      pass: "Each signer has a matching embedded X.509 certificate.",
+      fail: "An embedded X.509 signing certificate is missing or does not match the signer.",
+      unknown: "The issuer name could not be matched unambiguously."
+    }[status]), one];
+  } catch (reason) {
+    const {
+      status,
+      detail
+    } = problem(reason);
+    return [signature_result(CERTIFICATE, status, reason === INVALID ? "The embedded X.509 certificate structure is invalid." : detail), one];
+  }
+}
+
+;// ./src/core/pdfa_signature_range.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const MAX_OBJECT_BYTES = 256 * 1024;
+const MAX_SECTION_BYTES = 4 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
+const MAX_PAIRS = 128;
+function pdfa_signature_range_unknown() {
+  return {
+    status: "unknown",
+    detail: "The original signature span or revision boundary could not be established within the inspection limits."
+  };
+}
+function pdfa_signature_range_fail(detail) {
+  return {
+    status: "fail",
+    detail
+  };
+}
+class SignatureLexer extends Lexer {
+  count = 0;
+  depth = 0;
+  getObj() {
+    this.previous = this.token;
+    if (this.finished) {
+      return EOF;
+    }
+    const {
+      stream
+    } = this;
+    const start = skipWhite(stream.bytes, stream.pos - Number(this.currentChar >= 0), stream.end);
+    const obj = super.getObj();
+    const end = stream.pos - Number(this.currentChar >= 0);
+    this.token = {
+      start,
+      end
+    };
+    if (isCmd(obj, "<<") || isCmd(obj, "[")) {
+      this.depth++;
+    } else if (isCmd(obj, ">>") || isCmd(obj, "]")) {
+      this.depth--;
+    }
+    if (++this.count > 16384 || this.depth > 48 || this.depth < 0 || isCmd(obj, "BI") || isCmd(obj, "ID") || isCmd(obj, "stream")) {
+      throw new FormatError("Unsupported signature object syntax.");
+    }
+    this.finished = isCmd(obj, "endobj");
+    return obj;
+  }
+}
+function readDictionary(parser, range, contents, field) {
+  if (!isCmd(parser.buf1, "<<")) {
+    return null;
+  }
+  parser.shift();
+  const {
+    lexer
+  } = parser;
+  let span = null;
+  let integers = false;
+  const keys = new Set();
+  while (!isCmd(parser.buf1, ">>")) {
+    const key = parser.getObj();
+    if (!(key instanceof Name) || keys.has(key.name)) {
+      return null;
+    }
+    keys.add(key.name);
+    if (field && key.name === "V") {
+      span = readDictionary(parser, range, contents, false);
+    } else if (!field && key.name === "Contents") {
+      if (parser.buf1 !== contents) {
+        return null;
+      }
+      span = lexer.previous;
+      parser.shift();
+    } else if (!field && key.name === "ByteRange" && range) {
+      if (!isCmd(parser.buf1, "[")) {
+        return null;
+      }
+      parser.shift();
+      integers = true;
+      for (const n of range) {
+        if (parser.buf1 !== n) {
+          return null;
+        }
+        const {
+          start,
+          end
+        } = lexer.previous;
+        integers &&= /^[+-]?\d+$/.test(bytesToString(lexer.stream.bytes.subarray(start, end)));
+        parser.shift();
+      }
+      if (!isCmd(parser.buf1, "]")) {
+        return null;
+      }
+      parser.shift();
+    } else {
+      parser.getObj();
+    }
+  }
+  parser.shift();
+  if (field || !span) {
+    return span;
+  }
+  return {
+    ...span,
+    integers
+  };
+}
+function contentsSpan(xref, raw, owner, range, contents, budget) {
+  const field = !(raw instanceof Ref);
+  const ref = field ? Ref.fromString(owner?.objId) : raw;
+  const entry = ref && xref.getEntry(ref.num);
+  if (!entry?.uncompressed || entry.gen !== ref.gen) {
+    return null;
+  }
+  const offset = xref.stream.start + entry.offset;
+  const length = Math.min(MAX_OBJECT_BYTES, xref.stream.end - offset);
+  if (length <= 0 || (budget.remaining -= length) < 0) {
+    return null;
+  }
+  const bytes = xref.stream.getByteRange(offset, offset + length);
+  const lexer = new SignatureLexer(new Stream(bytes));
+  const parser = new Parser({
+    lexer,
+    xref: null
+  });
+  if (lexer.previous.start !== 0 || parser.getObj() !== ref.num || parser.getObj() !== ref.gen || !isCmd(parser.getObj(), "obj")) {
+    return null;
+  }
+  const numbers = Array.isArray(range) && range.length <= MAX_PAIRS * 2 && range.every(Number.isFinite);
+  const span = readDictionary(parser, numbers ? range : null, contents, field);
+  if (!span || !isCmd(parser.buf1, "endobj") || lexer.previous.end === length) {
+    return null;
+  }
+  return {
+    start: offset + span.start,
+    end: offset + span.end,
+    integers: span.integers,
+    hexString: bytes[span.start] === 60,
+    contentsUnverified: bytes[span.start] === 60 ? !/^<[\da-f\0\t\n\f\r ]*>$/i.test(bytesToString(bytes.subarray(span.start, span.end))) : bytes[span.start] !== 40 || bytes[span.end - 1] !== 41 || /[\u0100-\uffff]/.test(contents)
+  };
+}
+function coversRevision(xref, end, budget) {
+  const {
+    stream
+  } = xref;
+  if (end === stream.end) {
+    return true;
+  }
+  const later = xref.countUpdatesAfter(end);
+  if (later === null) {
+    return null;
+  }
+  if (!later) {
+    return false;
+  }
+  const start = Math.max(0, end - 16384);
+  const tail = bytesToString(stream.getByteRange(start, end));
+  const footer = /[\r\n]startxref[ \t]*(?:\r\n?|\n)[ \t]*(\d+)[ \t]*(?:\r\n?|\n)%%EOF[\0\t\n\f\r ]*$/.exec(tail);
+  if (!footer) {
+    return start && !tail.trim() ? null : false;
+  }
+  const pointer = Number(footer[1]);
+  const footerOffset = start + footer.index;
+  if (!Number.isSafeInteger(pointer) || pointer < 1 || pointer >= footerOffset || xref.countUpdatesAfter(pointer) !== later + 1 || xref.countUpdatesAfter(pointer + 1) !== later) {
+    return false;
+  }
+  const length = footerOffset - pointer;
+  if (length > MAX_SECTION_BYTES || (budget.remaining -= length) < 0) {
+    return null;
+  }
+  const section = bytesToString(stream.getByteRange(pointer, footerOffset));
+  if (section.includes("%%EOF")) {
+    return null;
+  }
+  return /(?:>>|endobj)[\0\t\n\f\r ]*$/.test(section) ? true : null;
+}
+function checkCoverage(xref, range, contents, span, budget) {
+  if (range instanceof Ref || contents instanceof Ref) {
+    return pdfa_signature_range_unknown();
+  }
+  if (!Array.isArray(range) || range.length < 4 || range.length % 2 || typeof contents !== "string") {
+    return pdfa_signature_range_fail("The signature requires a ByteRange array of offset/length pairs and a Contents string.");
+  }
+  if (range.length > MAX_PAIRS * 2 || range.some(n => n instanceof Ref)) {
+    return pdfa_signature_range_unknown();
+  }
+  let end = 0,
+    gap = null;
+  for (let i = 0; i < range.length; i += 2) {
+    const offset = range[i],
+      length = range[i + 1];
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < end || length <= 0 || offset > xref.stream.end - length || offset > end && (!i || gap)) {
+      return pdfa_signature_range_fail("ByteRange must cover the revision from byte zero in order with only one gap.");
+    }
+    if (offset > end) {
+      gap = {
+        start: end,
+        end: offset
+      };
+    }
+    end = offset + length;
+  }
+  if (!gap) {
+    return pdfa_signature_range_fail("ByteRange does not exclude the signature value.");
+  }
+  if (!span) {
+    return pdfa_signature_range_unknown();
+  }
+  if (!span.integers || gap.start !== span.start || gap.end !== span.end) {
+    return pdfa_signature_range_fail("ByteRange must use integers and exclude exactly its own Contents string including the delimiters.");
+  }
+  const complete = coversRevision(xref, end, budget);
+  if (complete === null) {
+    return pdfa_signature_range_unknown();
+  }
+  if (!complete) {
+    return pdfa_signature_range_fail("ByteRange does not extend to the end of the signed PDF revision.");
+  }
+  return {
+    status: "pass",
+    detail: `ByteRange covers the revision ending at byte offset ${end}, excluding only Contents [${span.start}, ${span.end}).`
+  };
+}
+function checkSignatureRange(xref, signature, raw, budget, owner = null) {
+  const range = signature.getRaw("ByteRange");
+  const contents = signature.getRaw("Contents");
+  budget.remaining ??= MAX_TOTAL_BYTES;
+  try {
+    const span = typeof contents === "string" && contentsSpan(xref, raw, owner, range, contents, budget);
+    const finding = checkCoverage(xref, range, contents, span, budget);
+    if (span) {
+      finding.hexString = span.hexString && !span.contentsUnverified;
+    }
+    if (contents instanceof Ref || typeof contents === "string" && (!span || span.contentsUnverified)) {
+      finding.contentsUnverified = true;
+    }
+    return finding;
+  } catch (error) {
+    if (error instanceof MissingDataException) {
+      throw error;
+    }
+    return {
+      ...pdfa_signature_range_unknown(),
+      contentsUnverified: true
+    };
+  }
+}
+
 ;// ./src/core/pdfa_document_inspection.js
+
+
+
 
 
 
@@ -66092,6 +66687,7 @@ const DOCUMENT_METADATA = "6.6.2.1-1";
 const PERMISSIONS = "6.1.12-1";
 const SIGNATURE_REFERENCES = "6.1.12-2";
 const SIGNATURE_RULES = ["6.4.3-1", "6.4.3-2", "6.4.3-3"];
+const SIGNATURE_HEX = "PDF-SIGNATURE-HEX";
 const NON_SIGNATURE_TYPES = new Set(["Btn", "Tx", "Ch"]);
 const PAGE_BOX_SIZE = "6.1.13-11";
 const MIN_PAGE_EXTENT = 3;
@@ -66156,7 +66752,10 @@ class PdfADocumentInspection {
     this.outlineItems = new Set();
     this.formFields = new Set();
     this.signatureWidgets = new Map();
-    this.signatureScope = new PdfARuleApplicability(SIGNATURE_RULES, "No signature field with a signature dictionary was found.");
+    this.permissionSignatures = new Map();
+    this.fieldSignatures = new Set();
+    this.signatureBudget = {};
+    this.signatureScope = new PdfARuleApplicability([...SIGNATURE_RULES, SIGNATURE_HEX], "No signature field with a signature dictionary was found.");
     this.docMDP = false;
     this.signatures = new Set();
     this.counts = {
@@ -66263,6 +66862,11 @@ class PdfADocumentInspection {
     this.catalogNames(catalog.getRaw("Names"), `${path}/Names`);
     this.outlines(catalog.getRaw("Outlines"), `${path}/Outlines`);
     this.acroForm(catalog.getRaw("AcroForm"), `${path}/AcroForm`);
+    for (const [signature, location] of this.permissionSignatures) {
+      if (!this.fieldSignatures.has(signature)) {
+        this.signatureScope.unknown(location, "A permission signature could not be confirmed in the field tree.");
+      }
+    }
     for (const [widget, location] of this.signatureWidgets) {
       if (!this.formFields.has(widget)) {
         this.signatureScope.unknown(location, "A possible signature widget is missing from the field tree.");
@@ -66293,8 +66897,9 @@ class PdfADocumentInspection {
     }
     for (const key of ["DocMDP", "UR3", "UR"]) {
       const value = perms.getRaw(key);
-      if (!isAbsent(this.resolve(value, true))) {
-        this.signatureScope.unknown(referenceLocation(`${path}/${key}`, value), "A permission signature could not be confirmed in the field tree.");
+      const signature = this.resolve(value, true);
+      if (!isAbsent(signature)) {
+        this.permissionSignatures.set(signature, referenceLocation(`${path}/${key}`, value));
       }
     }
     const mdp = this.resolve(perms.getRaw("DocMDP"), true);
@@ -67095,9 +67700,42 @@ class PdfADocumentInspection {
     }
     this.fields(form.getRaw("Fields"), `${path}/Fields`, 0);
   }
+  checkSignature(signature, raw, owner, path) {
+    if (this.fieldSignatures.has(signature)) {
+      return;
+    }
+    this.fieldSignatures.add(signature);
+    this.signatureScope.present(path, "Signature field value found.");
+    const coverage = checkSignatureRange(this.xref, signature, raw, this.signatureBudget, owner);
+    this.note(SIGNATURE_RULES[0], coverage.status, path + "/ByteRange", coverage.detail);
+    const contents = signature.getRaw("Contents");
+    const location = path + "/Contents";
+    if (isAbsent(signature.getRaw("ByteRange"))) {
+      this.note(SIGNATURE_HEX, "not-applicable", location, "No ByteRange entry.");
+    } else if (typeof coverage.hexString === "boolean") {
+      this.check(SIGNATURE_HEX, coverage.hexString, location, "Contents must be a hexadecimal string when ByteRange is present.");
+    } else if (contents instanceof Ref || typeof contents === "string") {
+      this.unknown([SIGNATURE_HEX], location, "Original Contents syntax unavailable.");
+    } else {
+      this.note(SIGNATURE_HEX, "fail", location, "Missing Contents string.");
+    }
+    if (coverage.contentsUnverified || contents instanceof Ref) {
+      this.unknown(SIGNATURE_RULES.slice(1), location, "The original signature string could not be verified.");
+    } else if (typeof contents !== "string") {
+      for (const id of SIGNATURE_RULES.slice(1)) {
+        this.note(id, "fail", location, "A signature requires a Contents string containing DER SignedData.");
+      }
+    } else {
+      for (const item of checkSignatureContents(stringToBytes(contents))) {
+        this.note(item.id, item.status, location, item.detail);
+      }
+    }
+  }
   signatureField(field, location, parent) {
     const type = this.resolve(field.getRaw("FT"), true) ?? parent?.type;
-    const raw = field.getRaw("V") ?? parent?.value;
+    const local = field.getRaw("V");
+    const raw = local ?? parent?.value;
+    const owner = isAbsent(local) ? parent?.owner : field;
     const linked = parent?.linked !== false && (this.resolve(field.getRaw("Parent"), true) ?? null) === (parent?.field ?? null);
     if (!linked) {
       this.signatureScope.unknown(location, "Conflicting form field ancestry.");
@@ -67105,7 +67743,7 @@ class PdfADocumentInspection {
       const value = this.resolve(raw, true);
       const path = referenceLocation(`${location}/V`, raw);
       if (value instanceof Dict) {
-        this.signatureScope.present(path, "Signature field value found. Byte range and PKCS#7 checks are pending.");
+        this.checkSignature(value, raw, owner, path);
       } else if (!isAbsent(value)) {
         this.signatureScope.unknown(path, "Unreadable signature field value.");
       }
@@ -67116,6 +67754,7 @@ class PdfADocumentInspection {
       field,
       type,
       value: raw,
+      owner,
       linked
     };
   }
@@ -67164,9 +67803,28 @@ class PdfADocumentInspection {
       }
     }
   }
+  signatureChecks() {
+    const scope = this.signatureScope;
+    return scope.checks().map(item => {
+      const finding = this.checks.get(item.id);
+      if (!scope.occurrence || !finding) {
+        return item;
+      }
+      if (scope.incomplete && finding.status === "pass") {
+        return {
+          ...item,
+          ...scope.incomplete
+        };
+      }
+      return {
+        ...finding,
+        applicability: "applicable"
+      };
+    });
+  }
   finish() {
     return {
-      checks: ALL_RULES.flatMap(id => id === SIGNATURE_RULES ? this.signatureScope.checks() : this.checks.get(id) || {
+      checks: ALL_RULES.flatMap(id => id === SIGNATURE_RULES ? this.signatureChecks() : this.checks.get(id) || {
         id,
         status: "not-applicable",
         location: "",
@@ -73618,7 +74276,7 @@ const pdfa_font_inspection_MAX_VISITS = 8192;
 const MAX_OPERATORS = 200_000;
 const MAX_TYPE1_OPERATIONS = 2_000_000;
 const MAX_GLYPHS = 500_000;
-const MAX_BYTES = 4 * 1024 * 1024;
+const pdfa_font_inspection_MAX_BYTES = 4 * 1024 * 1024;
 const TOTAL_BYTES = 16 * 1024 * 1024;
 const UNICODE_BYTES = 2 * 1024 * 1024;
 const MAX_USE_CMAP_DEPTH = 5;
@@ -73735,9 +74393,9 @@ class PdfAFontInspection {
       return budget.decoded.get(key);
     }
     let result = null;
-    const limit = Math.min(MAX_BYTES, budget.remaining);
+    const limit = Math.min(pdfa_font_inspection_MAX_BYTES, budget.remaining);
     const source = stream instanceof FlateStream ? stream.stream : stream;
-    if (limit > 0 && source instanceof Stream && source.length <= MAX_BYTES) {
+    if (limit > 0 && source instanceof Stream && source.length <= pdfa_font_inspection_MAX_BYTES) {
       if (budget.byRef) {
         if (source.length > budget.inputBytes) {
           return null;
@@ -73840,7 +74498,7 @@ class PdfAFontInspection {
     let length = 0;
     for (const stream of streams) {
       const part = await this.bytes(this.resolve(stream));
-      if (!part || length + part.length > MAX_BYTES) {
+      if (!part || length + part.length > pdfa_font_inspection_MAX_BYTES) {
         this.unknown(pagePath + "/Contents", "The complete page content could not be read.");
         return;
       }
@@ -75293,7 +75951,7 @@ esnext_array_group_namespaceFn();
 
 
 
-const LIMIT = "6.1.13-9",
+const pdfa_spot_inspection_LIMIT = "6.1.13-9",
   COLORANTS = "6.2.4.4-1",
   CONSISTENCY = "6.2.4.4-2";
 const pdfa_spot_inspection_RANK = {
@@ -75383,12 +76041,12 @@ class PdfASpotInspection {
     } = this;
     const names = host.resolve(space[1]);
     if (!Array.isArray(names) || !names.length) {
-      for (const id of [LIMIT, COLORANTS]) {
+      for (const id of [pdfa_spot_inspection_LIMIT, COLORANTS]) {
         this.note(id, "unknown", path, "The DeviceN names array is unavailable or empty.");
       }
       return;
     }
-    this.note(LIMIT, names.length > 32 ? "fail" : "pass", path, "The DeviceN names array contains " + names.length + " components (maximum 32).");
+    this.note(pdfa_spot_inspection_LIMIT, names.length > 32 ? "fail" : "pass", path, "The DeviceN names array contains " + names.length + " components (maximum 32).");
     if ((this.items -= names.length) < 0) {
       this.note(COLORANTS, "unknown", path, "The colourant inspection limit was reached.");
       return;
@@ -86865,7 +87523,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "6.4.228";
+    const workerVersion = "6.4.229";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match ` + `the Worker version "${workerVersion}".`);
     }

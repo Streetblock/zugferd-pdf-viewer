@@ -19,6 +19,8 @@ export function makePdfaPermissionsGraphicsCases(xml) {
             const start = bytes.indexOf('<>', offset);
             const fields = [start, start + 2, bytes.length - start - 2].map(n => String(n).padStart(10, '0'));
             bytes.write('[0 ' + fields.join(' ') + ']', offset, 'ascii');
+            expect = { ...expect, '6.4.3-1': ['field-without-mdp', 'additional-field'].includes(name) ? 'unknown' : 'pass',
+                '6.4.3-2': 'fail', '6.4.3-3': 'fail' };
         }
         cases.push({ name: 'perms-' + name, expect, bytes });
     };

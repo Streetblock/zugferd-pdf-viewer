@@ -76,6 +76,8 @@ const documentRules = [
     { id: '6.4.1-3', clause: '6.4.1', label: 'Fehlendes oder auf false gesetztes Formularflag /NeedAppearances' },
     { id: '6.4.2-1', clause: '6.4.2', label: 'Keine XFA-Formulare im /AcroForm-Dictionary' },
     { id: '6.4.2-2', clause: '6.4.2', label: 'Kein /NeedsRendering-Eintrag im Dokumentkatalog' },
+    { id: 'PDF-SIGNATURE-HEX', specification: PDF_SPEC, clause: '12.8.1, Tabelle 252',
+        label: 'Signaturwert /Contents als Hexadezimalstring bei vorhandenem /ByteRange' },
     { id: '6.5.1-1', clause: '6.5.1', label: 'Zulässige Aktionstypen' },
     { id: '6.5.1-2', clause: '6.5.1', label: 'Zulässige Namen für Navigationsaktionen' },
     { id: '6.5.2-1', clause: '6.5.2', label: 'Keine zusätzlichen Aktionen im Dokumentkatalog (/AA)' },
@@ -331,32 +333,31 @@ function inspectChecks(definitions, inspection, defaultLocation, profile) {
     });
 }
 
-// These rules carry explicit applicability evidence. Accept a conformance
-// verdict only for the rules with a content check and a confirmed occurrence.
+// Accept a verdict only for a confirmed occurrence from the responsible worker inspection.
 const rulesWithApplicability = [
-    ['6.1.13-9', 'colors', 'Höchstens 32 Farbkomponenten in DeviceN und NChannel', true],
-    ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps', true],
-    ['6.2.4.2-2', 'colors', 'Kein Überdrucken im Modus 1 bei ICCBased-CMYK', true],
-    ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel', true],
-    ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen', true],
-    ['6.2.8.3-1', 'content', 'JPEG 2000 mit einem, drei oder vier Farbkanälen', true],
-    ['6.2.8.3-2', 'content', 'Eindeutige Farbraumauswahl in JPEG 2000 über colr und APPROX', true],
-    ['6.2.8.3-3', 'content', 'JPEG-2000-Farbraummethode METH 1, 2 oder 3', true],
-    ['6.2.8.3-4', 'content', 'Ausschluss von CIEJab (EnumCS 19) in JPEG 2000', true],
-    ['6.2.8.3-5', 'content', 'Einheitliche Bittiefe von 1 bis 38 Bit ohne bpcc in JPEG 2000', true],
-    ['6.4.3-1', 'document', 'Abdeckung des Dokuments durch den signierten Bytebereich'],
-    ['6.4.3-2', 'document', 'Signaturzertifikat im PKCS#7-Objekt'],
+    ['6.1.13-9', 'colors', 'Höchstens 32 Farbkomponenten in DeviceN und NChannel'],
+    ['6.1.13-10', 'fonts', 'CID-Werte bis 65535 in eingebetteten Kodierungs-CMaps'],
+    ['6.2.4.2-2', 'colors', 'Kein Überdrucken im Modus 1 bei ICCBased-CMYK'],
+    ['6.2.4.4-1', 'colors', 'Colorants-Einträge für Sonderfarben in DeviceN und NChannel'],
+    ['6.2.4.4-2', 'colors', 'Übereinstimmende Ersatzfarbräume und Farbtonfunktionen gleichnamiger Separationen'],
+    ['6.2.8.3-1', 'content', 'JPEG 2000 mit einem, drei oder vier Farbkanälen'],
+    ['6.2.8.3-2', 'content', 'Eindeutige Farbraumauswahl in JPEG 2000 über colr und APPROX'],
+    ['6.2.8.3-3', 'content', 'JPEG-2000-Farbraummethode METH 1, 2 oder 3'],
+    ['6.2.8.3-4', 'content', 'Ausschluss von CIEJab (EnumCS 19) in JPEG 2000'],
+    ['6.2.8.3-5', 'content', 'Einheitliche Bittiefe von 1 bis 38 Bit ohne bpcc in JPEG 2000'],
+    ['6.4.3-1', 'document', 'Abdeckung der signierten PDF-Revision durch /ByteRange'],
+    ['6.4.3-2', 'document', 'Passendes X.509-Signaturzertifikat im PKCS#7-Objekt'],
     ['6.4.3-3', 'document', 'Genau ein SignerInfo-Eintrag im PKCS#7-Objekt'],
 ];
 
 function inspectApplicability(inspection) {
     const trusted = inspection?.version === 1 && inspection.parser?.recoveryMode === false
         && inspection.parser.xrefSectionsComplete === true && inspection.trailer?.hasEncrypt === false;
-    return rulesWithApplicability.map(([id, owner, label, contentCheck = false]) => {
+    return rulesWithApplicability.map(([id, owner, label]) => {
         const checks = trusted ? inspection[owner]?.checks : undefined;
         const matches = Array.isArray(checks) ? checks.filter(c => c?.id === id) : [];
         const item = matches.length === 1 ? matches[0] : null;
-        const verdict = contentCheck && item?.applicability === 'applicable' && ['pass', 'fail'].includes(item.status);
+        const verdict = item?.applicability === 'applicable' && ['pass', 'fail'].includes(item.status);
         const consistent = typeof item?.detail === 'string' && item.detail.trim() && typeof item.location === 'string'
             && (item.applicability === 'not-applicable' ? item.status === 'not-applicable'
                 : (verdict || item.status === 'unknown' && ['applicable', 'unknown'].includes(item.applicability))

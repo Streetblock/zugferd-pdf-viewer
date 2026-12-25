@@ -7,7 +7,8 @@ const signed = '/FT /Sig /T (approval) /V 12 0 R';
 const widget = '<< /Type /Annot /Subtype /Widget /F 4 /Rect [10 10 10 10] /Parent 11 0 R >>';
 
 // Structural signature placeholders only. Empty /Contents deliberately fails
-// veraPDF's PKCS#7 checks. Scope detection must neither certify nor reject it.
+// the PKCS#7 checks even when the byte range covers the revision correctly.
+const placeholder = { '6.4.3-1': 'pass', '6.4.3-2': 'fail', '6.4.3-3': 'fail' };
 const byteRange = '[0 0000000000 0000000000 0000000000]';
 const signature = `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange ${byteRange} /Contents <> >>`;
 
@@ -30,7 +31,8 @@ export function makePdfaSignatureApplicabilityCases(xml) {
         cases.push({ name: 'signature-applicability-' + label + '.pdf', bytes, profile: '3u', comparisonProfile: '3u',
             // veraPDF stops before validation on the intentionally broken startxref.
             applicability: values(scope), referenceCounts: brokenXref ? null : values(scope === 'applicable' ? 1 : 0),
-            expect: { ...values(scope === 'not-applicable' ? scope : 'unknown'), ...expect } });
+            reference: brokenXref ? null : scope === 'applicable' ? placeholder : values('not-applicable'),
+            expect: { ...(scope === 'applicable' ? placeholder : values(scope)), ...expect } });
     }
     add('unlinked-object', 'not-applicable', { catalogExtra: '' });
     add('unused-field', 'not-applicable', { field: '/FT /Sig /T (unsigned)' });
@@ -58,7 +60,8 @@ export function makePdfaSignatureApplicabilityCases(xml) {
     add('unresolved-value', 'unknown', { field: '/FT /Sig /T (approval) /V 99 0 R' });
     add('malformed-value', 'unknown', { field: '/FT /Sig /T (approval) /V (invalid)' });
     add('malformed-kids', 'unknown', { field: '/FT /Sig /T (approval) /Kids 42' });
-    add('present-despite-gap', 'applicable', { catalogExtra: '/AcroForm << /Fields [99 0 R 11 0 R] >>' });
+    add('present-despite-gap', 'applicable', { catalogExtra: '/AcroForm << /Fields [99 0 R 11 0 R] >>',
+        expect: { '6.4.3-1': 'unknown' } });
     add('recovered-xref', 'unknown', { catalogExtra: '', brokenXref: true, expect: { 'PDF-XREF-TARGET': 'fail' } });
     return cases;
 }

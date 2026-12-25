@@ -109,7 +109,11 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     const notice = await readFile(new URL('../vendor/pdfjs/NOTICE', import.meta.url), 'utf8');
     assert.ok(notice.includes(validator.repository + '/tree/' + validator.commit));
     assert.ok(notice.includes(manifest.repository + '/tree/' + manifest.commit));
-    assert.equal(validator.version, '0.13.0');
+    assert.equal(validator.version, '0.14.0');
+    assert.deepEqual(validator.checks.signatureContents, {
+        source: 'packages/pdfa-validator/signature.js',
+        sha256: '30ec6190e985d8000e7bb593d4dac3375f052dbaf3d35a33dc24e9ccf69363ca',
+    });
     assert.equal(validator.apiVersion, 1);
     assert.deepEqual(validator.checks.type4Calculator, {
         source: 'packages/pdfa-validator/calculator.js',

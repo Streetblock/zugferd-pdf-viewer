@@ -34,10 +34,6 @@ function difference(name, referenceOnly, viewerOnly = []) {
     assert.ok(!differences.has(name));
     differences.set(name, { referenceOnly, viewerOnly });
 }
-// Empty signature placeholders deliberately carry no CMS certificate.
-for (const key of ['DigestMethod', 'DigestValue', 'DigestLocation', 'additional-field', 'field-without-mdp']) {
-    difference('perms-' + key, ['6.4.3-2', '6.4.3-3']);
-}
 difference('perms-bad-after-unreadable', [], ['6.1.12-2']);
 difference('state-tr2-unreadable', ['6.2.5-2']);
 for (const key of ['mask-depth-8', 'inline-mask-bits']) difference(key, [], ['6.2.8-5']);
@@ -76,7 +72,7 @@ difference('font-cmap-symbol-duplicate.pdf', [], ['6.2.11.6-1']);
 const reports = [];
 for (const [profile, inputs] of Object.entries(series)) {
     const report = await comparePdfASubset({ inputs, snapshot, veraPdf, profile,
-        includeRule: id => /^(?:6\.1\.12-|6\.1\.13-7$|6\.2\.(?:5|6|8|9|11\.(?:2|3\.[23]|4\.2|5|6))-)/.test(id) });
+        includeRule: id => /^(?:6\.4\.3-|6\.1\.12-|6\.1\.13-7$|6\.2\.(?:5|6|8|9|11\.(?:2|3\.[23]|4\.2|5|6))-)/.test(id) });
     for (const [index, item] of report.cases.entries()) {
         const failed = item.viewer.findings.filter(rule => rule.status === 'fail').map(rule => rule.id).sort();
         const expected = Object.entries(inputs[index].expect).filter(([, value]) => value === 'fail').map(([id]) => id).sort();

@@ -18,6 +18,7 @@ import { makePdfaXObjectCases } from '../tests/pdfa-xobject-cases.mjs';
 import { makePdfaFontDictionaryCases } from '../tests/pdfa-font-dictionary-cases.mjs';
 import { makePdfaFontWidthCases } from '../tests/pdfa-font-width-cases.mjs';
 import { makePdfaApplicabilityCases } from '../tests/pdfa-applicability-cases.mjs';
+import { makePdfaSignatureRulesCases, makePdfaSignatureExceptionCases } from '../tests/pdfa-signature-rules-cases.mjs';
 import { makePdfaCidLimitCases, makePdfaCidLimitExceptionCases } from '../tests/pdfa-cid-limit-cases.mjs';
 import { makePdfaType1WidthCases } from '../tests/pdfa-type1-width-cases.mjs';
 import { makePdfaFontCmapCases } from '../tests/pdfa-font-cmap-cases.mjs';
@@ -660,6 +661,8 @@ try {
         ...makePdfaFontDictionaryCases(xml),
         ...makePdfaFontWidthCases(xml),
         ...makePdfaApplicabilityCases(xml),
+        ...makePdfaSignatureRulesCases(xml),
+        ...makePdfaSignatureExceptionCases(xml),
         ...makePdfaCidLimitCases(xml),
         ...makePdfaCidLimitExceptionCases(xml),
         ...makePdfaType1WidthCases(xml),

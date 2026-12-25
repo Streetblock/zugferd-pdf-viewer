@@ -1026,10 +1026,10 @@ veraPDF 1.30.2 umfasst 82 Dateien im Profil 3b und 171 im Profil 3u. Bei
 wenn sie den fehlenden Schriftnamen des CID-Descendants auswertet.
 Der lokale Test verlangt für diese Datei den Fehler `6.2.11.2-3`.
 
-Bei 215 der 253 vergleichbaren Dateien stimmen die Fehlerlisten überein.
-Für die übrigen 38 legt das Skript die jeweiligen Differenzen pro Datei
-und Richtung fest. Dazu zählen leere Signaturplatzhalter, bei denen veraPDF
-zusätzlich Zertifikat und SignerInfo beanstandet, sowie beschädigte
+Bei 220 der 253 vergleichbaren Dateien stimmen die Fehlerlisten überein.
+Das schließt fünf leere Signaturplatzhalter ein, bei denen beide Prüfer
+Zertifikat und SignerInfo beanstanden. Für die übrigen 33 legt das Skript
+die jeweiligen Differenzen pro Datei und Richtung fest. Dazu zählen beschädigte
 Breitenangaben, aus denen sich kein sicherer Zahlenwert ableiten lässt.
 Bei 14 der 114 neuen Schriftproben weichen die Fehlerlisten ab. Fünfmal
 beanstandet der Viewer zusätzlich eine unvollständige CID-Liste, eine
@@ -1047,9 +1047,8 @@ Der Abgleich schlägt bei neuen oder weggefallenen Differenzen fehl.
 Für 13 Regeln zu Sonderfarben, ICCBased-CMYK, eingebetteten Kodierungs-CMaps,
 JPEG 2000 und Signaturen ermittelt der Viewer, ob Prüfobjekte vorkommen.
 Die [Regelübersicht](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-beschreibt die Grenzen. Der Viewer prüft die vier Farbregeln, die fünf
-JPEG-2000-Regeln und die CID-Obergrenze auch inhaltlich. Bei den drei
-Signaturregeln bleibt die inhaltliche Bewertung nach einem Fund offen.
+beschreibt die Grenzen der inhaltlichen Prüfungen für alle 13 Regeln.
+Ein Fund und ein positives Prüfergebnis werden getrennt ausgewiesen.
 
 Mit dem gleichen [Browser-/Node-Bericht](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen)
 lässt sich die Objektzählung reproduzieren.
@@ -1066,6 +1065,42 @@ prüft das Skript alle 988 Zähler aus `--success` gegen die Testvorgaben.
 Bestandene und fehlgeschlagene Einzelprüfungen zählen gleichermaßen.
 Ein fehlender Zähler oder ein vom Viewer ausgeschlossenes Prüfobjekt,
 das veraPDF geprüft hat, lässt den Abgleich scheitern.
+
+### Signaturregeln mit veraPDF im Profil 3u vergleichen
+
+Der [Signaturvergleich](tools/compare-signature-rules.mjs) prüft
+`6.4.3-1` bis `-3` anhand des
+[Browser-/Node-Berichts](#vollständige-pdfa-berichte-vor-und-nach-einem-umbau-vergleichen).
+Für jede Datei sind die Urteile beider Prüfer und die Zahl der Einzelprüfungen
+von veraPDF 1.30.2 festgelegt.
+
+```sh
+node tools/compare-signature-rules.mjs .test-artifacts/nachher.jsonl "$VERAPDF" \
+  > .test-artifacts/signature-rules.json
+```
+
+Zu [22 Fällen zur Anwendbarkeit](tests/pdfa-signature-applicability-cases.mjs)
+kommen [66 Gegenproben](tests/pdfa-signature-rules-cases.mjs). Eine davon
+enthält eine mit OpenSSL geprüfte, selbstsignierte Testsignatur. Die übrigen
+Varianten testen gezielt einzelne Strukturen. Vier defekte `/ByteRange`-Angaben
+und ein beschädigter Querverweis liefern bei veraPDF keinen auswertbaren
+Bericht. Diese fünf Fälle bleiben im Browser- und Node-Test.
+
+Für 83 Dateien stimmen 186 von 249 Regelurteilen überein. Die 63 Unterschiede
+in 32 Dateien verteilen sich wie folgt.
+
+| Viewer | veraPDF | Anzahl | Beispiele |
+| --- | --- | ---: | --- |
+| offen | keine Einzelprüfung | 32 | Unlesbare Verweise, unvollständige Feldbäume |
+| offen | bestanden oder Fehler | 8 | Indirekte Werte, ungeklärte ASN.1-Kodierung |
+| Fehler | bestanden | 16 | Falscher Aussteller oder falsche Seriennummer, zweites DER-Objekt, reelle Bereichsgrenzen |
+| Fehler | keine Einzelprüfung | 4 | Fehlender Signaturwert oder falscher Objekttyp |
+| bestanden | Fehler | 3 | Direkter Signaturwert als Dictionary, lückenlos aufgeteilte Bytebereiche, lesbare SignerInfo-Anzahl bei defektem Zertifikat |
+
+Der Viewer prüft die Signaturstruktur. Bei einer Gegenprobe mit geändertem
+kryptografischem Signaturwert bleiben die drei Struktururteile bewusst
+unverändert. Sie belegen weder die Echtheit des Dokuments noch das Vertrauen
+in den Unterzeichner.
 
 ### CID-Obergrenze mit veraPDF im Profil 3u vergleichen
 
@@ -1816,9 +1851,9 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   der indirekten Objekte, Grafikzustände, Halbtonraster, Rendering Intents,
   verwendete Bild- und Form-XObjects und die ursprünglichen Schriftdictionaries.
   Die [Übersicht zur Regelabdeckung](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln)
-  benennt die drei Signaturregeln, für die der Viewer bisher nur die Anwendbarkeit
-  feststellt. Deren Status bleibt bei einem Fund oder einer unvollständigen
-  Suche offen.
+  beschreibt auch die Prüfung von Bytebereichen, Signaturzertifikaten und
+  der Anzahl der Unterzeichner. Die Schreibweise des Signaturwerts prüft
+  der Viewer getrennt als `PDF-SIGNATURE-HEX`.
   Die Regeln 6.6.4-1 bis 6.6.4-3 vergleichen das XMP-Identifikationsschema,
   die PDF/A-Teilnummer und die deklarierte Stufe mit dem gewählten Prüfprofil.
   Die Regeln 6.6.4-4 bis 6.6.4-7 prüfen das Präfix von `part`, `conformance`,
