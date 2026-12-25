@@ -260,6 +260,8 @@ function cidEncodingMap(codespace, sections, names) {
         .replace('/CMapType 2', '/CMapType 1');
 }
 
+export { cidEncodingMap, trueType };
+
 function makeEncodingCases(xml) {
     const simpleMap = simpleUnicodeMap;
     const variableEncoding = cidEncodingMap(variableCodespace, '2 begincidchar\n<01> 1\n<0001> 2\nendcidchar');
@@ -672,10 +674,10 @@ export function makePdfaTrueTypeCases(xml) {
         }, 'pass', 'pass', 'fail'],
         ['a missing Encoding selects the native Symbol cmap', {
             simpleEncoding: null, simpleProgram: symbol,
-        }, 'fail', 'pass'],
+        }, 'fail', 'pass', undefined, 'fail'],
         ['a native Symbol format outside the reader stays unresolved', {
             simpleEncoding: null, simpleProgram: program({ platform: 3, encoding: 0, format: 0 }),
-        }, 'fail', 'unknown'],
+        }, 'fail', 'unknown', undefined, 'fail'],
         ['mode 3 does not require the absent native mapping', {
             simpleEncoding: null, mode: 3,
         }, 'fail', 'not-applicable'],
@@ -714,9 +716,10 @@ export function makePdfaTrueTypeCases(xml) {
             simpleProgram: program({ format: 0, mappings: [[65, 1]] }),
         }, 'pass', 'pass'],
     ];
-    return cases.map(([name, options, encoding, glyph, repertoire]) => ({
+    return cases.map(([name, options, encoding, glyph, repertoire, cmap]) => ({
         name, bytes: makePdfaFontFixture(xml, { font: 'simple', conformance: 'U', compressed: true, unicodeCMap, ...options }),
         expect: { '6.2.11.6-2': encoding, ...(glyph && { '6.2.11.4.1-2': glyph }),
+            ...(cmap && { '6.2.11.6-1': cmap }),
             ...(repertoire && { 'PDF-FONT-REPERTOIRE': repertoire }),
             [unicodeCoverageRule]: 'pass', [unicodeValueRule]: 'pass' },
     }));

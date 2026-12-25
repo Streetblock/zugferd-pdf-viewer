@@ -257,8 +257,11 @@ export function assertHybridRatings(report, { rejectBoth = false, rejectModern =
     assert.deepEqual([...pdfRules].filter(([, status]) => status === 'unknown').map(([id]) => id).sort(),
         multipleRdf ? ['6.6.2.1-4', 'PDF-FONT-REPERTOIRE'] : ['PDF-FONT-REPERTOIRE']);
     for (const id of ['6.1.13-7', '6.2.11.2-1', '6.2.11.2-2', '6.2.11.2-3', '6.2.11.2-7',
-        '6.2.11.3.2-1', '6.6.2.1-5', '6.6.4-1', '6.6.4-2', '6.6.4-3']) {
+        '6.2.11.3.2-1', '6.2.11.5-1', '6.6.2.1-5', '6.6.4-1', '6.6.4-2', '6.6.4-3']) {
         assert.equal(pdfRules.get(id), 'pass', id);
+    }
+    for (const id of ['6.2.11.3.3-2', '6.2.11.4.2-1', '6.2.11.4.2-2', '6.2.11.6-1']) {
+        assert.equal(pdfRules.get(id), 'not-applicable', id);
     }
     assert.equal(checkStatus(report, 'pdf'), 'unknown');
     for (const release of ['2.5.2', '2.6.0']) {

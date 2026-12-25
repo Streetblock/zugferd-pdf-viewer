@@ -16,6 +16,10 @@ import { makePdfaStructureCases } from '../tests/pdfa-structure-cases.mjs';
 import { makePdfaPermissionsGraphicsCases } from '../tests/pdfa-permissions-graphics-cases.mjs';
 import { makePdfaXObjectCases } from '../tests/pdfa-xobject-cases.mjs';
 import { makePdfaFontDictionaryCases } from '../tests/pdfa-font-dictionary-cases.mjs';
+import { makePdfaFontWidthCases } from '../tests/pdfa-font-width-cases.mjs';
+import { makePdfaType1WidthCases } from '../tests/pdfa-type1-width-cases.mjs';
+import { makePdfaFontCmapCases } from '../tests/pdfa-font-cmap-cases.mjs';
+import { makePdfaFontSubsetCases } from '../tests/pdfa-font-subset-cases.mjs';
 import { makePdfaDocumentCases, makePdfaDocumentFixture, makePdfaDocumentReferenceCases } from '../tests/pdfa-document-cases.mjs';
 import { makePdfaFormCases, makePdfaFormReferenceCases } from '../tests/pdfa-form-cases.mjs';
 import { makePdfaOperatorCases, makePdfaOperatorReferenceCases } from '../tests/pdfa-operator-cases.mjs';
@@ -650,6 +654,10 @@ try {
         ...makePdfaPermissionsGraphicsCases(xml),
         ...makePdfaXObjectCases(xml),
         ...makePdfaFontDictionaryCases(xml),
+        ...makePdfaFontWidthCases(xml),
+        ...makePdfaType1WidthCases(xml),
+        ...makePdfaFontCmapCases(xml),
+        ...makePdfaFontSubsetCases(xml),
         ...makePdfaDocumentCases(xml),
         ...makePdfaFormCases(xml),
         ...formCases,

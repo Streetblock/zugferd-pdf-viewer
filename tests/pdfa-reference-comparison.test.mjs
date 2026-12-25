@@ -186,7 +186,7 @@ test('only the embedded program and its declared class determine the repertoire 
     assert.equal(manifest.suite, 'pdfa-repertoire');
     assert.equal(summary.referenceCompliant.cases, 34);
     assert.equal(summary.browserPartial.cases, 21);
-    assert.deepEqual(summary.all.byRule, { [repertoire]: 10, [glyph]: 4, [notdef]: 4 });
+    assert.deepEqual(summary.all.byRule, { [repertoire]: 10, [glyph]: 4, [notdef]: 4, '6.2.11.5-1': 4 });
     assert.equal(summary.differentFailureLists, 13);
     assert.deepEqual(summary.differentDecisions.sort(), [
         'cid-cns1-nonsymbolic.pdf', 'cid-gb1-nonsymbolic.pdf', 'cid-japan1-cidset.pdf',
@@ -348,11 +348,14 @@ test('all extended TrueType probes retain their exact bytes, rule outcomes and r
     const summary = await checkTrueTypeProbes(manifest, fixtures);
     assert.equal(summary.all.withOpenFontRules, 189);
     assert.equal(summary.all.byRule[repertoire], 116);
+    assert.equal(summary.all.byRule['6.2.11.5-1'], 70);
     assert.deepEqual(summary.browserPartial, {
-        cases: 54, withOpenFontRules: 31, byRule: { [notdef]: 17, [encoding]: 11, [glyph]: 7, [repertoire]: 24 },
+        cases: 54, withOpenFontRules: 31,
+        byRule: { [notdef]: 17, [encoding]: 11, [glyph]: 7, [repertoire]: 24, '6.2.11.5-1': 7 },
     });
     assert.deepEqual(summary.referenceCompliant, {
-        cases: 64, withOpenFontRules: 39, byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9, [repertoire]: 32 },
+        cases: 64, withOpenFontRules: 39,
+        byRule: { [notdef]: 19, [encoding]: 13, [glyph]: 9, [repertoire]: 32, '6.2.11.5-1': 9 },
     });
     assert.equal(summary.differentFailureLists, 69);
     assert.deepEqual(summary.differentDecisions.sort(), [

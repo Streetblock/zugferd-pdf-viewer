@@ -607,8 +607,8 @@ einer symbolischen Schrift und beanstandet das Feld zugleich nach
 
 #### Abdeckung der PDF/A-Regeln
 
-Im 3u-Prüfprofil von veraPDF 1.30.2 führt der Viewer 130 von 148
-ISO-Regelkennungen, im Profil 3b 128 von 146. Die zwei Unicode-Regeln
+Im 3u-Prüfprofil von veraPDF 1.30.2 führt der Viewer 135 von 148
+ISO-Regelkennungen, im Profil 3b 133 von 146. Die zwei Unicode-Regeln
 für 3u gelten bei 3b nicht. Weitere 20 eigene Befunde betreffen etwa
 Querverweise und Schriftkennzeichen. Die Zahlen messen vorhandene
 Regelkennungen. Sie belegen weder eine vollständige Umsetzung jeder
@@ -617,7 +617,7 @@ Regel noch die Konformität einer konkreten Datei.
 | Bereich | Kennungen im veraPDF-Profil | Kennungen im Viewer |
 | --- | ---: | ---: |
 | Dateistruktur (6.1) | 27 | 25 |
-| Grafik, Farben und Schriften (6.2) | 58 | 45 |
+| Grafik, Farben und Schriften (6.2) | 58 | 50 |
 | Anmerkungen und Formulare (6.3–6.4) | 15 | 12 |
 | Aktionen (6.5) | 4 | 4 |
 | Metadaten (6.6) | 33 | 33 |
@@ -635,22 +635,51 @@ ergänzt 26 Regeln aus dem [veraPDF-Profil](https://github.com/veraPDF/veraPDF-v
 | `6.2.8-1…5`, `6.2.9-1…3` | Verwendete Bilder und Masken, Inline-Bilder, Form- und PostScript-XObjects. Geprüft werden unter anderem Bittiefe, Interpolation, OPI, alternative Bilder und externe Form-Referenzen. Unbenutzte benannte Ressourcen lösen allein keinen Fehler aus. |
 | `6.2.11.2-1…7`, `6.2.11.3.2-1` | Typ, Untertyp, Schriftname, einfacher Codebereich und Breitenarray, Schriftprogramm-Untertyp und explizite Zuordnung bei eingebetteten CIDFontType2-Schriften. Die Ausnahmen für Standardschriften gelten nur für die 14 kanonischen Type-1-Namen. Eine Schrift muss tatsächlich zur Textausgabe herangezogen werden. |
 
+Der [nächste Worker-Stand](https://github.com/Streetblock/pdf.js/commit/0b7e52977265470c150dc70df3c1303bf4318048)
+enthält die fünf übrigen Schriftregeln. Die
+[Gegenproben](../tools/compare-pdfa-dictionaries.mjs) prüfen auch die Grenzen der Auswertung.
+
+| Regel | Gegenstand und Grenzen |
+| --- | --- |
+| [`6.2.11.5-1`](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-62115-1) | Die Breite einer verwendeten Glyphe darf höchstens um eine Einheit abweichen. Nur im Modus 3 ausgegebener Text ist ausgenommen. Ein späterer sichtbarer Aufruf wird erneut geprüft. Bei einfachen Schriften gelten `/Widths` und außerhalb des Intervalls die Ersatzbreite. Bei CID-Schriften liefern `/W` und `/DW` die horizontale Breite zum CID. Im TrueType-Programm erfolgt die Abfrage über die tatsächlich zugeordnete Glyphennummer. |
+| `6.2.11.3.3-2` | Bei eingebetteten Encoding-CMaps müssen Dictionary und CMap dieselbe Schreibrichtung angeben. Ohne `/WMode` gilt 0. Unklare Zuweisungen bleiben offen. |
+| `6.2.11.4.2-1` | Bei eingebetteten Type-1-Teilschriften wird ein vorhandenes `/CharSet` mit allen ursprünglichen Glyphennamen verglichen. Auch unbenutzte Namen zählen. `.notdef` ist implizit. |
+| `6.2.11.4.2-2` | Ein vorhandenes `/CIDSet` wird mit dem CID-Bestand der eingebetteten Teilschrift verglichen. Maßgeblich sind die CID-Werte des CFF-Programms oder die Zuordnung zu den TrueType-Glyphen. Eine widersprüchliche Zuordnung lässt die Prüfung offen. |
+| `6.2.11.6-1` | Für gerenderten Text muss eine nichtsymbolische TrueType-Schrift mindestens einen anderen Kodierungseintrag als Microsoft Symbol haben. Doppelte Symbol-Einträge genügen nicht. Die konkrete Glyphenzuordnung bleibt eine eigene Prüfung. |
+
+Die [TrueType-Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#truetype-api-v1)
+rechnet den horizontalen Vorschub aus [`hmtx`](https://learn.microsoft.com/en-us/typography/opentype/spec/hmtx)
+über [`unitsPerEm`](https://learn.microsoft.com/en-us/typography/opentype/spec/head)
+ohne vorheriges Runden in PDF-Einheiten um. Type 1 nutzt die nachgewiesenen
+Vorschübe aus `hsbw` oder `sbw` einschließlich der Schriftmatrix, Type 3 die
+erste Anweisung `d0` oder `d1` des Zeichenprogramms. Breiten aus CFF-CharStrings,
+mehrdeutige Zuordnungen und unlesbare Metriken können offen bleiben.
+
 Die 183 Originale (171 × 3u, 12 × 3b) erhalten weiterhin `partial`.
+Alle bestehen den Breitenvergleich. Für die anderen vier neuen Regeln
+gibt es in diesen Dateien keine anwendbaren Fälle im Viewer.
 Bei allen bleibt die zusätzliche Prüfung `PDF-FONT-REPERTOIRE` für
 Adobe-Identity offen. Extraktionstext allein beweist die ursprünglichen
 Glyphennamen nicht. Bei E04 und E14 kommt die offene XMP-Serialisierung hinzu.
 Die [FeRD-Tests](../tests/ferd-test-harness.mjs) prüfen für jedes Original
 die genaue Liste dieser offenen Befunde.
 
-Für beide Profile fehlen noch dieselben 18 Kennungen.
+Für beide Profile fehlen noch dieselben 13 Kennungen.
 
 | Bereich | Ausstehende Regeln |
 | --- | --- |
 | Grenzwerte | `6.1.13-9/-10` für DeviceN-Farbmittel und CID-Werte |
 | Farben | `6.2.4.2-2` für Überdrucken bei ICCBased-CMYK und `6.2.4.4-1/-2` für DeviceN und Separation |
 | JPEG 2000 | `6.2.8.3-1…5` für Farbkanäle, Farbspezifikation und Bittiefe |
-| Schriften | `6.2.11.3.3-2` für WMode, `6.2.11.4.2-1/-2` für CharSet und CIDSet, `6.2.11.5-1` für die Breiten im Schriftprogramm und `6.2.11.6-1` für nichtsymbolische TrueType-cmaps |
 | Signaturen | `6.4.3-1…3` für ByteRange, Signaturzertifikat und Anzahl der SignerInfo-Einträge |
+
+In den XML-Berichten von veraPDF 1.30.2 (`--format xml --success`)
+haben diese 13 Regeln bei allen 183 Originalen jeweils null Einzelprüfungen.
+Für den Breitenvergleich zählt veraPDF dagegen 21.403 Einzelprüfungen.
+Die Muster allein können die 13 Regeln daher nicht absichern. Der Viewer
+muss für jedes PDF selbst ermitteln, ob passende Objekte vorkommen. Nur
+ein vollständiger Ausschluss rechtfertigt `not-applicable`. Ein unlesbarer
+Teilbaum oder ein überschrittenes Prüflimit lässt die Prüfung offen.
 
 Bei den Metadaten bleiben die Sonderformen der XMP/RDF-Serialisierung offen.
 Weitere offene Unicode-Fälle betreffen nicht belegbare native Kodierungen,

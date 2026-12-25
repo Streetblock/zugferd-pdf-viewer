@@ -109,7 +109,7 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     const notice = await readFile(new URL('../vendor/pdfjs/NOTICE', import.meta.url), 'utf8');
     assert.ok(notice.includes(validator.repository + '/tree/' + validator.commit));
     assert.ok(notice.includes(manifest.repository + '/tree/' + manifest.commit));
-    assert.equal(validator.version, '0.11.0');
+    assert.equal(validator.version, '0.12.0');
     assert.equal(validator.apiVersion, 1);
     assert.deepEqual(validator.checks.type4Calculator, {
         source: 'packages/pdfa-validator/calculator.js',
@@ -133,7 +133,7 @@ test('Pinned PDF.js assets match the manifest and no PDF.js CDN remains', async 
     });
     assert.deepEqual(validator.checks.trueType, {
         source: 'packages/pdfa-validator/truetype.js',
-        sha256: 'fb471a3532d387629313f29cbec632805c161aa68516628544cb6d988859b131',
+        sha256: '1a4e2adff745afeda628536c0ec1f08a184712a20f3996e2b4a4e8e54175b86e',
     });
     assert.deepEqual(validator.checks.type1Geometry, {
         source: 'packages/pdfa-validator/type1_geometry.js',

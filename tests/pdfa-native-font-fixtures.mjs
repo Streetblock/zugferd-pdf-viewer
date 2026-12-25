@@ -114,6 +114,17 @@ export function withTrueTypeCmaps(font, variants, { macAdieresis = false, symbol
     return sfnt(font.subarray(0, 4), tables);
 }
 
+export function withTrueTypeWidths(font, { advances, units = 1000, truncated = false }) {
+    const tables = readTables(font);
+    const table = tag => tables.find(t => t.tag === tag);
+    table('head').bytes.writeUInt16BE(units, 18);
+    table('hhea').bytes.writeUInt16BE(advances.length, 34);
+    const data = Buffer.alloc(4 * advances.length + 2 * (3 - advances.length));
+    advances.forEach((value, i) => data.writeUInt16BE(value, i * 4));
+    table('hmtx').bytes = truncated ? data.subarray(0, -1) : data;
+    return sfnt(font.subarray(0, 4), tables);
+}
+
 function sfnt(version, tables) {
     tables.sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0);
     const count = tables.length;
@@ -174,7 +185,7 @@ function cipher(bytes, initial) {
 
 const type1Commands = {
     hstem: [1], rlineto: [5], rrcurveto: [8], closepath: [9], callsubr: [10], return: [11],
-    seac: [12, 6], div: [12, 12], callothersubr: [12, 16], pop: [12, 17],
+    seac: [12, 6], sbw: [12, 7], div: [12, 12], callothersubr: [12, 16], pop: [12, 17],
     setcurrentpoint: [12, 33], hsbw: [13], endchar: [14], rmoveto: [21], vhcurveto: [30], hvcurveto: [31],
 };
 
@@ -191,12 +202,13 @@ function nativeType1CharString(program) {
 export function makeNativeType1({
     encoding = 'StandardEncoding def', names = ['A', 'space'], conditionalStemSnap = false, charstrings = {}, subrs = [],
     urwHintReplacement = false, otherSubrsDefinition = '', fontBBox = [0, 0, 520, 700], blueShift, counterControl = false,
+    fontMatrix = [0.001, 0, 0, 0.001, 0, 0],
 } = {}) {
     const clear = Buffer.from(`%!PS-AdobeFont-1.0: PdfaTest 1.0
 11 dict begin
 /FontName /PdfaTest def
 /FontType 1 def
-/FontMatrix [0.001 0 0 0.001 0 0] readonly def
+/FontMatrix [${fontMatrix.join(' ')}] readonly def
 /FontBBox [${fontBBox.join(' ')}] readonly def
 /PaintType 0 def
 /Encoding ${encoding}

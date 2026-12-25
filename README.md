@@ -1020,18 +1020,23 @@ node tools/compare-pdfa-dictionaries.mjs .test-artifacts/nachher.jsonl "$VERAPDF
   > .test-artifacts/pdfa-dictionaries.json
 ```
 
-Chromium und Node prüfen alle 140 neuen Gegenproben. Der Vergleich mit
-veraPDF 1.30.2 umfasst 82 Dateien im Profil 3b und 57 im Profil 3u. Bei
+Chromium und Node prüfen alle 254 Gegenproben. Der Vergleich mit
+veraPDF 1.30.2 umfasst 82 Dateien im Profil 3b und 171 im Profil 3u. Bei
 `font-dictionary-cid-no-base.pdf` bricht diese veraPDF-Version intern ab,
 wenn sie den fehlenden Schriftnamen des CID-Descendants auswertet.
 Der lokale Test verlangt für diese Datei den Fehler `6.2.11.2-3`.
 
-Bei 115 der 139 vergleichbaren Dateien stimmen die Fehlerlisten überein.
-Für die übrigen 24 legt das Skript die jeweiligen Differenzen pro Datei
+Bei 215 der 253 vergleichbaren Dateien stimmen die Fehlerlisten überein.
+Für die übrigen 38 legt das Skript die jeweiligen Differenzen pro Datei
 und Richtung fest. Dazu zählen leere Signaturplatzhalter, bei denen veraPDF
-zusätzlich Zertifikat und SignerInfo beanstandet, und Schriftbreiten, die
-der Viewer noch nicht mit dem Originalprogramm vergleicht. Der Viewer
-beanstandet unter anderem direkt gezeichnete 8-Bit-Schablonen sowohl im
+zusätzlich Zertifikat und SignerInfo beanstandet, sowie beschädigte
+Breitenangaben, aus denen sich kein sicherer Zahlenwert ableiten lässt.
+Bei 14 der 114 neuen Schriftproben weichen die Fehlerlisten ab. Fünfmal
+beanstandet der Viewer zusätzlich eine unvollständige CID-Liste, eine
+ungültige Schreibrichtung oder ausschließlich symbolische Kodierungseinträge.
+Acht Vergleiche bleiben mangels eindeutiger Daten offen. Ein weiterer
+Fall betrifft ausschließlich unsichtbaren Text im Render-Modus 3.
+Der Viewer beanstandet direkt gezeichnete 8-Bit-Schablonen sowohl im
 Bildstream als auch im Inline-Bild. Nach
 [ISO 32000-1, Tabelle 89](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=215)
 ist für eine Schablone bei angegebener Bittiefe nur ein Bit zulässig.
@@ -1076,7 +1081,7 @@ Dateirahmen. Beide JPX-Prüfungen schlagen fehl.
 Die fünf offenen Fälle betreffen vier verschiedene PDFs und die Regeln
 `6.2.8.3-1` und `6.2.8.3-5`. Drei Fälle haben einen vorgeschalteten
 Flate-Filter, einer einen ASCIIHex-Filter und einer Grau mit Alpha.
-Die [Gegenproben im Validator](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#jpeg-2000-reference-cases)
+Die [Gegenproben im Validator](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#jpeg-2000-reference-cases)
 dokumentieren die Unterschiede. Bei den 62 Gegenproben melden die lokalen Prüfungen Fehler in
 Kanaldefinitionen, Masken oder der Codestream-Struktur. `partial` lässt
 die vollständige Konformität offen.
@@ -1140,8 +1145,12 @@ Fundstelle und verfügbarer Begründung. Ein neuer, entfallener oder anders
 bewerteter offener Befund erfordert eine Überprüfung des Manifests.
 Bei 36 der 388 Hauptfälle ist wegen eingeschränkt lesbarer Inhalte,
 Inline-Bilder, Anmerkungen oder Muster die Schriftverwendung offen.
-Das Manifest hält dort neben den elf bisherigen Schriftregeln auch die
-acht neuen Befunde für Schriftdictionaries als `unknown` fest.
+Das Manifest hält dort alle 24 Schriftregeln aus Abschnitt 6.2.11
+als `unknown` fest. In den sieben Reihen bleibt der Breitenvergleich
+bei insgesamt 168 Fällen offen. Neben den 36 Fällen mit unklarer
+Schriftverwendung fehlen bei 132 Fällen eindeutige Glyphen- oder
+Breitenangaben. Die bisherigen Fehlerlisten und Ablehnungen bleiben
+in allen 739 Fällen unverändert.
 Die Zusammenfassung `summary` zählt die betroffenen Fälle insgesamt (`all`),
 unter den von veraPDF akzeptierten Dateien (`referenceCompliant`) und unter
 den Dateien mit Viewer-Status `partial` (`browserPartial`). Innerhalb jeder
@@ -1259,9 +1268,9 @@ wegen eines unbenutzten `.notdef`-Eintrags ab. Eine Datei enthält beide Fehler.
 Bei 189 der 246 Proben bleibt mindestens eine Schriftregel offen. Das
 betrifft auch 39 der 64 von veraPDF akzeptierten Proben. Bei 32 ist der
 Zeichenvorrat ungeklärt, bei 19 die Verwendung von `.notdef`, bei 13 die
-Kodierung und bei neun die Glyphenabdeckung. Von den 54 Dateien mit
-`partial` haben 31 offene Schriftbefunde. Mehrere Regeln können dieselbe
-Datei betreffen.
+Kodierung und bei jeweils neun die Glyphenabdeckung und der Breitenvergleich.
+Von den 54 Dateien mit `partial` haben 31 offene Schriftbefunde.
+Mehrere Regeln können dieselbe Datei betreffen.
 
 Die 69 abweichenden Fehlerlisten verteilen sich auf folgende Gruppen.
 Drei Proben mit fehlerhaften Schriftkennzeichen kommen auch bei
@@ -1756,7 +1765,8 @@ Der Viewer zeigt neben den versionsabhängigen Hybridregeln und der Liste der An
   Pflichtfelder, definierte Eigenschaften und unterstützte Wertetypen geprüft.
   Die Schriftprüfung folgt Textoperatoren auf Seiten und in erreichbaren
   Form-XObjects. Sie prüft die Einbettung verwendeter Schriftprogramme,
-  das Vorhandensein verwendeter Glyphen, die Kodierung von TrueType-Schriften,
+  das Vorhandensein und die Breiten verwendeter Glyphen, die Kodierung von TrueType-Schriften,
+  vorhandene Glyphenlisten eingebetteter Teilschriften,
   die Zeichensammlungen und Encoding-CMaps von Type-0-Schriften sowie
   die Nutzung von .notdef
   ([Schriftregeln in veraPDF](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-621141-1)).
@@ -1829,11 +1839,12 @@ Identity-H/V und auflösbarer CID-Zuordnung.
 Für weitere Schrifttypen kann die Einbettung geprüft werden, während die
 Glyphenzuordnung offen bleibt. Eine Schrift, die nur in Ressourcen eingetragen
 ist, gilt dadurch noch nicht als benutzt. Für Text im Render-Modus 3 gelten die
-Einbettungs- und Glyphenvorhandenseinsregeln nicht. Die Prüfungen der
-TrueType-Kodierung und der Verwendung von .notdef bleiben auch dort
-anwendbar. Schriften in noch nicht untersuchten Darstellungsstreams
-und Mustern, vollständige Glyphenbreiten-, Unicode- und weitere Fontregeln
-bleiben offen. Der JSON-Bericht enthält fontCounts.
+Regeln zur Einbettung, zur Glyphenpräsenz, zum Breitenvergleich und
+zur nichtsymbolischen TrueType-cmap nicht. Die Prüfung der PDF-Kodierung
+und der Verwendung von .notdef bleibt auch dort anwendbar.
+Bei fehlender Zuordnung, CFF-Breiten oder nicht untersuchten Darstellungsstreams
+können [einzelne Prüfungen offen bleiben](docs/zugferd-vollpruefung.md#abdeckung-der-pdfa-regeln).
+Der JSON-Bericht enthält fontCounts.
 
 Bei TrueType zählt eine leere Kontur mit gültigem Glyphenindex als vorhandene
 Glyphe, etwa für ein Leerzeichen. Ein belegtes Mapping auf Glyphenindex 0 ist
@@ -1869,7 +1880,7 @@ Inline-Bildern und Type-3-Glyphen offen. Die Prüfung
 arbeitet auf PDF-Objekten und Grafikoperatoren. Pixel und ICC-Transformationen
 sind außerhalb dieses Prüfumfangs.
 
-Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8)
+Im Worker untersucht das [Streetblock-Paket](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76)
 die unveränderten JP2-Bytes mit `inspectJpxAlpha(bytes, mode)` und
 `inspectJpxCodestream(bytes)`. PDF.js liest die Streams, entfernt äußere
 Filter, hält die Lesegrenzen ein und ordnet die Ergebnisse den Fundstellen
@@ -2079,7 +2090,7 @@ Eingebettete Type-1- und CFF-Schriften können den verwendeten Codes eigene
 Glyphennamen zuordnen. Der Worker liest diese Kodierungen einschließlich
 namebasierter OpenType-CFF-Schriften und beachtet die PDF-`/Differences`.
 
-Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#truetype-api-v1)
+Der [TrueType-Parser des Pakets](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#truetype-api-v1)
 liest das ursprüngliche Schriftprogramm. Er prüft die Tabellenbereiche und
 die Verweise von `loca` auf `glyf`. Bei nicht-symbolischen Schriften ermittelt
 er Glyphenindizes aus der Microsoft-Unicode- oder Macintosh-Roman-`cmap`
@@ -2112,7 +2123,7 @@ untersuchten Code übereinstimmen. Solche Einträge und Windows-Format 0
 können die Glyphenfrage klären. Die für `/Differences` benötigte
 Unicode-Tabelle bleibt in diesen Fällen unbestätigt.
 
-Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#font-descriptor-flags-api-v1)
+Die [Bibliothek](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#font-descriptor-flags-api-v1)
 prüft für `PDF-FONT-FLAGS`, ob in einem Schriftdeskriptor genau eines der
 Kennzeichen Symbolic und Nonsymbolic gesetzt ist. Unabhängig davon prüft
 `PDF-FONT-FLAGS-RESERVED`, ob die Bits 5, 8–16 und 20–32 null sind.
@@ -2171,7 +2182,7 @@ Type-1-Ersatzverhalten entsprechen. Mehrdeutige Operationen und
 unentscheidbare Konturgrenzen lassen den Befund offen.
 [Adobe Type 1 Font Format, Kapitel 6 und 8](https://adobe-type-tools.github.io/font-tech-notes/pdfs/T1_SPEC.pdf#page=54)
 
-Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/b7e2c842e69bcdc0292addf220eafe5f79ba34e8#type-1-api-v1)
+Die [Type-1-Funktionen des Pakets](https://github.com/Streetblock/pdfa-validator/tree/e47bc8f4efd9b52a2650ce5bc29905e70b951b76#type-1-api-v1)
 berechnen Konturgrenzen, prüfen Counter-Control-Gruppen und bestimmen
 statisch nachweisbare Stack-Rückgaben von `OtherSubrs`. Der Fork übernimmt
 weiterhin Entschlüsselung, Glyphenauflösung und CharString-Verarbeitung.

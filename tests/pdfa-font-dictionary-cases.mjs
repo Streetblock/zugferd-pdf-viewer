@@ -4,7 +4,7 @@ import { makePdfaFontFixture } from './pdfa-font-cases.mjs';
 
 // Change only the named objects of an otherwise unchanged synthetic font.
 // Keep the original /Size when a higher numbered object is still active.
-function revised(base, replacements, extra = []) {
+export function revised(base, replacements, extra = []) {
     const source = Buffer.from(base).toString('latin1');
     const entries = new Map(extra);
     for (const [id, from, to = ''] of replacements) {
